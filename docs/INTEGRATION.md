@@ -13,7 +13,7 @@ How to use WAM instruments, effects, UI controls, and app components in an exter
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
   ```
-  In Vite, add these in `vite.config.js` under `server.headers` and `preview.headers`.
+  In Vite, set them under `server.headers` (and `preview.headers` if you use `vite preview`; this repo only sets `server.headers`). In production, your host must send them; this repo uses `public/_headers`.
 - **User gesture** — AudioContext must be resumed inside a user interaction before audio plays. Always call `ctx.resume()` in a click/keydown handler.
 
 ---
@@ -61,28 +61,21 @@ el.applyReading({ dryness: 8, size: 120, branching: 3, physicalTexture: 0.1 }, {
 - `src/web-audio/instruments/synth-pad.js`
 - `src/web-audio/instruments/synth-fm.js`
 - `src/web-audio/fx/fx-reverb.js`, `fx-delay.js`, `fx-chorus.js`
-- `src/web-audio/ui/slider.js`, `fx-unit.js`, `waveform.js`, `plant-visualizer.js`
+- `src/web-audio/ui/slider.js`, `waveform.js`, `plant-visualizer.js`; `src/web-audio/fx/fx-unit.js`
 - `src/web-audio/global/sequencer.js`, `scales.js`
 
 ---
 
-### `<wam-playground>`
+### `<playground-app>`
 
-Full instrument rack with transport, all instruments, step sequencer, and pattern save/load.
+The full instrument rack: transport, every registry instrument, step sequencers, FX, songs drawer, MIDI hardware.
 
 ```html
 <script type="module" src="./playground.js"></script>
-<wam-playground></wam-playground>
+<playground-app></playground-app>
 ```
 
-### `<acid-breaks>`
-
-Acid synth + breakbeat loop player demo.
-
-```html
-<script type="module" src="./acid-breaks.js"></script>
-<acid-breaks></acid-breaks>
-```
+Other app elements in `src/app/`: `<generative-music>`, `<generative-music-plants>`, `<vocoder-app>`, `<launch-control-xl-app>`.
 
 ---
 
@@ -168,106 +161,30 @@ seq.start();
 
 ## Instruments
 
-All instruments share this interface:
+Every instrument extends `WebAudioInstrumentBase`:
 
 ```js
 const inst = new WebAudioSynthXxx(ctx, presetName?);
 inst.connect(destinationNodeOrObject); // .connect(node) or .connect({ input: node })
-inst.applyPreset("PresetName");
-inst.volume = 0.8; // 0–1 output gain
+inst.applyPreset("PresetName");        // names: src/web-audio/presets/<instrument>.json
+inst.volume = 0.8;                     // 0–1 instrument output gain
+inst.cutoffOrAnyParam = value;         // params are plain properties; see each class's static PARAMS
 ```
 
-### Synth instruments
+**`trigger()` signatures differ per instrument.** The full table is in [BACKEND.md](BACKEND.md#instrument-inventory-and-trigger-signatures). Some common calls:
 
-#### `WebAudioSynthMono` — monophonic synth
 ```js
-import WebAudioSynthMono from "./src/web-audio/instruments/synth-mono.js";
-const synth = new WebAudioSynthMono(ctx, "Whisper");
-
-// trigger(midiNote, durationSec, velocity, atTime)
-synth.trigger(60, 0.5, 0.8, ctx.currentTime);
-
-// Live param changes (take effect immediately)
-synth.attack = 0.1;
-synth.release = 1.2;
-synth.filterFreq = 800;
-synth.filterQ = 4;
-synth.oscType = "sawtooth"; // sawtooth | square | triangle | sine
-synth.lfoRate = 4;
-synth.lfoDepth = 0.5;
-synth.lfoDest = "filter"; // filter | pitch | amp
+mono.trigger(60, 0.5, 0.8, ctx.currentTime);           // (midi, durationSec, velocity, atTime)
+pad.trigger([60, 64, 67], 3.0, 0.6, ctx.currentTime);  // chords: array of MIDI notes
+fm.trigger([72], 0.5, ctx.currentTime);                // (midiNotes, stepDurSec, atTime)
+acid.trigger(36, 0.125, true, ctx.currentTime);        // (midi, stepDurSec, accent, atTime)
+s808.trigger(36, 0.5, ctx.currentTime);                // (midi, stepDurSec, atTime)
+blip.trigger(ctx.currentTime); blip.randomize();       // (atTime); randomize() makes a new sound
+kick.trigger(1.0, ctx.currentTime);                    // (velocity, atTime), same for snare
+hihat.trigger(0.6, ctx.currentTime, false);            // third arg: open
 ```
 
-Presets: `Whisper`, `Bass`, `Lead`, `Pad`, `Pluck`, `Drone_Pad`, and more.
-
-#### `WebAudioSynthPad` — polyphonic pad
-```js
-import WebAudioSynthPad from "./src/web-audio/instruments/synth-pad.js";
-const pad = new WebAudioSynthPad(ctx, "Vapor");
-
-// trigger(midiNotes, durationSec, velocity, atTime) — notes can be array for chords
-pad.trigger([60, 64, 67], 3.0, 0.6, ctx.currentTime);
-pad.trigger(60, 2.0, 0.5, ctx.currentTime); // single note also works
-```
-
-#### `WebAudioSynthFM` — 2-operator FM synth
-```js
-import WebAudioSynthFM from "./src/web-audio/instruments/synth-fm.js";
-const fm = new WebAudioSynthFM(ctx, "Bell");
-
-// trigger(midiNotes, stepDurSec, atTime)
-fm.trigger([72], 0.5, ctx.currentTime);
-fm.bpm = 120; // syncs LFO to tempo
-
-fm.modIndex = 5;    // FM depth; higher = more metallic
-fm.carrierRatio = 1;
-fm.modRatio = 2;
-fm.unison = true;          // 3 detuned voices per note
-fm.unisonSpread = 5;       // cent spread between voices
-fm.modWaveform = "square"; // modulator waveform (sine|square|sawtooth|triangle)
-
-Presets: `Bell`, `E_Piano`, `Vibes`, `Organ`, `Brass`, `Kalimba`, `Sitar`, `Glass`, `Ether`, and more.
-
-#### `WebAudioSynthAcid` — TB-303 acid bass
-```js
-import WebAudioSynthAcid from "./src/web-audio/instruments/synth-acid.js";
-const acid = new WebAudioSynthAcid(ctx, "Squelch");
-
-// trigger(midi, stepDurSec, accent, atTime)
-acid.trigger(36, 0.125, false, ctx.currentTime);
-acid.trigger(36, 0.125, true, ctx.currentTime); // accented = louder + more filter sweep
-```
-
-#### `WebAudioSynth808` — sub bass / 808 kick
-```js
-import WebAudioSynth808 from "./src/web-audio/instruments/synth-808.js";
-const s808 = new WebAudioSynth808(ctx, "Default");
-
-// trigger(midi, stepDurSec, atTime) — lower MIDI = deeper pitch (24–48 typical)
-s808.trigger(36, 0.5, ctx.currentTime);
-```
-
-#### `WebAudioSynthBlipFX` — procedural SFX synth
-```js
-import WebAudioSynthBlipFX from "./src/web-audio/instruments/synth-blipfx.js";
-const blip = new WebAudioSynthBlipFX(ctx);
-
-blip.trigger(ctx.currentTime); // fires pre-baked buffer
-blip.randomize();              // generate a random sound
-```
-
-### Percussion
-
-```js
-import WebAudioPercKick from "./src/web-audio/instruments/perc-kick.js";
-import WebAudioPercSnare from "./src/web-audio/instruments/perc-snare.js";
-import WebAudioPercHihat from "./src/web-audio/instruments/perc-hihat.js";
-
-// trigger(velocity, atTime)
-kick.trigger(1.0, ctx.currentTime);
-snare.trigger(0.8, ctx.currentTime);
-hihat.trigger(0.6, ctx.currentTime, false); // third arg: open (true) or closed (false)
-```
+Tempo-synced instruments (e.g. FM's LFO) read `inst.bpm`. Set it when the tempo changes.
 
 ### Sample players
 
@@ -299,7 +216,7 @@ const looper = new WebAudioLoopPlayer(ctx, {
   randomChance: 0.1 // probability of random position jump per step
 });
 
-await looper.load("/audio/breaks/myloop.wav", 4); // 4 = loop length in bars
+await looper.load("/audio/samples/breaks/myloop.wav", 4); // 4 = loop length in bars (or loadByFile(file, bars))
 
 // Call every sequencer step
 seq.onStep((step, time) => {
@@ -314,7 +231,7 @@ looper.jumpToSegment(0, 3, bpm, time, step); // segIndex, numSegments, bpm, atTi
 
 ## Effects
 
-All FX take `ctx` and an options object. They expose `.input` (AudioNode to connect into) and `.connect(node)` (to route output).
+All FX take `ctx` and an options object. They expose `.input` (the AudioNode to connect into) and `.connect(node)` (to route output). For the standard per-channel chain (filter → delay → chorus → reverb → compressor) with flat params and `toJSON`, use `FxChain` (`src/web-audio/fx/fx-chain.js`) instead of wiring stages by hand.
 
 ```js
 import WebAudioFxReverb  from "./src/web-audio/fx/fx-reverb.js";
@@ -324,7 +241,7 @@ import WebAudioFxFilter  from "./src/web-audio/fx/fx-filter.js";
 
 const reverb = new WebAudioFxReverb(ctx, { decay: 6, wet: 0.6, preDelay: 20 });
 const delay  = new WebAudioFxDelay(ctx,  { interval: 0.5, bpm: 120, feedback: 0.4, wet: 0.3 });
-const chorus = new WebAudioFxChorus(ctx, { voices: 3, rate: 0.3, depth: 10, wet: 0.5 });
+const chorus = new WebAudioFxChorus(ctx, { voices: 3, rate: 0.3, depth: 0.5, wet: 0.5 }); // depth 0–1
 
 // Serial chain: synth → chorus → delay → reverb → master
 synth.connect(chorus.input);
@@ -349,9 +266,7 @@ chorus.wet = 0.4;
 Each instrument has a paired `*-controls` custom element. These provide sliders, preset selectors, sequencer grid, FX unit, and waveform visualizer — all wired to the instrument automatically.
 
 ```js
-import "./src/web-audio/instruments/synth-mono.js";         // instrument
-import "./src/web-audio/ui/controls-base.js";               // base (auto-imported by controls)
-// The controls element is defined inside the instrument file or a paired *-controls file:
+import WebAudioSynthMono from "./src/web-audio/instruments/synth-mono.js"; // also defines <wam-synth-mono-controls>
 
 const synth = new WebAudioSynthMono(ctx, "Whisper");
 const ctrl = document.createElement("wam-synth-mono-controls");
@@ -371,21 +286,7 @@ const state = ctrl.toJSON();
 ctrl.fromJSON(state);
 ```
 
-**Controls element tags:**
-
-| Instrument | Controls tag |
-|---|---|
-| `WebAudioSynthMono` | `wam-synth-mono-controls` |
-| `WebAudioSynthPad` | `wam-synth-pad-controls` |
-| `WebAudioSynthFM` | `wam-synth-fm-controls` |
-| `WebAudioSynthAcid` | `wam-synth-acid-controls` |
-| `WebAudioSynth808` | `wam-synth-808-controls` |
-| `WebAudioSynthBlipFX` | `wam-synth-blipfx-controls` |
-| `WebAudioPercKick` | `wam-perc-kick-controls` |
-| `WebAudioPercSnare` | `wam-perc-snare-controls` |
-| `WebAudioPercHihat` | `wam-perc-hihat-controls` |
-| `WebAudioSamplePlayer` | `wam-sample-player-controls` |
-| `WebAudioLoopPlayer` | `wam-sample-looper-controls` |
+**Controls element tags:** each type's `controlsTag` is in [src/web-audio/instruments/registry.js](../src/web-audio/instruments/registry.js). The pattern is `wam-<file-name>-controls`, e.g. `wam-synth-mono-controls` or `wam-perc-kick-controls`. Exceptions: the loop player is `wam-sample-looper-controls` and the vocoder is `wam-vocoder-fx-controls`. `registry.js` also exports `createInstrument(id, ctx)` and `controlsOptions(def, { bpm })` if you want the playground's defaults.
 
 ### Transport
 
@@ -410,24 +311,12 @@ transport.addEventListener("transport-scale-change", (e) => {
 });
 ```
 
-### Sliders
+### Knobs and sliders
+
+`<wam-knob>` (`ui/knob.js`) and `<wam-slider>` (`ui/slider.js`) take `label`, `param`, `min`, `max`, `step` and optional `scale="log"`. They fire bubbling `knob-input` / `slider-input` events with `detail: { param, value }`. Outside a Controls panel, apply the value yourself:
 
 ```js
-import "./src/web-audio/ui/slider.js"; // registers <wam-slider>
-
-const slider = document.createElement("wam-slider");
-slider.setAttribute("label", "Cutoff");
-slider.setAttribute("param", "filterFreq");
-slider.setAttribute("min", "80");
-slider.setAttribute("max", "20000");
-slider.setAttribute("step", "1");
-slider.setAttribute("scale", "log"); // optional: logarithmic scale
-slider.value = 2000;
-
-slider.addEventListener("slider-input", (e) => {
-  const { param, value } = e.detail;
-  synth[param] = value;
-});
+slider.addEventListener("slider-input", (e) => { synth[e.detail.param] = e.detail.value; });
 ```
 
 ---
@@ -447,7 +336,7 @@ import { SCALES, SCALES_ORDERED, NOTE_NAMES, buildChordFromScale, scaleNotesInRa
 const chord = buildChordFromScale(60, "Major", 4); // → [60, 64, 67, 71]
 
 // All scale notes in a MIDI range
-const pool = scaleNotesInRange("Minor", 60, 48, 84); // scaleName, root, lo, hi
+const pool = scaleNotesInRange(60, "Minor", 48, 84); // rootMidi, scaleName, minMidi, maxMidi
 ```
 
 Available scale names: `Phrygian`, `Blues`, `Minor`, `Dorian`, `Pent_Minor`, `Pent_Major`, `Major`, `Lydian`
@@ -459,7 +348,7 @@ Available scale names: `Phrygian`, `Blues`, `Minor`, `Dorian`, `Pent_Minor`, `Pe
 1. Copy `src/web-audio/` into your project (instruments, fx, ui, global subdirs).
 2. Configure COOP/COEP headers in your server (required for AudioWorklet).
 3. Resume AudioContext on first user gesture.
-4. Instantiate `WebAudioSequencer` for timing; connect `onStep` to your instrument triggers.
+4. Use `Clock` (`global/clock.js`, which wraps `WebAudioSequencer`) or a bare `WebAudioSequencer` for timing, and drive your instrument triggers (or `ctrl.step(...)`) from its callback. To play a saved song, use `SongPlayer` instead.
 5. Wire instruments → FX → master gain → `ctx.destination`.
 6. Optionally create `*-controls` elements with `ctrl.bind(inst, ctx, options)` for full UI.
 7. Optionally embed `<wam-transport>` and call `transport.registerInstrument(ctrl)` for each instrument to get BPM/play/stop/scale UI for free.

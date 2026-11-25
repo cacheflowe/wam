@@ -34,10 +34,10 @@ Each frame: sketch calls bus.snapshot(ctx.currentTime) → retained object with 
 
 ## Trigger System
 
-- `_wrapTrigger(instrument)` in controls-base.js wraps `trigger()` and `triggerDrum()` methods
+- `_wrapTrigger(instrument)` (`ui/controls/jam.js`) wraps `trigger()` and `triggerDrum()`. Nested calls (e.g. `triggerDrum` → `trigger`) notify once
 - Automatically dispatches bubbling "wam-trigger" CustomEvent on every note
 - Muted instruments do NOT emit triggers (checks `_muteHandle.isMuted()`)
-- Velocity is always 1 (instrument trigger signatures vary too much to extract meaningful velocity)
+- Event `detail: { velocity, note }`. `note` is the uniform note event from `global/note-event.js` (built from each class's `static TRIGGER_ARGS`), and velocity comes from it (default 1)
 - Instance-unique keys: "Kick 0", "Snare 3", etc. — sketches use `name.includes("kick")` for matching
 
 ## Timing / Latency Compensation
@@ -74,7 +74,7 @@ export default function mySketch(p, bus, ctx, container) {
 ## Sketch Selector
 
 - Dropdown in playground's visualizer panel (collapsible `<details>` section)
-- Sketches array in playground.js defines { label, path } entries
+- A sketches array in `src/app/playground.js` defines `{ label, path }` entries, resolved through `import.meta.glob("../web-audio/ui/sketches/*.js")`
 - Default loads from first option via `this._sketchSelect.value`
 - Hot-swaps via `vizEl.loadSketch(url)` — destroys old p5 instance, dynamic imports new module
 
@@ -82,3 +82,6 @@ export default function mySketch(p, bus, ctx, container) {
 
 - **Pulse Shapes** — expanding stroked shapes on triggers (kick=square, snare=circle, hihat=small circle)
 - **Reactive Geometry** — radial waveform ring, FFT spikes, particles on triggers, beat pulse
+- **Sequence Grid** — every instrument's pattern as a row of 16 steps, active steps lit, playhead column highlighted
+
+The external-visualizer wire format (over AppStore sync) is a separate contract: [performance-stream.md](performance-stream.md).

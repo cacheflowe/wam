@@ -2,7 +2,7 @@
 
 The Instrument Playground broadcasts **what the music is doing** — every note, every 16th-note tick, and which instrument is in which slot — over [Oversite AppStore](../../.ai/skills/oversite-app-store.md). Any AppStore client can draw from it: TouchDesigner, p5.js, a second browser, a Node script.
 
-Source: [src/web-audio/global/performance-stream.js](../../src/web-audio/global/performance-stream.js) (publisher), bridge in [src/app/playground.js](../../src/app/playground.js) (`_streamNote`, beat tick in the sequencer callback, `_publishInstrumentList`). Design background: [event-migration-plan.md](../design-docs/event-migration-plan.md) (Bucket B).
+Source: [src/web-audio/global/performance-stream.js](../../src/web-audio/global/performance-stream.js) (publisher), bridge in [src/app/playground.js](../../src/app/playground.js) (`_streamNote`, beat tick in the sequencer callback, `_publishInstrumentList`). Design background: [sync-architecture.md](../design-docs/sync-architecture.md).
 
 ## Connecting
 

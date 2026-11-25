@@ -1,69 +1,67 @@
-# Reliability
+# Reliability, Security & Deployment
 
-## Known Failure Modes
+## Known failure modes
 
 ### 1. AudioContext suspended (most common)
-**Symptom**: No audio; `ctx.state === "suspended"`.
-**Cause**: Browsers require a user gesture before allowing audio output.
-**Mitigation**: Call `ctx.resume()` in a `click` or `touchstart` handler. A common pattern is a "Start" button that resumes the context and starts the sequencer.
-
-```js
-startBtn.addEventListener("click", async () => {
-  await ctx.resume();
-  seq.start();
-});
-```
+**Symptom:** no audio; `ctx.state === "suspended"`.
+**Cause:** browsers require a user gesture before audio output.
+**Fix:** call `await ctx.resume()` inside a click/tap handler (Play does this).
 
 ### 2. AudioWorklet module load failure
-**Symptom**: `WebAudioPitchShift` or `WebAudioTimeStretch` produces no output; console shows a DOMException on `addModule()`.
-**Cause**: Incorrect URL path, CORS, or missing COOP/COEP headers.
-**Mitigation**: Use `new URL('./file.worklet.js', import.meta.url).href` to resolve the path correctly in Vite. Ensure the dev server sets COOP/COEP (already configured in `vite.config.js`).
+**Symptom:** pitch-shift, time-stretch or the compressor is silent; a DOMException on `addModule()`.
+**Cause:** an unresolvable URL, or missing COOP/COEP headers.
+**Fix:** load with `new URL("./x.worklet.js", import.meta.url).href`, and keep the headers (see below).
 
-```js
-await ctx.audioWorklet.addModule(
-  new URL("./pitch-shift.worklet.js", import.meta.url).href
-);
-```
+### 3. Sample load failure
+**Symptom:** a loop player or sampler is silent.
+**Cause:** a missing file or a suspended context. The playground globs local `/_assets/samples/...` (git-ignored) when present, and otherwise falls back to the files in `public/audio/samples/{breaks,perc-loops,kicks,snares,hits,vocals}` (`samplesConfig` in `src/app/playground.js`).
+**Surfacing:** a failed file load in the looper dispatches a bubbling `controls-error` event.
 
-### 3. Audio sample load failure (Loop Player)
-**Symptom**: `WebAudioLoopPlayer` is silent or throws on `fetch()`.
-**Cause**: Sample file not found, CORS headers missing, or context suspended at load time.
-**Mitigation**: Pre-fetch samples after user gesture; check file paths in `public/audio/loops/` (or fallback `public/audio/breaks/`). The loop player surfaces load failures via controls-level error events.
+### 4. Visual step indicator lags under load
+The sequencer's `setInterval` lookahead has a few ms of jitter, and UI updates are timed against `ctx.currentTime`. Audio is unaffected, since everything is scheduled on the audio timeline; only the indicator can drift. This is acceptable at normal tempos.
 
-### 4. Memory growth at very high BPMs
-**Symptom**: Page slows over time; audio glitches.
-**Cause**: Fire-and-forget voices create many nodes per second; if `osc.onended` cleanup is not wired, nodes accumulate.
-**Mitigation**: All instrument `trigger()` methods must set `osc.onended = () => { osc.disconnect(); vca.disconnect(); }`. Verify this is present when adding new instruments.
+### 5. Old saved state after a param is renamed or removed
+`fromJSON()` restores known keys and falls back to defaults for missing ones. If a param is renamed, old songs and autosaves silently lose that value, so add a migration in the Controls' `_restoreParam` / `_restoreExtra` or keep the old key working.
 
-### 5. setInterval drift (sequencer visual desync)
-**Symptom**: Step indicator lags or jumps; audio is correct but visuals are off.
-**Cause**: `setInterval` has ~1–4ms jitter. Visual updates use `setTimeout` with `(time - ctx.currentTime) * 1000` delay, which can drift under CPU load.
-**Impact**: Audio precision is unaffected (all audio is scheduled via Web Audio timeline). Only the UI indicator may desync.
-**Mitigation**: Acceptable at normal BPMs; no fix needed unless jitter becomes noticeable.
+### 6. MIDI hardware input wedges after sysex output (Windows)
+**Symptom:** a controller's input goes dead (knobs and buttons stop registering) while LED/sysex output still works. It survives page reloads; only unplugging and replugging the device fixes it.
+**Causes** (both seen on the Launch Control XL):
+1. Sending a separate sysex per incoming MIDI event (e.g. echoing an LED on every CC tick during a knob sweep). Bursts of tiny `F0…F7` messages stall the device's input callback, a long-standing Chromium/Windows behavior.
+2. Two `MIDIAccess` objects contending for the same ports.
 
-### 6. State corruption on `fromJSON()` with unknown keys
-**Symptom**: Console errors on load; some controls don't restore.
-**Cause**: Saved state references parameters that were renamed or removed.
-**Mitigation**: `fromJSON()` uses `?? defaultValue` for all keys. Removing a parameter from `SLIDER_DEFS` should also add a migration comment if old saved states exist.
+The stall lives in the OS/driver layer, so a reload can't clear it.
 
-### 7. MIDI hardware input wedges after sysex output (Windows)
-**Symptom**: A connected controller's input goes dead (knobs/buttons stop registering) while LED/sysex **output** still works. It stays dead across page reloads; only physically unplugging and replugging the device restores it.
-**Cause**: Two failure triggers, both observed on the Launch Control XL. (1) Sending a separate sysex per incoming MIDI event — e.g. echoing an LED on every CC tick during a knob sweep — floods the port; bursts of tiny `F0…F7` messages stall the device's input callback (a long-standing Chromium/Windows behavior). (2) Opening two `MIDIAccess` objects that contend for the same ports. The stall lives in the OS/driver layer, so a page reload can't clear it.
-**Mitigation**: Queue LED changes and flush at most once per animation frame as a single multi-pair sysex (`setLedsMessage` takes many `[index, velocity]` pairs); dedupe on the quantized color. Use exactly one `MIDIAccess` per page — reuse `<wam-midi-input-picker>`'s `.midiAccess` (set its `sysex` attribute) instead of requesting your own. See `_scheduleLedFlush` in [src/app/launch-control-xl.js](../src/app/launch-control-xl.js) and the full writeup in [docs/references/launch-control-xl.md](references/launch-control-xl.md#reliability--hard-won-lessons-windows-especially).
-**Recovery**: Replug the device (or restart the browser) to reset the stuck OS port handle.
+**Fix:**
+- Send LED changes through [`midi/midi-output.js`](../src/web-audio/midi/midi-output.js), which queues them, dedupes them, and flushes at most once per frame as one multi-pair sysex.
+- Use exactly one `MIDIAccess` per page: reuse `<wam-midi-input-picker>`'s `.midiAccess` (set its `sysex` attribute) instead of requesting your own.
 
-## Resilience Patterns
+Details: [references/launch-control-xl.md](references/launch-control-xl.md).
+**Recovery:** replug the device or restart the browser.
 
-- **Idempotent CSS injection**: CSS is injected once per page via a static `#cssInjected` flag. Re-rendering components multiple times is safe.
-- **Partial preset application**: `applyPreset()` uses `!= null` guards, so missing keys don't throw.
-- **Backward-compatible serialization**: `fromJSON()` `?? defaults` pattern survives parameter additions.
-- **Sequencer restart safety**: `seq.start()` calls `stop()` first if already running; double-start is safe.
+## Resilience patterns
+- **Idempotent CSS injection:** each component injects its CSS once per page, behind a static flag.
+- **Forward-compatible state:** `fromJSON()` defaults missing keys, and playground restore runs per instrument in its own try/catch, so one bad instrument doesn't abort the load.
+- **Visible save failures:** autosave errors log and show a "⚠ Not saving" badge (see [FRONTEND.md](FRONTEND.md)).
+- **Safe restart:** `WebAudioSequencer.start()` stops first if already running.
+- **Master safety limiter:** `MasterLimiter` sits at the end of the transport chain (togglable).
 
-## Browser Support
+## Security & deployment
 
-Requires modern browser engines supporting:
-- Web Audio API Level 2 (AudioWorklet, ConvolverNode, etc.)
-- Web Components (`customElements.define`, `HTMLElement` lifecycle)
-- ES2020+ (optional chaining, nullish coalescing, private class fields)
+wam is a client-side app with no accounts and no backend of its own. The real surfaces:
 
-Tested targets: Chrome 120+, Firefox 120+, Safari 17+. No IE or legacy Edge support.
+- **Cross-origin isolation (required).** `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` are set in `vite.config.js` (dev) and [`public/_headers`](../public/_headers) (production, Cloudflare Pages-style). Without them, worklets fail. A consequence: any cross-origin asset (e.g. samples on a CDN) needs CORS and CORP headers, and must be fetched with `mode: "cors"`.
+- **Sync WebSocket (optional).** `src/site/sync-manager.js` connects to an Oversite server with a user-entered URL, channel, role and optional `authKey`. These settings persist in `localStorage` and can come from `?sync=` URL params. On an https page, a non-local `ws://` URL is blocked by the browser, so use `wss://` (the settings panel warns about this). Treat the auth key as a shared secret, not real authentication.
+- **Preset-store endpoint is dev-only.** [`vite-plugins/wam-preset-store.js`](../vite-plugins/wam-preset-store.js) exposes `POST` / `DELETE /__wam/presets/...`, which writes into `src/web-audio/presets/`. It is registered only under `vite dev` (`apply: "serve"`); production builds have no endpoint.
+- **Untrusted state.** Share links (`#…&z=` / `&s=`) and localStorage hold song JSON that anyone can craft. `fromJSON()` writes values to instrument properties and never evaluates them. Render any user-entered text (preset, song or player names) with `textContent`, never `innerHTML`.
+- **Dependencies.** The engine has none at runtime; `p5` (visualizer) and `oversite` (sync) are the runtime packages. Run `npm audit` after `npm run update-libs`.
+
+## PWA / service worker
+
+Offline support is **disabled**. `public/sw.js` is a kill-switch worker. On activate it deletes every Cache Storage entry, unregisters itself, and reloads the pages it controls.
+
+The old cache-first worker served the HTML shell from cache forever, so returning visitors got stuck on stale builds. `src/site/app.js` still registers `/sw.js` on purpose, so already-affected browsers pick up the kill switch quickly. `public/manifest.json` (install / home-screen metadata) is unaffected.
+
+To reinstate offline support, restore the caching worker from git history, but use network-first (or stale-while-revalidate) for `/` and `/index.html`, keep cache-first only for Vite's content-hashed assets, and bump `CACHE_NAME`.
+
+## Browser support
+Needs Web Audio with AudioWorklet, Custom Elements, and ES2022 class features (private fields). Hardware features also need Web MIDI with sysex. Tested versions: [UNVERIFIED] (the old doc claimed Chrome 120+, Firefox 120+, Safari 17+).

@@ -1,14 +1,16 @@
 # wam — Web Audio Instrument Library
 
-Browser-based synthesizer toolkit: instruments, effects, and UI controls built on the Web Audio API and Web Components. Zero external dependencies.
+Browser-based synthesizer toolkit: instruments, effects, and UI controls built on the Web Audio API and Web Components. The audio engine has no runtime dependencies; the visualizer uses p5 and multi-client sync uses oversite.
 
 ## Quick Start
 
 ```sh
 npm install        # install Vite dev tooling
-npm run dev        # start dev server at http://localhost:8005
+npm run dev        # start dev server at https://localhost:8005 (self-signed cert via basicSsl)
+npm test           # Vitest (npm run test:watch for watch mode)
 npm run build      # production bundle → dist/
 npm run preview    # serve the production build locally
+npm run ai-sync    # regenerate CLAUDE.md / AGENTS.md / skills from .ai/
 npm run update-libs # update all dependencies to latest
 ```
 
@@ -18,9 +20,12 @@ npm run update-libs # update all dependencies to latest
 src/web-audio/     # instruments, effects, UI controls, utilities (the library)
 src/css/           # PicoCSS base + global styles
 src/site/          # app entry point and site-level components
+src/app/           # apps (playground, generative, vocoder), routed by hash in src/site/app.js
+src/data/songs/    # bundled song JSON
+tests/             # Vitest (npm test); Web Audio mock in tests/setup.js
 public/            # static assets (audio samples, images)
 docs/              # all project documentation
-.github/skills/    # coding agent skill files
+.ai/skills/        # agent skill sources (synced to .claude/, .github/, .agents/)
 ```
 
 ## Environment Constraints
@@ -38,26 +43,23 @@ See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for system context, audio graph, and
 
 ## Docs Index
 
+Full index: [docs/README.md](docs/README.md).
+
 | Topic | File |
 |---|---|
-| Build & dev commands | [docs/COMMANDS.md](docs/COMMANDS.md) |
-| Design principles | [docs/DESIGN.md](docs/DESIGN.md) |
-| UI / component architecture | [docs/FRONTEND.md](docs/FRONTEND.md) |
-| Audio engine layer | [docs/BACKEND.md](docs/BACKEND.md) |
-| Product & users | [docs/PRODUCT_SENSE.md](docs/PRODUCT_SENSE.md) |
-| Quality rubric | [docs/QUALITY_SCORE.md](docs/QUALITY_SCORE.md) |
-| Reliability & failure modes | [docs/RELIABILITY.md](docs/RELIABILITY.md) |
-| Security & browser context | [docs/SECURITY.md](docs/SECURITY.md) |
-| PWA & offline support | [docs/PWA.md](docs/PWA.md) |
-| Design decisions | [docs/design-docs/index.md](docs/design-docs/index.md) |
-| Feature specs | [docs/product-specs/index.md](docs/product-specs/index.md) |
-| Roadmap | [docs/exec-plans/roadmap.md](docs/exec-plans/roadmap.md) |
-| Active work | [docs/exec-plans/active/](docs/exec-plans/active/) |
-| Tech debt | [docs/exec-plans/tech-debt-tracker.md](docs/exec-plans/tech-debt-tracker.md) | 
-| Web Audio API reference | [docs/references/web-audio-api.md](docs/references/web-audio-api.md) |
-| Audio routing patterns | [docs/references/audio-routing.md](docs/references/audio-routing.md) |
-| Launch Control XL MIDI map | [docs/references/launch-control-xl.md](docs/references/launch-control-xl.md) |
+| Layers, directory map, playback flow | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Design principles & decisions (the "why") | [docs/DESIGN.md](docs/DESIGN.md) |
+| Audio engine, instruments, adding an instrument | [docs/BACKEND.md](docs/BACKEND.md) |
+| Controls / UI components, persistence | [docs/FRONTEND.md](docs/FRONTEND.md) |
+| Using the library from another app | [docs/INTEGRATION.md](docs/INTEGRATION.md) |
+| Failure modes, security, deployment, PWA | [docs/RELIABILITY.md](docs/RELIABILITY.md) |
+| Event-driven control / sync architecture | [docs/design-docs/](docs/design-docs/) |
+| Roadmap / active plans / tech debt | [docs/exec-plans/](docs/exec-plans/) |
+| Hardware maps, routing, performance stream, visualizer | [docs/references/](docs/references/) |
+| Debugging log | [docs/learnings/](docs/learnings/) |
 
-## Web Components Skill
+## Start Here (agents)
 
-See [.github/skills/web-components/SKILL.md](.github/skills/web-components/SKILL.md) for project conventions on building and styling Web Components.
+- **[.ai/skills/wam-orientation.md](.ai/skills/wam-orientation.md)**: load first. Layers, the playback loop, audio routing, registry, state, events, and where to look for what.
+- **[.ai/skills/wam-controls-and-params.md](.ai/skills/wam-controls-and-params.md)**: the recipe for adding or changing instrument params, knobs, presets, and serialization.
+- Web Component conventions: [.ai/skills/oversite-web-components.md](.ai/skills/oversite-web-components.md) (wam uses light DOM; see the CSS notes in [docs/FRONTEND.md](docs/FRONTEND.md)).

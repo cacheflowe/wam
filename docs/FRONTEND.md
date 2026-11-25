@@ -2,16 +2,17 @@
 
 ## Component Model
 
-All UI is built with vanilla Web Components (`HTMLElement` subclasses). No Shadow DOM unless pre-existing. See [.github/skills/web-components/SKILL.md](../.github/skills/web-components/SKILL.md) for full conventions.
+All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DOM (no Shadow DOM), CSS injected once per component. General conventions: [.ai/skills/oversite-web-components.md](../.ai/skills/oversite-web-components.md).
 
 ## Component Inventory
 
 | Component | Tag | File | Purpose |
 |---|---|---|---|
-| `WebAudioSlider` | `<wam-slider>` | `slider.js` | Range input with linear/log scale, accent color |
+| `WebAudioKnob` | `<wam-knob>` | `knob.js` | Rotary param control (the default for instrument params); fires `knob-input` |
+| `WebAudioSlider` | `<wam-slider>` | `slider.js` | Range input with linear/log scale, accent color; fires `slider-input` |
 | `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16-step pattern grid with note select and accent toggles |
 | `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
-| `WebAudioFxUnit` | `<wam-fx-unit>` | `fx-unit.js` | Composed FX Web Component (reverb + delay + chorus + filter) |
+| `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` (filter → delay → chorus → reverb → sidechain compressor) |
 | `WamDrawer` | `<wam-drawer>` | `drawer.js` | Shared slide-out tool panel; one panel open at a time, dismissed via close/backdrop/Escape |
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
 | `WamMidiMonitor` | `<wam-midi-monitor>` | `midi-monitor.js` | Live debug view of normalized `wam-control-input` events |
@@ -32,32 +33,48 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). No Shado
 | `controls/sound-design-ui.js` | randomize / mutate / undo / redo, section locks |
 | `controls/serialization.js` | `toJSON` / `fromJSON` + hooks |
 
-`installMethods` throws on a name collision, and groups are installed **before** `applyInputLearnMixin` (the mixin only fills gaps; `jam.js` overrides `_handleControlInput`). Pinned by [tests/controls-split.test.js](tests/controls-split.test.js).
+`installMethods` throws on a name collision, and groups are installed **before** `applyInputLearnMixin` (the mixin only fills gaps; `jam.js` overrides `_handleControlInput`). Pinned by [tests/controls-split.test.js](../tests/controls-split.test.js).
 
 ## Controls Companion Pattern
 
-Each instrument file exports both the audio class and a Controls Web Component. The Controls component is bound to an instrument instance via `controls.bind(instrument, ctx, options)`.
+Each instrument file exports the audio class (default export) and a `*Controls` element (`extends WebAudioControlsBase`). The instrument owns the sound and its param schema; the Controls element is UI over it and holds a reference to the instrument, never the other way round.
 
-Internal signal chain after `bind()`:
+Contract (provided by the base; subclasses fill in the hooks):
+
+```js
+controls.bind(instrument, ctx, { color, title, fx })  // build UI + audio routing
+controls.connect(masterGain)                          // route the channel's output
+controls.step(index, time, stepDurSec)                // called on each clock tick (sequenced types)
+controls.setActiveStep(i)                             // step indicator
+controls.bpm = 128                                    // propagates tempo (FX, instrument)
+controls.toJSON() / controls.fromJSON(obj)            // song format, see State Persistence
+
+// Subclass hooks
+static SLIDER_DEFS = sliderDefs(Instrument.PARAMS)    // derived; never hand-written for schema instruments
+_buildControls(controls, expanded, mkSlider, ctx, options)
+_seqInitOptions(color) / _triggerJam(time, dur)       // sequencer + jam behavior
+_onSliderInput(param, value) / _restoreParam(key, val)
+_extraToJSON(params) / _extendJSON(obj) / _restoreExtra(obj)
+```
+
+Signal chain after `bind()` (a `Channel`, `global/channel.js`):
 
 ```
-instrument → FxUnit.input → FxUnit._out → controls._out → StereoPannerNode → masterGain
-                                                 │
-                                          AnalyserNode → WaveformDisplay
-                                          AnalyserNode → VU Meter
+instrument._out → Channel.input → FxChain → preFader ─→ fader → panner → connect() target
+                                              │          └→ post ─→ AnalyserNode → <wam-waveform>
+                                              │                  └→ AnalyserNode → VU meter
+                                              └─ bus / sidechain taps (controls.preFaderOutput)
 ```
 
-`controls.connect(masterGain)` routes the final output to the app's master bus.
-
-Full details: [design-docs/controls-companion-pattern.md](design-docs/controls-companion-pattern.md)
+The analysers tap post-fader. Bus sends tap `preFaderOutput` (post-FX, pre-volume/mute), so muting a track doesn't kill its sidechain key.
 
 ## Channel Strip
 
 Every Controls component includes a permanent channel strip (always visible, not inside the collapsed panel):
 
-- **Volume** — output gain via `controls._out` GainNode (not `instrument.volume`)
-- **Pan** — stereo position via `StereoPannerNode` (`_pan`)
-- **Mute** — toggles `_out.gain` to 0 / restores pre-mute volume
+- **Volume**: `controls._channel.volume` (not `instrument.volume`)
+- **Pan**: `controls._channel.pan` (`StereoPannerNode`)
+- **Mute / Solo**: independent flags on the `Channel`. The fader gain is derived as `volume × !muted × !soloSuppressed`, so nothing has to remember a pre-mute volume
 - **VU meter** — peak level via a dedicated `AnalyserNode`
 
 The strip is created by `createChannelStrip()` (exported from `controls-factory.js`). The strip never mutates its host panel: clicking it dispatches a bubbling `strip-collapse-toggle` event, and the owning panel (`WebAudioControlsBase`) decides whether to toggle `data-collapsed` on itself. Collapse policy (`CHANNEL_STRIP_COLLAPSED_DEFAULT`) lives with the panel, not the strip.
@@ -65,9 +82,9 @@ The strip is created by `createChannelStrip()` (exported from `controls-factory.
 
 ### Volume node vs. instrument volume
 
-`controls._out` (the post-FX output gain) is separate from `instrument._out` (the pre-FX instrument output). The channel strip volume slider always controls `controls._out.gain.value`. Do not read or write `this._instrument.volume` for channel strip volume — use `controls._out` directly.
+The channel strip volume is the `Channel`'s volume (`this._channel.volume`). `instrument.volume` is the instrument's own pre-FX output gain, which presets may set. Don't use it for the mixer level.
 
-The channel strip's permanent slider reference is `this._channelStripVolSlider`. Note that `this._sliders["volume"]` is overwritten by `mkSlider()` if `"volume"` appears in a subclass's `SLIDER_DEFS` (some instruments expose a second volume slider in their expanded panel). Always use `this._channelStripVolSlider` when you specifically need the channel strip slider.
+The strip's slider is `this._channelStripVolSlider`. `this._sliders["volume"]` can be overwritten by `mkSlider()` when an instrument exposes its own `volume` param, so use `_channelStripVolSlider` when you specifically need the strip control.
 
 ## CSS Architecture
 
@@ -124,9 +141,9 @@ A bare class selector like `.wam-num-input` has specificity `(0,1,0)` and **lose
 
 **Rule**: whenever a `.wam-*` class is applied to an `<input>` element, use `input.wam-class` (not just `.wam-class`) in `injectControlsCSS()` to ensure it overrides PicoCSS form element rules. `<button>` and `<select>` are not affected — PicoCSS targets them with lower-specificity selectors that our class rules already beat.
 
-## Slider Component
+## Knob / Slider Components
 
-`<wam-slider>` attributes:
+`mkSlider()` creates a `<wam-knob>` unless the def sets `knob: false`, in which case it creates `<wam-slider>`. Both take these attributes:
 
 | Attribute | Type | Description |
 |---|---|---|
@@ -138,23 +155,11 @@ A bare class selector like `.wam-num-input` has specificity `(0,1,0)` and **lose
 | `value` | number | Initial value |
 | `data-tooltip` | string | PicoCSS tooltip shown on hover of the label text only |
 
-The slider fires a `slider-input` CustomEvent with `detail: { param, value }`. Controls components catch this via a delegated listener:
-
-```js
-this.addEventListener("slider-input", (e) => {
-  this._instrument[e.detail.param] = e.detail.value;
-});
-```
+Knobs fire `knob-input` and sliders fire `slider-input`, both with `detail: { param, value }`, and both bubble. `WebAudioControlsBase` listens for both: volume and pan go to the `Channel`, and everything else goes to `_onSliderInput(param, value)` (default: `instrument[param] = value`). Then it calls `_emitChange()`.
 
 ### Tooltips
 
-Set `tooltip` on a `SLIDER_DEFS` entry. `mkSlider()` in `WebAudioControlsBase` reads it and sets `data-tooltip` on the outer `<wam-slider>` element. `WebAudioSlider._build()` then moves the attribute from the outer element to the inner `.wam-label-text` span, so the PicoCSS tooltip triggers only on the label text — not the range input.
-
-```js
-static SLIDER_DEFS = [
-  { param: "cutoff", label: "Cutoff", ..., tooltip: "Base filter cutoff frequency." },
-];
-```
+Set `tooltip` on the param's `PARAMS` entry (on the instrument). `mkSlider()` reads it from the derived `SLIDER_DEFS` and sets `data-tooltip` on the outer `<wam-slider>` element. `WebAudioSlider._build()` then moves the attribute from the outer element to the inner `.wam-label-text` span, so the PicoCSS tooltip triggers only on the label text — not the range input.
 
 ## UI Controls Rule: every control needs a label and tooltip
 
@@ -170,18 +175,18 @@ s.setAttribute("label", "Cutoff");
 s.setAttribute("data-tooltip", "Low-pass filter cutoff frequency.");
 ```
 
-Or via `mkSlider()` in `WebAudioControlsBase._buildControls()`:
+Or, in `_buildControls()`, by param name (label and tooltip come from `PARAMS`):
 
 ```js
-sec.appendChild(mkSlider({ param: "cutoff", label: "Cutoff", tooltip: "Low-pass filter cutoff frequency." }));
+sec.appendChild(mkSlider("cutoff"));
 ```
 
 ### Selects and Buttons: `createCtrl()`
 
-Any non-slider control (a `<select>`, a `<button>`, a number input) must be wrapped with `createCtrl()` from `controls-factory.js` (also re-exported from `controls-base.js` for subclasses). This creates a `div.wam-ctrl` containing a `<label>` (with optional PicoCSS tooltip) and appends the control as a child:
+Any non-knob control (a `<select>`, a `<button>`, a number input) must be wrapped with `createCtrl()` from `ui/controls-factory.js` (subclasses import it from `controls-base.js`, which re-exports it). This creates a `div.wam-ctrl` containing a `<label>` (with optional PicoCSS tooltip) and appends the control as a child:
 
 ```js
-import { createCtrl } from "../ui/slider.js";
+import { createCtrl } from "../ui/controls-base.js";
 
 // Select
 const mySelect = document.createElement("select");
@@ -215,16 +220,7 @@ createCtrl(labelText, { wide = false, tooltip = null } = {}) → HTMLElement
 </div>
 ```
 
-### `SLIDER_DEFS` (declarative alternative)
-
-`WebAudioControlsBase` subclasses can declare sliders statically. The `mkSlider()` factory inside `_buildControls()` reads `SLIDER_DEFS` and applies labels and tooltips automatically. Always provide a `tooltip` string for every entry:
-
-```js
-static SLIDER_DEFS = [
-  { param: "cutoff", label: "Cutoff", min: 80, max: 18000, step: 1, scale: "log",
-    tooltip: "Low-pass filter cutoff frequency." },
-];
-```
+For a select bound to a param, also call `this._registerSelect(param, el)` so it dispatches `knob-input` and is restored and preset-synced automatically. For toggle buttons, call `_registerToggle(param, el)`.
 
 ---
 
@@ -306,18 +302,27 @@ On focus change, `PlaygroundApp` emphasizes the active instrument: it **expands 
 
 ### MIDI hardware
 
-Device drivers live in [src/web-audio/midi/](../src/web-audio/midi/) — see [docs/BACKEND.md](BACKEND.md#midi-hardware-control) and the [Launch Control XL map](references/launch-control-xl.md). The on-screen `<wam-midi-input-picker>` owns the single `MIDIAccess` for the page; everything else reuses its `.midiAccess` (see [docs/RELIABILITY.md](RELIABILITY.md) for why one access object is mandatory). Manual hardware test checklist: [docs/testing/midi-input-and-led-testing.md](testing/midi-input-and-led-testing.md).
+Device drivers live in [src/web-audio/midi/](../src/web-audio/midi/) — see [docs/BACKEND.md](BACKEND.md#midi-hardware-control), the [Launch Control XL map](references/launch-control-xl.md) and the [Launchpad Mini MK3 mapping](references/launchpad-mini-mk3.md).
+
+**Instrument minimap.** [`<wam-instrument-minimap>`](../src/web-audio/ui/instrument-minimap.js) sits sticky to the right of the instrument panels (hidden under 900 px) and fills the viewport height: entries split it equally as color blocks, scrolling only when they would get shorter than 22 px. It lists every instrument with its track color, an activity dot that blinks on `wam-trigger`, M/S badges, the focused one highlighted, and a bar on the entries whose panels are on screen (IntersectionObserver on the rows). Click = focus (the playground expands + scrolls to it); clicking the focused one scrolls back to it. The app sets `el.items = () => [{ ctrl, row }]` and calls `requestRefresh()` when instruments are added/removed.
+
+**Solo API.** Controls expose `soloed`, `setSoloed(on)` and `toggleSolo()`. They go through the same path as the strip's Solo button (`solo-change` → `_applySolo()`, then `controls-change`).
+
+**Right column.** On screens wider than 1100px the playground always shows a fixed `.wam-hw-column` (styles in `hardware-map.js`). From top to bottom: the top bar (`<wam-transport compact>`, drawer launchers in a 4-column grid, song name, save status), `<wam-hardware-map layout="column">` when the map placement puts it there ("Auto" with an LCXL connected, or "Right column"), and `<wam-sequencer-overview>`, which shows whether or not any MIDI device is connected. The placement setting now only moves the LCXL map. On narrow screens the top bar goes back to the top of `<main>` (full strip layout, no `compact`), and the overview goes to the MIDI drawer. `compact` is a CSS-only variant (in `transport.js`): two short rows (Play, meter/waveform, BPM; then key/scale, volume, Limit, FX), with the strip name and the control labels' tooltips hidden. Elements moved between these spots must survive disconnect/reconnect: `wam-transport` re-attaches input learn in `connectedCallback`, and `wam-waveform` reuses its canvas and restarts drawing. The overview (`el.driver = launchpadSequencer`) lists every step-sequenced instrument's 16 steps, outlines the 4 shown on the Launchpad, and repaints through `launchpadSequencer.subscribe()` (once per frame at most). The LCXL map uses instrument colors too: `performanceSurface.state` carries `focusedColor` (sets `--wam-hw-accent`, which tints the knob dials and the Steps-mode buttons) and a `color` per fader (its fill and focused label). Choice knobs stay blue, and Mixer/Perform button states keep their semantic green/red/amber. Controls expose `color`, `trackTitle` and `focused` getters for surfaces like this (`trackTitle`, not `title`, which would shadow `HTMLElement.title`). The on-screen `<wam-midi-input-picker>` owns the single `MIDIAccess` for the page; everything else reuses its `.midiAccess` (see [docs/RELIABILITY.md](RELIABILITY.md) for why one access object is mandatory). Manual hardware test checklist: [docs/testing/midi-input-and-led-testing.md](testing/midi-input-and-led-testing.md).
 
 ## State Persistence
 
 Every Controls component implements:
 
 ```js
-toJSON()    // → { params, steps, fx, muted }
-fromJSON()  // ← restores params, steps, fx, mute state
+toJSON()   // → { params, fx, muted, soloed, pan, jamBinding, midiParamBindings, speedMultiplier,
+           //     patternParams, sections, patterns, chain, [evolveEnabled], [soundLocks], … }
+fromJSON() // ← restores all of it; missing keys keep defaults
 ```
 
-The app collects all controls' JSON into one state object. The playground autosaves it via [src/app/playground-autosave.js](src/app/playground-autosave.js) and can encode it as a share link (see *Share links* below).
+`params` contains every numeric param (from `SLIDER_DEFS`) plus whatever `_extraToJSON(params)` adds. Enum and bool params must be added there. Implementation: `ui/controls/serialization.js`.
+
+The app collects all controls' JSON into one state object. The playground autosaves it via [src/app/playground-autosave.js](../src/app/playground-autosave.js) and can encode it as a share link (see *Share links* below).
 
 ### Session autosave (playground)
 
@@ -330,7 +335,7 @@ The app collects all controls' JSON into one state object. The playground autosa
 
 ### Share links (playground)
 
-The toolbar **⤴ Share** button ([src/app/playground-share.js](src/app/playground-share.js)) makes:
+The toolbar **⤴ Share** button ([src/app/playground-share.js](../src/app/playground-share.js)) makes:
 
 | Link | When |
 |---|---|
@@ -338,7 +343,7 @@ The toolbar **⤴ Share** button ([src/app/playground-share.js](src/app/playgrou
 | `#playground-app&z=<base64url>` | anything else: the whole session, UTF-8 JSON, `deflate-raw`-compressed (~6× shorter) |
 | `#playground-app&s=<base64url>` | same, uncompressed — browsers without `CompressionStream`, and old links |
 
-On phones (`pointer: coarse` + Web Share API) it opens the native share sheet; elsewhere it copies the link and shows a toast. Opening any share link shows a full-screen **▶ Play** overlay with the song name (the tap also unlocks audio); *Just look around* dismisses it. Below 760px a floating ▶/■ button stays in the bottom-right corner. Tests: [tests/playground-share.test.js](tests/playground-share.test.js).
+On phones (`pointer: coarse` + Web Share API) it opens the native share sheet; elsewhere it copies the link and shows a toast. Opening any share link shows a full-screen **▶ Play** overlay with the song name (the tap also unlocks audio); *Just look around* dismisses it. Below 760px a floating ▶/■ button stays in the bottom-right corner. Tests: [tests/playground-share.test.js](../tests/playground-share.test.js).
 
 Missing keys in `fromJSON()` fall back to defaults (`?? defaultValue`), so older saved states load cleanly when new parameters are added.
 
@@ -347,22 +352,22 @@ Missing keys in `fromJSON()` fall back to defaults (`?? defaultValue`), so older
 ```
 user drags slider
   → wam-slider fires slider-input (bubbles)
-  → controls-base slider-input handler applies audio change
+  → controls-base knob-input/slider-input handler applies the change
   → handler calls this._emitChange()
   → controls-change event bubbles to app
   → app's controls-change listener calls _debouncedSave() → autosave.schedule()
   → 400ms later (or on page hide/unload): localStorage.setItem("wam_playground:tab:<tabId>", ...)
 ```
 
-Any user interaction that should be persisted **must** result in `_emitChange()` being called. The base class `slider-input` handler calls it automatically for all slider params (volume, pan, and SLIDER_DEFS params). Other interactions — selects, buttons, step changes — must call `_emitChange()` explicitly. Do not call `_emitChange()` from `_onSliderInput()` overrides; the base handler already calls it after `_onSliderInput` returns.
+Any user interaction that should be persisted **must** result in `_emitChange()` being called. The base input handler calls it automatically for all slider params (volume, pan, and SLIDER_DEFS params). Other interactions — selects, buttons, step changes — must call `_emitChange()` explicitly. Do not call `_emitChange()` from `_onSliderInput()` overrides; the base handler already calls it after `_onSliderInput` returns.
 
-### Serializing volume correctly
+### Serializing volume
 
-`toJSON()` serializes volume via `this._muteHandle.getVolume()`, not `this._out.gain.value`. When an instrument is muted, `_out.gain.value` is 0 — serializing it directly would save 0 and cause a silent instrument on restore. `getVolume()` returns `preMuteVolume` when muted (the real intended volume) and `_out.gain.value` otherwise.
+`toJSON()` writes `params.volume = this._channel.volume`. Because mute is a separate flag, a muted track still saves its real level.
 
 ### Overriding `_restoreParam`
 
-The base `_restoreParam` handles `"volume"` specially: it updates `_out.gain.value` and `_channelStripVolSlider`. When a subclass overrides `_restoreParam`, call `super._restoreParam(key, val)` for all keys not explicitly handled:
+The base `_restoreParam` handles `"volume"` specially: it sets `_channel.volume` and `_channelStripVolSlider`. It also handles registered selects and toggles and knobs, re-dispatching `knob-input`. When a subclass overrides `_restoreParam`, call `super._restoreParam(key, val)` for all keys not explicitly handled:
 
 ```js
 // Correct
@@ -371,21 +376,21 @@ _restoreParam(key, val) {
     this._instrument.oscType = val;
     this._syncWaveSelect();
   } else {
-    super._restoreParam(key, val);  // handles volume, gain, sliders
+    super._restoreParam(key, val);  // handles volume, selects, toggles, knobs
   }
 }
 
-// Wrong — bypasses _out.gain and channel strip slider for "volume"
+// Wrong — bypasses the Channel and the channel strip slider for "volume"
 _restoreParam(key, val) {
   this._instrument[key] = val;
   if (this._sliders[key]) this._sliders[key].value = val;
 }
 ```
 
-The second pattern silently fails to restore the channel strip volume slider and routes volume to the wrong gain node.
+The second pattern skips the channel strip, so `volume` lands on the instrument's own gain instead of the `Channel`.
 
 ## Related Docs
 
-- [docs/BACKEND.md](BACKEND.md) — audio engine (the layer Controls wraps)
-- [docs/design-docs/controls-companion-pattern.md](design-docs/controls-companion-pattern.md)
-- [.github/skills/web-components/SKILL.md](../.github/skills/web-components/SKILL.md)
+- [BACKEND.md](BACKEND.md): the audio engine that Controls wraps
+- [.ai/skills/wam-controls-and-params.md](../.ai/skills/wam-controls-and-params.md): recipe for adding params and knobs
+- [.ai/skills/oversite-web-components.md](../.ai/skills/oversite-web-components.md)

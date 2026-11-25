@@ -55,7 +55,7 @@ Use the playground (`#playground-app`) or any instrument panel.
 
 The jam button now takes a single binding from *any* source.
 
-- ☐ 💻 Each instrument's **Jam** button shows its default key (e.g. "Jam B"). Press that key → the instrument triggers on the next step. (Click in the page first; avoid typing in a text field.)
+- ☐ 💻 Each instrument's **Jam** button shows its default key (e.g. "Jam B"). Press that key → the instrument triggers on the next step while playing, or immediately while the transport is stopped. (Click in the page first; avoid typing in a text field.)
 - ☐ 🎹 **Hold the Jam button** and press a **MIDI note/pad** (or move a CC). Release. The button label updates to the MIDI binding (e.g. "CC13" / "M41").
 - ☐ 🎹 Trigger that MIDI control → instrument jams. The old keyboard key no longer triggers it (one binding at a time).
 - ☐ 💻 Hold Jam, press a **keyboard key** → rebinds to that key. Hold Jam, press **Escape** → binding cleared (button shows plain "Jam").

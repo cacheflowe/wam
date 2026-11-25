@@ -52,3 +52,24 @@ else el.removeAttribute("data-active");
 **Fix:** `src/app/playground-autosave.js` (per-tab keys via sessionStorage, flush on pagehide, visible errors, backups, recovery list), `_applyState` try/finally + per-instrument isolation, share links as `#playground-app&s=…` (router maps legacy `#s=`).
 
 **Testing gotcha:** when checking that a step toggle persisted, compare against the value *after* toggling — default patterns already have steps active, so a toggle can turn a step OFF.
+
+## Performance buttons feel late on touch screens
+
+**Symptom:** Jam (and the loop player's K/S) buttons trigger noticeably late on phones; fine with a mouse.
+
+**Root cause:** `click` fires when the finger *lifts*, and mobile browsers may delay it further. `mousedown` on touch is a compatibility event sent only after `touchend`, so it's late too.
+
+**Fix:** trigger on `pointerdown` (touch, mouse and pen at the moment of contact) and keep `click` only for keyboard activation, which arrives as a click with `detail === 0`. That also prevents double-firing (pointer press + its click). Add `touch-action: manipulation` (no double-tap-zoom wait) and suppress text selection, the iOS callout and `contextmenu` if the button also has hold behavior.
+
+```js
+btn.addEventListener("pointerdown", (e) => { if (e.button === 0) fire(); });
+btn.addEventListener("click", (e) => { if (e.detail === 0) fire(); }); // Enter / Space
+```
+
+## Moving a component breaks it (dead MIDI learn, frozen waveform)
+
+**Symptom:** after the playground moves an element to another spot in the page (e.g. the transport into the right column on wide screens), its MIDI-learned controls stop responding, or a `<wam-waveform>` stops animating and gains a second canvas.
+
+**Root cause:** moving a node calls `disconnectedCallback` then `connectedCallback`. Components that tear down in `disconnectedCallback` but only set up in `init()` (or that build their DOM on every connect) never recover.
+
+**Fix:** make connect idempotent and resume what disconnect stopped: build once (`if (!this._built)` / reuse the canvas), and re-attach listeners or loops when already initialized (`if (this._ctx) this._attachInputLearn()`, `if (this._analyser) this._startLoop()`). In the app, move only when the node is actually out of place, so you don't trigger reconnects you don't need (`arrange()` in `playground.js`).

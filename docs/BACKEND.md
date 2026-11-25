@@ -16,43 +16,38 @@ All audio nodes are children of this context. Nodes from different contexts cann
 
 ## Instrument Classes
 
-All instruments follow the same interface:
+Every instrument extends `WebAudioInstrumentBase` (`global/instrument-base.js`), which provides `ctx`, the output gain `_out`, `volume`, `connect(node)`, `get input()`, `applyPreset(name)` (a no-op for an unknown name), `steps`, the musical context (below), and `_triggerRatcheted()`. Each subclass adds:
 
-```js
-class WebAudioSynthAcid {
-  constructor(ctx, preset = "Default")  // create nodes, apply preset
-  trigger(midi, durationSec, velocity, atTime)  // schedule a note
-  connect(node)                          // route output to downstream node
-  get input()                            // expose input for upstream nodes
-  applyPreset(name)                      // apply a named preset
-  reset()                                // clear portamento / last-note state
-}
-```
+- `static PARAMS`: the param schema (see [Param schema](#param-schema-globalparam-schemajs))
+- `static PRESET_DATA` / `PRESETS`: from its preset JSON
+- `trigger(...)`: schedules one note. **The signature differs per instrument** (table below). `static TRIGGER_ARGS` describes each instrument's layout for `global/note-event.js`.
+- `triggerSequenceStep(index, step, time, dur)`: called by pattern playback. Most implementations call `_triggerRatcheted(...)` → `trigger(...)`.
 
-### Instrument Inventory
+The catalog of playable types (id, label, color, Controls tag, default FX, `sequenced`) is [src/web-audio/instruments/registry.js](../src/web-audio/instruments/registry.js).
 
-| Class | File | Type | Notable Features |
+### Instrument inventory and trigger signatures
+
+| Class | File | `trigger(...)` | Notable features |
 |---|---|---|---|
-| `WebAudioSynthAcid` | `synth-acid.js` | Mono bass | Filter sweep, portamento, unison, distortion |
-| `WebAudioSynth808` | `synth-808.js` | Pitched bass | Pitch sweep, click transient, sub oscillator |
-| `WebAudioSynthFM` | `synth-fm.js` | Poly FM | 2-op FM, mod envelope, BPM-synced filter LFO, chord mode, unison |
-| `WebAudioSynthMono` | `synth-mono.js` | Mono | Saw/square/tri, ADSR, filter envelope, sub osc |
-| `WebAudioSynthPad` | `synth-pad.js` | Poly pad | Chord voicing, constant-power voice scaling |
-| `WebAudioSynthPoly` | `synth-poly.js` | Poly subtractive | Dual osc + sub + noise, unison, per-voice filter ADSR + key track, dual tempo-syncable LFOs, voice stealing, chords. Built on the shared `dsp/` primitives. |
-| `WebAudioSynthBlipFX` | `synth-blipfx.js` | SFX | 6 waveforms, FM, bit-crush, randomization |
-| `WebAudioPercKick` | `perc-kick.js` | Percussion | Sine sweep, pitch envelope |
-| `WebAudioPercHihat` | `perc-hihat.js` | Percussion | Bandpass noise, open/closed character |
-| `WebAudioLoopPlayer` | `sample-looper.js` | Loop player | Continuous loop playback, BPM sync, time-stretch, reverse, random jumps |
+| `WebAudioSynthAcid` | `synth-acid.js` | `(midi, stepDurSec, accent, atTime)` | Mono bass: filter sweep, portamento, unison, distortion. Has `reset()` (clears glide state). |
+| `WebAudioSynth808` | `synth-808.js` | `(midi, stepDurSec, atTime)` | Pitched bass: pitch sweep, click transient, sub oscillator |
+| `WebAudioSynthFM` | `synth-fm.js` | `(midiNotes, stepDurSec, atTime)`, where `midiNotes` is a number or a chord array | 2-op FM, mod envelope, BPM-synced filter LFO, chord mode, unison |
+| `WebAudioSynthMono` | `synth-mono.js` | `(midiNote, durationSec, velocity = 1, atTime = 0)` | Mono subtractive, ADSR, filter envelope, LFO |
+| `WebAudioSynthPad` | `synth-pad.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Chord voicing, constant-power voice scaling |
+| `WebAudioSynthPoly` | `synth-poly.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Dual osc + sub + noise, unison, per-voice filter ADSR + key track, dual tempo-syncable LFOs, voice stealing, chords. Built on `dsp/`. Has `reset()`. |
+| `WebAudioSynthBlipFX` | `synth-blipfx.js` | `(atTime)` | Procedural SFX: 6 waveforms, FM, bit-crush, randomization |
+| `WebAudioPercKick` | `perc-kick.js` | `(velocity = 1, atTime = 0)` | Sine sweep, click transient, drive |
+| `WebAudioPercSnare` | `perc-snare.js` | `(velocity = 1, atTime = 0)` | Noise + tone snare |
+| `WebAudioPercHihat` | `perc-hihat.js` | `(velocity = 1, atTime = 0, open)` | Bandpass noise, open/closed |
+| `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode. Has `reset()`. |
+| `WebAudioLoopPlayer` | `sample-looper.js` | `(globalStep, bpm, atTime)`, driven every tick (not sequenced) | Loop playback, BPM sync, time-stretch, reverse, random jumps. Has `stop()` and `reset()`. |
+| `WebAudioVocoderFx` | `../fx/fx-vocoder.js` | n/a (bus FX, see below) | Registered as the `vocoder` instrument type |
 
-### Fire-and-Forget Voice Architecture
+`reset()` is optional. Only the classes marked above define it, so call it as `instrument.reset?.()`.
 
-No voice pool. Each `trigger()` call creates a fresh `OscillatorNode` / `GainNode` / `BiquadFilterNode` chain, schedules it on the Web Audio timeline, and cleans up via `osc.onended`:
+### Fire-and-forget voices
 
-```js
-osc.onended = () => { osc.disconnect(); vca.disconnect(); };
-```
-
-The browser's GC reclaims nodes after `stop()` completes. This gives unlimited polyphony at the cost of node creation per trigger; at typical BPMs this is negligible.
+There is no voice pool. Each `trigger()` creates a fresh oscillator/gain/filter chain, schedules it on the Web Audio timeline, and calls `stop()` at the end of the envelope. The browser reclaims stopped nodes. Some instruments also disconnect in `onended` (acid, 808, FM, poly, blipfx, sampler, looper). The percussion, mono and pad instruments rely on `stop()` alone. `WebAudioSynthPoly` is the exception to unbounded polyphony: it steals the oldest voice past its voice limit.
 
 ### Presets (JSON data + applyPreset())
 
@@ -66,9 +61,9 @@ static PRESET_DATA = presetData;          // { instrument, presets: [{ name, tag
 static PRESETS = presetMap(presetData);   // { name: params } — the shape applyPreset() reads
 ```
 
-`applyPreset(name)` (in `instrument-base.js`) sets every key in the preset's `params` on the instrument. Presets are **complete** for every *sound* param in the instrument's `PARAMS` schema, so switching presets never leaves values behind from the previous sound. *Part-level* params (octave, octave jump, gate, voice limit — see `isPartParam` in `global/presets.js`) are deliberately left out, so changing the sound doesn't change the part. `volume` is the instrument's own output gain (not the channel-strip fader). [tests/presets.test.js](tests/presets.test.js) enforces both rules.
+`applyPreset(name)` (in `instrument-base.js`) sets every key in the preset's `params` on the instrument. Presets are **complete** for every *sound* param in the instrument's `PARAMS` schema, so switching presets never leaves values behind from the previous sound. *Part-level* params (octave, octave jump, gate, voice limit — see `isPartParam` in `global/presets.js`) are deliberately left out, so changing the sound doesn't change the part. `volume` is the instrument's own output gain (not the channel-strip fader). [tests/presets.test.js](../tests/presets.test.js) enforces both rules.
 
-**Saving presets.** Under `npm run dev`, the Presets panel's Save/Del buttons write straight to the JSON file through a dev-only Vite plugin ([vite-plugins/wam-preset-store.js](vite-plugins/wam-preset-store.js), `POST`/`DELETE /__wam/presets/<id>`). Its own writes skip HMR so saving mid-jam doesn't reload the page. Production builds have no endpoint and fall back to localStorage user presets. Presets can carry `tags`; when any preset is tagged, the dropdown groups by first tag. ◀ ▶ (and `controls.stepPreset(±1)`) step through presets.
+**Saving presets.** Under `npm run dev`, the Presets panel's Save/Del buttons write straight to the JSON file through a dev-only Vite plugin ([vite-plugins/wam-preset-store.js](../vite-plugins/wam-preset-store.js), `POST`/`DELETE /__wam/presets/<id>`). Its own writes skip HMR so saving mid-jam doesn't reload the page. Production builds have no endpoint and fall back to localStorage user presets. Presets can carry `tags`; when any preset is tagged, the dropdown groups by first tag. ◀ ▶ (and `controls.stepPreset(±1)`) step through presets.
 
 ### Headless playback stack (architecture-refactor Phase 1)
 
@@ -104,7 +99,7 @@ Patterns can change while they play, in two layers that coexist:
 - **Variations (gravity)** — `TrackEvolver.vary()` applies an op to the pattern's **home** for 1–2 bars, then `restore()` snaps back. Ops are weighted by **Energy** (low: thin / ghosts / kick-bass drop; mid: morph / nudge / shuffle notes / transpose; high: thicken / ratchets / drum fills). A variation never silences a track.
 - **Evolution (drift)** — `evolve()` permanently changes home (every 4th call: a fresh pattern for the role); `keep()` adopts the playing variation; `returnHome()` goes back to the **original** (what was loaded); `undo()` steps back through home history. A user edit during a variation counts as "keep".
 
-`Conductor` schedules this across tracks at each bar start (`clock.onTick` → `if (pos.downbeat) conductor.onBar(bar, tick)`, before the bar's steps play): expired variations restore — or stick with probability **Drift** —, with **Auto** on the last bar of a phrase gets drum fills (likelier with Energy), and each phrase start varies one track round-robin (or, with Drift, evolves it). Settings `{ energy, drift, auto, phrase }` save with the song; Drift defaults to 0 (always come home). Saving never stores a temporary variation — Controls swap in its home. Tracks opt out per instrument (`evolveEnabled: false`). UI: the **∿ Evolve** drawer panel; LCXL knob C8 = Energy, Perform buttons Evolve / Keep / Return. Tests: [tests/evolver.test.js](tests/evolver.test.js).
+`Conductor` schedules this across tracks at each bar start (`clock.onTick` → `if (pos.downbeat) conductor.onBar(bar, tick)`, before the bar's steps play): expired variations restore — or stick with probability **Drift** —, with **Auto** on the last bar of a phrase gets drum fills (likelier with Energy), and each phrase start varies one track round-robin (or, with Drift, evolves it). Settings `{ energy, drift, auto, phrase }` save with the song; Drift defaults to 0 (always come home). Saving never stores a temporary variation — Controls swap in its home. Tracks opt out per instrument (`evolveEnabled: false`). UI: the **∿ Evolve** drawer panel; LCXL knob C8 = Energy, Perform buttons Evolve / Keep / Return. Tests: [tests/evolver.test.js](../tests/evolver.test.js).
 
 ### Pattern playback (`global/pattern-track.js`)
 
@@ -116,11 +111,11 @@ Pattern playback is headless. `PatternTrack` holds a track's patterns (A–D), c
 - **Play** (tick 0) always starts at the top of the chain. **Launching** a pattern replaces the chain with it at the next cycle start (immediately when on a boundary).
 - Probability and conditions are checked per step (`stepFires`); ratchets and gate are applied by the instrument (`_triggerRatcheted`).
 
-`WebAudioControlsBase.step()` delegates to its `PatternTrack` (sharing the panel's pattern/chain arrays) and only applies the result: trigger the instrument, follow the chain in the UI, play queued jams. Behavior is pinned by [tests/pattern-playback.test.js](tests/pattern-playback.test.js) (through the song format) and [tests/pattern-track.test.js](tests/pattern-track.test.js) (the pure engine).
+`WebAudioControlsBase.step()` delegates to its `PatternTrack` (sharing the panel's pattern/chain arrays) and only applies the result: trigger the instrument, follow the chain in the UI, play queued jams. Behavior is pinned by [tests/pattern-playback.test.js](../tests/pattern-playback.test.js) (through the song format) and [tests/pattern-track.test.js](../tests/pattern-track.test.js) (the pure engine).
 
 ### Param schema (`global/param-schema.js`)
 
-Instruments declare their parameters as `static PARAMS` on the **instrument** class (not the Controls class), so the engine knows its own params headless. Each entry carries range/scale/step plus `group` (UI section + randomize-lock unit), `role` (shared vocabulary that drives hardware mapping — the same role lands on the same knob on every instrument), `priority`, and `rand` (the curated, musically useful sub-range for randomize/mutate, or `false`). Enum and bool params are included. Controls derive `SLIDER_DEFS = sliderDefs(Instrument.PARAMS)` and build each knob with `mkSlider("param", overrides?)`, so a param is declared exactly once. Migration status and the role list: [exec-plans/active/jammable-playground.md](exec-plans/active/jammable-playground.md). Validation: [tests/param-schema.test.js](tests/param-schema.test.js).
+Instruments declare their parameters as `static PARAMS` on the **instrument** class (not the Controls class), so the engine knows its own params headless. Each entry carries range/scale/step plus `group` (UI section + randomize-lock unit), `role` (shared vocabulary that drives hardware mapping — the same role lands on the same knob on every instrument), `priority`, and `rand` (the curated, musically useful sub-range for randomize/mutate, or `false`). Enum and bool params are included. Controls derive `SLIDER_DEFS = sliderDefs(Instrument.PARAMS)` and build each knob with `mkSlider("param", overrides?)`, so a param is declared exactly once. Migration status and the role list: [exec-plans/active/jammable-playground.md](exec-plans/active/jammable-playground.md). Step-by-step recipe: [.ai/skills/wam-controls-and-params.md](../.ai/skills/wam-controls-and-params.md). Validation: [tests/param-schema.test.js](../tests/param-schema.test.js).
 
 ### Sound design engine (`global/sound-design.js`)
 
@@ -142,9 +137,9 @@ Common per-voice DSP is factored into standalone functions that **schedule on ex
 
 These are intentionally not forced onto every synth: acid's unison (per-voice gain + cleanup), pad's shared-filter envelope, and FM's exponential operator envelopes are genuinely distinct and stay bespoke. The primitives are also the foundation for future synths.
 
-**Gated envelopes & note length:** never schedule attack/decay ramps that end after note-off. Web Audio sorts events by time and a ramp starts from the *previous* event, so a note shorter than attack+decay used to sit silent, jump at note-off, release, then swell back up. `scheduleEnvelope` only schedules segments that occur before `releaseAt`; [tests/envelope.test.js](tests/envelope.test.js) evaluates the timeline to prove it. Note length on sequenced notes comes from the instrument's `gate` param (steps; mono/poly default 1, pad 4), applied in `_triggerRatcheted` — instruments without `gate` are unaffected.
+**Gated envelopes & note length:** never schedule attack/decay ramps that end after note-off; `scheduleEnvelope` only schedules segments before `releaseAt` (proved by [tests/envelope.test.js](../tests/envelope.test.js)). Background: [learnings/web-audio-dsp.md](learnings/web-audio-dsp.md). Note length on sequenced notes comes from the instrument's `gate` param (in steps; mono/poly default 1, pad 4), applied in `_triggerRatcheted`.
 
-**Regression guard:** [tests/synth-dsp-snapshot.test.js](tests/synth-dsp-snapshot.test.js) records each synth's exact `trigger()` automation (via [tests/helpers/recording-context.js](tests/helpers/recording-context.js)) so any change to the scheduled sound shows up as a snapshot diff. The refactor above is byte-identical against these snapshots.
+**Regression guard:** [tests/synth-dsp-snapshot.test.js](../tests/synth-dsp-snapshot.test.js) records each synth's exact `trigger()` automation (via [tests/helpers/recording-context.js](../tests/helpers/recording-context.js)) so any change to the scheduled sound shows up as a snapshot diff. The refactor above is byte-identical against these snapshots.
 
 ## Effects Classes
 
@@ -158,7 +153,7 @@ All effects expose the same `connect()` / `input` interface as instruments.
 | `WebAudioFxFilter` | `fx-filter.js` | No (always inline) | Series HP → LP, shared Q |
 | `WebAudioFxDistortion` | `fx-distortion.js` | Yes | Soft-clip waveshaper |
 | `WebAudioFxCompressor` | `fx-compressor.js` | Bypass until source picked | Per-channel sidechain ducker. AudioWorklet envelope follower (attack/release/threshold) ducks the channel by a key tap chosen in the FX UI. Params: `amount`, `attack`, `release`, `threshold`. Release can tempo-sync to a beat division; worklet posts live gain reduction (`comp.reduction` / `onReduction`) for a meter. |
-| `WebAudioFxUnit` | `fx-unit.js` | Per-effect | Web Component composing all above |
+| `WebAudioFxUnit` | `fx-unit.js` | Per-effect | `<wam-fx-unit>`: the UI over an `FxChain` (filter, delay, chorus, reverb, compressor) |
 
 ### Bus-based FX (instrument-tap inputs)
 
@@ -180,7 +175,7 @@ Stages run **serially**, each feeding the next:
 input → WebAudioFxFilter → WebAudioFxDelay → WebAudioFxChorus → WebAudioFxReverb → WebAudioFxCompressor → out
 ```
 
-The compressor is the final stage. Its sidechain key (input 1) comes from a track tap selected via `<wam-instrument-source-picker>` in the FX UI; with no source selected it passes audio through untouched. See [audio-routing.md](docs/references/audio-routing.md) for the sidechain detail.
+The compressor is the final stage. Its sidechain key (input 1) comes from a track tap selected via `<wam-instrument-source-picker>` in the FX UI; with no source selected it passes audio through untouched. See [references/audio-routing.md](references/audio-routing.md) for the sidechain detail.
 
 ## AudioWorklet Processors
 
@@ -206,21 +201,14 @@ await ctx.audioWorklet.addModule(
 - Each tick pre-schedules steps within the next 100ms window
 - Steps are Web Audio events, not JS timers — sample-accurate
 
-```js
-const seq = new WebAudioSequencer(ctx, { bpm: 128, steps: 16 });
-seq.onStep((step, time) => {
-  if (pattern[step]) instrument.trigger(midi, dur, vel, time);
-});
-seq.start();
-seq.bpm = 140; // live tempo change
-```
+Apps don't use it directly. They use `Clock` (`global/clock.js`), which wraps it and owns the tick count (see the headless playback table above).
 
 ### Step trig conditions ("gate by bar cycle")
 
 Per-step `X:Y` conditions (Elektron-style) gate a step to fire only on pass X of every Y bars. `global/sequencer-conditions.js` is the single source of truth:
 
 - `CONDITION_GROUPS` — grouped dropdown options (Off, Every 2 / 3 / 4 / 8 bars), built into `<optgroup>`s by `<wam-step-seq>`.
-- `meetsBarCondition(condition, barIndex)` — the evaluator, called from `WebAudioControlsBase._meetsCondition()` so every instrument's `step()` loop shares one implementation (previously duplicated as an identical switch in all 11 control panels).
+- `meetsBarCondition(condition, barIndex)`: the evaluator. `PatternTrack` calls it with the *played* cycle count; `ui/controls/playback.js` wraps it as `_meetsCondition()`.
 - `normalizeCondition()` — upgrades the legacy `"fill"` value to its explicit `"4:4"` form on load.
 
 ## Music Theory Utilities
@@ -252,3 +240,21 @@ Hardware drivers live in [src/web-audio/midi/](../src/web-audio/midi/). They sit
 | `sequencer-hardware.js` | `sequencerHardware` singleton | Maps the LCXL's 16 buttons to sequencer steps; lights active steps + playhead and follows the focused instrument via `wam-instrument-focus-change`. |
 
 **Reliability is load-bearing here.** On Windows, flooding sysex (one message per incoming CC) or opening a second `MIDIAccess` wedges the device's input until it is physically replugged. Always batch LED output through `MidiOutput` and reuse the single `MIDIAccess` owned by `<wam-midi-input-picker>`. Full failure mode + mitigation: [docs/RELIABILITY.md](RELIABILITY.md) and [references/launch-control-xl.md](references/launch-control-xl.md#reliability--hard-won-lessons-windows-especially).
+
+## Edge cases
+
+- `trigger()` before `ctx.resume()` schedules correctly but is silent until the context resumes.
+- `applyPreset()` with an unknown name is a no-op.
+- `connect()` to `null`/`undefined` throws a native `TypeError`, so callers must ensure the destination exists.
+
+## Adding an instrument (definition of done)
+
+Start from the closest existing file (`perc-kick.js` is the smallest). For the param, knob, preset and serialization details, follow [.ai/skills/wam-controls-and-params.md](../.ai/skills/wam-controls-and-params.md).
+
+- [ ] Audio class `extends WebAudioInstrumentBase`, with `trigger()`, `triggerSequenceStep()`, `static TRIGGER_ARGS` and (if pattern-generated) `static PATTERN_ROLE`
+- [ ] `static PARAMS` on the **instrument**, with a valid `group`/`role`, a `tooltip` and a `rand` range per param
+- [ ] Preset JSON in `src/web-audio/presets/<id>.json`: a `Default` plus at least 2 musically distinct presets, each complete for every sound param
+- [ ] `*Controls extends WebAudioControlsBase` in the same file: `static SLIDER_DEFS = sliderDefs(Instrument.PARAMS)`, `_buildControls()` using `mkSlider("param")`, and `_seqInitOptions()` / `_triggerJam()` if sequenced; `customElements.define(...)`
+- [ ] Entry in `INSTRUMENTS` in [instruments/registry.js](../src/web-audio/instruments/registry.js) (a stable `id`, because songs store it)
+- [ ] Added to `MIGRATED` in [tests/param-schema.test.js](../tests/param-schema.test.js), and to [tests/synth-dsp-snapshot.test.js](../tests/synth-dsp-snapshot.test.js) if it's a synth
+- [ ] Inventory table above updated; `npm test` passes

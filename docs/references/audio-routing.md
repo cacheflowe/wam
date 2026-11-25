@@ -1,144 +1,52 @@
 # Audio Routing Patterns
 
-Implementation reference for assembling audio graphs with this library.
+How audio graphs are assembled in this library. The full consumer guide is [INTEGRATION.md](../INTEGRATION.md); the engine pieces are in [BACKEND.md](../BACKEND.md).
 
-## The connect() / input Protocol
+## The connect() / input protocol
 
-Every instrument and effect in this library exposes:
-
-```js
-connect(node)     // routes this._out to node.input ?? node; returns this
-get input()       // returns the entry AudioNode for upstream connections
-```
-
-This lets library objects and raw `AudioNode`s chain interchangeably:
+Every instrument, effect, `FxChain`, `Channel` and Controls panel exposes:
 
 ```js
-acid.connect(delay);            // delay.input is a GainNode
-delay.connect(ctx.destination); // ctx.destination has no .input
-acid.connect(analyser);         // AnalyserNode has no .input
+connect(node)  // routes the output to node.input ?? node; returns this
+get input()    // the entry AudioNode for upstream connections
 ```
 
-## Typical Signal Chain
+So library objects and raw `AudioNode`s chain interchangeably: `acid.connect(delay)`, `delay.connect(ctx.destination)`, `acid.connect(analyser)`.
+
+- `connect()` returns **the source** (`this`), not the target. `a.connect(b).connect(c)` connects `a` to both `b` and `c` (fan-out). It does **not** build `a → b → c`.
+- Calling `connect()` several times fans out, which is how you build parallel sends. There is no send-bus abstraction; wire sends manually.
+- Don't reach into `_out` from outside a class. Go through `connect()`.
+
+## Channel signal chain (inside a Controls panel)
+
+`bind()` builds a `Channel` (`global/channel.js`):
 
 ```
-Instrument
-   │  .connect(fxUnit)
-   ▼
-FxUnit
-   │  .connect(masterGain)
-   ▼
-masterGain (ctx.createGain())
-   │  .connect(ctx.destination)
-   ▼
-ctx.destination
+instrument._out → Channel.input → FxChain → preFader ─→ fader → panner → controls.connect(target)
+                                              │          └→ post → analysers (waveform, VU meter)
+                                              └─ preFaderOutput: bus / sidechain taps (post-FX, pre-volume/mute)
 ```
 
-With the Controls component, the chain is assembled inside `bind()`:
+The fader gain is derived as `volume × !muted × !soloSuppressed`. The playground connects each panel to the transport's master bus (master gain → master FX → `MasterLimiter` → destination).
+
+## FxChain stages
 
 ```
-instrument → analyser → fxUnit.input → fxUnit → controls._out
-                │
-         waveformDisplay
+input → filter → delay → chorus → reverb → compressor (sidechain duck) → out
 ```
 
-The app then calls `controls.connect(masterGain)`.
+The stages run serially. Filter, delay, chorus and reverb each handle their own dry/wet (0 wet = transparent). `<wam-fx-unit>` is the UI over an `FxChain` (`fxUnit.chain`).
 
-## FxUnit Internal Graph
+## Sidechain compressor
 
-```
-input → WebAudioFxFilter → WebAudioFxDelay → WebAudioFxChorus → WebAudioFxReverb → WebAudioFxCompressor → out
-```
+`WebAudioFxCompressor` (`fx/fx-compressor.js`) is a per-channel ducker wrapping an `AudioWorkletNode` (`sidechain-compressor-processor`) with two inputs:
 
-The stages run **serially** — each effect feeds the next. Filter, delay, chorus, and reverb each handle their own dry/wet mix internally (0 wet = transparent). The compressor is the final stage.
+- **input 0:** the channel signal (fed from the reverb)
+- **input 1:** the sidechain *key*, set with `comp.setSidechainSource(tapNode)`
 
-### Sidechain compressor
+The worklet runs an envelope follower (independent **attack** and **release**) on the key, and reduces the channel gain by up to **amount** once the key passes **threshold**. That's the classic kick-driven pump.
 
-`WebAudioFxCompressor` is a per-channel sidechain ducker. It wraps an `AudioWorkletNode` (`sidechain-compressor-processor`) with two inputs:
-
-- **input 0** — the channel signal (fed from reverb)
-- **input 1** — the sidechain *key*, set via `comp.setSidechainSource(tapNode)`
-
-The worklet runs an envelope follower (independent **attack**/**release**) on the key and reduces the channel gain by up to **amount** once the key passes **threshold** — the classic kick-driven pump.
-
-**Tempo-synced release:** with **Sync** on, the release time is derived from a beat division (`RELEASE_DIVISIONS` on `WebAudioFxUnit`: 1/1 … 1/16, incl. 1/8T) and the current BPM (`release = beats × 60/bpm`), recomputed whenever `fxUnit.bpm` changes. With Sync off, the free **Release** (ms) knob is used.
-
-**Gain-reduction meter:** the worklet posts its peak reduction (0..1) to the main thread roughly every 30 ms via `port.postMessage`; `WebAudioFxCompressor` exposes it as `comp.reduction` and an `onReduction` callback, which the FX UI renders as a live "Reduction" bar.
-
-The key source is chosen in the FX UI via `<wam-instrument-source-picker>`, which lists the playground's instrument bus (each track's pre-fader tap). **With no source selected the envelope stays at 0, so audio passes through untouched — the effect is off until a track is picked.** The worklet module loads asynchronously; until it is ready the compressor routes through a dry bypass gain so the chain is valid synchronously.
-
-> Note: a channel's own pre-fader tap appears in the picker, so self-sidechaining (compressing a track by its own level) is possible but creates a feedback path through the compressor — pick the kick (or another track) for the intended pump.
-
-## Parallel Sends (Manual)
-
-To send one instrument to multiple effects in parallel (e.g., a send reverb):
-
-```js
-instrument.connect(dryGain);
-instrument.connect(sendGain);
-sendGain.connect(reverbNode);
-reverbNode.connect(masterGain);
-dryGain.connect(masterGain);
-```
-
-The library doesn't provide a send-bus abstraction — wire it manually from the instrument's `_out`.
-
-## Assembling a Full Scene
-
-```js
-const ctx = new AudioContext();
-const master = ctx.createGain();
-master.connect(ctx.destination);
-
-// Instrument 1
-const acid = new WebAudioSynthAcid(ctx);
-const acidCtrl = document.createElement("wam-synth-acid-controls");
-document.body.appendChild(acidCtrl);
-acidCtrl.bind(acid, ctx, { color: "#0f0", fx: { bpm: 128 } });
-acidCtrl.connect(master);
-
-// Instrument 2
-const kick = new WebAudioPercKick(ctx);
-const kickCtrl = document.createElement("wam-perc-kick-controls");
-document.body.appendChild(kickCtrl);
-kickCtrl.bind(kick, ctx, { color: "#f80" });
-kickCtrl.connect(master);
-
-// Sequencer
-const seq = new WebAudioSequencer(ctx, { bpm: 128 });
-seq.onStep((step, time) => {
-  acidCtrl.step(step, time, seq.stepDurationSec());
-  kickCtrl.step(step, time, seq.stepDurationSec());
-});
-seq.start();
-
-// BPM change
-function setBpm(bpm) {
-  seq.bpm = bpm;
-  acidCtrl.bpm = bpm;
-  kickCtrl.bpm = bpm;
-}
-```
-
-## Without Controls (Headless)
-
-```js
-const ctx = new AudioContext();
-const acid = new WebAudioSynthAcid(ctx, "Squelch");
-acid.connect(ctx.destination);
-
-// Manual trigger
-acid.trigger(36, 0.25, 0.8, ctx.currentTime);
-```
-
-## Notes
-
-- Always call `ctx.resume()` after a user gesture before triggering any audio.
-- `connect()` returns `this`, enabling chaining: `instrument.connect(fx).connect(master)`.
-- Do not call `this._out.connect()` from outside a class — always go through the public `connect()` method.
-- Multiple calls to `connect()` on the same source create multiple connections (fan-out), which is valid Web Audio behavior and useful for sends.
-
-## Related Docs
-
-- [wam-api.md](wam-api.md) — AudioContext, node types, AudioParam scheduling
-- [docs/BACKEND.md](../BACKEND.md) — instrument and effect inventory
+- **Tempo-synced release:** with **Sync** on, the release is a beat division (`FxChain.RELEASE_DIVISIONS`, 1/1 … 1/16 including 1/8T) at the current BPM (`release = beats × 60 / bpm`), recomputed when the BPM changes. With Sync off, the free **Release** (ms) knob applies.
+- **Gain-reduction meter:** the worklet posts its peak reduction (0..1) through `port.postMessage`. The compressor exposes it as `comp.reduction` and an `onReduction` callback, which the FX UI draws as a "Reduction" bar.
+- **Key source:** chosen in the FX UI with `<wam-instrument-source-picker>`, which lists the playground's instrument bus (each track's pre-fader tap). **With no source selected, audio passes through untouched.** Until the worklet module loads, the compressor routes through a dry bypass, so the chain is valid synchronously.
+- A panel's own tap is hidden from its picker (`controls.setSidechainHostId(id)`), because self-sidechaining creates a feedback path. Pick the kick or another track.

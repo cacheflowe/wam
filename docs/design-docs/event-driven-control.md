@@ -1,44 +1,49 @@
 # Event-Driven Bidirectional Control
 
-Status: Active
+Status: Active (expected to change for tracker automation; see below)
 Owner: Justin Gitlin
-Last Reviewed: 2026-05-11
+Last reviewed: 2026-11-25
 
 ## Decision
 
-All parameter changes — whether from user interaction, automation (LFOs, envelopes), or external sources (MIDI, presets) — flow through the same UI event path. The control element is the single source of truth for parameter updates.
-
-## Pattern
+**When a Controls panel is bound,** every parameter change goes through the same UI event path, whether it comes from user interaction, automation (LFOs), presets, MIDI CC, restore, or randomize/mutate. The control element is the source of truth.
 
 ```
-[Source] → knob.value = v → knob dispatches "knob-input" → controls-base handleInput → instrument.param = v
+[Source] → control.value = v → dispatch "knob-input" {param, value}
+        → WebAudioControlsBase handleInput → _onSliderInput → instrument[param] = v → _emitChange()
 ```
 
-1. **Any source** that wants to change a parameter sets the knob/slider `.value` and dispatches its standard event (`knob-input` or `slider-input`).
-2. **The delegated event listener** in `controls-base` catches the event and applies the value to the instrument.
-3. **The instrument** never receives direct property writes from automation code.
+Selects and toggles join this path once they're registered with `_registerSelect` / `_registerToggle`.
 
-## Consequences
+## Why
 
-- **One code path**: User drags, LFO ticks, preset loads, and future MIDI CC all use the same event flow. No parallel "back door" writes to instrument properties.
-- **UI always reflects state**: Because the knob is updated first, the visual is always accurate. No sync bugs between UI and engine.
-- **Decoupled automation**: An LFO module only needs a reference to the knob element, not the instrument. It doesn't import or know about the audio engine.
-- **Composable**: Multiple automations could target different knobs independently. A future modulation matrix just maps sources to knob elements.
-- **Event listeners work**: Any code listening for `knob-input` (e.g. `param-display` overlay) sees automation changes too.
+- **One code path.** Drags, LFO ticks, preset loads, MIDI CC and restore behave identically.
+- **The UI always reflects state.** The control is updated first, so there are no UI/engine sync bugs.
+- **Decoupled automation.** An LFO only needs the control element, not the audio engine.
+- **Listeners see everything.** `param-display`, autosave (`controls-change`) and input learn observe automation too.
 
 ## Rules
 
-1. **Never set instrument properties directly from automation code.** Always go through the control element + event.
-2. **Knob/slider `.value` setter must not dispatch events.** Only explicit `.dispatchEvent()` calls fire events, preventing infinite loops.
-3. **Use `requestAnimationFrame` for continuous automation.** This rate-limits UI updates to display refresh and avoids flooding the event system.
-4. **The control element is the authority.** If a knob says the cutoff is 800 Hz, the instrument's cutoff is 800 Hz.
+1. Inside a bound panel, automation never writes instrument properties directly. It goes through the control + event.
+2. A control's `.value` setter must not dispatch events; only explicit `dispatchEvent` does. This prevents loops.
+3. Rate-limit continuous automation with `requestAnimationFrame`.
+4. The control element is the authority: if the knob says 800 Hz, the instrument is at 800 Hz.
 
-## Applies To
+## Exception: headless engine code
 
-- Filter LFO on acid synth (first implementation, 2026-05-11)
-- Future: any parameter automation, MIDI CC mapping, envelope followers, modulation matrix, preset interpolation
+Instruments must work without any UI. Engine-level code with no Controls attached writes instruments directly:
+
+- `randomizeInstrument` / `mutateInstrument` → `applyValues()` in `global/sound-design.js` sets `instrument[param]` for headless use (generative apps, client projects). The Controls Rand/Mutate buttons still use the event path.
+- `applyPreset()` on `WebAudioInstrumentBase`, and `SongPlayer` (`global/song-player.js`) loading a song.
+
+When a panel *is* bound and engine code changes the instrument behind its back, the panel has to be re-synced (e.g. through `_restoreParam`), or the rule above breaks.
+
+## Upcoming change: automation envelopes
+
+[Tracker mode](../exec-plans/active/tracker-mode.md) plans parameter envelopes that must also run headless in `SongPlayer`. That needs a first-class engine-side param-set path, with the knob *reflecting* the engine during playback rather than driving it. Rewrite this rule before building envelopes.
 
 ## Related
 
-- [controls-companion-pattern.md](controls-companion-pattern.md) — the controls/instrument split this builds on
-- [instrument-architecture.md](instrument-architecture.md) — why instruments are plain classes
+- [sync-architecture.md](sync-architecture.md): how these local events relate to cross-client AppStore sync
+- [../DESIGN.md](../DESIGN.md): design principles (instruments first, Controls companion)
+- [.ai/skills/wam-controls-and-params.md](../../.ai/skills/wam-controls-and-params.md): the knob → instrument flow in practice

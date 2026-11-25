@@ -14,7 +14,7 @@
  * waiting for its ~24h background check.
  *
  * To bring offline support back later, restore the caching version from git
- * history (this file, pre-kill-switch) and update docs/PWA.md accordingly.
+ * history (this file, pre-kill-switch) and update the PWA section of docs/RELIABILITY.md.
  */
 
 self.addEventListener("install", () => self.skipWaiting());

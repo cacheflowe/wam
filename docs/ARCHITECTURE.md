@@ -1,157 +1,141 @@
 # Architecture
 
-## System Context
+What lives where and how audio flows. For the reasons behind it, see [DESIGN.md](DESIGN.md).
 
-`wam` is a purely browser-side library. There is no server, no database, and no network calls during audio playback. All audio synthesis happens in the browser's Web Audio API engine.
+## System context
 
-```
-┌─────────────────────────────────────────────────────┐
-│  Browser                                            │
-│                                                     │
-│  App / Demo (src/site/)                             │
-│    │  creates AudioContext, wires instruments       │
-│    │                                                │
-│  Controls Layer (Web Components)                    │
-│    │  *Controls classes — UI, serialization,        │
-│    │  FX chain, waveform display                    │
-│    │                                                │
-│  Instrument Layer (plain JS classes)                │
-│    │  WebAudioSynth*, WebAudioPerc*, WebAudioBreak* │
-│    │  trigger() API, connect()/input routing        │
-│    │                                                │
-│  Effects & Utilities                                │
-│    │  FX classes, WebAudioSequencer,                │
-│       WebAudioScales, Worklet processors            │
-└─────────────────────────────────────────────────────┘
-```
-
-## Data Ownership
-
-| Entity | Owner | Lifetime |
-|---|---|---|
-| `AudioContext` | App layer | Session (one per page) |
-| Audio nodes (osc, filter, vca) | Instrument | Per trigger (fire-and-forget) |
-| Instrument parameters (cutoff, decay…) | Instrument class instance | Instrument lifetime |
-| UI + step sequencer state | `*Controls` Web Component | Component lifetime |
-| FX state | `WebAudioFxUnit` Web Component | Component lifetime |
-| Serialized state (JSON) | `toJSON()` / `fromJSON()` on Controls | App-managed; playground autosaves per tab to `localStorage` (`playground-autosave.js`) |
-| Lookahead timer | `WebAudioSequencer` | Between `start()` / `stop()` |
-
-## End-to-End Flow (Sequencer → Audio Output)
+wam runs entirely in the browser. Synthesis, sequencing and effects run in the Web Audio engine, and there is no backend. The network is used only by two optional features: multi-client sync over WebSocket (`src/site/sync-*.js`, via Oversite) and, in `vite dev` only, the preset-store endpoint that writes presets back to the repo.
 
 ```
-1. WebAudioSequencer._tick() fires every 25ms via setInterval
-      │
-2. Schedules all steps within the next 100ms lookahead window
-      │  cb(step, audioContextTime)
-3. App's onStep callback delegates to each Controls.step(index, time, dur)
-      │
-4. Controls checks step pattern; if active, calls instrument.trigger(midi, dur, vel, time)
-      │
-5. Instrument creates fresh osc/filter/vca chain, sets frequencies and envelopes
-      │  (all scheduled as AudioParam.setValueAtTime / exponentialRampToValueAtTime)
-6. Browser audio engine renders the graph sample-accurately
-      │
-7. Audio flows: instrument._out → analyser → FxUnit → master gain → AudioContext.destination
-      │
-8. Controls.setActiveStep(i) is called via setTimeout to update the UI
+Apps (src/app/, routed by hash in src/site/app.js)       ← playground, generative, vocoder, LCXL tester
+  │  create AudioContext + Clock, add instruments from the registry
+Controls layer (Web Components, src/web-audio/ui/)       ← panels, knobs, step grid, FX unit, transport
+  │  bind(instrument, ctx, options); step() per clock tick
+Instrument layer (plain classes, src/web-audio/instruments/)   ← static PARAMS, trigger(), triggerSequenceStep()
+  │  connect() / input
+Engine + FX (src/web-audio/global/, src/web-audio/fx/)    ← Clock, PatternTrack, Channel, FxChain, worklets
+Input / MIDI (src/web-audio/input/, src/web-audio/midi/)  ← keyboard + MIDI bindings, hardware surfaces
 ```
 
-## Domain Boundaries and Directory Map
+## Playback flow (one clock → audio out)
 
-Each instrument/effect file co-locates its audio class and `*Controls` Web Component (see [design-docs/instrument-architecture.md](design-docs/instrument-architecture.md)).
+```
+1. Clock (global/clock.js) wraps the lookahead WebAudioSequencer; each tick = one 16th,
+   scheduled at an exact AudioContext time.
+2. playground.js clock.onTick(pos): evolve on downbeats, queued song changes on bar starts,
+   performance-stream beat, then for each instrument:
+     sequenced  → ctrl.step(step, time, dur)
+     loop types → ctrl.step(tick, bpm, time)
+3. ctrl.step() (ui/controls/playback.js) → PatternTrack.tick() (global/pattern-track.js):
+   a pure function of (tick, pattern data). Applies chain A–D, speed, density, rotation,
+   trig conditions and probability.
+4. instrument.triggerSequenceStep(index, step, time, dur) → _triggerRatcheted() → trigger()
+5. trigger() builds fresh nodes, schedules AudioParams at `time`, stop()s them (fire-and-forget).
+6. instrument._out → Channel (global/channel.js): input → FxChain → preFader → fader → panner
+7. ctrl.connect(transport.masterGain) → master FX unit → MasterLimiter (fx/fx-limiter.js)
+   → analysers / recorder / ctx.destination   (ui/transport.js _setupRouting)
+8. The UI step indicator and wam-trigger events follow the scheduled time.
+```
+
+- The **Channel** fader gain is derived from volume × mute × solo.
+- Bus and sidechain sends tap `preFader` (post-FX, pre-mute).
+- The waveform and meter analysers tap post-fader.
+- `SongPlayer` (global/song-player.js) runs the same chain headless, with no Controls.
+
+## Directory map
 
 ```
 src/web-audio/
-  instruments/                   Audio class + Controls component per file
-    synth-acid.js                TB-303-style mono bass
-    synth-808.js                 808 sub-bass
-    synth-fm.js                  2-op FM poly synth
-    synth-mono.js                General mono synth (uses global/dsp/ primitives)
-    synth-pad.js                 Poly chord pad
-    synth-poly.js                Flagship poly subtractive synth (unison, per-voice
-                                 filter ADSR, dual LFOs, voice stealing; built on global/dsp/)
-    synth-blipfx.js              Procedural SFX
-    perc-kick.js                 808-style kick
-    perc-hihat.js                Noise hihat
-    perc-snare.js                Noise/tone snare
-    sample-player.js             One-shot sample player
-    sample-looper.js             Sample loop player
-    vocoder.js                   Vocoder vocal processor
+  global/                      Headless engine (no DOM)
+    clock.js                   The one musical clock (tick, step, bar, beat)
+    sequencer.js               Lookahead scheduler wrapped by Clock
+    pattern-track.js           Pattern playback derived from the clock tick
+    sequencer-conditions.js    Trig conditions (X:Y bar cycle), shared with the step grid
+    pattern-gen.js             Role-aware pattern generator
+    evolver.js                 Evolve: per-bar pattern variations (TrackEvolver)
+    channel.js                 Mixer channel: FX → fader → pan, mute/solo
+    instrument-base.js         WebAudioInstrumentBase: _out, connect(), applyPreset, ratchets
+    param-schema.js            PARAMS schema: GROUPS, ROLES, validation, normalization
+    sound-design.js            Randomize / mutate / undo over PARAMS
+    presets.js                 Preset JSON helpers
+    note-event.js              trigger() argument layouts (TRIGGER_ARGS)
+    song-player.js             Headless song playback
+    performance-stream.js      Note/beat feed for external visualizers
+    scales.js                  Scales, chords, MIDI helpers
+    sample-utils.js            Sample load/decode
+    store-keys.js              AppStore key constants (serializable values only)
+    dsp/                       envelope, oscillator, distortion primitives
 
-  fx/                            Effects (shared connect() / input interface)
-    fx-reverb.js                 Convolution reverb
-    fx-delay.js                  Dub delay (BPM-synced)
-    fx-chorus.js                 Multi-voice chorus
-    fx-filter.js                 HP + LP filter (always inline)
-    fx-distortion.js             Soft-clip waveshaper
-    fx-compressor.js (+ .worklet.js)   Sidechain compressor
-    fx-vocoder.js                Vocoder effect
-    fx-unit.js                   Composed FX Web Component (reverb+delay+chorus+filter)
-    pitch-shift.js (+ .worklet.js)     Granular pitch-shift
-    time-stretch.js (+ .worklet.js)    Granular time-stretch
+  instruments/                 Audio class + *Controls element per file
+    registry.js                INSTRUMENTS catalog (ids stored in songs), createInstrument()
+    synth-{acid,808,fm,mono,pad,poly,blipfx}.js, perc-{kick,hihat,snare}.js
+    sample-player.js, sample-looper.js, vocoder.js
 
-  global/                        Headless engine + shared utilities (no DOM)
-    instrument-base.js           Base audio class shared by instruments
-    sequencer.js                 Lookahead step sequencer (no UI)
-    sequencer-conditions.js      Trig-condition (X:Y bar-cycle) source of truth
-    scales.js                    Music theory: scales, chords, MIDI helpers
-    sample-utils.js              Sample load/decode helpers
-    store-keys.js                Persistence key constants
-    dsp/                         Shared fire-and-forget DSP primitives
-      envelope.js                applyADSR / applyFilterEnv
-      oscillator.js              createUnisonOscBank
-      distortion.js              makeSoftClipCurve
+  presets/                     <instrument>.json preset files
 
-  ui/                            Web Components and panel infrastructure
-    controls-base.js             WebAudioControlsBase (slider factory, step loop,
-                                 _meetsCondition, input-learn mixin host)
-    slider.js / knob.js          Range / knob input components
-    step-seq.js                  16-step sequencer grid component
-    transport.js                 Transport (play/stop/BPM) controls
-    visualizer.js / waveform.js  Scope / spectrogram / FFT visualizers
-    level-meter.js / param-display.js   Metering & readouts
-    drawer.js / arrangement-library.js  App-shell chrome & preset/arrangement UI
-    midi-input-picker.js / midi-monitor.js   MIDI device UI
-    focus-manager.js / input-learn.js   Panel focus + learn (see FRONTEND.md)
-    sketches/                    Canvas visual sketches
+  fx/                          Effects (connect()/input protocol)
+    fx-chain.js                FxChain: filter → delay → chorus → reverb → compressor
+    fx-unit.js                 <wam-fx-unit>, the UI for an FxChain
+    fx-{reverb,delay,chorus,filter,distortion,compressor,vocoder}.js
+    fx-limiter.js              MasterLimiter
+    pitch-shift.js, time-stretch.js, fx-compressor.js (+ .worklet.js each)
 
-  midi/                          Device drivers (see references/launch-control-xl.md)
-    launch-control-xl.js         Launch Control XL map
-    auto-map.js                  Sequencer auto-mapping on focus
-    led-feedback.js              Hardware LED feedback
-    midi-output.js               Rate-limited/batched sysex output
-    sequencer-hardware.js        Hardware sequencer bridge
+  ui/                          Web Components
+    controls-base.js           WebAudioControlsBase: bind(), channel strip, routing
+    controls/                  Feature groups installed onto the base prototype
+                               (sequencer-ui, playback, evolve, jam, presets,
+                               sound-design-ui, serialization; install.js)
+    controls-factory.js        createSection / createCtrl / channel strip / shared CSS
+    knob.js, slider.js, step-seq.js, transport.js, waveform.js, visualizer.js (p5)
+    hardware-map.js, sequencer-overview.js, instrument-minimap.js
+    analysis-bus.js, recorder.js, drawer.js, arrangement-library.js
+    input-learn.js, focus-manager.js, midi-input-picker.js, midi-monitor.js
+    sketches/                  Visualizer sketches
 
-  input/                         Source-agnostic input abstraction (see FRONTEND.md)
-    input-bindings.js            Binding contract + registry
-    keyboard-source.js           Computer-keyboard adapter
-    midi-source.js               MIDI adapter
+  input/                       Source-agnostic input (keyboard, MIDI) → wam-control-input / wam-command
+  midi/                        Hardware
+    performance-surface.js     Focused-instrument performance layout (LCXL)
+    auto-map.js                Maps params to knobs by role / priority
+    launch-control-xl.js       LCXL map (references/launch-control-xl.md)
+    launchpad-mini-mk3.js      Launchpad Mini MK3 map + sysex (references/launchpad-mini-mk3.md)
+    launchpad-sequencer.js     All instruments' steps on the Launchpad (4 × 2 rows, scrollable)
+    led-feedback.js, sequencer-hardware.js
+    midi-output.js             Batched, rate-limited sysex output
 
-src/app/                         Standalone demo apps (playground, generative, vocoder)
-src/site/
-  app.js                         Entry point
-  pico-theme.js                  PicoCSS theme customization
-
-src/css/
-  pico.css                       PicoCSS base
-  styles.css                     Global site overrides
-
-public/
-  audio/                         Drum loop / sample WAVs
-  images/                        Icons and images
-  manifest.json / sw.js          PWA manifest + service worker
+src/app/                       Apps: playground (+ -autosave, -share), generative-*, vocoder, launch-control-xl
+src/site/                      app.js (hash router, SW registration), pico-theme.js,
+                               sync-manager.js / sync-bridge.js / sync-panel.js (Oversite sync)
+src/data/songs/                Bundled songs (JSON)
+src/css/                       pico.css + styles.css
+vite-plugins/wam-preset-store.js   Dev-only endpoint that writes presets to src/web-audio/presets/
+public/                        audio/samples/*, images, manifest.json, sw.js, _headers
+tests/                         Vitest suites; tests/setup.js mocks Web Audio
 ```
 
-## Key Architecture Decisions
+## Data ownership
 
-| Decision | Rationale |
+| Entity | Owner | Lifetime |
+|---|---|---|
+| `AudioContext` | App | Page session |
+| Musical position (tick) | `Clock` | Start → stop |
+| Voice nodes | Instrument `trigger()` | One note |
+| Sound params | Instrument instance (declared in `static PARAMS`) | Instrument |
+| Patterns A–D, chain | Controls (`_patterns`); playback state in its `PatternTrack` | Controls |
+| Volume / pan / mute / solo | `Channel` (rendered by the channel strip) | Controls |
+| FX settings | `FxChain` via `<wam-fx-unit>` | Controls |
+| Song state | Controls `toJSON()`, collected by the app | Autosaved per tab (`playground-autosave.js`), bundled songs, share links |
+| Presets | `src/web-audio/presets/*.json` | Repo |
+| Cross-component / cross-client state | AppStore keys (`store-keys.js`) | Session; optionally synced |
+| `MIDIAccess` | `<wam-midi-input-picker>` (exactly one per page) | Page |
+
+## Key decisions
+
+| Decision | Detail |
 |---|---|
-| Fire-and-forget voices | No voice pool management; browser GC handles cleanup after `osc.stop()`. Simple, leak-free, unlimited polyphony. |
-| Instrument + Controls co-located per file | Each file is a self-contained instrument module. Import one file, get both the audio class and the UI component. |
-| No Shadow DOM | CSS custom properties can't cross shadow boundaries easily; light DOM keeps the component tree inspectable and themable. |
-| `connect()` / `input` routing protocol | Lets library objects and raw `AudioNode`s chain interchangeably via `node.input ?? node`. |
-| BPM-synced timing throughout | Delay times and LFO rates expressed in beats, not Hz/seconds. All timing derives from one BPM source. |
-| Static `PRESETS` + `applyPreset()` | Partial presets via `!= null` guards; new params can be added without breaking existing preset objects. |
-
-See [docs/design-docs/index.md](docs/design-docs/index.md) for extended rationale on each decision.
+| Instrument + Controls co-located, headless engine | [DESIGN.md §2](DESIGN.md#2-instruments-first-ui-second) |
+| `static PARAMS` schema drives UI, presets, randomize, hardware | [DESIGN.md §3](DESIGN.md#3-one-param-schema-drives-everything) |
+| Fire-and-forget voices (poly: voice stealing) | [DESIGN.md §4](DESIGN.md#4-fire-and-forget-voices) |
+| `connect()` / `input` protocol | [DESIGN.md §5](DESIGN.md#5-one-routing-protocol) |
+| One clock, time in beats | [DESIGN.md §6](DESIGN.md#6-one-clock-time-in-beats) |
+| All control through element events | [design-docs/event-driven-control.md](design-docs/event-driven-control.md) |
+| Light DOM + CSS custom properties | [DESIGN.md §8](DESIGN.md#8-themeable-light-dom) |
