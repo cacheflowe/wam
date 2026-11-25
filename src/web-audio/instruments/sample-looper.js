@@ -616,8 +616,12 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       btn.textContent = label;
       btn.className = "wam-jam-btn";
       btn.title = key ? `Jump to segment ${label} [${key.toUpperCase()}]` : `Jump to segment ${label}`;
-      btn.addEventListener("mousedown", () => {
-        this._pendingSegment = seg;
+      // pointerdown: fires on touch contact too (mousedown on mobile waits for the finger to lift).
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button === 0) this._pendingSegment = seg;
+      });
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) this._pendingSegment = seg; // keyboard activation
       });
       strip.appendChild(btn);
       if (key)

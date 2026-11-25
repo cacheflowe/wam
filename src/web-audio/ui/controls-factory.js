@@ -195,7 +195,9 @@ export function injectControlsCSS() {
       white-space: nowrap;
     }
     .wam-action-btn { padding: 0 12px; }
-    .wam-jam-btn    { padding: 0 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .wam-jam-btn    { padding: 0 10px; text-transform: uppercase; letter-spacing: 0.05em;
+      /* Touch: no double-tap zoom delay, no text selection / callout on hold-to-learn. */
+      touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     .wam-play-btn   { padding: 0 14px; letter-spacing: 0.04em; }
     .wam-action-btn:hover,
     .wam-jam-btn:hover,

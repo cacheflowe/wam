@@ -29,11 +29,11 @@ export class JamControls {
     const label = formatBinding(this._jamBinding);
     if (label) {
       this._jamBtn.textContent = `Jam ${label}`;
-      this._jamBtn.title = `Trigger on next beat [${label}] - Hold + press a key or move a control to rebind`;
+      this._jamBtn.title = `Trigger on next beat (right away while stopped) [${label}] - Hold + press a key or move a control to rebind`;
       return;
     }
     this._jamBtn.textContent = "Jam";
-    this._jamBtn.title = "Trigger on next beat - Hold + press a key or move a control to bind";
+    this._jamBtn.title = "Trigger on next beat (right away while stopped) - Hold + press a key or move a control to bind";
   }
   /** Default keyboard shortcut for the jam button. Override per instrument. */
   _defaultJamKey() {
@@ -49,9 +49,20 @@ export class JamControls {
     const key = this._defaultJamKey() || fallbackKey;
     if (key) this._setJamBinding({ source: "keyboard", key: String(key).toLowerCase() });
   }
-  /** Queue a jam trigger for the next sequencer step. */
+  /**
+   * Queue a jam trigger for the next sequencer step. While the global clock is
+   * stopped there is no next step, so play it right away instead (audition an
+   * instrument in isolation). Panels without a clock (standalone apps driving
+   * step() themselves) keep the queued behavior.
+   */
   _queueJam() {
     if (this._ctx?.state === "suspended") this._ctx.resume();
+    if (this.clock && !this.clock.running && this._ctx) {
+      this._jamPending = false;
+      const stepDur = 60 / (this._instrument?.bpm || 120) / 4; // one 16th
+      this._triggerJam(this._ctx.currentTime + 0.01, stepDur);
+      return;
+    }
     this._jamPending = true;
   }
   /**

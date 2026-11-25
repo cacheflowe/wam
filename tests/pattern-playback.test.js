@@ -156,6 +156,37 @@ describe("pattern playback — jam + launch", () => {
     expect(t.jams.map((j) => j.tick)).toEqual([1]);
   });
 
+  it("jam plays immediately while the clock is stopped (audition in isolation)", () => {
+    const t = mountTrack(trackState({ patterns: { A: [0] } }));
+    t.ctrl.clock = { running: false, current: null };
+    t.ctrl._queueJam();
+    expect(t.jams).toHaveLength(1);
+    expect(t.ctrl._jamPending).toBe(false);
+  });
+
+  it("jam button fires on press (touch-friendly), not again on the click that follows", () => {
+    const t = mountTrack(trackState({ patterns: { A: [0] } }));
+    t.ctrl.clock = { running: false, current: null };
+    const btn = t.ctrl.querySelector(".wam-jam-btn");
+    // jsdom has no PointerEvent; the handler only reads `button`.
+    btn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    expect(t.jams).toHaveLength(1);
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); // pointer click after the press
+    expect(t.jams).toHaveLength(1);
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); // keyboard Enter/Space
+    expect(t.jams).toHaveLength(2);
+    btn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 2 })); // right button ignored
+    expect(t.jams).toHaveLength(2);
+  });
+
+  it("jam still waits for the next free step while the clock runs", () => {
+    const t = mountTrack(trackState({ patterns: { A: [0] } }));
+    t.ctrl.clock = { running: true, current: null };
+    t.ctrl._queueJam();
+    expect(t.jams).toHaveLength(0);
+    expect(t.ctrl._jamPending).toBe(true);
+  });
+
   it("launchPattern mid-bar queues until the next bar, then loops alone", () => {
     const t = mountTrack(trackState({ patterns: { A: [0], B: [4] }, chain: [0, 1] })).run(6);
     t.ctrl.launchPattern("B");
