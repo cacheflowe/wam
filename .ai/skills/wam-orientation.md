@@ -74,10 +74,11 @@ instrument._out ─→ Channel.input → FxChain → preFader ─→ fader → p
 | Task | Start at |
 |---|---|
 | Add or change an instrument parameter, knob, preset, or randomize behavior | skill `wam-controls-and-params` |
-| A new instrument | copy the closest file in `instruments/` (`perc-kick.js` is the smallest), then add a registry entry |
+| A new instrument | skill `wam-add-instrument` |
+| An effect / FX chain / worklet | skill `wam-add-effect` |
+| MIDI input, learn, LCXL / Launchpad, LEDs | skill `wam-midi-hardware` |
 | Sequencer behavior (chain, rotation, conditions, ratchet) | `global/pattern-track.js`, `global/sequencer-conditions.js`, `ui/step-seq.js` |
 | Controls base behavior | `ui/controls-base.js` (bind, routing) + `ui/controls/*.js` (feature groups installed onto the prototype by `installMethods`; a name collision throws) |
-| MIDI hardware | `midi/performance-surface.js`, `midi/auto-map.js` (maps params by `role`/`priority`), [docs/references/launch-control-xl.md](docs/references/launch-control-xl.md), [docs/references/launchpad-mini-mk3.md](docs/references/launchpad-mini-mk3.md) |
 | Visualizer feed | `global/performance-stream.js`, [docs/references/performance-stream.md](docs/references/performance-stream.md) |
 | Why it's built this way | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) |
 | Engine / UI reference | [docs/BACKEND.md](docs/BACKEND.md), [docs/FRONTEND.md](docs/FRONTEND.md); all docs: [docs/README.md](docs/README.md) |

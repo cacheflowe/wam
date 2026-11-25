@@ -61,5 +61,8 @@ Full index: [docs/README.md](docs/README.md).
 ## Start Here (agents)
 
 - **[.ai/skills/wam-orientation.md](.ai/skills/wam-orientation.md)**: load first. Layers, the playback loop, audio routing, registry, state, events, and where to look for what.
-- **[.ai/skills/wam-controls-and-params.md](.ai/skills/wam-controls-and-params.md)**: the recipe for adding or changing instrument params, knobs, presets, and serialization.
+- **[.ai/skills/wam-controls-and-params.md](.ai/skills/wam-controls-and-params.md)**: the recipe for adding or changing instrument params, knobs, selects/toggles, presets, and serialization.
+- **[.ai/skills/wam-add-instrument.md](.ai/skills/wam-add-instrument.md)**: a new instrument end to end (audio class, presets, Controls, registry, tests).
+- **[.ai/skills/wam-add-effect.md](.ai/skills/wam-add-effect.md)**: effects, the FX chain/unit, worklets, sidechain.
+- **[.ai/skills/wam-midi-hardware.md](.ai/skills/wam-midi-hardware.md)**: MIDI input, learn, commands, auto-map, LCXL / Launchpad drivers, LED output.
 - Web Component conventions: [.ai/skills/oversite-web-components.md](.ai/skills/oversite-web-components.md) (wam uses light DOM; see the CSS notes in [docs/FRONTEND.md](docs/FRONTEND.md)).
