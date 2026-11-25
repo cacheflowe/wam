@@ -153,14 +153,17 @@ export class Playback {
     for (const slot of result.slots) {
       this._setMiniStripPlayhead(result.patternName, slot.index);
       this._lastPlayedIndex = slot.index;
-      if (slot.fires) {
-        stepFired = true;
-        this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
-      }
+      if (this._runStepSlot(slot, result)) stepFired = true;
     }
 
     if (this._jamPending && !stepFired) this._triggerJam(time, stepDurationSec);
     this._jamPending = false;
+  }
+  /** Execute one PatternTrack slot; returns true if the instrument fired. */
+  _runStepSlot(slot, _result) {
+    if (!slot.fires) return false;
+    this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+    return true;
   }
   /**
    * Highlight the step that's playing (accounts for rotation). Pass -1 to clear.

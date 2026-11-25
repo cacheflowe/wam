@@ -281,6 +281,8 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
   }
 
   _rebake() {
+    clearTimeout(this._rebakeTimer);
+    this._rebakeTimer = null;
     this._dirty = false;
     this._buffer = this._generateBuffer();
   }
@@ -320,6 +322,11 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
     source.connect(this._hpf);
     source.start(atTime);
     source.onended = () => source.disconnect();
+  }
+
+  /** Trigger the sequence step, handling ratchet subdivisions. */
+  triggerSequenceStep(index, s, subTime, subStepDur) {
+    this._triggerRatcheted(s, subTime, subStepDur, (t) => this.trigger(t));
   }
 
   // ---- Synthesis ----
@@ -596,7 +603,6 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
     this._chance = 0.15;
     this._locked = false;
     this._lockBtn = null;
-    this._lastStep = -1;
     this._seq = null;
   }
 
@@ -755,6 +761,12 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   // ---- Sync overrides ----
 
+  _syncExtraControls() {
+    if (this._shapeSelect && this._instrument) {
+      this._shapeSelect.value = this._instrument.shape;
+    }
+  }
+
   _syncSliders() {
     if (!this._instrument) return;
     for (const def of WebAudioSynthBlipFXControls.SLIDER_DEFS) {
@@ -772,126 +784,47 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   // ---- Sequencer integration ----
 
   /**
-   * Step sequencer trigger.
+   * Per-slot sequencer hook called by base Playback.step() (PatternTrack).
    *
    * Unlocked (Rand/Trig ON): chance decides whether each step fires.
    * When it fires, the step is marked active in the grid — building a
-   * visual trail of trigger positions.  The sound is also randomized.
+   * visual trail of trigger positions — and the sound is randomized.
    *
-   * Locked (Rand/Trig OFF): the grid pattern plays back as-is (normal
-   * sequencer behavior), sound stays fixed.
+   * Locked (Rand/Trig OFF): delegates to normal PatternTrack playback so
+   * the grid pattern (including the painted trail) plays back as-is with
+   * fixed sound.
    */
-  step(index, time, stepDurationSec) {
-    if (!this._instrument) return;
+  _runStepSlot(slot, result) {
+    if (this._locked) return super._runStepSlot(slot, result);
 
-    // If no sequencer, use legacy chance-based mode
-    if (!this._seq) {
-      if (index === this._lastStep) return;
-      this._lastStep = index;
-      if (Math.random() < this._chance) {
-        if (!this._locked) {
-          this._instrument.randomize();
-          this._syncSliders();
-          this._syncExtraControls();
-        }
-        this._instrument.trigger(time);
-      }
-      return;
-    }
+    const fires = Math.random() < this._chance;
+    this._setTrailStep(result.patternName, slot.index, fires);
+    if (!fires) return false;
 
-    const multiplier = this.speedMultiplier ?? 1;
-    if (multiplier === 0.5 && index % 2 !== 0) return;
-
-    // Pattern parameters
-    const patternParams = this._seq?.getPatternParams() ?? {};
-    const playEvery = patternParams.playEvery ?? 1;
-    const rotationOffset = patternParams.rotationOffset ?? 0;
-    const rotationIntervalBars = patternParams.rotationIntervalBars ?? 1;
-
-    // Apply rotation physically when local sequencer completes a full cycle
-    if (this._seqPosition > 0 && this._seqPosition % 16 === 0 && rotationOffset > 0) {
-      const localBar = this._seqPosition / 16;
-      if (localBar % rotationIntervalBars === 0) {
-        this._seq.rotate(rotationOffset);
-      }
-    }
-
-    // Bar density
-    const currentBar = Math.floor(this._globalStep / 16);
-    if (currentBar % playEvery !== 0) {
-      this._globalStep++;
-      return;
-    }
-
-    // Advance sequencer position (2x = 2 steps per tick, offset in time)
-    const stepsToAdvance = multiplier === 2 ? 2 : 1;
-    const subStepDur = stepDurationSec / stepsToAdvance;
-    let stepFired = false;
-    for (let si = 0; si < stepsToAdvance; si++) {
-      const subTime = time + si * subStepDur;
-      const stepIndex = this._seqPosition % 16;
-      const s = this._seq._steps[stepIndex];
-
-      if (this._locked) {
-        // Locked — play the grid pattern as-is
-        if (s?.active) {
-          if (Math.random() < (s.probability ?? 1)) {
-            if (!s.conditions || s.conditions === "off" || this._meetsCondition(s.conditions, currentBar)) {
-              stepFired = true;
-              const ratchet = s.ratchet ?? 1;
-              if (ratchet > 1) {
-                const ratchetDuration = subStepDur / ratchet;
-                for (let i = 0; i < ratchet; i++) {
-                  this._instrument.trigger(subTime + i * ratchetDuration);
-                }
-              } else {
-                this._instrument.trigger(subTime);
-              }
-            }
-          }
-        }
-      } else {
-        // Unlocked — chance decides; paint trail into grid
-        if (Math.random() < this._chance) {
-          stepFired = true;
-          // Activate this step in the grid (trail)
-          if (s && !s.active) {
-            s.active = true;
-            const btn = this._seq._onBtns?.[stepIndex];
-            if (btn) {
-              btn.className = "wass-on on";
-              btn.textContent = "●";
-            }
-          }
-          // Randomize sound
-          this._instrument.randomize();
-          this._syncSliders();
-          this._syncExtraControls();
-          this._instrument.trigger(subTime);
-        } else {
-          // Clear step if it was active (erase trail as we pass)
-          if (s && s.active) {
-            s.active = false;
-            const btn = this._seq._onBtns?.[stepIndex];
-            if (btn) {
-              btn.className = "wass-on";
-              btn.textContent = "○";
-            }
-          }
-        }
-      }
-
-      this._seqPosition++;
-    }
-
-    if (this._jamPending && !stepFired) this._triggerJam(time, stepDurationSec);
-    this._jamPending = false;
-    this._globalStep++;
+    this._instrument.randomize();
+    this._syncSliders();
+    this._syncExtraControls();
+    this._instrument.triggerSequenceStep(slot.index, slot.step ?? {}, slot.time, slot.dur);
+    return true;
   }
 
-  setActiveStep() {
-    this._seq?.setActiveStep((this._seqPosition - 1 + 16) % 16);
+  /** Paint or erase a trail step across pattern data, visible grid, and mini-strip without triggering autosave. */
+  _setTrailStep(patternName, stepIndex, active) {
+    const patStep = this._patterns?.[patternName]?.steps?.[stepIndex];
+    const changed = patStep ? patStep.active !== active : false;
+    if (patStep) patStep.active = active;
+    if (this._editedPatternName() === patternName) {
+      const seqStep = this._seq?._steps?.[stepIndex];
+      if (seqStep && seqStep.active !== active) {
+        seqStep.active = active;
+        this._seq._syncStepCell(stepIndex);
+      }
+      const instStep = this._instrument?.steps?.[stepIndex];
+      if (instStep) instStep.active = active;
+    }
+    if (changed) this._refreshMiniStrip(patternName);
   }
+
   setScale() {
     /* no-op — blipfx doesn't use note data */
   }

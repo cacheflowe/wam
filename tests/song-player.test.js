@@ -41,6 +41,24 @@ describe("SongPlayer (headless)", () => {
     expect(tracks[1].channel.soloSuppressed).toBe(false);
   });
 
+  it("triggers blipfx sequence steps headlessly", async () => {
+    const data = song("electro-break");
+    const blip = data.instruments.find((i) => i.id === "blipfx");
+    const p = new SongPlayer(new AudioContext());
+    await p.load({ transport: data.transport, instruments: [blip] });
+    const tr = p.tracks[0];
+    const origTrigger = tr.instrument.trigger.bind(tr.instrument);
+    const times = [];
+    tr.instrument.trigger = (atTime) => {
+      times.push(atTime);
+      return origTrigger(atTime);
+    };
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+    p.bpm = 120;
+    for (let tick = 0; tick < 16; tick++) p.tick(tick, tick * 0.125);
+    expect(times.length).toBeGreaterThan(0);
+  });
+
   describe.each(["wobbler", "techdrift"])("plays %s exactly like the playground panels", (name) => {
     const data = song(name);
     const supported = data.instruments.filter((i) => {

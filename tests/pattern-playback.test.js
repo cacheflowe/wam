@@ -7,6 +7,7 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountTrack, trackState, steps } from "./helpers/track-harness.js";
+import WebAudioSynthBlipFX, { WebAudioSynthBlipFXControls } from "../src/web-audio/instruments/synth-blipfx.js";
 
 const BAR = 16;
 
@@ -171,5 +172,73 @@ describe("pattern playback — jam + launch", () => {
     expect(t.ctrl.queuedPattern).toBeNull();
     t.run(BAR);
     expect(t.byBar(1)).toEqual([[4]]);
+  });
+});
+
+describe("pattern playback — BlipFX", () => {
+  it("unlocked (Rand/Trig ON): fires by chance, randomizes sound, and paints/erases the trail", () => {
+    const t = mountTrack(
+      { ...trackState({ patterns: { A: [] } }), params: { chance: 0.5, locked: false } },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    // Step 0: 0.1 < 0.5 (fires); Step 1: 0.9 >= 0.5 (skips); Step 2: 0.2 < 0.5 (fires); rest: 0.9
+    const rolls = { 0: 0.1, 1: 0.9, 2: 0.2 };
+    vi.spyOn(Math, "random").mockImplementation(() => rolls[t.tick] ?? 0.9);
+
+    t.run(BAR);
+    expect(t.byBar(1)).toEqual([[0, 2]]);
+    expect(t.hits.map((h) => h.args[0])).toEqual([0, 0.25]);
+    expect(randSpy).toHaveBeenCalledTimes(2);
+    expect(t.ctrl._seq.steps[0].active).toBe(true);
+    expect(t.ctrl._seq.steps[1].active).toBe(false);
+    expect(t.ctrl._seq.steps[2].active).toBe(true);
+    expect(t.ctrl.toJSON().patterns.A.steps[0].active).toBe(true);
+    expect(t.ctrl.toJSON().patterns.A.steps[2].active).toBe(true);
+
+    // Second bar with all misses erases the previous trail
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
+    t.run(BAR);
+    expect(t.byBar(2)[1]).toEqual([]);
+    expect(t.ctrl._seq.steps[0].active).toBe(false);
+    expect(t.ctrl._seq.steps[2].active).toBe(false);
+  });
+
+  it("unlocked respects speed, density, setActiveStep, and resetSequencer", () => {
+    const t = mountTrack(
+      { ...trackState({ patterns: { A: [] }, playEvery: 2, speed: 2 }), params: { chance: 1, locked: false } },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    t.run(1); // tick 0 at 2x fires slots 0 and 1
+    expect(t.fired.map((f) => [f.index, f.time, f.dur])).toEqual([
+      [0, 0, 0.0625],
+      [1, 0.0625, 0.0625],
+    ]);
+    t.ctrl.setActiveStep(0);
+    expect(t.ctrl._seq.activeStep).toBe(1);
+    t.ctrl.setActiveStep(-1);
+    expect(t.ctrl._seq.activeStep).toBe(-1);
+
+    // Remaining 7 ticks complete bar 0 (16 steps total), then bar 1 (density 2) is silent
+    t.run(BAR - 1);
+    expect(t.fired).toHaveLength(16);
+    t.ctrl.resetSequencer();
+    expect(t.ctrl._seq.activeStep).toBe(-1);
+  });
+
+  it("locked (Rand/Trig OFF): plays the grid pattern as-is without randomizing sound", () => {
+    const t = mountTrack(
+      {
+        ...trackState({ patterns: { A: steps([1, 5], { 1: { ratchet: 2 } }), B: [8] }, chain: [0, 1] }),
+        params: { chance: 0, locked: true },
+      },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    t.run(2 * BAR);
+    expect(t.byBar(2)).toEqual([[1, 5], [8]]);
+    // Step 1 ratchets 2x -> 2 trigger hits, plus step 5 -> 1, plus step 8 -> 1
+    expect(t.hits).toHaveLength(4);
+    expect(randSpy).not.toHaveBeenCalled();
   });
 });
