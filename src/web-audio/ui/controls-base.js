@@ -357,6 +357,9 @@ export class WebAudioControlsBase extends HTMLElement {
     // FX unit — appended to the same grid as Ctrl sections. display:contents
     // lets its child .wam-section elements flow in columns alongside controls.
     this._fxUnit = this._createFxUnit(this._topControls, ctx, options);
+    for (const [param, control] of Object.entries(this._fxUnit?._learnRegistry ?? {})) {
+      this._wireInputLearn(control, param);
+    }
 
     // Audio routing
     this._setupRouting(instrument, ctx, strip, waveform, color);
@@ -446,7 +449,14 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   get _learnRegistry() {
-    return this._sliders;
+    // FX controls share the host's MIDI learn and auto-map bindings. Their
+    // bubbled knob-input events are applied by the FX unit's chain listener.
+    const fx = {};
+    for (const control of this._fxUnit?.querySelectorAll?.("wam-knob[param], wam-filter-sweep[param]") ?? []) {
+      const param = control.getAttribute("param");
+      if (param) fx[param] = control;
+    }
+    return { ...this._sliders, ...fx };
   }
 
   /** Handle a non-pan slider value change. Default: set on instrument. */

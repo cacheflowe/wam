@@ -114,6 +114,12 @@ function mappableDefs(controls) {
   return Object.keys(registry).filter(inRegistry).map((param) => ({ param }));
 }
 
+function fxDefs(controls) {
+  return Object.entries(controls?._fxUnit?._learnRegistry ?? {}).map(([param, el]) => ({
+    param, label: el.getAttribute("label") ?? param, group: "fx", type: "number", priority: 3,
+  }));
+}
+
 export class AutoMap {
   constructor(target = document) {
     this._target = target;
@@ -192,8 +198,9 @@ export class AutoMap {
       const control = findControl(binding);
       if (!control) continue;
       const def = schema.find((d) => d.param === param);
+      const fxDef = fxDefs(controls).find((d) => d.param === param);
       // Schema labels stand alone ("L1 Rate"); panel labels may rely on their section ("Rate").
-      const label = def?.label ?? registry[param]?.getAttribute?.("label") ?? param;
+      const label = def?.label ?? fxDef?.label ?? registry[param]?.getAttribute?.("label") ?? param;
       const pos = paramPosition(controls, param);
       out[control.id] = { param, label, ...(pos ?? {}), ...(def?.type === "enum" ? { choice: true } : {}) };
     }
@@ -241,7 +248,10 @@ export class AutoMap {
   }
 
   _layout(controls) {
-    return layoutKnobs(this._layoutDefs(controls), this._blockedKnobs(controls));
+    const blocked = this._blockedKnobs(controls);
+    const instrumentPages = layoutKnobs(this._layoutDefs(controls), blocked);
+    const effects = fxDefs(controls).filter((d) => !(controls._paramBindings ?? {})[d.param]);
+    return effects.length ? [...instrumentPages, ...layoutKnobs(effects, blocked)] : instrumentPages;
   }
 
   _layoutDefs(controls) {

@@ -48,6 +48,15 @@ export default class WebAudioFxUnit extends HTMLElement {
   get _filter() { return this.chain?.filter ?? null; }
   get _compressor() { return this.chain?.compressor ?? null; }
 
+  /** Controls exposed to the host's shared MIDI learn / auto-map layer. */
+  get _learnRegistry() {
+    const controls = {};
+    for (const el of this.querySelectorAll("wam-knob[param], wam-filter-sweep[param]")) {
+      controls[el.getAttribute("param")] = el;
+    }
+    return controls;
+  }
+
   /**
    * @param {AudioContext} ctx
    * @param {object} [options]
