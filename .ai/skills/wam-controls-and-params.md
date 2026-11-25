@@ -39,11 +39,13 @@ Restore runs the same path in reverse: `fromJSON` → `_restoreParam(key, val)` 
 
 ## Recipe: enum or bool param
 
-Enums and bools are in PARAMS too (`type: "enum", options: [...]` / `type: "bool"`), but `sliderDefs()` skips them. So:
+Declare it in PARAMS (`type: "enum", options: [...]` or `type: "bool"`) and place it with the same call as a knob: `sec.appendChild(mkSlider("filterType"))`. Overrides work the same way (`mkSlider("lfo1Shape", { label: "Shape" })`).
 
-- **UI:** build the `<select>` yourself, wrap it in `createCtrl(label, { tooltip })` (every control needs a label and a tooltip), and call `this._registerSelect(param, el, { parse })`. For a toggle button, call `this._registerToggle(param, el)`. Registering wires `change`/`click` → `knob-input`, and lets the generic `_restoreParam` and preset sync update the control.
-- **Serialization is NOT automatic.** Add the value in `_extraToJSON(params)` (e.g. `params.oscType = this._instrument.oscType`), or it silently won't save. `fromJSON` restores it through the registered select.
-- After a preset change, re-sync any custom widgets in `_syncExtraControls()`.
+- **enum** → a labeled `<select>` (`ui/controls/param-controls.js`). Option text comes from `optionLabels` (parallel to `options`), else the shared defaults in `OPTION_LABELS` (SAW/SQR/…, LP/HP/…), else the capitalized value. Numeric options (`[0, 4, 1 / 3]`) parse back to the exact option, so no `parseFloat` is needed.
+- **bool** → a labeled On/Off toggle (`.wam-toggle-btn`, `data-active`).
+- Both are registered (`_selects` / `_toggles`), so presets, randomize/mutate, restore, and choice-knob mapping on hardware already handle them. **Serialization is automatic:** `toJSON` saves every PARAMS entry. Don't add `_extraToJSON` for schema params.
+- Only for a control that *isn't* a param (e.g. chord size) or needs a custom widget: build it with `createCtrl(label, { tooltip })` + `_registerSelect` / `_registerToggle`, and sync it in `_syncExtraControls()`.
+- For extra behavior when the value changes (e.g. acid starts the LFO animation), override `_onSliderInput`, call `super` first, then react. Don't touch the toggle's text or class; the base does that (`_setToggleState`).
 
 ## Overriding Controls hooks: rules
 
@@ -58,7 +60,7 @@ Enums and bools are in PARAMS too (`type: "enum", options: [...]` / `type: "bool
 ## Checklist before you're done
 
 - [ ] Param in `static PARAMS` with valid `group`/`role`, a `tooltip`, and a sensible `rand`
-- [ ] Knob placed via `mkSlider("name")`, or select/toggle registered + `_extraToJSON` for enum/bool
+- [ ] Control placed via `mkSlider("name")` (knob, select or toggle, all from the schema)
 - [ ] Every preset in the JSON has the new key (if it's a sound param)
 - [ ] Old songs still load: the instrument's default value covers a missing key
 - [ ] If the instrument is new to the schema, add it to `MIGRATED` in [tests/param-schema.test.js](tests/param-schema.test.js) (that runs `validateParams`, the SLIDER_DEFS parity check, and the preset-key checks)

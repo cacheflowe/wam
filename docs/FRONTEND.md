@@ -220,7 +220,7 @@ createCtrl(labelText, { wide = false, tooltip = null } = {}) → HTMLElement
 </div>
 ```
 
-For a select bound to a param, also call `this._registerSelect(param, el)` so it dispatches `knob-input` and is restored and preset-synced automatically. For toggle buttons, call `_registerToggle(param, el)`.
+Enum and bool **params** don't need this by hand: `mkSlider("filterType")` builds the labeled select (or an On/Off toggle for a bool) from the schema (`ui/controls/param-controls.js`; labels from `optionLabels` / `OPTION_LABELS`). Only for a non-param select or toggle (e.g. chord size), build it with `createCtrl` and call `this._registerSelect(param, el)` / `_registerToggle(param, el)` so it dispatches `knob-input` and is restored and preset-synced automatically.
 
 ---
 
@@ -320,7 +320,7 @@ toJSON()   // → { params, fx, muted, soloed, pan, jamBinding, midiParamBinding
 fromJSON() // ← restores all of it; missing keys keep defaults
 ```
 
-`params` contains every numeric param (from `SLIDER_DEFS`) plus whatever `_extraToJSON(params)` adds. Enum and bool params must be added there. Implementation: `ui/controls/serialization.js`.
+`params` contains every `SLIDER_DEFS` entry and every schema param (`instrument.constructor.PARAMS`: numbers, enums and bools), plus whatever `_extraToJSON(params)` adds. `_extraToJSON` is only for non-schema values, in instruments not yet on the schema (blipfx, sample player, vocoder). Implementation: `ui/controls/serialization.js`.
 
 The app collects all controls' JSON into one state object. The playground autosaves it via [src/app/playground-autosave.js](../src/app/playground-autosave.js) and can encode it as a share link (see *Share links* below).
 

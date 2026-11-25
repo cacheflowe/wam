@@ -23,7 +23,7 @@ Make the Instrument Playground *the* app in this repo: a jammable loop-writing t
 
 - **Param schema:** `static PARAMS` on instruments (`global/param-schema.js`; how-to in [.ai/skills/wam-controls-and-params.md](../../../.ai/skills/wam-controls-and-params.md)).
   - Migrated: acid, poly, mono, pad, fm, 808, kick, snare, hihat.
-  - Enum/bool params are already declared in the schema for snare, acid, fm, mono, pad and poly. Their *UI* is still hand-built.
+  - Enum/bool params in snare, acid, fm, mono, pad and poly: their selects/toggles are generated from the schema and saved automatically.
 - **Sound-design engine:** `global/sound-design.js` (randomize, mutate, `SoundHistory` undo/redo), section locks, Mutate Subtle/Medium/Wild.
 - **Preset store:** `src/web-audio/presets/*.json`, complete for sound params (tests enforce this). The dev-only `vite-plugins/wam-preset-store.js` writes to the repo, with tag grouping and ◀ ▶ stepping.
 - **LCXL performance layout:**

@@ -142,6 +142,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       tooltip: "Portamento glide time." },
     // ---- LFO 1 ----
     { param: "lfo1Sync", label: "L1 Sync", type: "enum", options: [0, 4, 2, 1, 0.5, 1 / 3, 0.25],
+      optionLabels: ["Free", "1 bar", "1/2", "1/4", "1/8", "1/8T", "1/16"],
       group: "mod", role: "lfoRate", priority: 3, rand: { weights: [3, 1, 1, 1, 1, 1, 1] },
       tooltip: "LFO 1 tempo sync (beats per cycle; Free = use Rate)." },
     { param: "lfo1Rate", label: "L1 Rate", min: 0.01, max: 20, step: 0.01,
@@ -158,6 +159,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       tooltip: "LFO 1 destination." },
     // ---- LFO 2 ----
     { param: "lfo2Sync", label: "L2 Sync", type: "enum", options: [0, 4, 2, 1, 0.5, 1 / 3, 0.25],
+      optionLabels: ["Free", "1 bar", "1/2", "1/4", "1/8", "1/8T", "1/16"],
       group: "mod", role: "lfoRate", priority: 3, rand: { weights: [3, 1, 1, 1, 1, 1, 1] },
       tooltip: "LFO 2 tempo sync (beats per cycle; Free = use Rate)." },
     { param: "lfo2Rate", label: "L2 Rate", min: 0.01, max: 20, step: 0.01,
@@ -491,41 +493,11 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
   }
 
   /** Build a labeled <select> bound to an instrument param. */
-  _select(label, param, options, opts = {}) {
-    const wrap = createCtrl(label, opts.tooltip ? { tooltip: opts.tooltip } : {});
-    const sel = document.createElement("select");
-    sel.className = "wam-select";
-    for (const [val, text] of options) {
-      const o = document.createElement("option");
-      o.value = val;
-      o.textContent = text;
-      sel.appendChild(o);
-    }
-    sel.value = this._instrument[param];
-    this._registerSelect(param, sel, opts.parse ? { parse: opts.parse } : {});
-    wrap.appendChild(sel);
-    return wrap;
-  }
-
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
-    const WAVES = [
-      ["sawtooth", "Saw"],
-      ["square", "Sqr"],
-      ["triangle", "Tri"],
-      ["sine", "Sin"],
-    ];
-    const SYNC = WebAudioSynthPoly.LFO_SYNC.map(({ label, beats }) => [String(beats), label]);
-    const DESTS = [
-      ["off", "Off"],
-      ["filter", "Filter"],
-      ["pitch", "Pitch"],
-      ["amp", "Amp"],
-    ];
-
     // ---- Osc A ----
     const { el: aEl, controls: aCtrl } = createSection("Osc A");
-    aCtrl.appendChild(this._select("Wave", "oscAType", WAVES));
+    aCtrl.appendChild(mkSlider("oscAType", { label: "Wave" }));
     aCtrl.appendChild(mkSlider("oscASemi", { label: "Semi" }));
     aCtrl.appendChild(mkSlider("oscADetune", { label: "Fine" }));
     aCtrl.appendChild(mkSlider("oscALevel", { label: "Level" }));
@@ -533,7 +505,7 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
 
     // ---- Osc B ----
     const { el: bEl, controls: bCtrl } = createSection("Osc B");
-    bCtrl.appendChild(this._select("Wave", "oscBType", WAVES));
+    bCtrl.appendChild(mkSlider("oscBType", { label: "Wave" }));
     bCtrl.appendChild(mkSlider("oscBSemi", { label: "Semi" }));
     bCtrl.appendChild(mkSlider("oscBDetune", { label: "Fine" }));
     bCtrl.appendChild(mkSlider("oscBLevel", { label: "Level" }));
@@ -549,14 +521,7 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
 
     // ---- Filter ----
     const { el: fEl, controls: fCtrl } = createSection("Filter");
-    fCtrl.appendChild(
-      this._select("Type", "filterType", [
-        ["lowpass", "LP"],
-        ["highpass", "HP"],
-        ["bandpass", "BP"],
-        ["notch", "Notch"],
-      ]),
-    );
+    fCtrl.appendChild(mkSlider("filterType", { label: "Type" }));
     fCtrl.appendChild(mkSlider("filterFreq"));
     fCtrl.appendChild(mkSlider("filterQ"));
     fCtrl.appendChild(mkSlider("filterEnvAmt"));
@@ -584,11 +549,11 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     // ---- LFO 1 & 2 ----
     for (const n of [1, 2]) {
       const { el, controls: lc } = createSection(`LFO ${n}`);
-      lc.appendChild(this._select("Sync", `lfo${n}Sync`, SYNC, { parse: parseFloat }));
+      lc.appendChild(mkSlider(`lfo${n}Sync`, { label: "Sync" }));
       lc.appendChild(mkSlider(`lfo${n}Rate`, { label: "Rate" }));
       lc.appendChild(mkSlider(`lfo${n}Depth`, { label: "Depth" }));
-      lc.appendChild(this._select("Shape", `lfo${n}Shape`, WAVES));
-      lc.appendChild(this._select("Dest", `lfo${n}Dest`, DESTS));
+      lc.appendChild(mkSlider(`lfo${n}Shape`, { label: "Shape" }));
+      lc.appendChild(mkSlider(`lfo${n}Dest`, { label: "Dest" }));
       controls.appendChild(el);
     }
 
@@ -647,18 +612,6 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
 
 
   // ---- Serialization ----
-
-  _extraToJSON(params) {
-    params.oscAType = this._instrument.oscAType;
-    params.oscBType = this._instrument.oscBType;
-    params.filterType = this._instrument.filterType;
-    params.lfo1Shape = this._instrument.lfo1Shape;
-    params.lfo1Dest = this._instrument.lfo1Dest;
-    params.lfo1Sync = this._instrument.lfo1Sync;
-    params.lfo2Shape = this._instrument.lfo2Shape;
-    params.lfo2Dest = this._instrument.lfo2Dest;
-    params.lfo2Sync = this._instrument.lfo2Sync;
-  }
 
   _extendJSON(obj) {
     obj.chordSize = this._chordSize;

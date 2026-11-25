@@ -223,16 +223,8 @@ export class WebAudioPercSnareControls extends WebAudioControlsBase {
 
     const { el, controls: sec } = createSection("Snare");
 
-    this._makeWaveSelect(["sine", "triangle", "square"], sec, { prop: "toneWave" });
-
-    // Clap mode toggle
-    const clapBtn = document.createElement("button");
-    clapBtn.className = "wam-wave-btn";
-    clapBtn.textContent = "CLAP";
-    clapBtn.classList.toggle("wam-wave-active", !!this._instrument.clapMode);
-    this._registerToggle("clapMode", clapBtn);
-    this._clapBtn = clapBtn;
-    sec.appendChild(clapBtn);
+    sec.appendChild(mkSlider("toneWave"));
+    sec.appendChild(mkSlider("clapMode"));
 
     sec.appendChild(mkSlider("toneFreq"));
     sec.appendChild(mkSlider("toneSweep"));
@@ -267,11 +259,6 @@ export class WebAudioPercSnareControls extends WebAudioControlsBase {
 
 
   // ---- Serialization ----
-
-  _extraToJSON(params) {
-    params.clapMode = this._instrument?.clapMode ?? false;
-    params.toneWave = this._instrument?.toneWave ?? "sine";
-  }
 
   _extendJSON(obj) {}
 

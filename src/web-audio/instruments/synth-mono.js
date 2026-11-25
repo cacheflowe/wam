@@ -1,7 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
 import { sliderDefs } from "../global/param-schema.js";
@@ -348,7 +348,7 @@ export class WebAudioSynthMonoControls extends WebAudioControlsBase {
     // ---- Tone ----
     const { el: toneEl, controls: toneCtrl } = createSection("Tone");
 
-    this._makeWaveSelect(["sawtooth", "square", "triangle", "sine"], toneCtrl);
+    toneCtrl.appendChild(mkSlider("oscType"));
     toneCtrl.appendChild(mkSlider("detune"));
     toneCtrl.appendChild(mkSlider("unisonVoices"));
     toneCtrl.appendChild(mkSlider("unisonDetune"));
@@ -367,7 +367,7 @@ export class WebAudioSynthMonoControls extends WebAudioControlsBase {
 
     // ---- Filter ----
     const { el: filterEl, controls: filterCtrl } = createSection("Filter");
-    filterCtrl.appendChild(this._makeFilterTypeSelect());
+    filterCtrl.appendChild(mkSlider("filterType"));
     filterCtrl.appendChild(
       mkSlider("filterFreq"),
     );
@@ -387,8 +387,8 @@ export class WebAudioSynthMonoControls extends WebAudioControlsBase {
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
     lfoCtrl.appendChild(mkSlider("lfoRate", { label: "Rate" }));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
-    lfoCtrl.appendChild(this._makeLfoShapeSelect());
-    lfoCtrl.appendChild(this._makeLfoDestSelect());
+    lfoCtrl.appendChild(mkSlider("lfoShape"));
+    lfoCtrl.appendChild(mkSlider("lfoDest"));
     controls.appendChild(lfoEl);
 
     // ---- Octave ----
@@ -421,76 +421,6 @@ export class WebAudioSynthMonoControls extends WebAudioControlsBase {
     this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 72));
   }
 
-
-  // Serialization
-  _makeFilterTypeSelect() {
-    const wrap = createCtrl("Type");
-    this._filterTypeSelect = document.createElement("select");
-    this._filterTypeSelect.className = "wam-select";
-    for (const [val, label] of [
-      ["lowpass", "LP"],
-      ["highpass", "HP"],
-      ["bandpass", "BP"],
-      ["notch", "Notch"],
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = label;
-      this._filterTypeSelect.appendChild(opt);
-    }
-    this._filterTypeSelect.value = this._instrument.filterType;
-    this._registerSelect("filterType", this._filterTypeSelect);
-    wrap.appendChild(this._filterTypeSelect);
-    return wrap;
-  }
-
-  _makeLfoShapeSelect() {
-    const wrap = createCtrl("Shape");
-    this._lfoShapeSelect = document.createElement("select");
-    this._lfoShapeSelect.className = "wam-select";
-    for (const [val, label] of [
-      ["sine", "Sin"],
-      ["triangle", "Tri"],
-      ["square", "Sqr"],
-      ["sawtooth", "Saw"],
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = label;
-      this._lfoShapeSelect.appendChild(opt);
-    }
-    this._lfoShapeSelect.value = this._instrument.lfoShape;
-    this._registerSelect("lfoShape", this._lfoShapeSelect);
-    wrap.appendChild(this._lfoShapeSelect);
-    return wrap;
-  }
-
-  _makeLfoDestSelect() {
-    const wrap = createCtrl("Dest");
-    this._lfoDestSelect = document.createElement("select");
-    this._lfoDestSelect.className = "wam-select";
-    for (const [val, label] of [
-      ["filter", "Filter"],
-      ["pitch", "Pitch"],
-      ["amp", "Amp"],
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = label;
-      this._lfoDestSelect.appendChild(opt);
-    }
-    this._lfoDestSelect.value = this._instrument.lfoDest;
-    this._registerSelect("lfoDest", this._lfoDestSelect);
-    wrap.appendChild(this._lfoDestSelect);
-    return wrap;
-  }
-
-  _extraToJSON(params) {
-    params.oscType = this._instrument.oscType;
-    params.filterType = this._instrument.filterType;
-    params.lfoShape = this._instrument.lfoShape;
-    params.lfoDest = this._instrument.lfoDest;
-  }
 
   _extendJSON(obj) {
     obj.steps = this._seq?.steps ?? [];

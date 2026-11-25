@@ -397,33 +397,6 @@ export class PresetControls {
     appendTo.appendChild(wrap);
     return this._presetSelect;
   }
-  /**
-   * Build an oscillator-type dropdown (SAW/SQR/TRI/SIN etc.) wrapped in createCtrl.
-   * Stores references as this._waveSelect and this._waveSelectProp.
-   * @param {string[]} types  e.g. ["sawtooth","square","triangle","sine"]
-   * @param {HTMLElement} appendTo
-   * @param {object} [opts]
-   * @param {string} [opts.prop="oscType"]  Property name on instrument
-   * @param {string} [opts.label="Shape"]   Control label
-   * @param {string} [opts.tooltip]         Tooltip text
-   */
-  _makeWaveSelect(types, appendTo, { prop = "oscType", label = "Shape", tooltip = null } = {}) {
-    this._waveSelectProp = prop;
-    const wrap = createCtrl(label, tooltip ? { tooltip } : {});
-    this._waveSelect = document.createElement("select");
-    this._waveSelect.className = "wam-select";
-    for (const type of types) {
-      const opt = document.createElement("option");
-      opt.value = type;
-      opt.textContent = type.slice(0, 3).toUpperCase();
-      if (this._instrument[prop] === type) opt.selected = true;
-      this._waveSelect.appendChild(opt);
-    }
-    this._registerSelect(prop, this._waveSelect);
-    wrap.appendChild(this._waveSelect);
-    appendTo.appendChild(wrap);
-    return wrap;
-  }
   // ---- Preset management ----
 
   applyPreset(name) {
@@ -449,8 +422,8 @@ export class PresetControls {
       if (this._instrument) el.value = this._instrument[param];
     }
     // Sync registered toggles
-    for (const [param, { el, activeClass }] of Object.entries(this._toggles)) {
-      if (this._instrument) el.classList.toggle(activeClass, !!this._instrument[param]);
+    for (const param of Object.keys(this._toggles)) {
+      if (this._instrument) this._setToggleState(param, !!this._instrument[param]);
     }
     if (this._presetSelect) this._presetSelect.value = name;
     this._syncExtraControls();

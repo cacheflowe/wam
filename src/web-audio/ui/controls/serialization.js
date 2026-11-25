@@ -20,6 +20,11 @@ export class SerializationControls {
     for (const def of this.constructor.SLIDER_DEFS || []) {
       params[def.param] = this._instrument[def.param];
     }
+    // Every schema param is saved — enum / bool too (SLIDER_DEFS is numeric only).
+    for (const def of this._instrument.constructor.PARAMS || []) {
+      const val = this._instrument[def.param];
+      if (val !== undefined) params[def.param] = val;
+    }
     // Volume lives on controls._out, not on the instrument. Serialize it separately,
     // using getVolume() so a muted instrument doesn't save 0.
     params.volume = this._channel?.volume ?? 1;

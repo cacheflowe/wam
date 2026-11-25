@@ -143,6 +143,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
       tooltip: "Global pitch detune in cents." },
     // ---- Filter LFO ----
     { param: "lfoInterval", label: "Rate", type: "enum", options: [0, 16, 8, 4, 2, 1, 0.5, 0.25],
+      optionLabels: ["Off", "4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", "1/16"],
       group: "mod", role: "lfoRate", priority: 3, rand: { weights: [6, 1, 1, 2, 1, 1, 0, 0] },
       tooltip: "Filter LFO cycle length, synced to BPM. Off = no LFO." },
     { param: "lfoShape", label: "Shape", type: "enum", options: ["sine", "triangle", "sawtooth", "square"],
@@ -410,8 +411,6 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
   constructor() {
     super();
     this._chordSizeSelect = null;
-    this._lfoShapeSelect = null;
-    this._lfoIntervalSelect = null;
     this._rootMidi = 29;
     this._scaleName = "Minor";
     this._chordSize = 3;
@@ -459,15 +458,6 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
 
-    const mkSelect = (labelText, appendTo) => {
-      const wrap = createCtrl(labelText);
-      const sel = document.createElement("select");
-      sel.className = "wam-select";
-      wrap.appendChild(sel);
-      appendTo.appendChild(wrap);
-      return sel;
-    };
-
     // ---- Tone ----
     const { el: toneEl, controls: toneCtrl } = createSection("Tone");
 
@@ -490,30 +480,14 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     fmCtrl.appendChild(mkSlider("modRatio"));
     fmCtrl.appendChild(mkSlider("modIndex"));
     
-    const modWaveSelect = mkSelect("Wave", fmCtrl);
-    for (const shape of ["sine", "square", "sawtooth", "triangle"]) {
-      const opt = document.createElement("option");
-      opt.value = shape;
-      opt.textContent = shape;
-      if (shape === this._instrument.modWaveform) opt.selected = true;
-      modWaveSelect.appendChild(opt);
-    }
-    this._registerSelect("modWaveform", modWaveSelect);
-    
+    fmCtrl.appendChild(mkSlider("modWaveform"));
     fmCtrl.appendChild(mkSlider("feedback"));
     fmCtrl.appendChild(mkSlider("modDecay"));
     controls.appendChild(fmEl);
 
     // ---- Unison ----
     const { el: uniEl, controls: uniCtrl } = createSection("Unison");
-    const uniToggle = document.createElement("button");
-    uniToggle.className = "wam-toggle-btn";
-    uniToggle.textContent = "Unison";
-    if (this._instrument.unison) uniToggle.setAttribute("data-active", "");
-    uniCtrl.appendChild(uniToggle);
-    this._registerToggle("unison", uniToggle);
-    this._unisonToggle = uniToggle;
-
+    uniCtrl.appendChild(mkSlider("unison"));
     uniCtrl.appendChild(mkSlider("unisonSpread", { label: "Spread" }));
     controls.appendChild(uniEl);
 
@@ -536,24 +510,8 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
 
     // ---- LFO ----
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
-    this._lfoIntervalSelect = mkSelect("Rate", lfoCtrl);
-    for (const { label, beats } of WebAudioSynthFM.LFO_INTERVALS) {
-      const opt = document.createElement("option");
-      opt.value = beats;
-      opt.textContent = label;
-      if (beats === this._instrument.lfoInterval) opt.selected = true;
-      this._lfoIntervalSelect.appendChild(opt);
-    }
-    this._registerSelect("lfoInterval", this._lfoIntervalSelect, { parse: parseFloat });
-    this._lfoShapeSelect = mkSelect("Shape", lfoCtrl);
-    for (const shape of ["sine", "triangle", "sawtooth", "square"]) {
-      const opt = document.createElement("option");
-      opt.value = shape;
-      opt.textContent = shape;
-      if (shape === this._instrument.lfoShape) opt.selected = true;
-      this._lfoShapeSelect.appendChild(opt);
-    }
-    this._registerSelect("lfoShape", this._lfoShapeSelect);
+    lfoCtrl.appendChild(mkSlider("lfoInterval"));
+    lfoCtrl.appendChild(mkSlider("lfoShape"));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
     controls.appendChild(lfoEl);
 
@@ -601,16 +559,6 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     };
   }
 
-  // ---- Slider input override (unison toggle visual) ----
-
-  _onSliderInput(param, value) {
-    super._onSliderInput(param, value);
-    if (param === "unison" && this._unisonToggle) {
-      if (value) this._unisonToggle.setAttribute("data-active", "");
-      else this._unisonToggle.removeAttribute("data-active");
-    }
-  }
-
   // ---- BPM override (also sets instrument BPM for LFO) ----
 
   set bpm(v) {
@@ -620,24 +568,12 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
 
   // ---- Serialization hooks ----
 
-  _extraToJSON(params) {
-    params.lfoInterval = this._instrument.lfoInterval;
-    params.lfoShape = this._instrument.lfoShape;
-    params.modAttack = this._instrument.modAttack;
-    params.modDecay = this._instrument.modDecay;
-    params.modSustain = this._instrument.modSustain;
-    params.modRelease = this._instrument.modRelease;
-    params.modWaveform = this._instrument.modWaveform;
-    params.feedback = this._instrument.feedback;
-    params.unison = this._instrument.unison;
-    params.unisonSpread = this._instrument.unisonSpread;
-  }
-
   _extendJSON(obj) {
     obj.chordSize = this._chordSize;
   }
 
   _restoreExtra(obj) {
+    // Older saves stored these at the top level; current ones keep them in params (toJSON saves every PARAMS entry).
     if (obj.chordSize != null) {
       this._chordSize = obj.chordSize;
       if (this._instrument) this._instrument.chordSize = obj.chordSize;
@@ -655,13 +591,6 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     if (obj.feedback != null) inst.feedback = obj.feedback;
     if (obj.unison != null) inst.unison = obj.unison;
     if (obj.unisonSpread != null) inst.unisonSpread = obj.unisonSpread;
-  }
-
-  _syncExtraControls() {
-    if (this._unisonToggle && this._instrument) {
-      if (this._instrument.unison) this._unisonToggle.setAttribute("data-active", "");
-      else this._unisonToggle.removeAttribute("data-active");
-    }
   }
 
   setScale(rootMidi, scaleName) {

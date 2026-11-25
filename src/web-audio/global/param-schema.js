@@ -14,6 +14,7 @@
  *     type: "number" | "enum" | "bool",   // default "number"
  *     min, max, step, scale: "log",       // number params
  *     options: [...],                     // enum params (values)
+ *     optionLabels: [...],                // enum: display labels, parallel to options (optional; see optionLabel)
  *     group: "filter",                    // see GROUPS — UI section + lock unit
  *     role: "cutoff",                     // see ROLES — drives hardware layout
  *     priority: 1,                        // lower = more important (1–3)
@@ -60,6 +61,25 @@ const GROUP_SET = new Set(GROUPS);
 export const VOLUME_DEF = Object.freeze({ param: "volume", label: "Vol", min: 0, max: 1, step: 0.01 });
 
 export const isNumeric = (def) => (def.type ?? "number") === "number";
+
+/** Default display labels for common enum values (waveforms, filter modes). */
+export const OPTION_LABELS = Object.freeze({
+  sine: "SIN", triangle: "TRI", sawtooth: "SAW", square: "SQR",
+  lowpass: "LP", highpass: "HP", bandpass: "BP", notch: "Notch",
+});
+
+/**
+ * Display label for the i-th option of an enum param: `optionLabels[i]`, else a
+ * shared default (OPTION_LABELS), else the value with a capital first letter.
+ */
+export function optionLabel(def, i) {
+  const value = def.options[i];
+  const explicit = def.optionLabels?.[i];
+  if (explicit != null) return String(explicit);
+  if (OPTION_LABELS[value]) return OPTION_LABELS[value];
+  const s = String(value);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 /**
  * Derive a Controls class's legacy SLIDER_DEFS from an instrument's PARAMS:
@@ -138,6 +158,9 @@ export function validateParams(params, name = "PARAMS") {
       if (!Array.isArray(def.options) || def.options.length === 0) problems.push(`${where}: enum needs options`);
       if (def.rand?.weights && def.rand.weights.length !== def.options?.length) {
         problems.push(`${where}: rand.weights length must match options`);
+      }
+      if (def.optionLabels && def.optionLabels.length !== def.options?.length) {
+        problems.push(`${where}: optionLabels length must match options`);
       }
     } else if (type !== "bool") {
       problems.push(`${where}: unknown type "${type}"`);

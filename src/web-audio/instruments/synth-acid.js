@@ -3,7 +3,6 @@ import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
-import { createCtrl } from "../ui/controls-factory.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { scheduleEnvelope } from "../global/dsp/envelope.js";
 import { sliderDefs } from "../global/param-schema.js";
@@ -96,7 +95,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     { param: "filterLfoHigh", label: "High", min: 50, max: 10000, step: 1, scale: "log",
       group: "mod", role: "lfoHigh", priority: 3, rand: { min: 600, max: 6000 },
       tooltip: "Upper bound of the LFO cutoff sweep." },
-    { param: "filterLfoInterval", label: "Rate", type: "enum", options: [1, 2, 4],
+    { param: "filterLfoInterval", label: "Rate", type: "enum", options: [1, 2, 4], optionLabels: ["1/4", "1/2", "1 bar"],
       group: "mod", role: "lfoRate", priority: 3, rand: false,
       tooltip: "LFO cycle length as a rhythmic division. Syncs to the current BPM." },
     { param: "filterLfoOffset", label: "Offset", min: 0, max: 15, step: 1,
@@ -374,7 +373,7 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
 
     // ---- Tone ----
     const { el: toneEl, controls: toneCtrl } = createSection("Tone");
-    this._makeWaveSelect(["sawtooth", "square"], toneCtrl);
+    toneCtrl.appendChild(mkSlider("oscType"));
 
     controls.appendChild(toneEl);
 
@@ -387,40 +386,14 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
 
     // ---- Filter LFO ----
     const { el: lfoEl, controls: lfoCtrl } = createSection("Filter LFO");
-    // Active toggle
-    const lfoToggle = document.createElement("button");
-    lfoToggle.className = "wam-toggle-btn";
-    lfoToggle.textContent = "Off";
-    const lfoWrap = createCtrl("Active", { tooltip: "Toggle filter cutoff oscillation synced to BPM." });
-    lfoWrap.appendChild(lfoToggle);
-    this._registerToggle("filterLfoActive", lfoToggle);
-    this._lfoToggle = lfoToggle;
-    lfoCtrl.appendChild(lfoWrap);
+    lfoCtrl.appendChild(mkSlider("filterLfoActive"));
     lfoCtrl.appendChild(
       mkSlider("filterLfoLow"),
     );
     lfoCtrl.appendChild(
       mkSlider("filterLfoHigh"),
     );
-    lfoCtrl.appendChild(
-      (() => {
-        const rateWrap = createCtrl("Rate", {
-          tooltip: "LFO cycle length as a rhythmic division. Syncs to the current BPM.",
-        });
-        this._lfoRateSelect = document.createElement("select");
-        this._lfoRateSelect.className = "wam-select";
-        for (const { label, beats } of WebAudioSynthAcid.LFO_INTERVALS) {
-          const opt = document.createElement("option");
-          opt.value = beats;
-          opt.textContent = label;
-          if (beats === this._instrument.filterLfoInterval) opt.selected = true;
-          this._lfoRateSelect.appendChild(opt);
-        }
-        this._registerSelect("filterLfoInterval", this._lfoRateSelect, { parse: parseFloat });
-        rateWrap.appendChild(this._lfoRateSelect);
-        return rateWrap;
-      })(),
-    );
+    lfoCtrl.appendChild(mkSlider("filterLfoInterval"));
     lfoCtrl.appendChild(
       mkSlider("filterLfoOffset"),
     );
@@ -476,27 +449,10 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
 
   // ---- Serialization hooks ----
 
-  _extraToJSON(params) {
-    params.oscType = this._instrument.oscType;
-    params.filterLfoActive = this._instrument.filterLfoActive;
-    params.filterLfoLow = this._instrument.filterLfoLow;
-    params.filterLfoHigh = this._instrument.filterLfoHigh;
-    params.filterLfoInterval = this._instrument.filterLfoInterval;
-    params.filterLfoOffset = this._instrument.filterLfoOffset;
-  }
-
   _onSliderInput(param, value) {
     super._onSliderInput(param, value);
-    if (param === "filterLfoActive" && this._lfoToggle) {
-      this._lfoToggle.textContent = value ? "On" : "Off";
-      if (value) {
-        this._lfoToggle.setAttribute("data-active", "");
-        this._startLfoAnim();
-      } else {
-        this._lfoToggle.removeAttribute("data-active");
-        this._stopLfoAnim();
-      }
-    }
+    // Toggle state/text is handled by the base (schema toggle); just drive the LFO animation.
+    if (param === "filterLfoActive") value ? this._startLfoAnim() : this._stopLfoAnim();
   }
 
   _extendJSON(obj) {
@@ -505,15 +461,6 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
 
   _restoreExtra(obj) {
     if (obj.preset && this._presetSelect) this._presetSelect.value = obj.preset;
-  }
-
-  _syncExtraControls() {
-    if (this._lfoToggle && this._instrument) {
-      const active = this._instrument.filterLfoActive;
-      this._lfoToggle.textContent = active ? "On" : "Off";
-      if (active) this._lfoToggle.setAttribute("data-active", "");
-      else this._lfoToggle.removeAttribute("data-active");
-    }
   }
 
   // ---- BPM forwarding ----

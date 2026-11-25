@@ -11,6 +11,8 @@ import { JamControls } from "./controls/jam.js";
 import { PresetControls } from "./controls/presets.js";
 import { SoundDesignControls } from "./controls/sound-design-ui.js";
 import { SerializationControls } from "./controls/serialization.js";
+import { ParamControls } from "./controls/param-controls.js";
+import { isNumeric } from "../global/param-schema.js";
 
 /**
  * WebAudioControlsBase — shared foundation for all instrument control panels.
@@ -53,8 +55,6 @@ export class WebAudioControlsBase extends HTMLElement {
     this._densityInput = null;
     this._rotateInput = null;
     this._rotateIntervalInput = null;
-    this._waveSelect = null;
-    this._waveSelectProp = "oscType";
     this._selects = {}; // param → { el, parse? } for registered <select> controls
     this._toggles = {}; // param → { el, activeClass } for registered toggle buttons
     // Section toggle buttons and their target sections
@@ -328,10 +328,14 @@ export class WebAudioControlsBase extends HTMLElement {
     const mkSlider = (defOrParam, overrides = null) => {
       let def = defOrParam;
       if (typeof defOrParam === "string") {
-        const found = (this.constructor.SLIDER_DEFS || []).find((d) => d.param === defOrParam);
-        if (!found) throw new Error(`[WAM] mkSlider: no SLIDER_DEFS entry for "${defOrParam}"`);
+        // Numeric params come from SLIDER_DEFS; enum / bool params from the
+        // instrument's PARAMS (built as a select / toggle, see controls/param-controls.js).
+        const found =
+          (this.constructor.SLIDER_DEFS || []).find((d) => d.param === defOrParam) ?? this._schemaParam(defOrParam);
+        if (!found) throw new Error(`[WAM] mkSlider: no SLIDER_DEFS or PARAMS entry for "${defOrParam}"`);
         def = overrides ? { ...found, ...overrides } : found;
       }
+      if (!isNumeric(def)) return this._makeParamControl(def);
       const tag = def.knob === false ? "wam-slider" : "wam-knob";
       const s = document.createElement(tag);
       s.setAttribute("param", def.param);
@@ -484,9 +488,8 @@ export class WebAudioControlsBase extends HTMLElement {
     // Sync registered select value
     const sel = this._selects[param];
     if (sel) sel.el.value = value;
-    // Sync registered toggle active class
-    const tog = this._toggles[param];
-    if (tog) tog.el.classList.toggle(tog.activeClass, !!value);
+    // Sync registered toggle state
+    this._setToggleState(param, !!value);
   }
 
   /** Sync non-slider controls after preset change (wave buttons, selects, etc.). */
@@ -518,10 +521,12 @@ export class WebAudioControlsBase extends HTMLElement {
    * Wires up click → knob-input dispatch automatically.
    * @param {string} param  The instrument property name
    * @param {HTMLElement} el  The toggle button element
-   * @param {string} [activeClass]  CSS class toggled on active state (default: "wam-wave-active")
+   * @param {string|null} [activeClass]  CSS class toggled on active state (default: "wam-wave-active");
+   *   null → the `data-active` attribute (the .wam-toggle-btn style)
+   * @param {{ labels?: [string, string] }} [opts]  labels: [on, off] button text
    */
-  _registerToggle(param, el, activeClass = "wam-wave-active") {
-    this._toggles[param] = { el, activeClass };
+  _registerToggle(param, el, activeClass = "wam-wave-active", { labels = null } = {}) {
+    this._toggles[param] = { el, activeClass, labels };
     el.addEventListener("click", () => {
       const newVal = !this._instrument[param];
       el.dispatchEvent(
@@ -643,7 +648,7 @@ export class WebAudioControlsBase extends HTMLElement {
 // the base prototype. Subclasses still override any of them normally.
 // Before the input-learn mixin: it only fills in methods the class lacks, and
 // JamControls overrides _handleControlInput / _onInputExtra.
-installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, JamControls, PresetControls, SoundDesignControls, SerializationControls]);
+installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, JamControls, PresetControls, SoundDesignControls, SerializationControls, ParamControls]);
 applyInputLearnMixin(WebAudioControlsBase);
 
 // Re-export UI helpers for subclass use

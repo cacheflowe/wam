@@ -42,8 +42,8 @@ Each phase ships on its own with the suite green. Behavior changes only where a 
 - [ ] BPM easing (glide between tempos), if wanted.
 
 ### Phase 2: schema-driven serialization and controls
-- [ ] `toJSON`/`fromJSON` iterate all `PARAMS` (numbers, enums, bools), so the per-instrument `_extraToJSON` copies can go (8 instrument files still have one).
-- [ ] Generate selects/toggles from enum/bool schema entries; delete the hand-built ones.
+- [x] `toJSON` saves every `PARAMS` entry (numbers, enums, bools); the schema instruments' `_extraToJSON` copies are gone (blipfx, sample player and vocoder keep theirs until they move to `PARAMS`).
+- [x] `mkSlider` builds selects/toggles from enum/bool schema entries (`ui/controls/param-controls.js`); the hand-built ones in snare, acid, fm, mono, pad and poly are deleted.
 - [ ] Migrate blipfx, sample player, loop player and the vocoder FX to `PARAMS` (they still hand-write `SLIDER_DEFS`).
 
 ### Phase 3, step 2: real components

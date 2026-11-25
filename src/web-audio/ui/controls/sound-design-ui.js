@@ -40,7 +40,7 @@ export class SoundDesignControls {
       const toggle = this._toggles[param];
       if (knob) knob.value = value;
       if (select) select.value = value;
-      if (toggle) toggle.el.classList.toggle(toggle.activeClass, !!value);
+      if (toggle) this._setToggleState(param, !!value);
       const target = knob ?? select ?? toggle?.el;
       if (target) {
         target.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param, value } }));
