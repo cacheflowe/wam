@@ -95,6 +95,23 @@ export class WebAudioControlsBase extends HTMLElement {
     WebAudioControlsBase._applySolo();
   }
 
+  // ---- Identity (public: hardware surfaces and overviews read these) ----
+
+  /** Accent color this panel was bound with. */
+  get color() {
+    return this._color ?? this._defaultColor();
+  }
+
+  /** Channel-strip title this panel was bound with. (Not `title`: that's the HTMLElement tooltip.) */
+  get trackTitle() {
+    return this._title ?? this._defaultTitle();
+  }
+
+  /** True while this panel is the focused (hardware-target) instrument. */
+  get focused() {
+    return this.classList.contains("wam-focused");
+  }
+
   // ---- Override points for subclass identity ----
 
   /** Default accent color when none provided in options. */
@@ -136,6 +153,8 @@ export class WebAudioControlsBase extends HTMLElement {
     this._wrapTrigger(instrument);
 
     const color = options.color || this._defaultColor();
+    this._color = color;
+    this._title = options.title || this._defaultTitle();
     this.innerHTML = "";
     this._sliders = {};
     this._selects = {};

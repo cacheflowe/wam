@@ -19,6 +19,9 @@ import "../site/sync-panel.js";
 import { startSyncBridge } from "../site/sync-bridge.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
+import "../web-audio/ui/sequencer-overview.js";
+import "../web-audio/ui/instrument-minimap.js";
+import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
 import {
   bindingFor,
   COMMANDS,
@@ -181,6 +184,10 @@ export default class PlaygroundApp extends HTMLElement {
     performanceSurface.setInstrumentsProvider(() => [...this._instruments, ...this._pendingInstruments].map((e) => e.ctrl));
     performanceSurface.setConductor(this._conductor);
     performanceSurface.start();
+    // Launchpad Mini MK3: every instrument's steps, 2 grid rows each, scrollable
+    // (mirrored on screen by <wam-sequencer-overview>).
+    launchpadSequencer.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
+    launchpadSequencer.start();
 
     // Make sure raw MIDI and keyboard are translated into normalized
     // control-input/command events even before learn mode is engaged, then
@@ -316,6 +323,7 @@ export default class PlaygroundApp extends HTMLElement {
     performanceSurface.stop();
     this._stopSyncBridge?.();
     sequencerHardware.stop();
+    launchpadSequencer.stop();
     autoMap.stop();
     focusManager.stop();
     this._teardownHardwareMap?.();
@@ -348,20 +356,39 @@ export default class PlaygroundApp extends HTMLElement {
       body.wam-hw-column-open main {
         margin-right: var(--wam-hw-column-width, 540px);
       }
+      /* Drawer launchers (top bar). */
+      .wam-launcher {
+        background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0; padding: .35rem .75rem;
+        border-radius: 4px; cursor: pointer; font-size: .8rem; margin: 0; width: auto;
+      }
+      .wam-launcher-primary { background: #6366f1; border-color: #8b8dff; color: #fff; font-weight: 600; }
+      /* Compact top bar in the right column: launchers in a tight 4-column grid. */
+      .wam-topbar[data-compact] .wam-topbar-tools {
+        display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px !important; margin-top: 6px !important;
+      }
+      .wam-topbar[data-compact] .wam-launcher {
+        padding: 3px 4px; font-size: .7rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .wam-topbar[data-compact] .wam-launcher-long { display: none; }
+      .wam-topbar[data-compact] .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0 !important; font-size: .72rem !important; }
+      .wam-topbar[data-compact] .wam-topbar-tools > span:empty { display: none; }
     `;
     this.appendChild(style);
   }
 
   _buildUI() {
     const main = document.createElement("main");
+    this._main = main;
     this.appendChild(main);
 
     // Shared tool drawer (panels registered below).
     this._drawer = document.createElement("wam-drawer");
     this.appendChild(this._drawer);
 
-    // ---- Sticky top bar: transport + tool launcher toolbar ----
+    // ---- Top bar: transport + tool launcher toolbar. On wide screens it moves
+    // to the top of the right column (see applyPlace below). ----
     const topBar = document.createElement("section");
+    topBar.className = "wam-topbar";
     this._topBar = topBar;
     topBar.style.cssText =
       "position:relative;z-index:50;background:#0d0d14;padding:0.5rem 0 0.6rem;margin-bottom:1.25rem;border-bottom:1px solid #24243a;";
@@ -370,24 +397,23 @@ export default class PlaygroundApp extends HTMLElement {
     topBar.appendChild(this._transportEl);
 
     const toolbar = document.createElement("div");
+    toolbar.className = "wam-topbar-tools";
     toolbar.style.cssText = "display:flex;gap:0.4rem;margin-top:0.5rem;flex-wrap:wrap;align-items:center;";
     const mkLauncher = (id, label) => {
       const b = document.createElement("button");
       b.textContent = label;
+      b.className = "wam-launcher";
       b.dataset.drawerLauncher = id;
-      b.style.cssText =
-        "background:#1a1a2e;border:1px solid #3a3a5a;color:#cfcff0;padding:.35rem .75rem;border-radius:4px;cursor:pointer;font-size:.8rem;";
       b.addEventListener("click", () => this._drawer.toggle(id));
       toolbar.appendChild(b);
       return b;
     };
-    mkLauncher("add", "+ Add Instrument");
+    mkLauncher("add", "+ Add").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
     mkLauncher("songs", "♪ Songs");
     const shareBtn = document.createElement("button");
     shareBtn.textContent = "⤴ Share";
     shareBtn.title = "Share a link to this song (opens with a big Play button)";
-    shareBtn.style.cssText =
-      "background:#6366f1;border:1px solid #8b8dff;color:#fff;padding:.35rem .75rem;border-radius:4px;cursor:pointer;font-size:.8rem;font-weight:600;";
+    shareBtn.className = "wam-launcher wam-launcher-primary";
     shareBtn.addEventListener("click", () => this._share());
     toolbar.appendChild(shareBtn);
     mkLauncher("midi", "🎛 MIDI");
@@ -458,7 +484,10 @@ export default class PlaygroundApp extends HTMLElement {
     this._midiPicker.setAttribute("sysex", ""); // sysex access enables LED feedback output
     // Share the single MIDIAccess with the LED-feedback sink (auto-selects the
     // Launch Control output, lights mapped controls + sequencer buttons).
-    this._midiPicker.addEventListener("midi-access-ready", (e) => ledFeedback.adoptAccess(e.detail.access));
+    this._midiPicker.addEventListener("midi-access-ready", (e) => {
+      ledFeedback.adoptAccess(e.detail.access);
+      launchpadSequencer.adoptAccess(e.detail.access);
+    });
     // Publish device selection to the shared store (device follows the app, not
     // a song — not part of arrangement state).
     this._midiPicker.addEventListener("midi-input-change", () =>
@@ -476,13 +505,23 @@ export default class PlaygroundApp extends HTMLElement {
     autoMapLabel.append(autoMapToggle, "Auto-map knobs to focused instrument");
     this._midiPanelEl.appendChild(autoMapLabel);
 
-    // On-screen map of the Launch Control XL layout (clickable). Placement:
+    // Right column (wide screens, always open): transport + launchers on top,
+    // then the LCXL map (per the placement setting), then the sequencer
+    // overview. Narrow screens: transport back on top of the page, overview in
+    // this drawer.
+    // LCXL map placement:
     //   auto    — right column while an LCXL is connected, else in this drawer
     //   column  — always the right column     bottom — docked to the bottom
     //   drawer  — only in this drawer
     // A column falls back to the bottom dock on narrow screens.
     this._hardwareMap = document.createElement("wam-hardware-map");
     this._hardwareMap.surface = performanceSurface;
+    // Every instrument's steps (mirrors the Launchpad), stacked under the map.
+    this._seqOverview = document.createElement("wam-sequencer-overview");
+    this._seqOverview.driver = launchpadSequencer;
+    // Fixed right-hand column (styles in hardware-map.js).
+    this._hwColumn = document.createElement("div");
+    this._hwColumn.className = "wam-hw-column";
     const placeLabel = document.createElement("label");
     placeLabel.style.cssText = autoMapLabel.style.cssText;
     const placeSelect = document.createElement("select");
@@ -500,16 +539,47 @@ export default class PlaygroundApp extends HTMLElement {
     } catch {}
     placeSelect.value = place;
     const narrow = window.matchMedia?.("(max-width: 1100px)");
+    // Put `nodes` in `parent` in this order, moving only what's out of place
+    // (a move disconnects/reconnects custom elements, so skip no-op moves).
+    const arrange = (parent, nodes) => {
+      nodes.forEach((n, i) => {
+        if (parent.children[i] !== n) parent.insertBefore(n, parent.children[i] ?? null);
+      });
+    };
     const applyPlace = () => {
-      let where = place === "auto" ? (ledFeedback.connected ? "column" : "drawer") : place;
-      if (where === "column" && narrow?.matches) where = "bottom";
+      const wide = !narrow?.matches;
+      let mapWhere = place === "auto" ? (ledFeedback.connected ? "column" : "drawer") : place;
+      if (mapWhere === "column" && !wide) mapWhere = "bottom";
       const map = this._hardwareMap;
-      map.toggleAttribute("docked", where === "bottom");
-      if (where === "column") map.setAttribute("layout", "column");
+      const overview = this._seqOverview;
+      const column = this._hwColumn;
+      const topBar = this._topBar;
+      map.toggleAttribute("docked", mapWhere === "bottom");
+      if (mapWhere === "column") map.setAttribute("layout", "column");
       else map.removeAttribute("layout");
-      if (where === "drawer") this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
-      else if (map.parentNode !== document.body) document.body.appendChild(map);
-      document.body.classList.toggle("wam-hw-column-open", where === "column");
+
+      if (wide) {
+        arrange(column, mapWhere === "column" ? [topBar, map, overview] : [topBar, overview]);
+        if (column.parentNode !== document.body) document.body.appendChild(column);
+      } else {
+        column.remove();
+        if (this._main.firstElementChild !== topBar) this._main.prepend(topBar);
+      }
+      topBar.toggleAttribute("data-compact", wide);
+      this._transportEl.toggleAttribute("compact", wide);
+      topBar.style.paddingTop = wide ? "0" : "0.5rem";
+      topBar.style.marginBottom = wide ? "0.75rem" : "1.25rem";
+      if (mapWhere === "drawer") {
+        if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
+      } else if (mapWhere === "bottom" && map.parentNode !== document.body) {
+        document.body.appendChild(map);
+      }
+      if (!wide) {
+        // Narrow: sequences live in the MIDI drawer (after the map if it's there).
+        const after = mapWhere === "drawer" ? map : placeLabel;
+        if (after.nextSibling !== overview) this._midiPanelEl.insertBefore(overview, after.nextSibling);
+      }
+      document.body.classList.toggle("wam-hw-column-open", wide);
     };
     placeSelect.addEventListener("change", () => {
       place = placeSelect.value;
@@ -524,6 +594,7 @@ export default class PlaygroundApp extends HTMLElement {
       narrow?.removeEventListener?.("change", applyPlace);
       document.body.classList.remove("wam-hw-column-open");
       if (this._hardwareMap.parentNode === document.body) this._hardwareMap.remove();
+      this._hwColumn.remove();
     };
 
     this._midiPanelEl.appendChild(document.createElement("wam-midi-monitor"));
@@ -638,8 +709,14 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Instruments list
     this._instrumentList = document.createElement("div");
-    this._instrumentList.style.cssText = "display:flex;flex-direction:column;gap:1rem;";
-    main.appendChild(this._instrumentList);
+    this._instrumentList.style.cssText = "display:flex;flex-direction:column;gap:1rem;flex:1;min-width:0;";
+    // Panels + a sticky vertical map of them on the right (hidden on narrow screens).
+    const listWrap = document.createElement("div");
+    listWrap.style.cssText = "display:flex;gap:1rem;align-items:flex-start;";
+    this._minimap = document.createElement("wam-instrument-minimap");
+    this._minimap.items = () => this._slotEntries().map((e) => ({ ctrl: e.ctrl, row: e.row }));
+    listWrap.append(this._instrumentList, this._minimap);
+    main.appendChild(listWrap);
 
     // Route instrument trigger events to the analysis bus
     this._instrumentList.addEventListener("wam-trigger", (e) => {
@@ -843,6 +920,8 @@ export default class PlaygroundApp extends HTMLElement {
       this._instruments.push(entry);
     }
     performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+    this._minimap?.requestRefresh();
     this._publishInstrumentList();
 
     // Wrapper row
@@ -897,6 +976,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._instruments = this._instruments.filter((e) => e !== entry);
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
     performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+    this._minimap?.requestRefresh();
     this._publishInstrumentList();
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.style.display = "";
@@ -952,6 +1033,8 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._instruments = [];
     this._pendingInstruments = [];
+    this._minimap?.requestRefresh();
+    launchpadSequencer.requestRefresh();
     this._instrumentBus.clear();
     this._dispatchBusUpdate();
 

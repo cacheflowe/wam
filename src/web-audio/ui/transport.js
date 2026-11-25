@@ -28,6 +28,46 @@ function injectTransportCSS() {
     .wam-transport-midi-controls {
       flex: 0 1 280px;
     }
+
+    /* ---- compact: the right-column layout (two short rows) ----
+       row 1: [Play] [meter + waveform] [BPM ——o——]  (Play moved first)
+       row 2: [Key][Scale]  [vol knob] [Limit] [FX]          */
+    wam-transport[compact] .wam-channel-strip {
+      position: static; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px;
+      border-bottom: none; align-items: center;
+    }
+    /* Line break between the rows: a full-width flex item ordered between them. */
+    wam-transport[compact] .wam-channel-strip::before { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+    wam-transport[compact] .wam-strip-name-group { display: none; }
+    wam-transport[compact] .wam-strip-jam-group { order: -1; }
+    wam-transport[compact] .wam-strip-viz-group { order: 0; flex: 1 1 80px; min-width: 60px; max-width: none; }
+    wam-transport[compact] .wam-strip-viz-group wam-waveform { flex: 1; height: 24px; }
+    wam-transport[compact] .wam-strip-bpm-group { order: 0; flex: 1.6 1 150px; min-width: 120px; }
+    wam-transport[compact] .wam-strip-scale-group,
+    wam-transport[compact] .wam-strip-mix-group,
+    wam-transport[compact] .wam-strip-nav-group { order: 2; min-width: 0; gap: 6px; }
+    wam-transport[compact] .wam-strip-mix-group { flex: 0 0 auto; margin-left: auto; align-items: center; }
+    wam-transport[compact] .wam-strip-nav-group { margin-left: 0; }
+    wam-transport[compact] .wam-play-btn { padding: 3px 10px; margin: 0; }
+    /* Labeled controls: label inline before the control. */
+    wam-transport[compact] .wam-ctrl { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
+    wam-transport[compact] .wam-ctrl > label { margin: 0; font-size: 0.6rem; line-height: 1; }
+    wam-transport[compact] .wam-strip-nav-group .wam-ctrl > label { display: none; }
+    wam-transport[compact] .wam-select { margin: 0; height: 22px; padding-top: 0; padding-bottom: 0; }
+    wam-transport[compact] .wam-strip-scale-group .wam-select { max-width: 130px; }
+    /* BPM slider: label + value left of the range. */
+    wam-transport[compact] wam-slider { flex: 1; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+    wam-transport[compact] wam-slider .wam-top { flex: none; gap: 4px; }
+    wam-transport[compact] wam-slider .wam-range { flex: 1; min-width: 0; margin: 0; }
+    /* Volume knob: small dial with label + value beside it. */
+    wam-transport[compact] wam-knob {
+      display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
+      column-gap: 4px; align-items: center; min-width: 0;
+    }
+    wam-transport[compact] wam-knob .wam-knob-svg { grid-column: 1; grid-row: 1 / 3; width: 28px; height: 28px; }
+    wam-transport[compact] wam-knob .wam-knob-label { grid-column: 2; grid-row: 1; text-align: left; line-height: 1; margin: 0; }
+    wam-transport[compact] wam-knob .wam-knob-value { grid-column: 2; grid-row: 2; text-align: left; line-height: 1; }
+    wam-transport[compact] .wam-toggle-btn { margin: 0; }
   `;
   document.head.appendChild(style);
 }
@@ -79,6 +119,12 @@ export class WebAudioTransportControls extends HTMLElement {
     this._recorderEl = null;
     this._midiControls = {};
     this._initInputLearnState();
+  }
+
+  connectedCallback() {
+    // Re-attach after a move (the playground moves the transport between the
+    // top bar and the right column); init() attaches the first time.
+    if (this._ctx) this._attachInputLearn();
   }
 
   disconnectedCallback() {
@@ -253,8 +299,11 @@ export class WebAudioTransportControls extends HTMLElement {
     this._fxBtn = document.createElement("button");
     this._fxBtn.className = "wam-toggle-btn";
     this._fxBtn.textContent = "FX";
+    this._fxBtn.title = "Show/hide master effects chain."; // the label (with its tooltip) is hidden when compact
     const fxWrap = createCtrl("Effects", { tooltip: "Show/hide master effects chain." });
     fxWrap.appendChild(this._fxBtn);
+    // Rightmost control: open the tooltip leftward so it stays on screen.
+    fxWrap.querySelector("[data-tooltip]")?.setAttribute("data-placement", "left");
     strip.navGroup.appendChild(fxWrap);
 
     this._shareSlot = document.createElement("span");

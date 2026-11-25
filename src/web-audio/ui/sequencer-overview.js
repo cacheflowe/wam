@@ -1,0 +1,287 @@
+/**
+ * <wam-sequencer-overview> — mirrors the Launchpad Mini MK3
+ * (midi/launchpad-sequencer.js) on screen, and works without one.
+ *
+ * Steps mode: every instrument's 16 steps, one row each; the 4 rows shown on
+ * the Launchpad are outlined. Click a cell to toggle the step, the name to
+ * focus, M to mute (hold M to solo while held), ▲▼ to scroll the window.
+ *
+ *   ▲ ▼  [Steps|Jam]  Launchpad ●
+ *   ┌──────────────────────────────┐
+ *   │ ■ kick  ■□□□■□□□ ■□□□■□□□  M │
+ *   …
+ *
+ * Jam mode: a pad per instrument (tap = jam hit; touch-friendly). Pads flash
+ * when the instrument plays; the 16 on the Launchpad page are outlined.
+ *
+ * Usage: el.driver = launchpadSequencer;
+ */
+import { MODES } from "../midi/launchpad-sequencer.js";
+
+const CSS = /* css */ `
+  wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: #c8c8e0; margin-top: 12px; }
+  .wam-so-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .wam-so-status { margin-left: auto; opacity: .6; }
+  .wam-so-status[data-on] { opacity: 1; color: #7d7; }
+  .wam-so-nav, .wam-so-tab { background: #1d1d28; border: 1px solid #333345; color: #c8c8e0; border-radius: 3px;
+    padding: 0 6px; font: inherit; line-height: 1.4; cursor: pointer; margin: 0; width: auto; touch-action: manipulation; }
+  .wam-so-nav:disabled { opacity: .3; cursor: default; }
+  .wam-so-tabs { display: inline-flex; }
+  .wam-so-tab { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .wam-so-tab:first-child { border-radius: 3px 0 0 3px; }
+  .wam-so-tab:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
+  .wam-so-tab[data-on] { background: #c9952a; border-color: #c9952a; color: #111; }
+  .wam-so-empty { opacity: .6; }
+
+  /* Steps */
+  .wam-so-row { display: grid; grid-template-columns: 78px 1fr 22px; align-items: center; gap: 6px;
+    padding: 2px 4px; border-left: 2px solid transparent; border-right: 2px solid transparent; }
+  .wam-so-row[data-win] { border-color: #8a8aa8; background: #ffffff06; }
+  .wam-so-row[data-win-first] { border-top: 2px solid #8a8aa8; border-radius: 4px 4px 0 0; }
+  .wam-so-row[data-win-last] { border-bottom: 2px solid #8a8aa8; border-radius: 0 0 4px 4px; }
+  .wam-so-row[data-win-first][data-win-last] { border-radius: 4px; }
+  .wam-so-name { display: flex; align-items: center; gap: 4px; min-width: 0; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wam-so-name::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+  .wam-so-row[data-focused] .wam-so-name { color: #fff; font-weight: 600; }
+  .wam-so-steps { display: grid; grid-template-columns: repeat(8, 1fr) 4px repeat(8, 1fr); gap: 2px; }
+  .wam-so-cell { height: 12px; border-radius: 2px; cursor: pointer;
+    background: color-mix(in srgb, var(--c) 14%, #15151e); }
+  .wam-so-cell:nth-child(4n+1) { box-shadow: inset 1px 0 0 #ffffff14; }
+  .wam-so-cell[data-on] { background: var(--c); }
+  .wam-so-cell[data-head] { outline: 1px solid #fff; outline-offset: -1px; }
+  .wam-so-cell[data-on][data-head] { background: #fff; }
+  .wam-so-row[data-silenced] .wam-so-cell[data-on] { opacity: .35; }
+  .wam-so-gap { pointer-events: none; }
+  .wam-so-mute { font-size: .62rem; text-align: center; cursor: pointer; border-radius: 3px;
+    border: 1px solid #333345; opacity: .6; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; touch-action: manipulation; }
+  .wam-so-row[data-muted] .wam-so-mute { background: #a22; border-color: #c44; color: #fff; opacity: 1; }
+  .wam-so-row[data-soloed] .wam-so-mute { background: #c90; border-color: #e6b800; color: #111; opacity: 1; }
+
+  /* Jam */
+  .wam-so-jam { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .wam-so-pad { aspect-ratio: 1.6; border-radius: 5px; cursor: pointer; display: flex; align-items: flex-end;
+    padding: 3px 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    color: #fff; font-size: .62rem; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+    background: color-mix(in srgb, var(--c) 28%, #15151e); transition: background 60ms;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .wam-so-pad[data-flash] { background: var(--c); color: #111; transition: none; }
+  .wam-so-pad[data-focused] { border-color: #fff; }
+  .wam-so-pad[data-silenced] { opacity: .35; }
+  .wam-so-pad[data-off-page] { filter: saturate(.5); opacity: .55; }
+  .wam-so-pad[data-off-page][data-silenced] { opacity: .2; }
+  .wam-so-hint { opacity: .55; margin-top: 4px; }
+`;
+
+let cssInjected = false;
+
+export class WamSequencerOverview extends HTMLElement {
+  constructor() {
+    super();
+    this._driver = null;
+    this._unsub = null;
+    this._rows = [];
+    this._list = [];
+    this._builtMode = null;
+    this._muteHeld = null; // instrument index whose M is being held
+  }
+
+  set driver(d) {
+    if (d === this._driver) return;
+    this._unsub?.();
+    this._driver = d;
+    if (this.isConnected) this._subscribe();
+  }
+
+  get driver() {
+    return this._driver;
+  }
+
+  connectedCallback() {
+    if (!cssInjected) {
+      const style = document.createElement("style");
+      style.textContent = CSS;
+      document.head.appendChild(style);
+      cssInjected = true;
+    }
+    if (!this._built) this._build();
+    this._subscribe();
+  }
+
+  disconnectedCallback() {
+    this._unsub?.();
+    this._unsub = null;
+    this._releaseMute();
+  }
+
+  _subscribe() {
+    this._unsub?.();
+    this._unsub = this._driver?.subscribe(() => this.render()) ?? null;
+    this.render();
+  }
+
+  _build() {
+    this._built = true;
+    this.innerHTML = `
+      <div class="wam-so-head">
+        <button class="wam-so-nav" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
+        <button class="wam-so-nav" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
+        <span class="wam-so-tabs">
+          <button class="wam-so-tab" data-mode="${MODES.STEPS}" title="Step sequences">Steps</button>
+          <button class="wam-so-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
+        </span>
+        <span class="wam-so-status"></span>
+      </div>
+      <div class="wam-so-body"></div>`;
+    this._body = this.querySelector(".wam-so-body");
+    this._status = this.querySelector(".wam-so-status");
+    this._up = this.querySelector('[data-nav="-1"]');
+    this._down = this.querySelector('[data-nav="1"]');
+    this._tabs = [...this.querySelectorAll(".wam-so-tab")];
+    // pointerdown, not click: fires on touch contact (jam pads must feel instant)
+    // and survives the frequent playhead repaints.
+    this.addEventListener("pointerdown", (e) => this._handlePress(e));
+    for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => this._releaseMute());
+    this.addEventListener("contextmenu", (e) => {
+      if (e.target.closest(".wam-so-mute, .wam-so-pad")) e.preventDefault();
+    });
+  }
+
+  _handlePress(e) {
+    const d = this._driver;
+    if (!d || e.button > 0) return;
+    const nav = e.target.closest("[data-nav]");
+    if (nav) return d.scroll(Number(nav.dataset.nav));
+    const tab = e.target.closest("[data-mode]");
+    if (tab) return d.setMode(tab.dataset.mode);
+    const pad = e.target.closest(".wam-so-pad");
+    if (pad) return d.jam(Number(pad.dataset.index));
+    const rowEl = e.target.closest(".wam-so-row");
+    if (!rowEl) return;
+    const idx = Number(rowEl.dataset.index);
+    const cell = e.target.closest("[data-step]");
+    if (cell) return d.toggleStep(idx, Number(cell.dataset.step));
+    if (e.target.closest(".wam-so-mute")) {
+      this._muteHeld = idx;
+      return d.muteDown(idx); // tap = mute, hold = solo (released in _releaseMute)
+    }
+    if (e.target.closest(".wam-so-name")) return d.focus(idx);
+  }
+
+  _releaseMute() {
+    if (this._muteHeld == null) return;
+    const idx = this._muteHeld;
+    this._muteHeld = null;
+    this._driver?.muteUp(idx);
+  }
+
+  _rebuild(list, mode) {
+    this._list = list;
+    this._builtMode = mode;
+    this._body.innerHTML = "";
+    this._rows = [];
+    if (!list.length) {
+      this._body.innerHTML = `<div class="wam-so-empty">Add an instrument to see its sequence here.</div>`;
+      return;
+    }
+    if (mode === MODES.JAM) return this._buildJam(list);
+    this._rows = list.map((ctrl, index) => {
+      const row = document.createElement("div");
+      row.className = "wam-so-row";
+      row.dataset.index = index;
+      row.style.setProperty("--c", ctrl.color ?? "#0f0");
+      const name = document.createElement("span");
+      name.className = "wam-so-name";
+      name.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
+      name.title = `Focus ${name.textContent}`;
+      const steps = document.createElement("div");
+      steps.className = "wam-so-steps";
+      const cells = [];
+      for (let i = 0; i < 16; i++) {
+        if (i === 8) {
+          const gap = document.createElement("span");
+          gap.className = "wam-so-gap";
+          steps.appendChild(gap);
+        }
+        const c = document.createElement("span");
+        c.className = "wam-so-cell";
+        c.dataset.step = i;
+        c.title = `Step ${i + 1}`;
+        steps.appendChild(c);
+        cells.push(c);
+      }
+      const mute = document.createElement("span");
+      mute.className = "wam-so-mute";
+      mute.textContent = "M";
+      mute.title = "Tap: mute · Hold: solo while held";
+      row.append(name, steps, mute);
+      this._body.appendChild(row);
+      return { ctrl, row, cells, mute };
+    });
+  }
+
+  _buildJam(list) {
+    const grid = document.createElement("div");
+    grid.className = "wam-so-jam";
+    this._rows = list.map((ctrl, index) => {
+      const pad = document.createElement("div");
+      pad.className = "wam-so-pad";
+      pad.dataset.index = index;
+      pad.style.setProperty("--c", ctrl.color ?? "#0f0");
+      pad.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
+      pad.title = `Jam ${pad.textContent}`;
+      grid.appendChild(pad);
+      return { ctrl, pad };
+    });
+    const hint = document.createElement("div");
+    hint.className = "wam-so-hint";
+    hint.textContent = "Tap to play. Plays immediately while stopped, on the next step while playing.";
+    this._body.append(grid, hint);
+  }
+
+  render() {
+    if (!this._built) return;
+    const d = this._driver;
+    const list = d?.instruments ?? [];
+    const { mode = MODES.STEPS, offset = 0, size = 4, connected = false } = d?.state ?? {};
+    if (mode !== this._builtMode || list.length !== this._list.length || list.some((c, i) => c !== this._list[i])) this._rebuild(list, mode);
+    const last = Math.min(list.length, offset + size) - 1;
+
+    this._status.textContent = connected ? "Launchpad ●" : "Launchpad not connected";
+    this._status.toggleAttribute("data-on", connected);
+    this._up.disabled = offset <= 0;
+    this._down.disabled = offset + size >= list.length;
+    for (const t of this._tabs) t.toggleAttribute("data-on", t.dataset.mode === mode);
+
+    const anySoloed = list.some((c) => c.soloed);
+    for (const [i, r] of this._rows.entries()) {
+      const inWin = i >= offset && i <= last;
+      const silenced = d?.isSilenced(r.ctrl, anySoloed) ?? false;
+      if (r.pad) {
+        r.pad.toggleAttribute("data-flash", !!d?.isFlashing(r.ctrl));
+        r.pad.toggleAttribute("data-focused", !!r.ctrl.focused);
+        r.pad.toggleAttribute("data-silenced", silenced);
+        r.pad.toggleAttribute("data-off-page", !inWin && !!connected);
+        continue;
+      }
+      r.row.toggleAttribute("data-win", inWin);
+      r.row.toggleAttribute("data-win-first", inWin && i === offset);
+      r.row.toggleAttribute("data-win-last", inWin && i === last);
+      r.row.toggleAttribute("data-focused", !!r.ctrl.focused);
+      r.row.toggleAttribute("data-muted", !!r.ctrl.muted);
+      r.row.toggleAttribute("data-soloed", !!r.ctrl.soloed);
+      r.row.toggleAttribute("data-silenced", silenced);
+      r.mute.textContent = r.ctrl.soloed ? "S" : "M";
+      const steps = r.ctrl.sequencer?.steps ?? [];
+      const head = d?.playheadOf(r.ctrl) ?? -1;
+      r.cells.forEach((c, s) => {
+        c.toggleAttribute("data-on", !!steps[s]?.active);
+        c.toggleAttribute("data-head", s === head);
+        c.style.visibility = s < steps.length ? "" : "hidden";
+      });
+    }
+  }
+}
+
+customElements.define("wam-sequencer-overview", WamSequencerOverview);

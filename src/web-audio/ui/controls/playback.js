@@ -101,6 +101,20 @@ export class Playback {
   toggleMute() {
     this._muteHandle?.toggleMuted?.();
   }
+  get soloed() {
+    return !!this._soloHandle?.isSoloed();
+  }
+  /** Solo on/off, same path as the strip's Solo button (re-applies solo across all panels, saves). */
+  setSoloed(on) {
+    on = !!on;
+    if (!this._soloHandle || this.soloed === on) return;
+    this._soloHandle.setSoloed(on);
+    this.dispatchEvent(new CustomEvent("solo-change", { bubbles: true, detail: { soloed: on } }));
+    this._emitChange();
+  }
+  toggleSolo() {
+    this.setSoloed(!this.soloed);
+  }
   /** Point the headless track at this panel's live pattern data (shared references). */
   _syncTrack() {
     const t = this._track;

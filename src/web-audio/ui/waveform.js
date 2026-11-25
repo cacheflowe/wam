@@ -37,11 +37,18 @@ export default class WebAudioWaveform extends HTMLElement {
 
   connectedCallback() {
     WebAudioWaveform._injectCSS();
-    this._canvas = document.createElement("canvas");
-    this.appendChild(this._canvas);
-    this._ro = new ResizeObserver(() => this._onResize());
-    this._ro.observe(this);
+    // Reconnect-safe (the element may be moved, e.g. transport → right column):
+    // reuse the canvas and resume drawing if already initialized.
+    if (!this._canvas) {
+      this._canvas = document.createElement("canvas");
+      this.appendChild(this._canvas);
+    }
+    if (!this._fixed) {
+      this._ro = new ResizeObserver(() => this._onResize());
+      this._ro.observe(this);
+    }
     this.addEventListener("click", this._onClick);
+    if (this._analyser) this._startLoop();
   }
 
   disconnectedCallback() {
@@ -102,6 +109,7 @@ export default class WebAudioWaveform extends HTMLElement {
     this._colorRGB = WebAudioWaveform._parseColor(color);
     this._mode = options.mode ?? "waveform";
 
+    this._fixed = !!options.fixed;
     if (options.fixed && this._canvas) {
       this._ro?.disconnect();
       this._canvas.width  = options.fixedWidth  ?? 128;

@@ -20,7 +20,8 @@
  *
  * Placement attributes (the drawing is the same in all of them):
  *   docked          — fixed to the bottom of the viewport.
- *   layout="column" — fixed right-hand column.
+ *   layout="column" — inside the fixed right-hand column (a `.wam-hw-column`
+ *                     wrapper the app creates; styles for it live here).
  *
  * Usage: el.surface = performanceSurface;  (required for interaction)
  */
@@ -38,11 +39,17 @@ const CSS = /* css */ `
     padding: 6px 12px 8px; max-height: 60vh; overflow: auto;
   }
   wam-hardware-map[docked] .wam-hw-wrap { max-width: 820px; margin: 0 auto; }
-  wam-hardware-map[layout="column"] {
+  /* Docked under the main area, not under the right column. */
+  body.wam-hw-column-open wam-hardware-map[docked] { right: var(--wam-hw-column-width, 540px); }
+  /* Right-hand column (.wam-hw-column, created by the app): transport, the map
+     and the sequencer overview stack inside it. */
+  .wam-hw-column {
     position: fixed; top: 0; right: 0; bottom: 0; z-index: 40;
     width: var(--wam-hw-column-width, 540px); box-sizing: border-box;
     background: rgba(13, 13, 20, 0.98); border-left: 1px solid #2a2a3a;
-    padding: 10px 10px 16px; overflow-y: auto;
+    /* overflow-x hidden: invisible Pico tooltip boxes near the right edge
+       (centered on their label) would otherwise add a horizontal scrollbar. */
+    padding: 10px 10px 16px; overflow-y: auto; overflow-x: hidden;
   }
 
   .wam-hw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }
@@ -61,7 +68,7 @@ const CSS = /* css */ `
   .wam-hw-knob { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-align: center; }
   .wam-hw-dial {
     width: 26px; height: 26px; border-radius: 50%; position: relative;
-    background: conic-gradient(from 225deg, var(--wam-hw-dial, #e6c229) calc(var(--v, 0) * 270deg), #34343f 0 270deg, transparent 0);
+    background: conic-gradient(from 225deg, var(--wam-hw-dial, var(--wam-hw-accent, #e6c229)) calc(var(--v, 0) * 270deg), #34343f 0 270deg, transparent 0);
   }
   .wam-hw-dial::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #1d1d27; }
   .wam-hw-knob[data-choice] .wam-hw-dial { --wam-hw-dial: #6cf; }
@@ -73,9 +80,9 @@ const CSS = /* css */ `
   /* Fader: vertical track filled from the bottom, slot name under it. */
   .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; }
   .wam-hw-track { width: 10px; height: 64px; border-radius: 3px; background: #2a2a35; position: relative; overflow: hidden; }
-  .wam-hw-track > i { position: absolute; left: 0; right: 0; bottom: 0; background: #6c8; }
+  .wam-hw-track > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c, #6c8); }
   .wam-hw-fader[data-muted] .wam-hw-track > i { background: #a44; }
-  .wam-hw-fader[data-focused] .wam-hw-flabel { color: #e6c229; }
+  .wam-hw-fader[data-focused] .wam-hw-flabel { color: var(--c, #e6c229); font-weight: 600; }
   .wam-hw-fader[data-empty] { opacity: 0.3; }
   .wam-hw-flabel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wam-hw-pickup { opacity: 0.55; font-size: 0.56rem; }
@@ -95,6 +102,13 @@ const CSS = /* css */ `
   .wam-hw-btn[data-lit="yellow"] { background: #e6c229; border-color: #e6c229; color: #111; }
   .wam-hw-btn[data-lit="red"] { background: #5f1f1f; border-color: #a33; color: #fff; }
   .wam-hw-btn[data-lit="red-low"] { background: #3a1818; border-color: #a33; color: #fff; }
+  /* Steps mode: the focused instrument's own color (--wam-hw-accent). */
+  .wam-hw-btn[data-lit="step"] {
+    background: color-mix(in srgb, var(--wam-hw-accent, #3c9a4b) 40%, #1d1d27);
+    border-color: var(--wam-hw-accent, #3c9a4b); color: #fff;
+  }
+  .wam-hw-btn[data-lit="step-full"] { background: var(--wam-hw-accent, #3cb54f); border-color: #fff; color: #111; }
+  .wam-hw-btn[data-lit="step-head"] { border-color: #fff; color: #fff; }
   .wam-hw-side .wam-hw-btn { min-height: 26px; font-size: 0.56rem; }
 
   .wam-hw-evolve { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
@@ -105,6 +119,11 @@ const CSS = /* css */ `
 `;
 
 let cssInjected = false;
+
+/** An instrument color safe to drop into a style attribute ("#rgb", "#rrggbb", "rgb(…)", names), else null. */
+function cssColor(c) {
+  return typeof c === "string" && /^[#a-z0-9(),.%\s]{1,40}$/i.test(c) ? c : null;
+}
 
 export class WamHardwareMap extends HTMLElement {
   constructor() {
@@ -177,7 +196,7 @@ export class WamHardwareMap extends HTMLElement {
     const fader = (f, i) =>
       !f
         ? `<div class="wam-hw-fader" data-empty><span class="wam-hw-track"></span><span class="wam-hw-flabel">${i + 1}</span></div>`
-        : `<div class="wam-hw-fader" ${f.muted ? "data-muted" : ""} ${f.focused ? "data-focused" : ""} title="${esc(f.title)} volume${f.picked ? "" : " — move the fader through the current level to pick it up"}">
+        : `<div class="wam-hw-fader" ${cssColor(f.color) ? `style="--c:${cssColor(f.color)}"` : ""} ${f.muted ? "data-muted" : ""} ${f.focused ? "data-focused" : ""} title="${esc(f.title)} volume${f.picked ? "" : " — move the fader through the current level to pick it up"}">
             <span class="wam-hw-track"><i style="height:${Math.round((f.volume ?? 0) * 100)}%"></i></span>
             <span class="wam-hw-flabel">${esc(f.title)}</span>
             ${f.picked ? "" : `<span class="wam-hw-pickup">↕ pick</span>`}
@@ -220,7 +239,8 @@ export class WamHardwareMap extends HTMLElement {
         </div>`
       : "";
 
-    this.innerHTML = `<div class="wam-hw-wrap"><div class="wam-hw-head">${head}</div><div class="wam-hw-device">${device}</div>${evolve}</div>`;
+    const accent = cssColor(state.focusedColor);
+    this.innerHTML = `<div class="wam-hw-wrap" ${accent ? `style="--wam-hw-accent:${accent}"` : ""}><div class="wam-hw-head">${head}</div><div class="wam-hw-device">${device}</div>${evolve}</div>`;
   }
 
   /** Approximate the device LED for a channel button (display only). */
@@ -228,8 +248,8 @@ export class WamHardwareMap extends HTMLElement {
     if (state.mode === MODES.STEPS) {
       const st = state.steps?.[row === "top" ? i : 8 + i];
       if (!st) return null;
-      if (st.playing) return st.active ? "green-full" : "red-low";
-      return st.active ? "green" : null;
+      if (st.playing) return st.active ? "step-full" : "step-head";
+      return st.active ? "step" : null;
     }
     if (state.mode === MODES.MIXER) {
       const f = state.faders[i];

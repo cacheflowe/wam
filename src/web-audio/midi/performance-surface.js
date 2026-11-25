@@ -336,10 +336,11 @@ export class PerformanceSurface {
         ? { energy: this._conductor.energy, drift: this._conductor.drift, auto: this._conductor.auto, log: this._conductor.log.slice(0, 4) }
         : null,
       focusedTitle: focused?._defaultTitle?.() ?? null,
+      focusedColor: focused?.color ?? null, // instrument accent: tints knob dials + step buttons on the map
       buttons: BUTTON_LABELS[this._mode],
       faders: FADERS.map((_, i) => {
         const c = list[i];
-        return c ? { title: c._defaultTitle?.() ?? `Slot ${i + 1}`, volume: c.volume, muted: c.muted, focused: c === focused, picked: this.faderPicked(i) } : null;
+        return c ? { title: c._defaultTitle?.() ?? `Slot ${i + 1}`, color: c.color ?? null, volume: c.volume, muted: c.muted, focused: c === focused, picked: this.faderPicked(i) } : null;
       }),
       steps: this._stepsState(focused),
       patterns: focused?.patternNames?.map((p) => ({ name: p, playing: focused.playingPattern === p, queued: focused.queuedPattern === p })) ?? [],

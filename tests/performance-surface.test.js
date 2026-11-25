@@ -223,6 +223,14 @@ describe("PerformanceSurface", () => {
     expect(s.faders[2]).toBeNull();
     expect(s.buttons.top[0]).toBe("1");
   });
+
+  it("state carries instrument colors so the map matches the panels", () => {
+    a.color = "#00ff66";
+    const s = surface.state;
+    expect(s.focusedColor).toBe("#00ff66");
+    expect(s.faders[0].color).toBe("#00ff66");
+    expect(s.faders[1].color).toBeNull(); // no color exposed → map falls back to its defaults
+  });
 });
 
 describe("SequencerHardware.setEnabled", () => {
