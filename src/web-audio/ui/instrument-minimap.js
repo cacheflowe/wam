@@ -24,7 +24,7 @@ const CSS = /* css */ `
      colored block), scrolling only when they'd get shorter than min-height. */
   wam-instrument-minimap {
     display: flex; flex-direction: column; position: sticky; top: 12px; align-self: flex-start; flex: none;
-    width: 150px; height: calc(100vh - 24px); height: calc(100dvh - 24px);
+    width: 120px; height: calc(100vh - 24px); height: calc(100dvh - 24px);
     font-size: 0.7rem; line-height: 1.2; color: #c8c8e0;
   }
   @media (max-width: 900px) { wam-instrument-minimap { display: none; } }
@@ -38,9 +38,9 @@ const CSS = /* css */ `
     background: color-mix(in srgb, var(--c) 7%, transparent);
   }
   .wam-mm-item:hover { background: color-mix(in srgb, var(--c) 16%, transparent); }
-  .wam-mm-item[data-in-view] { background: color-mix(in srgb, var(--c) 11%, transparent); }
+  /* On screen: just a bar on the right edge (background tints are for hover / focus only). */
   .wam-mm-item[data-in-view]::after {
-    content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: #6a6a88;
+    content: ""; position: absolute; right: 0; top: 3px; bottom: 3px; width: 2px; border-radius: 1px; background: #8a8aa8;
   }
   .wam-mm-item[data-focused] { background: color-mix(in srgb, var(--c) 22%, transparent); color: #fff; font-weight: 600; }
   .wam-mm-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #2a2a38; transition: background 120ms; }
@@ -54,17 +54,34 @@ const CSS = /* css */ `
 
 let cssInjected = false;
 const HIT_MS = 90;
+/** A row counts as "on screen" once this many px of it (or half of a shorter row) are visible. */
+const MIN_VISIBLE_PX = 48;
+
+/**
+ * Is a row meaningfully visible in the viewport? Pure (takes rects) for testing.
+ * @param {{ top: number, bottom: number, height: number }} rect
+ * @param {number} viewportHeight
+ */
+export function rowInView(rect, viewportHeight) {
+  if (!rect || rect.height <= 0) return false;
+  const visible = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, 0);
+  return visible >= Math.min(MIN_VISIBLE_PX, rect.height / 2);
+}
 
 export class WamInstrumentMinimap extends HTMLElement {
   constructor() {
     super();
     this.items = () => [];
     this._entries = []; // [{ ctrl, row, el, badge }]
-    this._inView = new Set();
     this._hitTimers = new Map();
-    this._io = null;
+    this._ro = null;
+    this._viewFrame = 0;
     this._onChange = () => this.requestRefresh();
     this._onTrigger = (e) => this._hit(e.target);
+    // "On screen" is recomputed from row positions (not accumulated observer
+    // state), so it always matches what's visible after any scroll / resize /
+    // panel collapse.
+    this._onViewChange = () => this._scheduleViewUpdate();
   }
 
   connectedCallback() {
@@ -82,15 +99,24 @@ export class WamInstrumentMinimap extends HTMLElement {
     }
     for (const ev of ["wam-instrument-focus-change", "controls-change", "solo-change"]) document.addEventListener(ev, this._onChange);
     document.addEventListener("wam-trigger", this._onTrigger);
-    this._io = typeof IntersectionObserver === "function" ? new IntersectionObserver((list) => this._onIntersect(list)) : null;
+    // Capture: catches scrolling of the page and of any inner scroll container.
+    document.addEventListener("scroll", this._onViewChange, { capture: true, passive: true });
+    window.addEventListener("resize", this._onViewChange);
+    // Rows change height when panels collapse / expand without any scroll.
+    this._ro = typeof ResizeObserver === "function" ? new ResizeObserver(this._onViewChange) : null;
+    for (const e of this._entries) if (e.row) this._ro?.observe(e.row);
     this.refresh();
   }
 
   disconnectedCallback() {
     for (const ev of ["wam-instrument-focus-change", "controls-change", "solo-change"]) document.removeEventListener(ev, this._onChange);
     document.removeEventListener("wam-trigger", this._onTrigger);
-    this._io?.disconnect();
-    this._io = null;
+    document.removeEventListener("scroll", this._onViewChange, { capture: true });
+    window.removeEventListener("resize", this._onViewChange);
+    this._ro?.disconnect();
+    this._ro = null;
+    cancelAnimationFrame(this._viewFrame);
+    this._viewFrame = 0;
   }
 
   requestRefresh() {
@@ -111,7 +137,6 @@ export class WamInstrumentMinimap extends HTMLElement {
     for (const e of this._entries) {
       e.el.toggleAttribute("data-focused", !!e.ctrl.focused);
       e.el.toggleAttribute("data-muted", !!e.ctrl.muted);
-      e.el.toggleAttribute("data-in-view", this._inView.has(e.row));
       const kind = e.ctrl.soloed ? "s" : e.ctrl.muted ? "m" : null;
       e.badge.hidden = !kind;
       if (kind) {
@@ -123,11 +148,28 @@ export class WamInstrumentMinimap extends HTMLElement {
     const focused = this._entries.find((e) => e.ctrl.focused);
     if (focused && focused !== this._lastFocused) focused.el.scrollIntoView?.({ block: "nearest" });
     this._lastFocused = focused;
+    this.updateInView();
+  }
+
+  _scheduleViewUpdate() {
+    if (this._viewFrame) return;
+    this._viewFrame = requestAnimationFrame(() => {
+      this._viewFrame = 0;
+      this.updateInView();
+    });
+  }
+
+  /** Mark the entries whose panels are currently on screen (the bar on their right edge). */
+  updateInView() {
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    for (const e of this._entries) {
+      const on = !!e.row?.isConnected && rowInView(e.row.getBoundingClientRect(), vh);
+      e.el.toggleAttribute("data-in-view", on);
+    }
   }
 
   _rebuild(items) {
-    this._io?.disconnect();
-    this._inView.clear();
+    this._ro?.disconnect();
     this._listEl.innerHTML = "";
     this._entries = items.map(({ ctrl, row }, i) => {
       const el = document.createElement("button");
@@ -139,17 +181,9 @@ export class WamInstrumentMinimap extends HTMLElement {
       el.innerHTML = `<i class="wam-mm-dot"></i><span class="wam-mm-name"></span><span class="wam-mm-badge" hidden></span>`;
       el.querySelector(".wam-mm-name").textContent = name;
       this._listEl.appendChild(el);
-      if (row) this._io?.observe(row);
+      if (row) this._ro?.observe(row);
       return { ctrl, row, el, badge: el.querySelector(".wam-mm-badge") };
     });
-  }
-
-  _onIntersect(changes) {
-    for (const c of changes) {
-      if (c.isIntersecting) this._inView.add(c.target);
-      else this._inView.delete(c.target);
-    }
-    this.refresh();
   }
 
   _handleClick(e) {
