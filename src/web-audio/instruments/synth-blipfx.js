@@ -1,6 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-blipfx.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
@@ -32,6 +33,82 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
   static SHAPES = ["Sine", "Triangle", "Saw", "Square", "Noise", "Tan"];
 
   /**
+   * Param schema (see global/param-schema.js). Single source of truth for the
+   * UI, serialization, randomize/mutate, and hardware mapping.
+   */
+  static PARAMS = [
+    // ---- Tone ----
+    { param: "shape", label: "Shape", type: "enum", options: [0, 1, 2, 3, 4, 5],
+      optionLabels: WebAudioSynthBlipFX.SHAPES,
+      group: "osc", role: "wave", priority: 1,
+      tooltip: "Oscillator waveform shape." },
+    { param: "frequency", label: "Freq", min: 20, max: 2000, step: 1, scale: "log",
+      group: "osc", role: "pitch", priority: 1, rand: { min: 40, max: 800 },
+      tooltip: "Base oscillator frequency in Hz." },
+    { param: "chance", label: "Chance", min: 0, max: 1, step: 0.01,
+      group: "seq", role: "level", priority: 2, rand: false,
+      tooltip: "Probability this sound fires each step. 1 = always plays." },
+    // ---- Envelope ----
+    { param: "attack", label: "Attack", min: 0, max: 0.2, step: 0.001,
+      group: "amp-env", role: "attack", priority: 1, rand: { min: 0, max: 0.02 },
+      tooltip: "Volume envelope attack time." },
+    { param: "decay", label: "Decay", min: 0, max: 0.5, step: 0.01,
+      group: "amp-env", role: "decay", priority: 1, rand: { min: 0, max: 0.1 },
+      tooltip: "Volume envelope decay time." },
+    { param: "sustain", label: "Sustain", min: 0, max: 0.3, step: 0.01,
+      group: "amp-env", role: "sustain", priority: 2, rand: { min: 0, max: 0.08 },
+      tooltip: "Sustain duration (seconds after decay)." },
+    { param: "sustainVolume", label: "Sus Vol", min: 0, max: 1, step: 0.01,
+      group: "amp-env", role: "level", priority: 2, rand: { min: 0.3, max: 1 },
+      tooltip: "Volume level during the sustain phase." },
+    { param: "release", label: "Release", min: 0.01, max: 1, step: 0.01,
+      group: "amp-env", role: "release", priority: 1, rand: { min: 0.04, max: 0.39 },
+      tooltip: "Volume fade-out after the sustain ends." },
+    // ---- Pitch ----
+    { param: "slide", label: "Slide", min: -40, max: 40, step: 0.5,
+      group: "pitch", role: "pitchAmt", priority: 1, rand: { min: -28, max: 28 },
+      tooltip: "Pitch slide rate in semitones/second." },
+    { param: "deltaSlide", label: "Slide Accel", min: -30, max: 30, step: 0.5,
+      group: "pitch", role: "pitchDecay", priority: 2, rand: { min: -10, max: 10 },
+      tooltip: "Acceleration of the pitch slide over time." },
+    { param: "pitchJump", label: "P.Jump", min: -36, max: 36, step: 1,
+      group: "pitch", role: "pitch", priority: 2, rand: { min: -24, max: 24 },
+      tooltip: "Sudden pitch shift in semitones at jump time." },
+    { param: "pitchJumpTime", label: "Jump Time", min: 0, max: 0.3, step: 0.01,
+      group: "pitch", role: "pitchDecay", priority: 3, rand: { min: 0, max: 0.18 },
+      tooltip: "When the pitch jump occurs within the sound." },
+    { param: "repeatTime", label: "Repeat", min: 0, max: 0.5, step: 0.01,
+      group: "pitch", role: "lfoRate", priority: 2, rand: { min: 0, max: 0.3, bias: 2 },
+      tooltip: "Time between note restarts for a fluttering effect." },
+    // ---- Character ----
+    { param: "noise", label: "Noise", min: 0, max: 1, step: 0.01,
+      group: "character", role: "noise", priority: 1, rand: { min: 0, max: 0.5, bias: 2 },
+      tooltip: "Blend of white noise into the oscillator signal." },
+    { param: "modulation", label: "FM Mod", min: 0, max: 1, step: 0.01,
+      group: "character", role: "index", priority: 2, rand: { min: 0, max: 0.5, bias: 2 },
+      tooltip: "FM modulation depth applied to the oscillator." },
+    { param: "shapeCurve", label: "Shape Pwr", min: 0.1, max: 5, step: 0.1,
+      group: "character", role: "drive", priority: 2, rand: { min: 0.5, max: 2.5 },
+      tooltip: "Waveshaper curve power. Higher = more distorted waveform." },
+    { param: "tremolo", label: "Tremolo", min: 0, max: 1, step: 0.01,
+      group: "character", role: "lfoDepth", priority: 3, rand: { min: 0, max: 0.6, bias: 2 },
+      tooltip: "Amplitude tremolo depth." },
+    { param: "bitCrush", label: "BitCrush", min: 0, max: 1, step: 0.01,
+      group: "character", role: "drive", priority: 1, rand: { min: 0, max: 0.7, bias: 3 },
+      tooltip: "Bit reduction. Higher = more lo-fi digital crunch." },
+    // ---- Filter ----
+    { param: "lpfFreq", label: "LPF", min: 80, max: 8000, step: 1, scale: "log",
+      group: "filter", role: "cutoff", priority: 1, rand: false,
+      tooltip: "Lowpass filter cutoff. Removes high frequencies." },
+    { param: "hpfFreq", label: "HPF", min: 20, max: 2000, step: 1, scale: "log",
+      group: "filter", role: "cutoff", priority: 2, rand: false,
+      tooltip: "Highpass filter cutoff. Removes low frequencies." },
+    { param: "lpfResonance", label: "Resonance", min: 0.5, max: 15, step: 0.1,
+      group: "filter", role: "resonance", priority: 1, rand: false,
+      tooltip: "Resonance (Q) shared by both LP and HP filters." },
+  ];
+
+  /**
    * @param {AudioContext} ctx
    * @param {object} [options]
    * @param {number}  [options.volume=0.6]
@@ -40,6 +117,7 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
   constructor(ctx, options = {}) {
     super(ctx, null); // creates ctx + _out, skips preset
     this.randomizeOnTrigger = options.randomizeOnTrigger ?? false;
+    this.chance = options.chance ?? 0.15;
     this._buffer = null;
     this._dirty = false;
     this._rebakeTimer = null;
@@ -262,6 +340,7 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
       }
       const prop = `_${key}`;
       if (prop in this) this[prop] = val;
+      else if (key in this) this[key] = val;
     }
     this._rebake();
   }
@@ -449,144 +528,7 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
 // ---- Controls companion component ----
 
 export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
-  static SLIDER_DEFS = [
-    { param: "volume", label: "Vol", min: 0, max: 1, step: 0.01 },
-    {
-      param: "frequency",
-      label: "Freq",
-      min: 20,
-      max: 2000,
-      step: 1,
-      scale: "log",
-      tooltip: "Base oscillator frequency in Hz.",
-    },
-    { param: "attack", label: "Attack", min: 0, max: 0.2, step: 0.001, tooltip: "Volume envelope attack time." },
-    { param: "decay", label: "Decay", min: 0, max: 0.5, step: 0.01, tooltip: "Volume envelope decay time." },
-    {
-      param: "sustain",
-      label: "Sustain",
-      min: 0,
-      max: 0.3,
-      step: 0.01,
-      tooltip: "Sustain duration (seconds after decay).",
-    },
-    {
-      param: "sustainVolume",
-      label: "Sus Vol",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Volume level during the sustain phase.",
-    },
-    {
-      param: "release",
-      label: "Release",
-      min: 0.01,
-      max: 1,
-      step: 0.01,
-      tooltip: "Volume fade-out after the sustain ends.",
-    },
-    { param: "slide", label: "Slide", min: -40, max: 40, step: 0.5, tooltip: "Pitch slide rate in semitones/second." },
-    {
-      param: "deltaSlide",
-      label: "Slide Accel",
-      min: -30,
-      max: 30,
-      step: 0.5,
-      tooltip: "Acceleration of the pitch slide over time.",
-    },
-    {
-      param: "pitchJump",
-      label: "P.Jump",
-      min: -36,
-      max: 36,
-      step: 1,
-      tooltip: "Sudden pitch shift in semitones at jump time.",
-    },
-    {
-      param: "pitchJumpTime",
-      label: "Jump Time",
-      min: 0,
-      max: 0.3,
-      step: 0.01,
-      tooltip: "When the pitch jump occurs within the sound.",
-    },
-    {
-      param: "repeatTime",
-      label: "Repeat",
-      min: 0,
-      max: 0.5,
-      step: 0.01,
-      tooltip: "Time between note restarts for a fluttering effect.",
-    },
-    {
-      param: "noise",
-      label: "Noise",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Blend of white noise into the oscillator signal.",
-    },
-    {
-      param: "modulation",
-      label: "FM Mod",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "FM modulation depth applied to the oscillator.",
-    },
-    {
-      param: "shapeCurve",
-      label: "Shape Pwr",
-      min: 0.1,
-      max: 5,
-      step: 0.1,
-      tooltip: "Waveshaper curve power. Higher = more distorted waveform.",
-    },
-    { param: "tremolo", label: "Tremolo", min: 0, max: 1, step: 0.01, tooltip: "Amplitude tremolo depth." },
-    {
-      param: "bitCrush",
-      label: "BitCrush",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Bit reduction. Higher = more lo-fi digital crunch.",
-    },
-    {
-      param: "lpfFreq",
-      label: "LPF",
-      min: 80,
-      max: 8000,
-      step: 1,
-      scale: "log",
-      tooltip: "Lowpass filter cutoff. Removes high frequencies.",
-    },
-    {
-      param: "hpfFreq",
-      label: "HPF",
-      min: 20,
-      max: 2000,
-      step: 1,
-      scale: "log",
-      tooltip: "Highpass filter cutoff. Removes low frequencies.",
-    },
-    {
-      param: "lpfResonance",
-      label: "Resonance",
-      min: 0.5,
-      max: 15,
-      step: 0.1,
-      tooltip: "Resonance (Q) shared by both LP and HP filters.",
-    },
-    {
-      param: "chance",
-      label: "Chance",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Probability this sound fires each step. 1 = always plays.",
-    },
-  ];
+  static SLIDER_DEFS = sliderDefs(WebAudioSynthBlipFX.PARAMS);
 
   static DEFAULT_PATTERN() {
     return Array.from({ length: 16 }, () => ({
@@ -599,8 +541,6 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   constructor() {
     super();
-    this._shapeSelect = null;
-    this._chance = 0.15;
     this._locked = false;
     this._lockBtn = null;
     this._seq = null;
@@ -634,7 +574,7 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   // ---- Bind override to capture chance from options ----
 
   bind(instrument, ctx, options = {}) {
-    this._chance = options.chance ?? 0.15;
+    if (options.chance != null) instrument.chance = options.chance;
     super.bind(instrument, ctx, options);
   }
 
@@ -669,57 +609,43 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
     actionWrap.appendChild(this._lockBtn);
     toneCtrl.appendChild(actionWrap);
 
-    const shapeWrap = createCtrl("Shape", { tooltip: "Oscillator waveform shape." });
-    this._shapeSelect = document.createElement("select");
-    this._shapeSelect.className = "wam-select";
-    WebAudioSynthBlipFX.SHAPES.forEach((name, i) => {
-      const opt = document.createElement("option");
-      opt.value = i;
-      opt.textContent = name;
-      if (i === this._instrument.shape) opt.selected = true;
-      this._shapeSelect.appendChild(opt);
-    });
-    this._registerSelect("shape", this._shapeSelect, { parse: parseInt });
-    shapeWrap.appendChild(this._shapeSelect);
-    toneCtrl.appendChild(shapeWrap);
-    toneCtrl.appendChild(mkSlider({ param: "frequency", label: "Freq", min: 20, max: 2000, step: 1, scale: "log" }));
-    const chanceSlider = mkSlider({ param: "chance", label: "Chance", min: 0, max: 1, step: 0.01 });
-    chanceSlider.value = this._chance;
-    toneCtrl.appendChild(chanceSlider);
+    toneCtrl.appendChild(mkSlider("shape"));
+    toneCtrl.appendChild(mkSlider("frequency"));
+    toneCtrl.appendChild(mkSlider("chance"));
     controls.appendChild(toneEl);
 
     // ---- Envelope ----
     const { el: envEl, controls: envCtrl } = createSection("Envelope");
-    envCtrl.appendChild(mkSlider({ param: "attack", label: "Attack", min: 0, max: 0.2, step: 0.001 }));
-    envCtrl.appendChild(mkSlider({ param: "decay", label: "Decay", min: 0, max: 0.5, step: 0.01 }));
-    envCtrl.appendChild(mkSlider({ param: "sustain", label: "Sustain", min: 0, max: 0.3, step: 0.01 }));
-    envCtrl.appendChild(mkSlider({ param: "sustainVolume", label: "Sus Vol", min: 0, max: 1, step: 0.01 }));
-    envCtrl.appendChild(mkSlider({ param: "release", label: "Release", min: 0.01, max: 1, step: 0.01 }));
+    envCtrl.appendChild(mkSlider("attack"));
+    envCtrl.appendChild(mkSlider("decay"));
+    envCtrl.appendChild(mkSlider("sustain"));
+    envCtrl.appendChild(mkSlider("sustainVolume"));
+    envCtrl.appendChild(mkSlider("release"));
     controls.appendChild(envEl);
 
     // ---- Pitch ----
     const { el: pitchEl, controls: pitchCtrl } = createSection("Pitch");
-    pitchCtrl.appendChild(mkSlider({ param: "slide", label: "Slide", min: -40, max: 40, step: 0.5 }));
-    pitchCtrl.appendChild(mkSlider({ param: "deltaSlide", label: "Slide Accel", min: -30, max: 30, step: 0.5 }));
-    pitchCtrl.appendChild(mkSlider({ param: "pitchJump", label: "P.Jump", min: -36, max: 36, step: 1 }));
-    pitchCtrl.appendChild(mkSlider({ param: "pitchJumpTime", label: "Jump Time", min: 0, max: 0.3, step: 0.01 }));
-    pitchCtrl.appendChild(mkSlider({ param: "repeatTime", label: "Repeat", min: 0, max: 0.5, step: 0.01 }));
+    pitchCtrl.appendChild(mkSlider("slide"));
+    pitchCtrl.appendChild(mkSlider("deltaSlide"));
+    pitchCtrl.appendChild(mkSlider("pitchJump"));
+    pitchCtrl.appendChild(mkSlider("pitchJumpTime"));
+    pitchCtrl.appendChild(mkSlider("repeatTime"));
     controls.appendChild(pitchEl);
 
     // ---- Character ----
     const { el: charEl, controls: charCtrl } = createSection("Character");
-    charCtrl.appendChild(mkSlider({ param: "noise", label: "Noise", min: 0, max: 1, step: 0.01 }));
-    charCtrl.appendChild(mkSlider({ param: "modulation", label: "FM Mod", min: 0, max: 1, step: 0.01 }));
-    charCtrl.appendChild(mkSlider({ param: "shapeCurve", label: "Shape Pwr", min: 0.1, max: 5, step: 0.1 }));
-    charCtrl.appendChild(mkSlider({ param: "tremolo", label: "Tremolo", min: 0, max: 1, step: 0.01 }));
-    charCtrl.appendChild(mkSlider({ param: "bitCrush", label: "BitCrush", min: 0, max: 1, step: 0.01 }));
+    charCtrl.appendChild(mkSlider("noise"));
+    charCtrl.appendChild(mkSlider("modulation"));
+    charCtrl.appendChild(mkSlider("shapeCurve"));
+    charCtrl.appendChild(mkSlider("tremolo"));
+    charCtrl.appendChild(mkSlider("bitCrush"));
     controls.appendChild(charEl);
 
     // ---- Filter ----
     const { el: filtEl, controls: filtCtrl } = createSection("Filter");
-    filtCtrl.appendChild(mkSlider({ param: "lpfFreq", label: "LPF", min: 80, max: 8000, step: 1, scale: "log" }));
-    filtCtrl.appendChild(mkSlider({ param: "hpfFreq", label: "HPF", min: 20, max: 2000, step: 1, scale: "log" }));
-    filtCtrl.appendChild(mkSlider({ param: "lpfResonance", label: "Resonance", min: 0.5, max: 15, step: 0.1 }));
+    filtCtrl.appendChild(mkSlider("lpfFreq"));
+    filtCtrl.appendChild(mkSlider("hpfFreq"));
+    filtCtrl.appendChild(mkSlider("lpfResonance"));
     controls.appendChild(filtEl);
 
     // ---- Sequencer ----
@@ -740,44 +666,12 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
     };
   }
 
-  // ---- Preset override (chance lives on controls, not instrument) ----
-
-  applyPreset(name) {
-    super.applyPreset(name);
-    // Base class reads instrument.chance (undefined → NaN); restore from controls state
-    const knob = this._sliders["chance"];
-    if (knob) knob.value = this._chance;
-  }
-
-  // ---- Slider input override (chance is stored on controls, not instrument) ----
-
-  _onSliderInput(param, value) {
-    if (param === "chance") {
-      this._chance = value;
-    } else {
-      super._onSliderInput(param, value);
-    }
-  }
-
   // ---- Sync overrides ----
 
   _syncExtraControls() {
-    if (this._shapeSelect && this._instrument) {
-      this._shapeSelect.value = this._instrument.shape;
-    }
-  }
-
-  _syncSliders() {
-    if (!this._instrument) return;
-    for (const def of WebAudioSynthBlipFXControls.SLIDER_DEFS) {
-      if (def.param === "volume") continue;
-      const slider = this._sliders[def.param];
-      if (!slider) continue;
-      if (def.param === "chance") {
-        slider.value = this._chance;
-      } else {
-        slider.value = this._instrument[def.param];
-      }
+    const sel = this._selects.shape?.el;
+    if (sel && this._instrument) {
+      sel.value = String(this._instrument.shape);
     }
   }
 
@@ -797,7 +691,7 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   _runStepSlot(slot, result) {
     if (this._locked) return super._runStepSlot(slot, result);
 
-    const fires = Math.random() < this._chance;
+    const fires = Math.random() < (this._instrument?.chance ?? 0.15);
     this._setTrailStep(result.patternName, slot.index, fires);
     if (!fires) return false;
 
@@ -810,19 +704,7 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   /** Paint or erase a trail step across pattern data, visible grid, and mini-strip without triggering autosave. */
   _setTrailStep(patternName, stepIndex, active) {
-    const patStep = this._patterns?.[patternName]?.steps?.[stepIndex];
-    const changed = patStep ? patStep.active !== active : false;
-    if (patStep) patStep.active = active;
-    if (this._editedPatternName() === patternName) {
-      const seqStep = this._seq?._steps?.[stepIndex];
-      if (seqStep && seqStep.active !== active) {
-        seqStep.active = active;
-        this._seq._syncStepCell(stepIndex);
-      }
-      const instStep = this._instrument?.steps?.[stepIndex];
-      if (instStep) instStep.active = active;
-    }
-    if (changed) this._refreshMiniStrip(patternName);
+    this._seqPanel.setTrailStep(patternName, stepIndex, active);
   }
 
   setScale() {
@@ -843,16 +725,11 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   // ---- Serialization overrides ----
 
   _extraToJSON(params) {
-    params.chance = this._chance;
-    params.shape = this._instrument.shape;
     params.locked = this._locked;
   }
 
   _restoreParam(key, val) {
-    if (key === "chance") {
-      this._chance = val;
-      if (this._sliders[key]) this._sliders[key].value = val;
-    } else if (key === "locked") {
+    if (key === "locked") {
       // handled in _restoreExtra
     } else {
       super._restoreParam(key, val);
@@ -860,9 +737,6 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   }
 
   _restoreExtra(obj) {
-    if (obj.params?.shape != null) {
-      this._restoreParam("shape", obj.params.shape);
-    }
     if (obj.params?.locked != null && this._lockBtn) {
       this._locked = !!obj.params.locked;
       this._lockBtn.textContent = this._locked ? "🎲 Rand/Trig: OFF" : "🎲 Rand/Trig: ON";

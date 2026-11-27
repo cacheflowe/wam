@@ -6,6 +6,7 @@ import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { sliderDefs } from "../global/param-schema.js";
 
 /**
  * WebAudioLoopPlayer — loads a loop, time-stretches it to the target
@@ -50,6 +51,30 @@ import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-
  *   looper.trigger(globalStep, bpm, time);
  */
 export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
+  /**
+   * Param schema (see global/param-schema.js). Single source of truth for the
+   * UI, serialization, randomize/mutate, and hardware mapping.
+   */
+  static PARAMS = [
+    { param: "subdivision", label: "Jump Grid", type: "enum", options: [4, 8, 16],
+      optionLabels: ["÷4", "÷8", "÷16"],
+      group: "seq", role: "lfoRate", priority: 2, rand: false,
+      tooltip: "How finely the loop is sliced for random jumps." },
+    { param: "returnSteps", label: "Return", type: "enum", options: [1, 2, 4, 8, 16],
+      optionLabels: ["1 step", "2 steps", "4 steps", "8 steps", "16 steps"],
+      group: "seq", role: "gate", priority: 2, rand: false,
+      tooltip: "Steps before a random jump snaps back to normal playback." },
+    { param: "randomChance", label: "Random", min: 0, max: 1, step: 0.01,
+      group: "seq", role: "octaveJump", priority: 2, rand: { min: 0, max: 0.4 },
+      tooltip: "Probability of jumping to a random segment instead of playing in sequence." },
+    { param: "reverseChance", label: "Reverse", min: 0, max: 0.25, step: 0.01,
+      group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.15 },
+      tooltip: "Probability of reversing a segment on each hit." },
+    { param: "gainBoost", label: "Boost", min: 0.25, max: 4, step: 0.01,
+      group: "character", role: "level", priority: 2, rand: false,
+      tooltip: "Instrument gain multiplier before channel-strip volume." },
+  ];
+
   /**
    * @param {AudioContext} ctx
    * @param {object} [options]
@@ -425,40 +450,12 @@ function formatSpeedMultiplier(value) {
  *   controls.step(globalStep, bpm, time);
  */
 export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
-  static SLIDER_DEFS = [
-    { param: "volume", label: "Vol", min: 0, max: 2, step: 0.01 },
-    {
-      param: "gainBoost",
-      label: "Boost",
-      min: 0.25,
-      max: 4,
-      step: 0.01,
-      tooltip: "Instrument gain multiplier before channel-strip volume.",
-    },
-    {
-      param: "randomChance",
-      label: "Rand Chance",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Probability of jumping to a random segment instead of playing in sequence.",
-    },
-    {
-      param: "reverseChance",
-      label: "Reverse",
-      min: 0,
-      max: 0.25,
-      step: 0.01,
-      tooltip: "Probability of reversing a segment on each hit.",
-    },
-  ];
+  static SLIDER_DEFS = sliderDefs(WebAudioLoopPlayer.PARAMS);
 
   constructor() {
     super();
     this._fileSelect = null;
     this._speedSelect = null;
-    this._subdivSelect = null;
-    this._returnSelect = null;
     this._tsControls = null;
     this._basePath = "";
     this._pendingSegment = -1;
@@ -547,53 +544,21 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       this._emitChange();
     });
 
-    this._subdivSelect = mkSelect("Jump Grid", loopCtrl, {
-      tooltip: "How finely the loop is sliced for random jumps.",
-    });
-    for (const v of [4, 8, 16]) {
-      const opt = document.createElement("option");
-      opt.value = v;
-      opt.textContent = `÷${v}`;
-      if (v === this._instrument.subdivision) opt.selected = true;
-      this._subdivSelect.appendChild(opt);
-    }
-    this._subdivSelect.addEventListener("change", () => {
-      this._instrument.subdivision = parseInt(this._subdivSelect.value);
-      this._emitChange();
-    });
+    loopCtrl.appendChild(mkSlider("subdivision"));
 
     controls.appendChild(loopEl);
 
     // ---- Chop section ----
     const { el: chopEl, controls: chopCtrl } = createSection("Chop");
 
-    this._returnSelect = mkSelect("Return", chopCtrl, {
-      tooltip: "Steps before a random jump snaps back to normal playback.",
-    });
-    for (const [v, lbl] of [
-      [1, "1 step"],
-      [2, "2 steps"],
-      [4, "4 steps"],
-      [8, "8 steps"],
-      [16, "16 steps"],
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = v;
-      opt.textContent = lbl;
-      if (v === this._instrument.returnSteps) opt.selected = true;
-      this._returnSelect.appendChild(opt);
-    }
-    this._returnSelect.addEventListener("change", () => {
-      this._instrument.returnSteps = parseInt(this._returnSelect.value);
-      this._emitChange();
-    });
-    chopCtrl.appendChild(mkSlider({ param: "randomChance", label: "Random", min: 0, max: 1, step: 0.01 }));
-    chopCtrl.appendChild(mkSlider({ param: "reverseChance", label: "Reverse", min: 0, max: 0.25, step: 0.01 }));
+    chopCtrl.appendChild(mkSlider("returnSteps"));
+    chopCtrl.appendChild(mkSlider("randomChance"));
+    chopCtrl.appendChild(mkSlider("reverseChance"));
     controls.appendChild(chopEl);
 
     // ---- Mix section ----
     const { el: mixEl, controls: mixCtrl } = createSection("Mix");
-    mixCtrl.appendChild(mkSlider({ param: "gainBoost", label: "Boost", min: 0.25, max: 4, step: 0.01 }));
+    mixCtrl.appendChild(mkSlider("gainBoost"));
     controls.appendChild(mixEl);
 
     // ---- Time-stretch controls (only when enabled) ----
@@ -718,20 +683,17 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     obj.file = this._fileSelect?.value || "";
     obj.speedMode = this._speedMode;
     obj.speedMultiplier = this._instrument.speedMultiplier;
-    obj.subdivision = this._instrument.subdivision;
-    obj.returnSteps = this._instrument.returnSteps;
     obj.ts = this._tsControls?.toJSON();
   }
 
   _restoreExtra(obj) {
     this._speedMode = obj.speedMode == null || obj.speedMode === AUTO_SPEED_VALUE ? AUTO_SPEED_VALUE : "manual";
-    if (obj.subdivision != null) {
-      this._instrument.subdivision = obj.subdivision;
-      if (this._subdivSelect) this._subdivSelect.value = obj.subdivision;
+    // Legacy saves stored subdivision / returnSteps at top level instead of params
+    if (obj.subdivision != null && obj.params?.subdivision == null) {
+      this._restoreParam("subdivision", obj.subdivision);
     }
-    if (obj.returnSteps != null) {
-      this._instrument.returnSteps = obj.returnSteps;
-      if (this._returnSelect) this._returnSelect.value = obj.returnSteps;
+    if (obj.returnSteps != null && obj.params?.returnSteps == null) {
+      this._restoreParam("returnSteps", obj.returnSteps);
     }
     if (obj.file && this._fileSelect) {
       this._fileSelect.value = obj.file;

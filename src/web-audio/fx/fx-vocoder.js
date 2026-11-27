@@ -17,9 +17,35 @@
 
 import WebAudioVocoder from "../instruments/vocoder.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { sliderDefs } from "../global/param-schema.js";
 import "../ui/instrument-source-picker.js";
 
 class WebAudioVocoderFx {
+  /**
+   * Param schema (see global/param-schema.js). Single source of truth for the
+   * UI, serialization, randomize/mutate, and hardware mapping.
+   */
+  static PARAMS = [
+    { param: "carrierGain", label: "Car. Boost", min: 0.1, max: 20, step: 0.1, scale: "log",
+      group: "character", role: "drive", priority: 1, rand: false,
+      tooltip: "Carrier input boost. The carrier splits across 16 narrow filters so often needs significant gain." },
+    { param: "sensitivity", label: "Sens", min: 0.1, max: 30, step: 0.1,
+      group: "character", role: "level", priority: 1, rand: false,
+      tooltip: "Modulator input gain. Higher values detect quieter signals." },
+    { param: "envSpeed", label: "Env Hz", min: 1, max: 200, step: 1,
+      group: "amp-env", role: "release", priority: 2, rand: false,
+      tooltip: "Envelope follower speed in Hz. Lower = smoother, more legato." },
+    { param: "filterQ", label: "Q", min: 0.5, max: 20, step: 0.1,
+      group: "filter", role: "resonance", priority: 1, rand: false,
+      tooltip: "Filter bank resonance. Higher Q = more robotic / nasal character." },
+    { param: "formantShift", label: "Formant", min: -12, max: 12, step: 0.5,
+      group: "pitch", role: "pitch", priority: 1, rand: false,
+      tooltip: "Shift synthesis bands by semitones. Negative = deeper voice." },
+    { param: "gate", label: "Gate", min: 0, max: 1, step: 0.01,
+      group: "amp-env", role: "gate", priority: 2, rand: false,
+      tooltip: "Noise gate on modulator. Suppresses silent / ambient input." },
+  ];
+
   constructor(ctx) {
     this._vocoder = new WebAudioVocoder(ctx);
     this._vocoder.carrierType = "external";
@@ -88,57 +114,7 @@ class WebAudioVocoderFx {
 // ---- Controls panel ----
 
 class WebAudioVocoderFxControls extends WebAudioControlsBase {
-  static SLIDER_DEFS = [
-    {
-      param: "carrierGain",
-      label: "Car. Boost",
-      min: 0.1,
-      max: 20,
-      step: 0.1,
-      scale: "log",
-      tooltip: "Carrier input boost. The carrier splits across 16 narrow filters so often needs significant gain.",
-    },
-    {
-      param: "sensitivity",
-      label: "Sens",
-      min: 0.1,
-      max: 30,
-      step: 0.1,
-      tooltip: "Modulator input gain. Higher values detect quieter signals.",
-    },
-    {
-      param: "envSpeed",
-      label: "Env Hz",
-      min: 1,
-      max: 200,
-      step: 1,
-      tooltip: "Envelope follower speed in Hz. Lower = smoother, more legato.",
-    },
-    {
-      param: "filterQ",
-      label: "Q",
-      min: 0.5,
-      max: 20,
-      step: 0.1,
-      tooltip: "Filter bank resonance. Higher Q = more robotic / nasal character.",
-    },
-    {
-      param: "formantShift",
-      label: "Formant",
-      min: -12,
-      max: 12,
-      step: 0.5,
-      tooltip: "Shift synthesis bands by semitones. Negative = deeper voice.",
-    },
-    {
-      param: "gate",
-      label: "Gate",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Noise gate on modulator. Suppresses silent / ambient input.",
-    },
-  ];
+  static SLIDER_DEFS = sliderDefs(WebAudioVocoderFx.PARAMS);
 
   _defaultTitle() { return "Vocoder"; }
   _defaultColor() { return "#4fda"; }
@@ -167,9 +143,9 @@ class WebAudioVocoderFxControls extends WebAudioControlsBase {
     carWrap.appendChild(this._carPicker);
     sec.appendChild(carWrap);
 
-    for (const def of WebAudioVocoderFxControls.SLIDER_DEFS) {
+    for (const def of WebAudioVocoderFx.PARAMS) {
       const wrap = createCtrl(def.label, { tooltip: def.tooltip });
-      wrap.appendChild(mkSlider(def));
+      wrap.appendChild(mkSlider(def.param));
       sec.appendChild(wrap);
     }
 

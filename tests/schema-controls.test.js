@@ -15,6 +15,10 @@ import WebAudioSynthPad from "../src/web-audio/instruments/synth-pad.js";
 import WebAudioSynthFM from "../src/web-audio/instruments/synth-fm.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import WebAudioPercSnare from "../src/web-audio/instruments/perc-snare.js";
+import WebAudioSynthBlipFX from "../src/web-audio/instruments/synth-blipfx.js";
+import WebAudioSamplePlayer from "../src/web-audio/instruments/sample-player.js";
+import WebAudioLoopPlayer from "../src/web-audio/instruments/sample-looper.js";
+import WebAudioVocoderFx from "../src/web-audio/fx/fx-vocoder.js";
 
 const TYPES = [
   ["wam-synth-poly-controls", WebAudioSynthPoly],
@@ -23,6 +27,10 @@ const TYPES = [
   ["wam-synth-fm-controls", WebAudioSynthFM],
   ["wam-synth-acid-controls", WebAudioSynthAcid],
   ["wam-perc-snare-controls", WebAudioPercSnare],
+  ["wam-synth-blipfx-controls", WebAudioSynthBlipFX],
+  ["wam-sample-player-controls", WebAudioSamplePlayer],
+  ["wam-sample-looper-controls", WebAudioLoopPlayer],
+  ["wam-vocoder-fx-controls", WebAudioVocoderFx],
 ];
 
 function mount(tag, Cls) {

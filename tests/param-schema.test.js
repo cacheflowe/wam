@@ -18,6 +18,10 @@ import WebAudioPercSnare, { WebAudioPercSnareControls } from "../src/web-audio/i
 import WebAudioPercHihat, { WebAudioPercHihatControls } from "../src/web-audio/instruments/perc-hihat.js";
 import WebAudioSynthFM, { WebAudioSynthFMControls } from "../src/web-audio/instruments/synth-fm.js";
 import WebAudioSynth808, { WebAudioSynth808Controls } from "../src/web-audio/instruments/synth-808.js";
+import WebAudioSynthBlipFX, { WebAudioSynthBlipFXControls } from "../src/web-audio/instruments/synth-blipfx.js";
+import WebAudioSamplePlayer, { WebAudioSamplePlayerControls } from "../src/web-audio/instruments/sample-player.js";
+import WebAudioLoopPlayer, { WebAudioLoopPlayerControls } from "../src/web-audio/instruments/sample-looper.js";
+import WebAudioVocoderFx from "../src/web-audio/fx/fx-vocoder.js";
 
 // Instruments migrated to the schema: [name, Instrument, Controls]. Add each one as it moves over.
 const MIGRATED = [
@@ -30,6 +34,10 @@ const MIGRATED = [
   ["WebAudioPercHihat", WebAudioPercHihat, WebAudioPercHihatControls],
   ["WebAudioSynthFM", WebAudioSynthFM, WebAudioSynthFMControls],
   ["WebAudioSynth808", WebAudioSynth808, WebAudioSynth808Controls],
+  ["WebAudioSynthBlipFX", WebAudioSynthBlipFX, WebAudioSynthBlipFXControls],
+  ["WebAudioSamplePlayer", WebAudioSamplePlayer, WebAudioSamplePlayerControls],
+  ["WebAudioLoopPlayer", WebAudioLoopPlayer, WebAudioLoopPlayerControls],
+  ["WebAudioVocoderFx", WebAudioVocoderFx, customElements.get("wam-vocoder-fx-controls")],
 ];
 
 describe("param-schema helpers", () => {

@@ -1,8 +1,9 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
-import { STEP_WEIGHTS, scaleNoteOptions, buildChordFromScale } from "../global/scales.js";
+import { scaleNoteOptions, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/sample-player.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
@@ -30,6 +31,48 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 
   /** trigger() argument layout, for note events (see global/note-event.js). */
   static TRIGGER_ARGS = { trigger: ["notes", "duration", "velocity", "time"], triggerDrum: ["velocity", "duration", "time"] };
+  /** Pattern generator role (see global/pattern-gen.js). */
+  static PATTERN_ROLE = "kick";
+
+  /**
+   * Param schema (see global/param-schema.js). Single source of truth for the
+   * UI, serialization, randomize/mutate, and hardware mapping.
+   */
+  static PARAMS = [
+    // ---- Sample ----
+    { param: "choke", label: "Choke", type: "bool",
+      group: "seq", role: "voices", priority: 3, rand: false,
+      tooltip: "Cut previous sound on retrigger. Off = polyphonic layering." },
+    // ---- Envelope ----
+    { param: "useEnvelope", label: "ADSR", type: "bool",
+      group: "amp-env", role: "level", priority: 2, rand: false,
+      tooltip: "Enable ADSR envelope shaping. Off = play full sample." },
+    { param: "attack", label: "Atk", min: 0.001, max: 0.5, step: 0.001,
+      group: "amp-env", role: "attack", priority: 1, rand: { min: 0.001, max: 0.1, bias: 2 },
+      tooltip: "Attack time — how fast the sound fades in." },
+    { param: "decay", label: "Decay", min: 0.01, max: 2, step: 0.01,
+      group: "amp-env", role: "decay", priority: 1, rand: { min: 0.05, max: 1, bias: 1.5 },
+      tooltip: "Decay time — fade from peak to sustain level." },
+    { param: "sustain", label: "Sus", min: 0, max: 1, step: 0.01,
+      group: "amp-env", role: "sustain", priority: 2, rand: { min: 0.2, max: 1 },
+      tooltip: "Sustain level — held until release." },
+    { param: "release", label: "Rel", min: 0.01, max: 2, step: 0.01,
+      group: "amp-env", role: "release", priority: 2, rand: { min: 0.02, max: 0.5, bias: 1.5 },
+      tooltip: "Release time — fade out after note ends." },
+    // ---- Pitch ----
+    { param: "rootMidi", label: "Pitch", min: 24, max: 84, step: 1,
+      group: "pitch", role: "pitch", priority: 1, rand: { min: 48, max: 72 },
+      tooltip: "Pitch offset in semitones (60 = natural)." },
+    { param: "octaveOffset", label: "Octave", min: -2, max: 2, step: 1,
+      group: "pitch", role: "octave", priority: 3, rand: false,
+      tooltip: "Transpose by octaves." },
+    { param: "octaveJumpProb", label: "Oct Jump", min: 0, max: 1, step: 0.01,
+      group: "seq", role: "octaveJump", priority: 3, rand: false,
+      tooltip: "Chance of jumping up one octave per trigger." },
+    { param: "reverseChance", label: "Reverse", min: 0, max: 1, step: 0.01,
+      group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.5, bias: 2 },
+      tooltip: "Chance of playing sample reversed." },
+  ];
 
   /** Melodic mode: steps play notes (pitched) instead of one-shot hits. */
   get melodicMode() {
@@ -262,59 +305,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 // ---- Controls companion component ----
 
 export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
-  static SLIDER_DEFS = [
-    {
-      param: "attack",
-      label: "Atk",
-      min: 0.001,
-      max: 0.5,
-      step: 0.001,
-      tooltip: "Attack time — how fast the sound fades in.",
-    },
-    {
-      param: "decay",
-      label: "Decay",
-      min: 0.01,
-      max: 2,
-      step: 0.01,
-      tooltip: "Decay time — fade from peak to sustain level.",
-    },
-    { param: "sustain", label: "Sus", min: 0, max: 1, step: 0.01, tooltip: "Sustain level — held until release." },
-    {
-      param: "release",
-      label: "Rel",
-      min: 0.01,
-      max: 2,
-      step: 0.01,
-      tooltip: "Release time — fade out after note ends.",
-    },
-    {
-      param: "rootMidi",
-      label: "Pitch",
-      min: 24,
-      max: 84,
-      step: 1,
-      tooltip: "Pitch offset in semitones (60 = natural).",
-    },
-    { param: "octaveOffset", label: "Octave", min: -2, max: 2, step: 1, tooltip: "Transpose by octaves." },
-    {
-      param: "octaveJumpProb",
-      label: "Oct Jump",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Chance of jumping up one octave per trigger.",
-    },
-    {
-      param: "reverseChance",
-      label: "Reverse",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      tooltip: "Chance of playing sample reversed.",
-    },
-    { param: "volume", label: "Vol", min: 0, max: 1, step: 0.01 },
-  ];
+  static SLIDER_DEFS = sliderDefs(WebAudioSamplePlayer.PARAMS);
 
   static DEFAULT_PATTERN() {
     return Array.from({ length: 16 }, (_, i) => ({
@@ -407,14 +398,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     sampleCtrl.appendChild(melodicWrap);
 
     // Choke toggle (mono voice — cut previous on retrigger)
-    const chokeWrap = createCtrl("Choke", { tooltip: "Cut previous sound on retrigger. Off = polyphonic layering." });
-    this._chokeBtn = document.createElement("button");
-    this._chokeBtn.className = "wam-wave-btn";
-    this._chokeBtn.textContent = "CHOKE";
-    if (this._instrument?.choke) this._chokeBtn.classList.add("wam-wave-active");
-    this._registerToggle("choke", this._chokeBtn);
-    chokeWrap.appendChild(this._chokeBtn);
-    sampleCtrl.appendChild(chokeWrap);
+    sampleCtrl.appendChild(mkSlider("choke"));
 
     // Chord size (only effective in melodic mode)
     const chordWrap = createCtrl("Chord", { tooltip: "Number of notes per step trigger (melodic mode)." });
@@ -439,38 +423,19 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
 
     // ---- Envelope ----
     const { el: envEl, controls: envCtrl } = createSection("Envelope");
-
-    // Envelope on/off toggle
-    const envToggleWrap = createCtrl("ADSR", { tooltip: "Enable ADSR envelope shaping. Off = play full sample." });
-    this._envToggleBtn = document.createElement("button");
-    this._envToggleBtn.className = "wam-wave-btn";
-    this._envToggleBtn.textContent = "ENV";
-    if (this._instrument?.useEnvelope) this._envToggleBtn.classList.add("wam-wave-active");
-    this._registerToggle("useEnvelope", this._envToggleBtn);
-    envToggleWrap.appendChild(this._envToggleBtn);
-    envCtrl.appendChild(envToggleWrap);
-
-    envCtrl.appendChild(mkSlider({ param: "attack", label: "Atk", min: 0.001, max: 0.5, step: 0.001 }));
-    envCtrl.appendChild(mkSlider({ param: "decay", label: "Decay", min: 0.01, max: 2, step: 0.01 }));
-    envCtrl.appendChild(mkSlider({ param: "sustain", label: "Sus", min: 0, max: 1, step: 0.01 }));
-    envCtrl.appendChild(mkSlider({ param: "release", label: "Rel", min: 0.01, max: 2, step: 0.01 }));
+    envCtrl.appendChild(mkSlider("useEnvelope"));
+    envCtrl.appendChild(mkSlider("attack"));
+    envCtrl.appendChild(mkSlider("decay"));
+    envCtrl.appendChild(mkSlider("sustain"));
+    envCtrl.appendChild(mkSlider("release"));
     controls.appendChild(envEl);
 
     // ---- Pitch ----
     const { el: pitchEl, controls: pitchCtrl } = createSection("Pitch");
-    pitchCtrl.appendChild(
-      mkSlider({
-        param: "rootMidi",
-        label: "Pitch",
-        min: 24,
-        max: 84,
-        step: 1,
-        tooltip: "Pitch offset in semitones (60 = natural).",
-      }),
-    );
-    pitchCtrl.appendChild(mkSlider({ param: "octaveOffset", label: "Octave", min: -2, max: 2, step: 1 }));
-    pitchCtrl.appendChild(mkSlider({ param: "octaveJumpProb", label: "Oct Jump", min: 0, max: 1, step: 0.01 }));
-    pitchCtrl.appendChild(mkSlider({ param: "reverseChance", label: "Reverse", min: 0, max: 1, step: 0.01 }));
+    pitchCtrl.appendChild(mkSlider("rootMidi"));
+    pitchCtrl.appendChild(mkSlider("octaveOffset"));
+    pitchCtrl.appendChild(mkSlider("octaveJumpProb"));
+    pitchCtrl.appendChild(mkSlider("reverseChance"));
     controls.appendChild(pitchEl);
 
     // ---- Sequencer Speed ----
@@ -522,43 +487,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     }
   }
 
-  // ---- Sequencer integration ----
-
-  resetSequencer() {
-    this._globalStep = 0;
-    this._seqPosition = 0;
-  }
-
-  setActiveStep(step) {
-    if (step < 0) {
-      this._seq?.setActiveStep(-1);
-    } else {
-      super.setActiveStep();
-    }
-  }
-
-  randomize() {
-    const newSteps = Array.from({ length: 16 }, (_, i) => ({
-      active: Math.random() < STEP_WEIGHTS[i] * 0.5,
-      note: 60,
-      probability: 1,
-      ratchet: 1,
-      conditions: "off",
-    }));
-    this._instrument.steps = newSteps;
-    this._emitChange();
-  }
-
   // ---- Serialization ----
-
-  _extraToJSON(params) {
-    params.rootMidi = this._instrument?.rootMidi ?? 60;
-    params.octaveOffset = this._instrument?.octaveOffset ?? 0;
-    params.octaveJumpProb = this._instrument?.octaveJumpProb ?? 0;
-    params.reverseChance = this._instrument?.reverseChance ?? 0;
-    params.useEnvelope = this._instrument?.useEnvelope ?? false;
-    params.choke = this._instrument?.choke ?? true;
-  }
 
   _extendJSON(obj) {
     obj.file = this._fileSelect?.value || "";
@@ -586,7 +515,8 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       this._instrument.chordSize = obj.chordSize;
       if (this._chordSizeSelect) this._chordSizeSelect.value = obj.chordSize;
     }
-    if (obj.choke != null) {
+    // Legacy saves stored choke at top level instead of params.choke
+    if (obj.choke != null && obj.params?.choke == null) {
       this._restoreParam("choke", obj.choke);
     }
   }
