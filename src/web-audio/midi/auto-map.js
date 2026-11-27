@@ -21,7 +21,7 @@
  */
 import { CONTROLS, bindingFor, findControl } from "./launch-control-xl.js";
 import { ledFeedback } from "./led-feedback.js";
-import { paramPosition } from "../ui/input-learn.js";
+import { Events } from "../global/events.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) =>
   CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id),
@@ -94,14 +94,13 @@ export function layoutKnobs(defs, blocked = new Set()) {
 
 /** Knob-mappable defs for a controls instance, in priority then schema order. */
 function mappableDefs(controls) {
-  const registry = controls._learnRegistry ?? {};
-  const selects = controls._selects ?? {};
-  const schema = controls._instrument?.constructor.PARAMS;
+  const registry = controls.learnRegistry ?? {};
+  const schema = controls.paramSchema;
   const inRegistry = (p) => !!registry[p] && !EXCLUDED.has(p);
   const knobbable = (d) => {
     const type = d.type ?? "number";
     if (type === "number") return inRegistry(d.param);
-    return type === "enum" && !!selects[d.param]?.el; // choice → stepped knob
+    return type === "enum" && !!controls.hasChoiceParam?.(d.param); // choice → stepped knob
   };
   if (schema) {
     return schema
@@ -115,9 +114,7 @@ function mappableDefs(controls) {
 }
 
 function fxDefs(controls) {
-  return Object.entries(controls?._fxUnit?._learnRegistry ?? {}).map(([param, el]) => ({
-    param, label: el.getAttribute("label") ?? param, group: "fx", type: "number", priority: 3,
-  }));
+  return controls?.fxParamDefs ?? [];
 }
 
 export class AutoMap {
@@ -134,11 +131,11 @@ export class AutoMap {
   start() {
     if (this._started) return;
     this._started = true;
-    this._target.addEventListener("wam-instrument-focus-change", this._onFocus);
+    this._target.addEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onFocus);
   }
 
   stop() {
-    this._target.removeEventListener("wam-instrument-focus-change", this._onFocus);
+    this._target.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onFocus);
     this._clearCurrent();
     this._started = false;
   }
@@ -191,17 +188,17 @@ export class AutoMap {
   get assignments() {
     const out = {};
     const controls = this._current;
-    const registry = controls?._learnRegistry ?? {};
-    const schema = controls?._instrument?.constructor.PARAMS ?? [];
+    const schema = controls?.paramSchema ?? [];
+    const fx = fxDefs(controls);
     const map = this._map ?? {};
     for (const [param, binding] of Object.entries(map)) {
       const control = findControl(binding);
       if (!control) continue;
       const def = schema.find((d) => d.param === param);
-      const fxDef = fxDefs(controls).find((d) => d.param === param);
+      const fxDef = fx.find((d) => d.param === param);
       // Schema labels stand alone ("L1 Rate"); panel labels may rely on their section ("Rate").
-      const label = def?.label ?? fxDef?.label ?? registry[param]?.getAttribute?.("label") ?? param;
-      const pos = paramPosition(controls, param);
+      const label = def?.label ?? fxDef?.label ?? controls?.paramLabel?.(param) ?? param;
+      const pos = controls?.paramDisplay?.(param);
       out[control.id] = { param, label, ...(pos ?? {}), ...(def?.type === "enum" ? { choice: true } : {}) };
     }
     return out;
@@ -230,7 +227,7 @@ export class AutoMap {
 
   _emit() {
     this._target.dispatchEvent(
-      new CustomEvent("wam-automap-change", {
+      new CustomEvent(Events.AUTOMAP_CHANGE, {
         detail: { controls: this._current, page: this._page, pageCount: this.pageCount, assignments: this.assignments },
       }),
     );
@@ -240,7 +237,7 @@ export class AutoMap {
   _blockedKnobs(controls) {
     const knobIds = KNOB_ROWS.flat();
     const blocked = new Set(Object.keys(RESERVED_KNOBS).map((id) => knobIds.indexOf(id)));
-    for (const binding of Object.values(controls._paramBindings ?? {})) {
+    for (const binding of Object.values(controls.paramBindings ?? {})) {
       const i = knobIds.indexOf(findControl(binding)?.id);
       if (i >= 0) blocked.add(i);
     }
@@ -250,13 +247,12 @@ export class AutoMap {
   _layout(controls) {
     const blocked = this._blockedKnobs(controls);
     const instrumentPages = layoutKnobs(this._layoutDefs(controls), blocked);
-    const effects = fxDefs(controls).filter((d) => !(controls._paramBindings ?? {})[d.param]);
+    const effects = fxDefs(controls).filter((d) => !controls.hasManualBinding?.(d.param));
     return effects.length ? [...instrumentPages, ...layoutKnobs(effects, blocked)] : instrumentPages;
   }
 
   _layoutDefs(controls) {
-    const manual = controls._paramBindings ?? {};
-    return mappableDefs(controls).filter((d) => !manual[d.param]);
+    return mappableDefs(controls).filter((d) => !controls.hasManualBinding?.(d.param));
   }
 
   /** param → LCXL binding for the current page (manual-bound knobs are never used). */

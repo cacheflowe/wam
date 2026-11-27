@@ -24,6 +24,7 @@ import { MUTATE_AMOUNTS } from "../global/sound-design.js";
 import { ledFeedback } from "./led-feedback.js";
 import { sequencerHardware } from "./sequencer-hardware.js";
 import { autoMap } from "./auto-map.js";
+import { Events } from "../global/events.js";
 
 export const MODES = Object.freeze({ STEPS: "steps", MIXER: "mixer", PERFORM: "perform" });
 
@@ -44,19 +45,19 @@ const PERFORM_TOP = [
           : c.playingPattern === p ? LED.GREEN_FULL
             : c.patternHasSteps?.(p) ? LED.GREEN_LOW : LED.RED_LOW,
   })),
-  { label: "Prev preset", run: (c) => c.stepPreset?.(-1), led: (c) => (c?._presetSelect ? LED.AMBER_LOW : LED.OFF) },
-  { label: "Next preset", run: (c) => c.stepPreset?.(1), led: (c) => (c?._presetSelect ? LED.AMBER_LOW : LED.OFF) },
-  { label: "Random pattern", run: (c) => c.randomizePattern?.(), led: (c) => (c?._instrument?.constructor.PATTERN_ROLE ? LED.AMBER_LOW : LED.OFF) },
+  { label: "Prev preset", run: (c) => c.stepPreset?.(-1), led: (c) => (c?.hasPresets ? LED.AMBER_LOW : LED.OFF) },
+  { label: "Next preset", run: (c) => c.stepPreset?.(1), led: (c) => (c?.hasPresets ? LED.AMBER_LOW : LED.OFF) },
+  { label: "Random pattern", run: (c) => c.randomizePattern?.(), led: (c) => (c?.canRandomizePattern ? LED.AMBER_LOW : LED.OFF) },
   { label: "Evolve", run: (c, s) => c.evolveNow?.(s.energy), led: (c) => (c?.evolver ? LED.GREEN_LOW : LED.OFF) },
 ];
-const hasSchema = (c) => !!c?._paramSchema;
+const hasSchema = (c) => !!c?.hasSoundSchema;
 const PERFORM_BOTTOM = [
   { label: "Mutate subtle", run: (c) => c.mutate?.(MUTATE_AMOUNTS.subtle), led: (c) => (hasSchema(c) ? LED.GREEN_LOW : LED.OFF) },
   { label: "Mutate medium", run: (c) => c.mutate?.(MUTATE_AMOUNTS.medium), led: (c) => (hasSchema(c) ? LED.AMBER_LOW : LED.OFF) },
   { label: "Mutate wild", run: (c) => c.mutate?.(MUTATE_AMOUNTS.wild), led: (c) => (hasSchema(c) ? LED.RED_LOW : LED.OFF) },
-  { label: "Randomize sound", run: (c) => c._randomizeAllParams?.(), led: (c) => (c?._presetSelect ? LED.RED_FULL : LED.OFF) },
-  { label: "Undo sound", run: (c) => c.undoSound?.(), led: (c) => (c?._soundHistory?.canUndo ? LED.AMBER_FULL : LED.OFF) },
-  { label: "Redo sound", run: (c) => c.redoSound?.(), led: (c) => (c?._soundHistory?.canRedo ? LED.AMBER_FULL : LED.OFF) },
+  { label: "Randomize sound", run: (c) => c.randomizeSound?.(), led: (c) => (c?.hasPresets ? LED.RED_FULL : LED.OFF) },
+  { label: "Undo sound", run: (c) => c.undoSound?.(), led: (c) => (c?.canUndoSound ? LED.AMBER_FULL : LED.OFF) },
+  { label: "Redo sound", run: (c) => c.redoSound?.(), led: (c) => (c?.canRedoSound ? LED.AMBER_FULL : LED.OFF) },
   { label: "Keep variation", run: (c) => c.keepVariation?.(), led: (c) => (c?.evolver?.variation ? LED.AMBER_FULL : LED.OFF) },
   { label: "Return home", run: (c) => c.returnHome?.(), led: (c) => (c?.evolver?.isAway?.() ? LED.RED_FULL : LED.OFF) },
 ];
@@ -112,23 +113,23 @@ export class PerformanceSurface {
   start() {
     if (this._started) return;
     this._started = true;
-    this._target.addEventListener("wam-control-input", this._onInput);
-    this._target.addEventListener("wam-command", this._onCommand);
-    for (const ev of ["wam-instrument-focus-change", "wam-automap-change", "controls-change", "pattern-launched", "pattern-queued"]) {
+    this._target.addEventListener(Events.CONTROL_INPUT, this._onInput);
+    this._target.addEventListener(Events.COMMAND, this._onCommand);
+    for (const ev of [Events.INSTRUMENT_FOCUS_CHANGE, Events.AUTOMAP_CHANGE, Events.CONTROLS_CHANGE, Events.PATTERN_LAUNCHED, Events.PATTERN_QUEUED]) {
       this._target.addEventListener(ev, this._onChange);
     }
-    this._target.addEventListener("step-change", this._onStep);
-    this._target.addEventListener("step-active", this._onStep);
+    this._target.addEventListener(Events.STEP_CHANGE, this._onStep);
+    this._target.addEventListener(Events.STEP_ACTIVE, this._onStep);
     this._seqHw?.setEnabled?.(this._mode === MODES.STEPS);
     this.refresh();
   }
 
   stop() {
-    this._target.removeEventListener("wam-control-input", this._onInput);
-    this._target.removeEventListener("wam-command", this._onCommand);
-    this._target.removeEventListener("step-change", this._onStep);
-    this._target.removeEventListener("step-active", this._onStep);
-    for (const ev of ["wam-instrument-focus-change", "wam-automap-change", "controls-change", "pattern-launched", "pattern-queued"]) {
+    this._target.removeEventListener(Events.CONTROL_INPUT, this._onInput);
+    this._target.removeEventListener(Events.COMMAND, this._onCommand);
+    this._target.removeEventListener(Events.STEP_CHANGE, this._onStep);
+    this._target.removeEventListener(Events.STEP_ACTIVE, this._onStep);
+    for (const ev of [Events.INSTRUMENT_FOCUS_CHANGE, Events.AUTOMAP_CHANGE, Events.CONTROLS_CHANGE, Events.PATTERN_LAUNCHED, Events.PATTERN_QUEUED]) {
       this._target.removeEventListener(ev, this._onChange);
     }
     this._started = false;
@@ -266,7 +267,8 @@ export class PerformanceSurface {
   /** A manual MIDI-learn binding on a fader (any instrument) takes it out of the mixer. */
   _faderManuallyBound(faderId) {
     return this._instruments().some((c) =>
-      Object.values(c._paramBindings ?? {}).some((b) => findControl(b)?.id === faderId),
+      c?.hasControlBinding?.(faderId, (b) => findControl(b)?.id)
+      ?? Object.values(c?.paramBindings ?? {}).some((b) => findControl(b)?.id === faderId),
     );
   }
 
@@ -335,12 +337,12 @@ export class PerformanceSurface {
       evolve: this._conductor
         ? { energy: this._conductor.energy, drift: this._conductor.drift, auto: this._conductor.auto, log: this._conductor.log.slice(0, 4) }
         : null,
-      focusedTitle: focused?._defaultTitle?.() ?? null,
+      focusedTitle: focused?.trackTitle ?? null,
       focusedColor: focused?.color ?? null, // instrument accent: tints knob dials + step buttons on the map
       buttons: BUTTON_LABELS[this._mode],
       faders: FADERS.map((_, i) => {
         const c = list[i];
-        return c ? { title: c._defaultTitle?.() ?? `Slot ${i + 1}`, color: c.color ?? null, volume: c.volume, muted: c.muted, focused: c === focused, picked: this.faderPicked(i) } : null;
+        return c ? { title: c.trackTitle ?? `Slot ${i + 1}`, color: c.color ?? null, volume: c.volume, muted: c.muted, focused: c === focused, picked: this.faderPicked(i) } : null;
       }),
       steps: this._stepsState(focused),
       patterns: focused?.patternNames?.map((p) => ({ name: p, playing: focused.playingPattern === p, queued: focused.queuedPattern === p })) ?? [],
@@ -356,7 +358,7 @@ export class PerformanceSurface {
   }
 
   _emitState() {
-    this._target.dispatchEvent(new CustomEvent("wam-hardware-state", { detail: this.state }));
+    this._target.dispatchEvent(new CustomEvent(Events.HARDWARE_STATE, { detail: this.state }));
   }
 }
 

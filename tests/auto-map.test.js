@@ -8,16 +8,21 @@ import WebAudioPercKick from "../src/web-audio/instruments/perc-kick.js";
 
 const KNOB = (row, col) => `knob${"ABC"[row]}${col + 1}`;
 
-/** Minimal stand-in for a controls instance: just the bits AutoMap reads/calls. */
+/** Minimal stand-in for a controls instance: just the public API AutoMap reads/calls. */
 function fakeControls(paramsOrCls, manual = {}) {
   const Cls = typeof paramsOrCls === "function" ? paramsOrCls : null;
   const names = Cls ? Cls.PARAMS.map((d) => d.param) : paramsOrCls;
   const registry = { volume: {}, pan: {} };
   for (const p of names) registry[p] = { getAttribute: () => p };
   return {
-    _instrument: Cls ? { constructor: Cls } : { constructor: {} },
-    _learnRegistry: registry,
-    _paramBindings: manual,
+    paramSchema: Cls?.PARAMS ?? null,
+    learnRegistry: registry,
+    paramBindings: manual,
+    fxParamDefs: [],
+    hasManualBinding: (p) => !!manual[p],
+    hasChoiceParam: () => false,
+    paramLabel: (p) => registry[p]?.getAttribute?.("label") ?? p,
+    paramDisplay: () => null,
     autoBindings: null,
     setAutoBindings(map) {
       this.autoBindings = map;

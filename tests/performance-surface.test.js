@@ -15,12 +15,19 @@ function fakeCtrl(name) {
   const c = new EventTarget();
   Object.assign(c, {
     name,
+    trackTitle: name,
     volume: 0.5,
     muted: false,
     calls: [],
-    _paramBindings: {},
-    _learnRegistry: {},
-    _instrument: { constructor: {} },
+    paramBindings: {},
+    hasControlBinding(id, match) {
+      return Object.values(this.paramBindings).some((b) => match(b) === id);
+    },
+    hasPresets: true,
+    hasSoundSchema: true,
+    canRandomizePattern: true,
+    canUndoSound: true,
+    canRedoSound: true,
     patternNames: ["A", "B", "C", "D"],
     playingPattern: "A",
     queuedPattern: null,
@@ -32,14 +39,13 @@ function fakeCtrl(name) {
     mutate(a) { this.calls.push(["mutate", a]); },
     undoSound() { this.calls.push(["undo"]); },
     redoSound() { this.calls.push(["redo"]); },
-    _randomizeAllParams() { this.calls.push(["rand"]); },
+    randomizeSound() { this.calls.push(["rand"]); },
     jam() { this.calls.push(["jam"]); },
     evolveNow(e) { this.calls.push(["evolve", e]); },
     keepVariation() { this.calls.push(["keep"]); },
     returnHome() { this.calls.push(["home"]); },
     setAutoBindings() {},
     clearAutoBindings() {},
-    _defaultTitle: () => name,
   });
   return c;
 }
@@ -114,7 +120,7 @@ describe("PerformanceSurface", () => {
     });
 
     it("a fader manually MIDI-learned to a param is left alone", () => {
-      b._paramBindings = { cutoff: bindingFor("fader1") };
+      b.paramBindings = { cutoff: bindingFor("fader1") };
       send(midi("fader1", 0.5));
       expect(a.calls).toEqual([]);
     });
