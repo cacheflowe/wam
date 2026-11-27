@@ -21,9 +21,9 @@ Make the Instrument Playground *the* app in this repo: a jammable loop-writing t
 
 ## Done (where it lives now)
 
-- **Param schema:** `static PARAMS` on instruments (`global/param-schema.js`; how-to in [.ai/skills/wam-controls-and-params.md](../../../.ai/skills/wam-controls-and-params.md)).
-  - Migrated: acid, poly, mono, pad, fm, 808, kick, snare, hihat.
-  - Enum/bool params in snare, acid, fm, mono, pad and poly: their selects/toggles are generated from the schema and saved automatically.
+- **Param schema:** `static PARAMS` on all instruments + vocoder FX (`global/param-schema.js`; how-to in [.ai/skills/wam-controls-and-params.md](../../../.ai/skills/wam-controls-and-params.md)).
+  - Migrated: acid, poly, mono, pad, fm, 808, kick, snare, hihat, blipfx, sample-player, sample-looper, vocoder.
+  - Enum/bool params in snare, acid, fm, mono, pad, poly, blipfx, sample-player and sample-looper: their selects/toggles are generated from the schema and saved automatically.
 - **Sound-design engine:** `global/sound-design.js` (randomize, mutate, `SoundHistory` undo/redo), section locks, Mutate Subtle/Medium/Wild.
 - **Preset store:** `src/web-audio/presets/*.json`, complete for sound params (tests enforce this). The dev-only `vite-plugins/wam-preset-store.js` writes to the repo, with tag grouping and ◀ ▶ stepping.
 - **LCXL performance layout:**
@@ -34,7 +34,6 @@ Make the Instrument Playground *the* app in this repo: a jammable loop-writing t
 
 ## Remaining
 
-- [ ] **Schema migration:** blipfx (reconcile its procedural `randomize()`), sample player, loop player. Tracked as Phase 2 in [architecture-refactor.md](architecture-refactor.md), together with generating selects/toggles from the schema.
 - [ ] **Listening pass on `rand` ranges** for every instrument except acid (approved 2026-11-15).
 - [ ] **Level safety:** per-instrument gain trim after randomize. Idea: render a test note in an `OfflineAudioContext` and measure RMS.
 - [ ] **On-device verification** (Justin): [testing/lcxl-performance-walkthrough.md](../../testing/lcxl-performance-walkthrough.md). Everything so far was verified with simulated channel-13 MIDI only.

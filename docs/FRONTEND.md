@@ -21,16 +21,19 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 
 ### `WebAudioControlsBase` layout
 
-`ui/controls-base.js` keeps the core (constructor, `bind()`, subclass hooks, FX unit, routing, panel visibility). Feature code lives in `ui/controls/`, each file a plain class whose methods are installed onto the base prototype by `installMethods()` (`controls/install.js`) — same state (`this._seq`, `this._patterns`, …), and subclasses override them as before:
+`ui/controls-base.js` keeps the core (constructor, `bind()`, subclass hooks, FX unit, routing, panel visibility, and composed `SequencerPanel` / `PresetPanel` panels); CSS injectors live separately in `ui/controls-css.js` and `ui/step-seq-css.js`. Feature code lives in `ui/controls/`, each file a plain class whose methods are installed onto the base prototype by `installMethods()` (`controls/install.js`):
 
 | File | Feature |
 |---|---|
-| `controls/sequencer-ui.js` | step grid, pattern tabs A–D, mini strips, chain bar, sequencer section |
-| `controls/playback.js` | `step()` (→ PatternTrack), launch / volume / mute / randomize pattern |
+| `controls/param-controls.js` | schema-driven knob/select/toggle builders + public hardware/inspection API |
+| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, pattern tabs A–D, mini strips, chain bar, sequencer section) |
+| `controls/sequencer-ui.js` | thin prototype facade delegating to `this._seqPanel` |
+| `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
 | `controls/jam.js` | jam binding / keys / trigger notification, jam-learn input interception |
-| `controls/presets.js` | preset section, user presets, save / delete / export, `applyPreset` |
-| `controls/sound-design-ui.js` | randomize / mutate / undo / redo, section locks |
+| `controls/preset-panel.js` | standalone `PresetPanel` (presets, user presets, save / delete / export, randomize / mutate / undo / redo, section locks) |
+| `controls/presets.js` | thin prototype facade delegating to `this._presetPanel` |
+| `controls/sound-design-ui.js` | thin prototype facade exposing `SoundDesignControls` API (`randomizeSound`, `canUndoSound`, etc.) |
 | `controls/serialization.js` | `toJSON` / `fromJSON` + hooks |
 
 `installMethods` throws on a name collision, and groups are installed **before** `applyInputLearnMixin` (the mixin only fills gaps; `jam.js` overrides `_handleControlInput`). Pinned by [tests/controls-split.test.js](../tests/controls-split.test.js).
@@ -54,7 +57,7 @@ static SLIDER_DEFS = sliderDefs(Instrument.PARAMS)    // derived; never hand-wri
 _buildControls(controls, expanded, mkSlider, ctx, options)
 _seqInitOptions(color) / _triggerJam(time, dur)       // sequencer + jam behavior
 _onSliderInput(param, value) / _restoreParam(key, val)
-_extraToJSON(params) / _extendJSON(obj) / _restoreExtra(obj)
+_extendJSON(obj) / _restoreExtra(obj)
 ```
 
 Signal chain after `bind()` (a `Channel`, `global/channel.js`):
@@ -320,7 +323,7 @@ toJSON()   // → { params, fx, muted, soloed, pan, jamBinding, midiParamBinding
 fromJSON() // ← restores all of it; missing keys keep defaults
 ```
 
-`params` contains every `SLIDER_DEFS` entry and every schema param (`instrument.constructor.PARAMS`: numbers, enums and bools), plus whatever `_extraToJSON(params)` adds. `_extraToJSON` is only for non-schema values, in instruments not yet on the schema (blipfx, sample player, vocoder). Implementation: `ui/controls/serialization.js`.
+`params` contains every `SLIDER_DEFS` entry and every schema param (`instrument.constructor.PARAMS`: numbers, enums and bools). All instruments and the vocoder FX use `static PARAMS`; `_restoreExtra(obj)` only keeps fallbacks for legacy song files. Implementation: `ui/controls/serialization.js`.
 
 The app collects all controls' JSON into one state object. The playground autosaves it via [src/app/playground-autosave.js](../src/app/playground-autosave.js) and can encode it as a share link (see *Share links* below).
 

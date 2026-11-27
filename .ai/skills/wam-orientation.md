@@ -11,7 +11,7 @@ Vanilla JS + Web Components + Web Audio, no framework, no TypeScript, no Shadow 
 
 | Layer | Where | DOM? | Owns |
 |---|---|---|---|
-| **Engine** | `src/web-audio/global/` | no | `Clock`, `PatternTrack`, `Channel`, `param-schema`, `sound-design` (randomize/mutate), presets, scales, pattern-gen, `SongPlayer` |
+| **Engine** | `src/web-audio/global/` | no | `Clock`, `PatternTrack`, `Channel`, `Events`, `param-schema`, `sound-design` (randomize/mutate), presets, scales, pattern-gen, `SongPlayer` |
 | **Instruments** | `src/web-audio/instruments/*.js` | no (audio class) | `extends WebAudioInstrumentBase`; `static PARAMS`, `trigger()`, `triggerSequenceStep()` |
 | **FX** | `src/web-audio/fx/` | `fx-unit.js` is the UI | `FxChain` + effect classes; worklets beside them (`*.worklet.js`) |
 | **Controls (UI)** | same file as the instrument, plus `src/web-audio/ui/` | yes | `*Controls extends WebAudioControlsBase`: knobs, step grid, FX unit, channel strip, serialization |
@@ -57,7 +57,7 @@ instrument._out ─→ Channel.input → FxChain → preFader ─→ fader → p
 - **Presets:** `src/web-audio/presets/<instrument>.json`. In dev, a Vite plugin (`vite-plugins/wam-preset-store.js`) writes saved presets back into these files.
 - **Cross-component / cross-client state:** AppStore keys in [src/web-audio/global/store-keys.js](src/web-audio/global/store-keys.js). Values must be serializable (ids, not DOM nodes). Sync over Oversite `AppStoreDistributed` goes through `src/site/sync-*.js` and **only through its public API**.
 
-## Events worth knowing (panel events bubble; input/command events go to `document`)
+## Events worth knowing (`global/events.js` `Events`; panel events bubble, input/command events go to `document`)
 
 | Event | From | Meaning |
 |---|---|---|

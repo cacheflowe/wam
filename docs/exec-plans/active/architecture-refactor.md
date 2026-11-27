@@ -42,21 +42,21 @@ Each phase ships on its own with the suite green. Behavior changes only where a 
 - [ ] BPM easing (glide between tempos), if wanted.
 
 ### Phase 2: schema-driven serialization and controls
-- [x] `toJSON` saves every `PARAMS` entry (numbers, enums, bools); the schema instruments' `_extraToJSON` copies are gone (blipfx, sample player and vocoder keep theirs until they move to `PARAMS`).
+- [x] `toJSON` saves every `PARAMS` entry (numbers, enums, bools); the schema instruments' `_extraToJSON` copies are gone.
 - [x] `mkSlider` builds selects/toggles from enum/bool schema entries (`ui/controls/param-controls.js`); the hand-built ones in snare, acid, fm, mono, pad and poly are deleted.
-- [ ] Migrate blipfx, sample player, loop player and the vocoder FX to `PARAMS` (they still hand-write `SLIDER_DEFS`).
+- [x] Migrate blipfx, sample player, loop player and the vocoder FX to `PARAMS` (all 13 instrument/FX classes now declare `static PARAMS` and derive `SLIDER_DEFS = sliderDefs(Cls.PARAMS)`).
 
 ### Phase 3, step 2: real components
-- [ ] `SequencerPanel` (grid, tabs, chain bar) and `PresetPanel` (presets, sound design, locks) as objects with explicit interfaces composed by `WebAudioControlsBase`; shrink `bind()`.
-- [ ] Target: no file in `ui/` over ~600 lines. Currently over: `controls-base.js` 650, `controls-factory.js` 652, `step-seq.js` 698.
+- [x] `SequencerPanel` (`ui/controls/sequencer-panel.js`: grid, tabs, chain bar) and `PresetPanel` (`ui/controls/preset-panel.js`: presets, sound design, locks) extracted as objects with explicit interfaces composed by `WebAudioControlsBase`; `bind()` shrunk into helper methods.
+- [x] Target: no file in `ui/` over ~600 lines (`controls-base.js` 583, `controls-factory.js` 242 via `controls-css.js`, `step-seq.js` 525 via `step-seq-css.js`).
 
 ### Phase 4: public APIs only
-- [ ] Give Controls a performance API that covers everything the MIDI layer reads, so `midi/performance-surface.js` and `midi/auto-map.js` stop touching `_paramBindings`, `_randomizeAllParams`, `_defaultTitle`, `_learnRegistry`, `_selects` and `_instrument`.
+- [x] Controls exposes a public performance & hardware inspection API (`hasPresets`, `hasSoundSchema`, `canRandomizePattern`, `canUndoSound`, `canRedoSound`, `randomizeSound()`, `trackTitle`, `paramSchema`, `learnRegistry`, `paramBindings`, `hasManualBinding()`, `hasControlBinding()`, `hasChoiceParam()`, `paramLabel()`, `paramDisplay()`, `fxParamDefs`), and `midi/performance-surface.js` + `midi/auto-map.js` use it with zero `_` reach-ins.
 
 ### Phase 5: small cleanups
-- [ ] `global/events.js`: event-name constants (like `StoreKeys`).
-- [ ] Delete dead code: `_makePresetDropdown` (`ui/controls/presets.js`), and the `_seqExtendJSON` / `_seqRestoreExtra` hooks (no overrides).
-- [ ] Move the playground's inline styles into CSS.
+- [x] `global/events.js`: event-name constants (`Events`), wired into controls, MIDI, focus manager, and playground.
+- [x] Dead code deleted: `_makePresetDropdown` (`ui/controls/presets.js`), and `_seqExtendJSON` / `_seqRestoreExtra` (`ui/controls/serialization.js`).
+- [x] Playground inline styles moved into CSS classes in `src/app/playground.js`.
 
 ## Out of scope
 

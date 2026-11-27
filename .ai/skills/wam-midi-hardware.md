@@ -35,7 +35,7 @@ Raw `wam-midi-message` still broadcasts, so device-specific listeners (LED templ
 
 ## Learn & auto-map
 
-- **Manual learn:** hold a knob or slider and move a controller, or right-click it; shift + right-click clears. Bindings live in `controls._paramBindings` (persistent: `toJSON` saves `midiParamBindings`). Learned controls get `.wam-input-bound`. Learn announces `wam-binding-feedback` (bound / unbound / value) for LED sinks. Hosts expose `_learnRegistry` (`{ param: element }`); FX-unit knobs are included.
+- **Manual learn:** hold a knob or slider and move a controller, or right-click it; shift + right-click clears. Persistent manual bindings live on `controls` (`controls.paramBindings` copy / `controls.hasManualBinding(param)` / `controls.hasControlBinding(id, fn)` / `toJSON` saves `midiParamBindings`). Learned controls get `.wam-input-bound`. Learn announces `wam-binding-feedback` (bound / unbound / value) for LED sinks. Controls expose `learnRegistry`, `paramSchema`, `hasChoiceParam()`, `paramLabel()`, `paramDisplay()`, and `fxParamDefs` for MIDI drivers (FX-unit knobs are included).
 - **Auto-map (midi/auto-map.js):** on `wam-instrument-focus-change`, the 24 LCXL knobs bind to the focused instrument's params via `controls._autoBindings`. These are ephemeral, and a manual binding for the same param or knob wins.
   - Layout is by schema `role` → `ROLE_SLOTS`: row 1 tone, row 2 envelopes, row 3 movement. Remaining params fill their `group`'s home row in `priority` order, and the overflow spills onto pages (←/→).
   - Registered `<select>`s map as **choice knobs** (travel split into one zone per option). FX knobs come after the instrument's pages.
@@ -66,7 +66,7 @@ Raw `wam-midi-message` still broadcasts, so device-specific listeners (LED templ
 
 - **One MIDIAccess per page.** `<wam-midi-input-picker sysex>` requests it. Everything else gets it from the picker's `midi-access-ready` event → `adoptAccess(access)` (see `playground.js`). Never call `navigator.requestMIDIAccess` again.
 - **Never send a sysex per input event.** On Windows, bursts of small sysex wedge the device's *input* until a physical replug (docs/RELIABILITY.md §6). Queue LCXL LEDs through `MidiOutput.queueLed` / `queueControlLed`: deduped and flushed at most once per animation frame as one multi-LED sysex. New drivers must diff and batch the same way.
-- Keep device maps pure (bytes in, bytes out). Keep driver behavior on Controls' **public** API. Known leftover: auto-map and the surface still read `controls._paramBindings`, which is listed in tech debt.
+- Keep device maps pure (bytes in, bytes out). Keep driver behavior on Controls' **public** API (`paramSchema`, `learnRegistry`, `hasManualBinding`, `hasControlBinding`, `hasChoiceParam`, `paramLabel`, `paramDisplay`, `fxParamDefs`, `bindAutoParams`, `hasPresets`, `hasSoundSchema`, `randomizeSound`, `canRandomizePattern`).
 - Commands fire once on press. Don't act on CC release or note-off.
 
 ## Recipe: add a controller
