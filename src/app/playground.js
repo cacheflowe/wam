@@ -32,6 +32,7 @@ import { registerCommandBinding } from "../web-audio/input/input-bindings.js";
 import { ensureMidiInputSource } from "../web-audio/input/midi-source.js";
 import { ensureKeyboardInputSource } from "../web-audio/input/keyboard-source.js";
 import { StoreKeys } from "../web-audio/global/store-keys.js";
+import { Events } from "../web-audio/global/events.js";
 import "../web-audio/ui/drawer.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 import "../web-audio/ui/midi-monitor.js";
@@ -232,9 +233,9 @@ export default class PlaygroundApp extends HTMLElement {
       if (!ctrl?.ensureJamBinding) return;
       ctrl.ensureJamBinding(idx >= 0 && idx < 9 ? String(idx + 1) : null);
     };
-    document.addEventListener("wam-instrument-focus-change", this._onInstrumentFocus);
+    document.addEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
     this._onCommand = (e) => this._handleCommand(e);
-    document.addEventListener("wam-command", this._onCommand);
+    document.addEventListener(Events.COMMAND, this._onCommand);
   }
 
   _handleCommand(e) {
@@ -318,8 +319,8 @@ export default class PlaygroundApp extends HTMLElement {
 
   disconnectedCallback() {
     this.removeEventListener("controls-change", this._onControlsChange);
-    document.removeEventListener("wam-instrument-focus-change", this._onInstrumentFocus);
-    document.removeEventListener("wam-command", this._onCommand);
+    document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
+    document.removeEventListener(Events.COMMAND, this._onCommand);
     performanceSurface.stop();
     this._stopSyncBridge?.();
     sequencerHardware.stop();
@@ -357,21 +358,88 @@ export default class PlaygroundApp extends HTMLElement {
         margin-right: var(--wam-hw-column-width, 540px);
       }
       /* Drawer launchers (top bar). */
+      .wam-topbar {
+        position: relative; z-index: 50; background: #0d0d14;
+        padding: 0.5rem 0 0.6rem; margin-bottom: 1.25rem; border-bottom: 1px solid #24243a;
+      }
+      .wam-topbar[data-compact] { padding-top: 0; margin-bottom: 0.75rem; }
+      .wam-topbar-tools {
+        display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center;
+      }
       .wam-launcher {
         background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0; padding: .35rem .75rem;
         border-radius: 4px; cursor: pointer; font-size: .8rem; margin: 0; width: auto;
       }
+      .wam-launcher[data-active] { background: #2a2060; border-color: #9b8dff; }
       .wam-launcher-primary { background: #6366f1; border-color: #8b8dff; color: #fff; font-weight: 600; }
+      .wam-song-label { opacity: 0.85; margin-left: 0.5rem; font-size: 0.8rem; color: #4f8; }
+      .wam-save-status { margin-left: 0.75rem; font-size: 0.78rem; color: #ff7a59; cursor: help; }
       /* Compact top bar in the right column: launchers in a tight 4-column grid. */
       .wam-topbar[data-compact] .wam-topbar-tools {
-        display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px !important; margin-top: 6px !important;
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 6px;
       }
       .wam-topbar[data-compact] .wam-launcher {
         padding: 3px 4px; font-size: .7rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .wam-topbar[data-compact] .wam-launcher-long { display: none; }
-      .wam-topbar[data-compact] .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0 !important; font-size: .72rem !important; }
+      .wam-topbar[data-compact] .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0; font-size: .72rem; }
       .wam-topbar[data-compact] .wam-topbar-tools > span:empty { display: none; }
+      /* Drawer panels & instrument list */
+      .wam-drawer-stack { display: flex; flex-direction: column; gap: 1rem; }
+      .wam-drawer-stack-tight { display: flex; flex-direction: column; gap: 0.75rem; }
+      .wam-palette { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+      .wam-palette-btn {
+        background: color-mix(in srgb, var(--btn-color) 14%, transparent);
+        border: 1px solid color-mix(in srgb, var(--btn-color) 40%, transparent);
+        color: var(--btn-color); padding: .35rem .75rem; border-radius: 4px; cursor: pointer; font-size: .8rem;
+      }
+      .wam-palette-btn:hover { background: color-mix(in srgb, var(--btn-color) 28%, transparent); }
+      .wam-midi-opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #c8c8e0; }
+      .wam-midi-opt .wam-select { margin: 0; width: auto; font-size: 0.8rem; padding: 0.15rem 0.4rem; }
+      .wam-record-hint { margin: 0; opacity: 0.7; font-size: 0.85rem; }
+      .wam-viz-row { display: flex; align-items: center; gap: 0.5rem; }
+      .wam-viz-row label { font-size: 0.8rem; opacity: 0.7; }
+      .wam-viz-select {
+        font-size: 0.8rem; padding: 0.2rem 0.4rem; border-radius: 4px;
+        background: #1a1a2e; color: #eee; border: 1px solid #444;
+      }
+      .wam-viz-btn {
+        font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 4px; cursor: pointer;
+        background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0;
+      }
+      .wam-viz-btn[data-active] { background: #2a2060; border-color: #9b8dff; }
+      .wam-list-wrap { display: flex; gap: 1rem; align-items: flex-start; }
+      .wam-instrument-list { display: flex; flex-direction: column; gap: 1rem; flex: 1; min-width: 0; }
+      .wam-empty-msg { opacity: .4; font-style: italic; }
+      .wam-instrument-row { position: relative; border: 1px solid #ffffff18; border-radius: 6px; }
+      .wam-remove-btn {
+        position: absolute; top: -.5rem; right: -.5rem; background: #ff334422;
+        border: 1px solid #ff334466; color: #f88; padding: .2rem .5rem;
+        border-radius: 4px; cursor: pointer; font-size: .75rem; z-index: 1;
+      }
+      /* Evolve & recover panels */
+      .wam-evolve-panel {
+        display: flex; flex-direction: column; gap: .8rem; font-size: .82rem; color: #c8c8e0;
+        --pico-form-element-spacing-vertical: .25rem; --pico-form-element-spacing-horizontal: .5rem;
+      }
+      .wam-evolve-panel p { margin: 0; opacity: .75; font-size: .76rem; }
+      .wam-evolve-panel label { margin: 0; }
+      .wam-evolve-panel label.wam-ev-check { display: flex; gap: .5rem; align-items: center; }
+      .wam-evolve-panel input, .wam-evolve-panel select { margin: 0; }
+      .wam-evolve-panel select { width: auto; }
+      .wam-evolve-panel small { opacity: .6; }
+      .wam-evolve-panel fieldset { margin: 0; padding: .5rem .7rem; border: 1px solid #2a2a3a; border-radius: 6px; }
+      .wam-evolve-panel legend { font-size: .72rem; opacity: .7; }
+      .wam-evolve-panel .ev-tracks { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+      .wam-evolve-panel .wam-ev-track { display: flex; gap: .3rem; align-items: center; margin: 0; font-size: .78rem; }
+      .wam-evolve-panel .ev-log-title { font-size: .72rem; opacity: .7; margin-bottom: .25rem; }
+      .wam-evolve-panel .ev-log { margin: 0; padding-left: 1.2rem; font-size: .75rem; opacity: .85; }
+      .wam-evolve-panel .ev-empty { list-style: none; opacity: .6; }
+      .wam-recover summary { cursor: pointer; font-size: .85rem; opacity: .85; }
+      .wam-recover-hint { font-size: .75rem; opacity: .7; margin: .4rem 0; }
+      .wam-recover-list { display: flex; flex-direction: column; gap: .35rem; }
+      .wam-recover-row { display: flex; gap: .5rem; align-items: center; font-size: .78rem; }
+      .wam-recover-load { margin: 0; padding: .15rem .6rem; font-size: .75rem; width: auto; }
     `;
     this.appendChild(style);
   }
@@ -390,15 +458,12 @@ export default class PlaygroundApp extends HTMLElement {
     const topBar = document.createElement("section");
     topBar.className = "wam-topbar";
     this._topBar = topBar;
-    topBar.style.cssText =
-      "position:relative;z-index:50;background:#0d0d14;padding:0.5rem 0 0.6rem;margin-bottom:1.25rem;border-bottom:1px solid #24243a;";
 
     this._transportEl = document.createElement("wam-transport");
     topBar.appendChild(this._transportEl);
 
     const toolbar = document.createElement("div");
     toolbar.className = "wam-topbar-tools";
-    toolbar.style.cssText = "display:flex;gap:0.4rem;margin-top:0.5rem;flex-wrap:wrap;align-items:center;";
     const mkLauncher = (id, label) => {
       const b = document.createElement("button");
       b.textContent = label;
@@ -423,32 +488,29 @@ export default class PlaygroundApp extends HTMLElement {
     mkLauncher("viz", "◎ Viz");
 
     this._currentSongLabel = document.createElement("span");
-    this._currentSongLabel.style.cssText = "opacity:0.85;margin-left:0.5rem;font-size:0.8rem;color:#4f8;";
+    this._currentSongLabel.className = "wam-song-label";
     toolbar.appendChild(this._currentSongLabel);
 
     // Autosave problems are shown here (hidden while saving works).
     this._saveStatusEl = document.createElement("span");
     this._saveStatusEl.className = "wam-save-status";
     this._saveStatusEl.hidden = true;
-    this._saveStatusEl.style.cssText = "margin-left:0.75rem;font-size:0.78rem;color:#ff7a59;cursor:help;";
     toolbar.appendChild(this._saveStatusEl);
 
     topBar.appendChild(toolbar);
     main.appendChild(topBar);
 
     // Highlight the launcher whose panel is open.
-    this._drawer.addEventListener("drawer-toggle", (e) => {
+    this._drawer.addEventListener(Events.DRAWER_TOGGLE, (e) => {
       toolbar.querySelectorAll("[data-drawer-launcher]").forEach((b) => {
-        const active = e.detail.open && b.dataset.drawerLauncher === e.detail.id;
-        b.style.background = active ? "#2a2060" : "#1a1a2e";
-        b.style.borderColor = active ? "#9b8dff" : "#3a3a5a";
+        b.toggleAttribute("data-active", e.detail.open && b.dataset.drawerLauncher === e.detail.id);
       });
       window._store?.set(StoreKeys.DRAWER_OPEN_ID, e.detail.open ? e.detail.id : null);
     });
 
     // ---- Add-instrument palette (drawer panel) ----
     const palette = document.createElement("div");
-    palette.style.cssText = "display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;";
+    palette.className = "wam-palette";
 
     // ---- Arrangement library (drawer panel) ----
     this._libraryEl = document.createElement("wam-arrangement-library");
@@ -471,33 +533,33 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._libraryEl.setSampleSongs(SAMPLE_SONGS);
     const songsPanel = document.createElement("div");
-    songsPanel.style.cssText = "display:flex;flex-direction:column;gap:1rem;";
+    songsPanel.className = "wam-drawer-stack";
     songsPanel.appendChild(this._libraryEl);
     songsPanel.appendChild(this._buildRecoverPanel());
     this._drawer.addPanel("songs", songsPanel, "Songs & Saves");
 
     // ---- MIDI panel (drawer): input picker + debug monitor ----
     this._midiPanelEl = document.createElement("div");
-    this._midiPanelEl.style.cssText = "display:flex;flex-direction:column;gap:1rem;";
+    this._midiPanelEl.className = "wam-drawer-stack";
 
     this._midiPicker = document.createElement("wam-midi-input-picker");
     this._midiPicker.setAttribute("sysex", ""); // sysex access enables LED feedback output
     // Share the single MIDIAccess with the LED-feedback sink (auto-selects the
     // Launch Control output, lights mapped controls + sequencer buttons).
-    this._midiPicker.addEventListener("midi-access-ready", (e) => {
+    this._midiPicker.addEventListener(Events.MIDI_ACCESS_READY, (e) => {
       ledFeedback.adoptAccess(e.detail.access);
       launchpadSequencer.adoptAccess(e.detail.access);
     });
     // Publish device selection to the shared store (device follows the app, not
     // a song — not part of arrangement state).
-    this._midiPicker.addEventListener("midi-input-change", () =>
+    this._midiPicker.addEventListener(Events.MIDI_INPUT_CHANGE, () =>
       window._store?.set(StoreKeys.MIDI_INPUT_ID, this._midiPicker.value),
     );
     this._midiPanelEl.appendChild(this._midiPicker);
 
     // Auto-map ("device follows focus") opt-out.
     const autoMapLabel = document.createElement("label");
-    autoMapLabel.style.cssText = "display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:#c8c8e0;";
+    autoMapLabel.className = "wam-midi-opt";
     const autoMapToggle = document.createElement("input");
     autoMapToggle.type = "checkbox";
     autoMapToggle.checked = autoMap.enabled;
@@ -523,10 +585,9 @@ export default class PlaygroundApp extends HTMLElement {
     this._hwColumn = document.createElement("div");
     this._hwColumn.className = "wam-hw-column";
     const placeLabel = document.createElement("label");
-    placeLabel.style.cssText = autoMapLabel.style.cssText;
+    placeLabel.className = "wam-midi-opt";
     const placeSelect = document.createElement("select");
     placeSelect.className = "wam-select";
-    placeSelect.style.cssText = "margin:0;width:auto;font-size:0.8rem;padding:0.15rem 0.4rem;";
     for (const [v, t] of [["auto", "Auto (right column when an LCXL is connected)"], ["column", "Right column"], ["bottom", "Bottom of the page"], ["drawer", "In this drawer only"]]) {
       placeSelect.add(new Option(t, v));
     }
@@ -567,8 +628,6 @@ export default class PlaygroundApp extends HTMLElement {
       }
       topBar.toggleAttribute("data-compact", wide);
       this._transportEl.toggleAttribute("compact", wide);
-      topBar.style.paddingTop = wide ? "0" : "0.5rem";
-      topBar.style.marginBottom = wide ? "0.75rem" : "1.25rem";
       if (mapWhere === "drawer") {
         if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
       } else if (mapWhere === "bottom" && map.parentNode !== document.body) {
@@ -610,26 +669,24 @@ export default class PlaygroundApp extends HTMLElement {
 
     // ---- Record panel (drawer): populated after transport init ----
     this._recordPanelEl = document.createElement("div");
-    this._recordPanelEl.style.cssText = "display:flex;flex-direction:column;gap:0.75rem;";
+    this._recordPanelEl.className = "wam-drawer-stack-tight";
     const recordHint = document.createElement("p");
+    recordHint.className = "wam-record-hint";
     recordHint.textContent = "Recorder appears here once audio is initialized.";
-    recordHint.style.cssText = "margin:0;opacity:0.7;font-size:0.85rem;";
     this._recordPanelEl.appendChild(recordHint);
     this._drawer.addPanel("record", this._recordPanelEl, "Record");
 
     // ---- Viz panel (drawer) ----
     const vizPanelEl = document.createElement("div");
-    vizPanelEl.style.cssText = "display:flex;flex-direction:column;gap:0.75rem;";
+    vizPanelEl.className = "wam-drawer-stack-tight";
 
     // Sketch selector
     const vizSketchRow = document.createElement("div");
-    vizSketchRow.style.cssText = "display:flex;align-items:center;gap:0.5rem;";
+    vizSketchRow.className = "wam-viz-row";
     const sketchLabel = document.createElement("label");
     sketchLabel.textContent = "Sketch:";
-    sketchLabel.style.cssText = "font-size:0.8rem;opacity:0.7;";
     this._sketchSelect = document.createElement("select");
-    this._sketchSelect.style.cssText =
-      "font-size:0.8rem;padding:0.2rem 0.4rem;border-radius:4px;background:#1a1a2e;color:#eee;border:1px solid #444;";
+    this._sketchSelect.className = "wam-viz-select";
     const sketchModules = import.meta.glob("../web-audio/ui/sketches/*.js");
     const sketches = [
       { label: "Pulse Shapes", path: "../web-audio/ui/sketches/pulse-shapes.js" },
@@ -652,21 +709,18 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Position toggle
     const vizPosRow = document.createElement("div");
-    vizPosRow.style.cssText = "display:flex;align-items:center;gap:0.5rem;";
+    vizPosRow.className = "wam-viz-row";
     const vizPosLabel = document.createElement("label");
     vizPosLabel.textContent = "Position:";
-    vizPosLabel.style.cssText = "font-size:0.8rem;opacity:0.7;";
     const mkVizPosBtn = (label, mode) => {
       const b = document.createElement("button");
       b.textContent = label;
       b.dataset.vizMode = mode;
-      b.style.cssText =
-        "font-size:0.8rem;padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;background:#1a1a2e;border:1px solid #3a3a5a;color:#cfcff0;";
+      b.className = "wam-viz-btn";
       b.addEventListener("click", () => {
         this._setVizMode(mode);
         vizPosRow.querySelectorAll("[data-viz-mode]").forEach((btn) => {
-          btn.style.background = btn.dataset.vizMode === mode ? "#2a2060" : "#1a1a2e";
-          btn.style.borderColor = btn.dataset.vizMode === mode ? "#9b8dff" : "#3a3a5a";
+          btn.toggleAttribute("data-active", btn.dataset.vizMode === mode);
         });
       });
       return b;
@@ -674,8 +728,7 @@ export default class PlaygroundApp extends HTMLElement {
     const noneBtn = mkVizPosBtn("None", "none");
     const bgBtn = mkVizPosBtn("Fullscreen", "background");
     const cornerBtn = mkVizPosBtn("Corner", "corner");
-    noneBtn.style.background = "#2a2060";
-    noneBtn.style.borderColor = "#9b8dff";
+    noneBtn.setAttribute("data-active", "");
     vizPosRow.appendChild(vizPosLabel);
     vizPosRow.appendChild(noneBtn);
     vizPosRow.appendChild(bgBtn);
@@ -692,13 +745,8 @@ export default class PlaygroundApp extends HTMLElement {
     for (const def of INSTRUMENT_TYPES) {
       const btn = document.createElement("button");
       btn.textContent = `+ ${def.label}`;
-      btn.style.cssText = `background:${def.color}22;border:1px solid ${def.color}66;color:${def.color};padding:.35rem .75rem;border-radius:4px;cursor:pointer;font-size:.8rem;`;
-      btn.addEventListener("mouseover", () => {
-        btn.style.background = `${def.color}44`;
-      });
-      btn.addEventListener("mouseout", () => {
-        btn.style.background = `${def.color}22`;
-      });
+      btn.className = "wam-palette-btn";
+      btn.style.setProperty("--btn-color", def.color);
       btn.addEventListener("click", () => {
         this._addInstrument(def);
         this._drawer.close();
@@ -709,17 +757,17 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Instruments list
     this._instrumentList = document.createElement("div");
-    this._instrumentList.style.cssText = "display:flex;flex-direction:column;gap:1rem;flex:1;min-width:0;";
+    this._instrumentList.className = "wam-instrument-list";
     // Panels + a sticky vertical map of them on the right (hidden on narrow screens).
     const listWrap = document.createElement("div");
-    listWrap.style.cssText = "display:flex;gap:1rem;align-items:flex-start;";
+    listWrap.className = "wam-list-wrap";
     this._minimap = document.createElement("wam-instrument-minimap");
     this._minimap.items = () => this._slotEntries().map((e) => ({ ctrl: e.ctrl, row: e.row }));
     listWrap.append(this._instrumentList, this._minimap);
     main.appendChild(listWrap);
 
     // Route instrument trigger events to the analysis bus
-    this._instrumentList.addEventListener("wam-trigger", (e) => {
+    this._instrumentList.addEventListener(Events.TRIGGER, (e) => {
       const ctrl = e.target;
       const entry =
         this._instruments.find((ent) => ent.ctrl === ctrl) || this._pendingInstruments.find((ent) => ent.ctrl === ctrl);
@@ -730,7 +778,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Empty state
     this._emptyMsg = document.createElement("p");
     this._emptyMsg.textContent = "No instruments added yet. Click a button above to add one.";
-    this._emptyMsg.style.cssText = "opacity:.4;font-style:italic;";
+    this._emptyMsg.className = "wam-empty-msg";
     this._instrumentList.appendChild(this._emptyMsg);
 
     // Save/load listeners
@@ -741,8 +789,8 @@ export default class PlaygroundApp extends HTMLElement {
         this._debouncedSave();
       }
     };
-    this.addEventListener("controls-change", this._onControlsChange);
-    this._transportEl.addEventListener("transport-change", this._onControlsChange);
+    this.addEventListener(Events.CONTROLS_CHANGE, this._onControlsChange);
+    this._transportEl.addEventListener(Events.TRANSPORT_CHANGE, this._onControlsChange);
   }
 
   // ---- Audio ----
@@ -780,7 +828,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._unmountPlayFab = mountPlayFab(this._transportEl, () => this._ctx.resume());
 
-    this._transportEl.addEventListener("transport-play", () => {
+    this._transportEl.addEventListener(Events.TRANSPORT_PLAY, () => {
       if (this._ctx.state === "suspended") this._ctx.resume();
       // Flush any pending instruments — everything resets on play anyway
       for (const entry of this._pendingInstruments) this._instruments.push(entry);
@@ -791,7 +839,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
     });
 
-    this._transportEl.addEventListener("transport-stop", () => {
+    this._transportEl.addEventListener(Events.TRANSPORT_STOP, () => {
       // Clear any queued song so we don't accidentally load it on next play
       if (this._queuedState) {
         this._queuedState = null;
@@ -926,12 +974,11 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Wrapper row
     const row = document.createElement("div");
-    row.style.cssText = "position:relative;border:1px solid #ffffff18;border-radius:6px;";
+    row.className = "wam-instrument-row";
 
     const removeBtn = document.createElement("button");
     removeBtn.textContent = "✕ Remove";
-    removeBtn.style.cssText =
-      "position:absolute;top:-.5rem;right:-.5rem;background:#ff334422;border:1px solid #ff334466;color:#f88;padding:.2rem .5rem;border-radius:4px;cursor:pointer;font-size:.75rem;z-index:1;";
+    removeBtn.className = "wam-remove-btn";
     removeBtn.addEventListener("click", () => {
       if (!confirm(`Remove ${def.label}?`)) return;
       this._removeInstrument(entry, row);
@@ -948,11 +995,11 @@ export default class PlaygroundApp extends HTMLElement {
     // shouldn't steal focus onto whichever instrument happens to load last.
     if (triggerSave) {
       ctrl.dispatchEvent(
-        new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: ctrl, keepCollapsed: true } }),
+        new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl, keepCollapsed: true } }),
       );
     }
 
-    this._emptyMsg.style.display = "none";
+    this._emptyMsg.hidden = true;
     if (triggerSave && !this._isLoadingState) {
       if (this._currentSongName) this._setCurrentSongName(null);
       this._debouncedSave();
@@ -980,7 +1027,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._minimap?.requestRefresh();
     this._publishInstrumentList();
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
-      this._emptyMsg.style.display = "";
+      this._emptyMsg.hidden = false;
     }
     if (!this._isLoadingState) {
       if (this._currentSongName) this._setCurrentSongName(null);
@@ -1063,7 +1110,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
 
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
-      this._emptyMsg.style.display = "";
+      this._emptyMsg.hidden = false;
     }
     } finally {
       this._isLoadingState = false;
@@ -1124,17 +1171,16 @@ export default class PlaygroundApp extends HTMLElement {
     const c = this._conductor;
     const el = document.createElement("div");
     el.className = "wam-evolve-panel";
-    el.style.cssText = "display:flex;flex-direction:column;gap:.8rem;font-size:.82rem;color:#c8c8e0;--pico-form-element-spacing-vertical:.25rem;--pico-form-element-spacing-horizontal:.5rem;";
     el.innerHTML = `
-      <p style="margin:0;opacity:.75;font-size:.76rem">Patterns vary around their <b>home</b> and snap back (gravity). <b>Drift</b> lets good variations stick, so the song keeps moving. Per instrument: Perform mode → Evolve / Keep / Return.</p>
-      <label style="display:flex;gap:.5rem;align-items:center;margin:0"><input type="checkbox" name="auto" style="margin:0"> Auto-vary on phrase boundaries</label>
-      <label style="margin:0">Energy <span class="ev-val" data-for="energy"></span> <small style="opacity:.6">(knob C8)</small>
-        <input type="range" name="energy" min="0" max="1" step="0.01" style="margin:0"></label>
-      <label style="margin:0">Drift <span class="ev-val" data-for="drift"></span> <small style="opacity:.6">0 = always return home</small>
-        <input type="range" name="drift" min="0" max="1" step="0.01" style="margin:0"></label>
-      <label style="margin:0">Phrase <select name="phrase" style="margin:0;width:auto"><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
-      <fieldset style="margin:0;padding:.5rem .7rem;border:1px solid #2a2a3a;border-radius:6px"><legend style="font-size:.72rem;opacity:.7">Taking part</legend><div class="ev-tracks" style="display:flex;flex-wrap:wrap;gap:.3rem .9rem"></div></fieldset>
-      <div><div style="font-size:.72rem;opacity:.7;margin-bottom:.25rem">Recent</div><ol class="ev-log" style="margin:0;padding-left:1.2rem;font-size:.75rem;opacity:.85"></ol></div>`;
+      <p>Patterns vary around their <b>home</b> and snap back (gravity). <b>Drift</b> lets good variations stick, so the song keeps moving. Per instrument: Perform mode → Evolve / Keep / Return.</p>
+      <label class="wam-ev-check"><input type="checkbox" name="auto"> Auto-vary on phrase boundaries</label>
+      <label>Energy <span class="ev-val" data-for="energy"></span> <small>(knob C8)</small>
+        <input type="range" name="energy" min="0" max="1" step="0.01"></label>
+      <label>Drift <span class="ev-val" data-for="drift"></span> <small>0 = always return home</small>
+        <input type="range" name="drift" min="0" max="1" step="0.01"></label>
+      <label>Phrase <select name="phrase"><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
+      <fieldset><legend>Taking part</legend><div class="ev-tracks"></div></fieldset>
+      <div><div class="ev-log-title">Recent</div><ol class="ev-log"></ol></div>`;
     const f = (n) => el.querySelector(`[name="${n}"]`);
     const sync = () => {
       f("auto").checked = c.auto;
@@ -1151,10 +1197,9 @@ export default class PlaygroundApp extends HTMLElement {
         const ev = e.ctrl.evolver;
         if (!ev) continue;
         const lab = document.createElement("label");
-        lab.style.cssText = "display:flex;gap:.3rem;align-items:center;margin:0;font-size:.78rem";
+        lab.className = "wam-ev-track";
         const cb = document.createElement("input");
         cb.type = "checkbox";
-        cb.style.margin = "0";
         cb.checked = ev.enabled;
         cb.addEventListener("change", () => {
           ev.enabled = cb.checked;
@@ -1166,7 +1211,7 @@ export default class PlaygroundApp extends HTMLElement {
       if (!box.children.length) box.textContent = "No pattern instruments yet.";
     };
     const renderLog = () => {
-      el.querySelector(".ev-log").innerHTML = c.log.map((x) => `<li>bar ${x.bar + 1} · ${x.label}: ${x.what}</li>`).join("") || "<li style=\"list-style:none;opacity:.6\">Nothing yet.</li>";
+      el.querySelector(".ev-log").innerHTML = c.log.map((x) => `<li>bar ${x.bar + 1} · ${x.label}: ${x.what}</li>`).join("") || `<li class="ev-empty">Nothing yet.</li>`;
     };
     f("auto").addEventListener("change", () => (c.auto = f("auto").checked));
     f("energy").addEventListener("input", () => (c.energy = f("energy").value));
@@ -1174,7 +1219,7 @@ export default class PlaygroundApp extends HTMLElement {
     f("phrase").addEventListener("change", () => (c.phrase = f("phrase").value));
     c.addEventListener("change", sync);
     c.addEventListener("event", renderLog);
-    this._drawer.addEventListener("drawer-toggle", (e) => {
+    this._drawer.addEventListener(Events.DRAWER_TOGGLE, (e) => {
       if (e.detail.open && e.detail.id === "evolve") renderTracks();
     });
     sync();
@@ -1186,9 +1231,9 @@ export default class PlaygroundApp extends HTMLElement {
   _buildRecoverPanel() {
     const wrap = document.createElement("details");
     wrap.className = "wam-recover";
-    wrap.innerHTML = `<summary style="cursor:pointer;font-size:.85rem;opacity:.85">Recover an autosave</summary>
-      <p style="font-size:.75rem;opacity:.7;margin:.4rem 0">Each tab autosaves separately. Recent sessions (newest first) — loading one replaces the current song (it's backed up first).</p>
-      <div class="wam-recover-list" style="display:flex;flex-direction:column;gap:.35rem"></div>`;
+    wrap.innerHTML = `<summary>Recover an autosave</summary>
+      <p class="wam-recover-hint">Each tab autosaves separately. Recent sessions (newest first) — loading one replaces the current song (it's backed up first).</p>
+      <div class="wam-recover-list"></div>`;
     const list = wrap.querySelector(".wam-recover-list");
     const render = () => {
       list.replaceChildren();
@@ -1198,14 +1243,13 @@ export default class PlaygroundApp extends HTMLElement {
       if (!items.length) list.textContent = "No autosaves yet.";
       for (const it of items) {
         const row = document.createElement("div");
-        row.style.cssText = "display:flex;gap:.5rem;align-items:center;font-size:.78rem";
+        row.className = "wam-recover-row";
         const when = new Date(it.savedAt).toLocaleString();
         const what = `${it.songName ?? "Untitled"} · ${it.instruments} instrument${it.instruments === 1 ? "" : "s"}`;
         const tag = it.backup ? "backup (before last load)" : it.thisTab ? "this tab" : "other tab";
         const btn = document.createElement("button");
         btn.textContent = "Load";
-        btn.className = "secondary outline";
-        btn.style.cssText = "margin:0;padding:.15rem .6rem;font-size:.75rem;width:auto";
+        btn.className = "secondary outline wam-recover-load";
         btn.addEventListener("click", async () => {
           if (!confirm(`Replace the current song with the autosave from ${when}?`)) return;
           this._autosave.backup(this._getState(), "before-recover");
