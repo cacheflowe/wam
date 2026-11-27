@@ -9,6 +9,7 @@
 import { InputLearnMixin } from "../input-learn.js";
 import { bindingsEqual, formatBinding } from "../../input/input-bindings.js";
 import { describeTrigger } from "../../global/note-event.js";
+import { Events } from "../../global/events.js";
 
 export class JamControls {
   /** Set the jam trigger binding (any source). */
@@ -81,7 +82,7 @@ export class JamControls {
    */
   _notifyTrigger(velocity = 1, note = null) {
     this.dispatchEvent(
-      new CustomEvent("wam-trigger", { bubbles: true, detail: { velocity: Math.min(1, velocity), note } }),
+      new CustomEvent(Events.TRIGGER, { bubbles: true, detail: { velocity: Math.min(1, velocity), note } }),
     );
   }
   /**

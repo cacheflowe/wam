@@ -8,6 +8,7 @@
  *
  * Generic UI concern — no MIDI knowledge here.
  */
+import { Events } from "../global/events.js";
 let _cssInjected = false;
 
 function injectFocusCSS() {
@@ -39,11 +40,11 @@ export class FocusManager {
     if (this._started) return;
     this._started = true;
     injectFocusCSS();
-    this._target.addEventListener("wam-instrument-focus", this._onFocus);
+    this._target.addEventListener(Events.INSTRUMENT_FOCUS, this._onFocus);
   }
 
   stop() {
-    this._target.removeEventListener("wam-instrument-focus", this._onFocus);
+    this._target.removeEventListener(Events.INSTRUMENT_FOCUS, this._onFocus);
     this._started = false;
   }
 
@@ -62,7 +63,7 @@ export class FocusManager {
     this._focused = controls || null;
     this._focused?.classList.add("wam-focused");
     this._target.dispatchEvent(
-      new CustomEvent("wam-instrument-focus-change", { detail: { controls: this._focused, ...extra } }),
+      new CustomEvent(Events.INSTRUMENT_FOCUS_CHANGE, { detail: { controls: this._focused, ...extra } }),
     );
   }
 }

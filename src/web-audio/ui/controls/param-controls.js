@@ -13,8 +13,80 @@
  */
 import { createCtrl } from "../controls-factory.js";
 import { isNumeric, optionLabel } from "../../global/param-schema.js";
+import { paramPosition } from "../input-learn.js";
 
 export class ParamControls {
+  // ---- Public hardware / inspection API (Phase 4) ----
+
+  /** Instrument's static PARAMS schema, or null for unmigrated instruments. */
+  get paramSchema() {
+    return this._instrument?.constructor.PARAMS ?? null;
+  }
+
+  /** Map of param → control element (knobs/sliders + FX unit controls). */
+  get learnRegistry() {
+    return this._learnRegistry;
+  }
+
+  /** Manual MIDI/keyboard param bindings (copy). */
+  get paramBindings() {
+    return { ...this._paramBindings };
+  }
+
+  /** True if `param` has a manual binding. */
+  hasManualBinding(param) {
+    return !!this._paramBindings?.[param];
+  }
+
+  /** True if any manual binding targets `controlId` (e.g. a fader). */
+  hasControlBinding(controlId, matchControl) {
+    return Object.values(this._paramBindings ?? {}).some((b) => matchControl(b) === controlId);
+  }
+
+  /** True if `param` is backed by a registered `<select>` control. */
+  hasChoiceParam(param) {
+    return !!this._selects?.[param]?.el;
+  }
+
+  /** Display label for a param (control attribute fallback). */
+  paramLabel(param) {
+    return this._learnRegistry?.[param]?.getAttribute?.("label") ?? param;
+  }
+
+  /** Normalized { value, display } for a param, or null. */
+  paramDisplay(param) {
+    return paramPosition(this, param);
+  }
+
+  /** Mappable FX knob definitions from the panel's FX unit. */
+  get fxParamDefs() {
+    return Object.entries(this._fxUnit?._learnRegistry ?? {}).map(([param, el]) => ({
+      param,
+      label: el.getAttribute("label") ?? param,
+      group: "fx",
+      type: "number",
+      priority: 3,
+    }));
+  }
+
+  /** Build a numeric `<wam-knob>` or `<wam-slider>` from a schema/slider def. */
+  _makeNumericControl(def, instrument) {
+    const tag = def.knob === false ? "wam-slider" : "wam-knob";
+    const s = document.createElement(tag);
+    s.setAttribute("param", def.param);
+    s.setAttribute("label", def.label);
+    s.setAttribute("min", def.min);
+    s.setAttribute("max", def.max);
+    s.setAttribute("step", def.step);
+    if (def.scale) s.setAttribute("scale", def.scale);
+    if (def.color) s.setAttribute("color", def.color);
+    const tooltip = def.tooltip ?? (this.constructor.SLIDER_DEFS || []).find((d) => d.param === def.param)?.tooltip;
+    if (tooltip) s.setAttribute("data-tooltip", tooltip);
+    s.value = instrument[def.param];
+    this._sliders[def.param] = s;
+    this._wireInputLearn(s, def.param);
+    return s;
+  }
   /** The instrument's schema entry for a param, or null. */
   _schemaParam(name) {
     return this._instrument?.constructor?.PARAMS?.find((d) => d.param === name) ?? null;

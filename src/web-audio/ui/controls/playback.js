@@ -8,6 +8,7 @@
  */
 import { describePattern, generatePattern } from "../../global/pattern-gen.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
+import { Events } from "../../global/events.js";
 
 export class Playback {
   /** Update playing indicator on pattern tabs. */
@@ -16,11 +17,11 @@ export class Playback {
 
   /** Pattern names this instrument supports (empty if it has no multi-pattern sequencer). */
   get patternNames() {
-    return this._patterns ? ["A", "B", "C", "D"].filter((n) => this._patterns[n]) : [];
+    return this._seqPanel.patternNames;
   }
   /** Name of the pattern currently playing. */
   get playingPattern() {
-    return this._playingPattern ?? null;
+    return this._seqPanel.patterns ? this._seqPanel.playingPattern : null;
   }
   /** Name of a pattern waiting for the next bar, or null. */
   get queuedPattern() {
@@ -28,7 +29,11 @@ export class Playback {
   }
   /** Does a pattern have any active steps? */
   patternHasSteps(name) {
-    return !!this._patterns?.[name]?.steps?.some((s) => s.active);
+    return this._seqPanel.patternHasSteps(name);
+  }
+  /** True when this panel has a sequencer and a pattern-generation role. */
+  get canRandomizePattern() {
+    return !!(this._seqPanel.seq && this._instrument?.constructor.PATTERN_ROLE);
   }
   /**
    * Launch a pattern: it loops alone (chain = [it]) starting at the next bar
@@ -36,23 +41,15 @@ export class Playback {
    * follows, so step buttons edit what you hear.
    */
   launchPattern(name) {
-    if (!this._patterns?.[name]) return;
+    if (!this._seqPanel.patterns?.[name]) return;
     this._syncTrack();
     this._track.launch(name);
     if (this._track.queued == null) this._onPatternLaunched(name);
-    else this.dispatchEvent(new CustomEvent("pattern-queued", { bubbles: true, detail: { name } }));
+    else this.dispatchEvent(new CustomEvent(Events.PATTERN_QUEUED, { bubbles: true, detail: { name } }));
   }
   /** UI follow-up once the track has switched to a launched pattern (chain already = [it]). */
   _onPatternLaunched(name) {
-    this._chainPosition = 0;
-    this._playingPattern = name;
-    const color = this._defaultColor?.() || "#0f0";
-    this._updateChainBar(color);
-    // Mark the launched tab as the edited one before syncing the grid (see _restoreSequencer).
-    Object.entries(this._patternTabs ?? {}).forEach(([n, tab]) => tab.toggleAttribute("data-active", n === name));
-    this._selectPattern(name);
-    this.dispatchEvent(new CustomEvent("pattern-launched", { bubbles: true, detail: { name } }));
-    this._emitChange();
+    this._seqPanel.onPatternLaunched(name);
   }
   /** Randomize the step pattern (performance API). */
   randomizePattern() {
@@ -80,7 +77,7 @@ export class Playback {
     if (this._seqRandBtn) this._seqRandBtn.title = `New pattern. Last: ${describePattern(meta)}`;
     this._instrument.steps = steps;
     evolver?.userEdited(this._editedPatternName());
-    this.dispatchEvent(new CustomEvent("pattern-generated", { bubbles: true, detail: { meta } }));
+    this.dispatchEvent(new CustomEvent(Events.PATTERN_GENERATED, { bubbles: true, detail: { meta } }));
     this._emitChange();
     return meta;
   }
@@ -93,7 +90,7 @@ export class Playback {
     const slider = this._sliders.volume;
     if (!slider) return;
     slider.value = v;
-    slider.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "volume", value: v } }));
+    slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "volume", value: v } }));
   }
   get muted() {
     return !!this._muteHandle?.isMuted();
@@ -109,7 +106,7 @@ export class Playback {
     on = !!on;
     if (!this._soloHandle || this.soloed === on) return;
     this._soloHandle.setSoloed(on);
-    this.dispatchEvent(new CustomEvent("solo-change", { bubbles: true, detail: { soloed: on } }));
+    this.dispatchEvent(new CustomEvent(Events.SOLO_CHANGE, { bubbles: true, detail: { soloed: on } }));
     this._emitChange();
   }
   toggleSolo() {
@@ -117,11 +114,7 @@ export class Playback {
   }
   /** Point the headless track at this panel's live pattern data (shared references). */
   _syncTrack() {
-    const t = this._track;
-    t.patterns = this._patterns ?? { A: { steps: this._instrument?.steps ?? [] } };
-    t.chain = this._chain ?? [0];
-    t.params = this._seq?.getPatternParams() ?? {};
-    t.speed = this.speedMultiplier ?? 1;
+    this._seqPanel.syncTrack(this._track);
   }
   /**
    * Base sequencer step handler. Called on each global tick.
@@ -135,11 +128,11 @@ export class Playback {
    *   immediately (e.g. a UI preview click).
    */
   step(index, time, stepDurationSec, isManual = false) {
-    if (!this._instrument || !this._seq) return;
+    if (!this._instrument || !this._seqPanel.seq) return;
 
     // Manual trigger: bypass playback, fire immediately.
     if (isManual) {
-      this._seq.setActiveStep(index);
+      this._seqPanel.seq.setActiveStep(index);
       const s = this._instrument.steps[index];
       if (s) this._instrument.triggerSequenceStep(index, s, time, stepDurationSec);
       return;
@@ -155,17 +148,13 @@ export class Playback {
     if (result.launched) this._onPatternLaunched(result.launched);
 
     // Follow the chain in the UI when the sounding pattern changes.
-    if (result.position.played && result.position.chainIndex !== this._chainPosition) {
-      this._chainPosition = result.position.chainIndex;
-      this._playingPattern = result.patternName;
-      const color = this._defaultColor?.() || "#0f0";
-      this._updateChainBar(color);
-      this._updateTabPlayingIndicators(color);
+    if (result.position.played && result.position.chainIndex !== this._seqPanel.chainPosition) {
+      this._seqPanel.followChain(result.position.chainIndex, result.patternName);
     }
 
     let stepFired = false;
     for (const slot of result.slots) {
-      this._setMiniStripPlayhead(result.patternName, slot.index);
+      this._seqPanel.setPlayhead(result.patternName, slot.index);
       this._lastPlayedIndex = slot.index;
       if (this._runStepSlot(slot, result)) stepFired = true;
     }
@@ -200,21 +189,15 @@ export class Playback {
     if (this._fxUnit) this._fxUnit.bpm = v;
   }
   get speedMultiplier() {
-    return this._speedMultiplier;
+    return this._seqPanel.speedMultiplier;
   }
   set speedMultiplier(v) {
-    this._speedMultiplier = v;
+    this._seqPanel.speedMultiplier = v;
   }
   /** Reset sequencer playhead to the beginning. Call on transport stop/play. */
   resetSequencer() {
     this._tick = 0;
     this._lastPlayedIndex = -1;
-    this._syncTrack();
-    const pending = this._track.queued;
-    this._track.reset(); // back to the top of the chain; a pending launch applies now
-    if (pending) this._onPatternLaunched(pending);
-    this._chainPosition = 0;
-    this._playingPattern = ["A", "B", "C", "D"][this._chain?.[0] ?? 0];
-    this._clearMiniStripPlayhead();
+    this._seqPanel.reset(this._track);
   }
 }

@@ -1,0 +1,178 @@
+let cssInjected = false;
+
+/** Inject shared CSS for `<wam-step-seq>` once per document. */
+export function injectStepSeqCSS() {
+  if (cssInjected) return;
+  cssInjected = true;
+  const style = document.createElement("style");
+  style.textContent = /* css */ `
+    wam-step-seq {
+      display: grid;
+      grid-template-columns: repeat(var(--seq-cols, 16), 1fr);
+      gap: 4px;
+    }
+    wam-step-seq .wass-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+      padding: 4px 2px;
+      border-radius: 4px;
+      transition: background 0.05s;
+    }
+    wam-step-seq .wass-step.wass-active {
+      background: color-mix(in srgb, var(--seq-color, #0f0) 25%, transparent);
+    }
+    wam-step-seq .wass-num {
+      font-size: 0.6rem;
+      opacity: 0.5;
+      line-height: 1;
+    }
+    wam-step-seq .wass-on {
+      background: none;
+      border: 1px solid color-mix(in srgb, var(--seq-color, #0f0) 50%, transparent);
+      color: color-mix(in srgb, var(--seq-color, #0f0) 50%, transparent);
+      width: 100%;
+      height: 22px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+      transition: all 0.1s;
+    }
+    wam-step-seq .wass-on.on {
+      background: var(--seq-color, #0f0);
+      border-color: var(--seq-color, #0f0);
+      color: #111;
+    }
+    wam-step-seq .wass-note {
+      font-size: 0.6rem;
+      width: 100%;
+      min-width: 0;
+      background: #222;
+      color: #ccc;
+      border: 1px solid #444;
+      border-radius: 2px;
+      padding: 1px 2px;
+    }
+    wam-step-seq .wass-accent {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.55rem;
+      opacity: 0.7;
+      cursor: pointer;
+      user-select: none;
+    }
+    wam-step-seq .wass-accent input[type=checkbox] {
+      margin: 0;
+      width: 10px;
+      height: 10px;
+    }
+    wam-step-seq .wass-probability {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.55rem;
+      opacity: 0.7;
+      width: 100%;
+      min-width: 0;
+    }
+    wam-step-seq .wass-probability input[type=range] {
+      width: 100%;
+      height: 6px;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+      accent-color: var(--seq-color, #0f0);
+    }
+    wam-step-seq .wass-ratchet {
+      font-size: 0.55rem;
+      width: 100%;
+      min-width: 0;
+      background: #222;
+      color: #ccc;
+      border: 1px solid #444;
+      border-radius: 2px;
+      padding: 1px 2px;
+      opacity: 0.7;
+    }
+    wam-step-seq .wass-conditions {
+      font-size: 0.55rem;
+      width: 100%;
+      min-width: 0;
+      background: #222;
+      color: #ccc;
+      border: 1px solid #444;
+      border-radius: 2px;
+      padding: 1px 2px;
+      opacity: 0.7;
+    }
+    wam-step-seq .wass-pattern-controls {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 12px;
+      padding: 8px 4px;
+      border-top: 1px solid #333;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 0.65rem;
+      opacity: 0.8;
+    }
+    wam-step-seq .wass-pattern-control {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    wam-step-seq .wass-pattern-control label {
+      opacity: 0.7;
+    }
+    wam-step-seq .wass-pattern-control input,
+    wam-step-seq .wass-pattern-control select {
+      font-size: 0.65rem;
+      padding: 2px 4px;
+      background: #222;
+      color: #ccc;
+      border: 1px solid #444;
+      border-radius: 2px;
+    }
+    wam-step-seq .wass-rand-btn {
+      font-family: monospace;
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      height: 20px;
+      box-sizing: border-box;
+      background: #222;
+      color: var(--seq-color, #0f0);
+      border: 1px solid var(--seq-color, #0f0);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    wam-step-seq .wass-rand-btn:hover {
+      background: var(--seq-color, #0f0);
+      color: #000;
+    }
+    wam-step-seq .wass-rand-row {
+      grid-column: 1 / -1;
+      display: flex;
+      padding: 6px 4px;
+      border-top: 1px solid #333;
+    }
+    /* Compact mode: hide everything but the step number + on/off toggle,
+       so cells stay legible at 8 (or even 16) per row on a narrow screen. */
+    wam-step-seq[data-compact] .wass-note,
+    wam-step-seq[data-compact] .wass-accent,
+    wam-step-seq[data-compact] .wass-probability,
+    wam-step-seq[data-compact] .wass-ratchet,
+    wam-step-seq[data-compact] .wass-conditions {
+      display: none;
+    }
+    wam-step-seq[data-compact] .wass-step {
+      padding: 2px 1px;
+      gap: 1px;
+    }
+  `;
+  document.head.appendChild(style);
+}

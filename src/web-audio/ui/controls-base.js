@@ -5,14 +5,17 @@ import { PatternTrack } from "../global/pattern-track.js";
 import { applyInputLearnMixin, injectInputLearnCSS } from "./input-learn.js";
 import { installMethods } from "./controls/install.js";
 import { SequencerUI } from "./controls/sequencer-ui.js";
+import { SequencerPanel } from "./controls/sequencer-panel.js";
 import { Playback } from "./controls/playback.js";
 import { EvolveControls } from "./controls/evolve.js";
 import { JamControls } from "./controls/jam.js";
 import { PresetControls } from "./controls/presets.js";
+import { PresetPanel } from "./controls/preset-panel.js";
 import { SoundDesignControls } from "./controls/sound-design-ui.js";
 import { SerializationControls } from "./controls/serialization.js";
 import { ParamControls } from "./controls/param-controls.js";
 import { isNumeric } from "../global/param-schema.js";
+import { Events } from "../global/events.js";
 
 /**
  * WebAudioControlsBase — shared foundation for all instrument control panels.
@@ -41,7 +44,6 @@ export class WebAudioControlsBase extends HTMLElement {
     this._instrument = null;
     this._ctx = null;
     this._sliders = {};
-    this._presetSelect = null;
     this._fxUnit = null;
     this._out = null;
     this._pan = null;
@@ -50,41 +52,29 @@ export class WebAudioControlsBase extends HTMLElement {
     this._soloHandle = null;
     this._channelStripVolSlider = null;
     this._jamPending = false;
-    this._speedMultiplier = 1;
-    this._speedSelect = null;
-    this._densityInput = null;
-    this._rotateInput = null;
-    this._rotateIntervalInput = null;
     this._selects = {}; // param → { el, parse? } for registered <select> controls
-    this._toggles = {}; // param → { el, activeClass } for registered toggle buttons
+    this._toggles = {}; // param → { el, activeClass, labels? } for registered toggle buttons
     // Section toggle buttons and their target sections
     this._ctrlBtn = null;
     this._seqBtn = null;
     this._fxBtn = null;
-    this._ctrlSection = null;
     this._seqSection = null;
     this._seqControls = null;
-    this._fxSection = null;
     // Jam button and bound key
     this._jamBtn = null;
-    this._jamBinding = null; // single trigger binding from any source (keyboard, MIDI, …)
+    this._jamBinding = null;
     this._jamLearning = false;
     this._stopJamLearn = null;
     this._initInputLearnState();
-    // Keyboard jam handlers - cleared and re-registered on each bind()
     this._jamKeyHandlers = [];
-    // Sequencer (shared across all sequenced instruments)
-    this._seq = null;
+    // Composed sequencer & preset panels + headless PatternTrack
+    this._seqPanel = new SequencerPanel(this);
+    this._presetPanel = new PresetPanel(this);
     this._tick = 0; // fallback tick counter when no clock is attached (tests, standalone)
     /** Global Clock (global/clock.js). When set, pattern position comes from clock.current.tick. */
     this.clock = null;
     this._track = new PatternTrack();
     this._lastPlayedIndex = -1;
-    // Multi-pattern system
-    this._patterns = null;   // { A: {steps}, B: {steps}, C: {steps}, D: {steps} }
-    this._chain = [0];       // indices into pattern names [A,B,C,D]
-    this._chainPosition = 0; // current position within the chain
-    this._playingPattern = 'A'; // currently playing pattern (for UI indicator)
   }
 
   disconnectedCallback() {
@@ -148,8 +138,6 @@ export class WebAudioControlsBase extends HTMLElement {
   bind(instrument, ctx, options = {}) {
     this._instrument = instrument;
     this._ctx = ctx;
-
-    // Wrap trigger methods to emit a visual notification event
     this._wrapTrigger(instrument);
 
     const color = options.color || this._defaultColor();
@@ -165,8 +153,25 @@ export class WebAudioControlsBase extends HTMLElement {
     this.style.setProperty("--slider-accent", color);
     this.style.setProperty("--fx-accent", color);
 
-    // Channel strip — always visible, no global collapse (sections toggle independently)
-    // The audio channel (instrument → FX → fader → pan); the strip is its UI.
+    const { strip, waveform } = this._initChannelStrip(instrument, ctx, options);
+    this._initSections();
+
+    const mkSlider = this._makeSliderFactory(instrument);
+    this._buildPresetSection(this._topControls, instrument);
+    this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
+    this._attachSectionLocks(this._topControls);
+    this._wireControlInput();
+
+    this._fxUnit = this._createFxUnit(this._topControls, ctx, options);
+    for (const [param, control] of Object.entries(this._fxUnit?._learnRegistry ?? {})) {
+      this._wireInputLearn(control, param);
+    }
+
+    this._setupRouting(instrument, ctx, strip, waveform, color);
+    this._wireSequencerSync();
+  }
+
+  _initChannelStrip(instrument, ctx, options) {
     this._channel = new Channel(ctx, { volume: instrument.volume });
     const strip = createChannelStrip(this, {
       title: options.title || this._defaultTitle(),
@@ -177,40 +182,17 @@ export class WebAudioControlsBase extends HTMLElement {
     });
     this._stripEl = strip.strip;
 
-    // Collapse is the panel's concern, not the strip's. Apply the default state
-    // and toggle it when the strip requests it (click on title → strip-collapse-toggle).
-    // The listener lives on `this` (persistent across re-binds), so guard it.
-    // Interaction flow (title click is the only way to expand/collapse/focus):
-    //   click: strip-collapse-toggle dispatched by the factory
-    //     → if collapsed: dispatch wam-instrument-focus (closes others, sets wam-focused),
-    //       then expand all sections. Playground scrolls.
-    //     → if expanded: collapse all sections. No focus change.
-    if (CHANNEL_STRIP_COLLAPSED_DEFAULT) {
-      this.setAttribute("data-collapsed", "");
-    }
+    if (CHANNEL_STRIP_COLLAPSED_DEFAULT) this.setAttribute("data-collapsed", "");
     if (!this._collapseWired) {
       this._collapseWired = true;
-      this.addEventListener("strip-collapse-toggle", (e) => {
-        // While expanded, a click on the live waveform cycles its display mode
-        // rather than collapsing. When collapsed, any click expands.
+      this.addEventListener(Events.STRIP_COLLAPSE_TOGGLE, (e) => {
         if (!this.hasAttribute("data-collapsed") && e.detail?.onWaveform) return;
-
         if (this.hasAttribute("data-collapsed")) {
-          // Expanding — dispatch focus so the app collapses all other
-          // instruments and scrolls this one into view.
-          this.dispatchEvent(
-            new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: this } }),
-          );
-          // Expand our sections. (Playground's synchronous focus handler already
-          // called setAllPanels(true), but calling again is idempotent.)
+          this.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: this } }));
           this.removeAttribute("data-collapsed");
           this.setAllPanels(true);
-          // Scroll only if no focus manager is present (standalone use without wam-focused).
-          if (!this.classList.contains("wam-focused")) {
-            this.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
+          if (!this.classList.contains("wam-focused")) this.scrollIntoView({ behavior: "smooth", block: "start" });
         } else {
-          // Collapsing — hide all three sections.
           this.setAttribute("data-collapsed", "");
           this.setAllPanels(false);
         }
@@ -231,7 +213,7 @@ export class WebAudioControlsBase extends HTMLElement {
       applySoloSuppress: strip.applySoloSuppress,
     };
     WebAudioControlsBase._soloInstances.add(this);
-    this.addEventListener("solo-change", () => WebAudioControlsBase._applySolo());
+    this.addEventListener(Events.SOLO_CHANGE, () => WebAudioControlsBase._applySolo());
     this._channelStripVolSlider = strip.volSlider;
     this._sliders["volume"] = strip.volSlider;
     this._panSlider = strip.panSlider;
@@ -241,11 +223,9 @@ export class WebAudioControlsBase extends HTMLElement {
       this._wireInputLearn(strip.panSlider, "pan");
     }
 
-    // Clear any jam key handlers registered by a previous bind() call
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
 
-    // Ctrl / Seq / FX section toggle buttons
     const mkToggle = (label, tooltip) => {
       const btn = document.createElement("button");
       btn.className = "wam-toggle-btn";
@@ -259,60 +239,44 @@ export class WebAudioControlsBase extends HTMLElement {
     const navWrap = createCtrl("Panels", { tooltip: "Toggle instrument UI sections." });
     const navBtns = document.createElement("div");
     navBtns.style.cssText = "display:flex;gap:4px;";
-    navBtns.appendChild(this._ctrlBtn);
-    navBtns.appendChild(this._seqBtn);
-    navBtns.appendChild(this._fxBtn);
+    navBtns.append(this._ctrlBtn, this._seqBtn, this._fxBtn);
     navWrap.appendChild(navBtns);
     strip.navGroup.appendChild(navWrap);
 
-    // Waveform lives in the viz group alongside the level meter
     const waveform = document.createElement("wam-waveform");
     strip.vizGroup.appendChild(waveform);
-
     this._buildStripActions(strip.jamGroup, options);
     this._attachInputLearn();
+    return { strip, waveform };
+  }
 
-    // Combined Ctrl+FX section: a single grid where instrument knobs and FX
-    // sections flow in columns side by side. Ctrl and FX sections toggle
-    // independently via data-hide-ctrl/data-hide-fx (see CSS in
-    // controls-factory.js, keyed off FX sections' own data-fx-section marker).
-    // data-hidden is derived from those two — the row only fully collapses
-    // (border/padding gone) once both are hidden.
+  _initSections() {
     this._topSection = document.createElement("div");
     this._topSection.className = "wam-section-top";
     this._topSection.setAttribute("data-hide-ctrl", "");
     this._topSection.setAttribute("data-hide-fx", "");
-    this._topSection.setAttribute("data-hidden", ""); // default: both hidden
+    this._topSection.setAttribute("data-hidden", "");
     this.appendChild(this._topSection);
 
-    // Single grid container — Ctrl sections and FX sections flow in columns.
     this._topControls = document.createElement("div");
     this._topControls.className = "wam-controls";
     this._topSection.appendChild(this._topControls);
 
-    // Sequencer — independent toggle, sits below the Ctrl+FX row.
     this._seqSection = document.createElement("div");
     this._seqSection.className = "wam-section-seq";
-    this._seqSection.setAttribute("data-hidden", ""); // default: hidden
+    this._seqSection.setAttribute("data-hidden", "");
     this.appendChild(this._seqSection);
 
-    // Sequencer wrapper matches Ctrl padding/layout
     this._seqControls = document.createElement("div");
     this._seqControls.className = "wam-controls";
     this._seqSection.appendChild(this._seqControls);
 
-    // Wire toggle buttons.
-    // Ctrl and FX each toggle their own subset of the shared Ctrl+FX row.
-    // Seq toggles the sequencer independently.
-    const wireToggle = (btn, section) => {
-      btn.addEventListener("click", () => {
-        const nowHidden = section.hasAttribute("data-hidden");
-        section.toggleAttribute("data-hidden", !nowHidden);
-        btn.toggleAttribute("data-active", nowHidden);
-        this._emitChange();
-      });
-    };
-    wireToggle(this._seqBtn, this._seqSection);
+    this._seqBtn.addEventListener("click", () => {
+      const nowHidden = this._seqSection.hasAttribute("data-hidden");
+      this._seqSection.toggleAttribute("data-hidden", !nowHidden);
+      this._seqBtn.toggleAttribute("data-active", nowHidden);
+      this._emitChange();
+    });
     this._ctrlBtn.addEventListener("click", () => {
       this._applyTopSectionPart("ctrl", this._topSection.hasAttribute("data-hide-ctrl"));
       this._emitChange();
@@ -321,50 +285,27 @@ export class WebAudioControlsBase extends HTMLElement {
       this._applyTopSectionPart("fx", this._topSection.hasAttribute("data-hide-fx"));
       this._emitChange();
     });
+  }
 
-    // Slider factory — creates a wam-slider or wam-knob, registers in _sliders, returns element.
-    // Accepts a full def, or a param name (+ optional overrides like a section-specific
-    // label) looked up in SLIDER_DEFS so each param is declared once, in the schema.
-    const mkSlider = (defOrParam, overrides = null) => {
+  _makeSliderFactory(instrument) {
+    return (defOrParam, overrides = null) => {
       let def = defOrParam;
       if (typeof defOrParam === "string") {
-        // Numeric params come from SLIDER_DEFS; enum / bool params from the
-        // instrument's PARAMS (built as a select / toggle, see controls/param-controls.js).
         const found =
           (this.constructor.SLIDER_DEFS || []).find((d) => d.param === defOrParam) ?? this._schemaParam(defOrParam);
         if (!found) throw new Error(`[WAM] mkSlider: no SLIDER_DEFS or PARAMS entry for "${defOrParam}"`);
         def = overrides ? { ...found, ...overrides } : found;
       }
-      if (!isNumeric(def)) return this._makeParamControl(def);
-      const tag = def.knob === false ? "wam-slider" : "wam-knob";
-      const s = document.createElement(tag);
-      s.setAttribute("param", def.param);
-      s.setAttribute("label", def.label);
-      s.setAttribute("min", def.min);
-      s.setAttribute("max", def.max);
-      s.setAttribute("step", def.step);
-      if (def.scale) s.setAttribute("scale", def.scale);
-      if (def.color) s.setAttribute("color", def.color);
-      const tooltip = def.tooltip ?? (this.constructor.SLIDER_DEFS || []).find((d) => d.param === def.param)?.tooltip;
-      if (tooltip) s.setAttribute("data-tooltip", tooltip);
-      s.value = instrument[def.param];
-      this._sliders[def.param] = s;
-      this._wireInputLearn(s, def.param);
-      return s;
+      return isNumeric(def) ? this._makeNumericControl(def, instrument) : this._makeParamControl(def);
     };
+  }
 
-    // Subclass hook — _topControls is the shared grid for Ctrl + FX sections,
-    // seqControls is passed as `expanded` for the step sequencer.
-    this._buildPresetSection(this._topControls, instrument);
-    this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
-    this._attachSectionLocks(this._topControls);
-
-    // Delegated slider-input / knob-input listener
+  _wireControlInput() {
     const handleInput = (e) => {
       if (!this._instrument) return;
       const { param, value } = e.detail;
       if (param === "volume") {
-        this._channel.volume = value; // independent of mute/solo (derived gain)
+        this._channel.volume = value;
         e.stopPropagation();
       } else if (param === "pan") {
         this._channel.pan = value;
@@ -374,38 +315,26 @@ export class WebAudioControlsBase extends HTMLElement {
       }
       this._emitChange();
     };
-    this.addEventListener("knob-input", handleInput);
-    this.addEventListener("slider-input", handleInput);
+    this.addEventListener(Events.KNOB_INPUT, handleInput);
+    this.addEventListener(Events.SLIDER_INPUT, handleInput);
+  }
 
-    // FX unit — appended to the same grid as Ctrl sections. display:contents
-    // lets its child .wam-section elements flow in columns alongside controls.
-    this._fxUnit = this._createFxUnit(this._topControls, ctx, options);
-    for (const [param, control] of Object.entries(this._fxUnit?._learnRegistry ?? {})) {
-      this._wireInputLearn(control, param);
-    }
-
-    // Audio routing
-    this._setupRouting(instrument, ctx, strip, waveform, color);
-
-    // Synchronize pattern data between UI and Instrument.
-    if (this._seq) {
-      // UI -> Instrument: when user edits a step in the UI
-      this._seq.addEventListener("step-change", (e) => {
-        if (e.detail.rotated) return;
-        const { index, step } = e.detail;
-        if (index !== undefined && step) {
-          const newSteps = [...this._instrument.steps];
-          newSteps[index] = { ...(newSteps[index] ?? {}), ...step }; // keep fields the grid doesn't show
-          this._instrument.steps = newSteps;
-        }
-      });
-
-      // Instrument -> UI: when the instrument's steps change (e.g. randomize)
-      this._instrument.addEventListener("steps-changed", (e) => {
-        this._seq.steps = e.detail.steps;
-        this._syncPatternEdit();
-      });
-    }
+  _wireSequencerSync() {
+    const seq = this._seqPanel.seq;
+    if (!seq) return;
+    seq.addEventListener(Events.STEP_CHANGE, (e) => {
+      if (e.detail.rotated) return;
+      const { index, step } = e.detail;
+      if (index !== undefined && step) {
+        const newSteps = [...this._instrument.steps];
+        newSteps[index] = { ...(newSteps[index] ?? {}), ...step };
+        this._instrument.steps = newSteps;
+      }
+    });
+    this._instrument.addEventListener(Events.STEPS_CHANGED, (e) => {
+      seq.steps = e.detail.steps;
+      this._seqPanel.syncPatternEdit();
+    });
   }
 
   // ---- Subclass hooks ----

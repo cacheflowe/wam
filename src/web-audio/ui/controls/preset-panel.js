@@ -1,0 +1,525 @@
+/**
+ * PresetPanel — self-contained presets + sound-design component (built-in and
+ * user presets, ◀ ▶ stepping, save/delete/export, randomize, mutate, undo/redo,
+ * and per-section randomize locks).
+ *
+ * Composed by WebAudioControlsBase (as `this._presetPanel`).
+ */
+import { MUTATE_AMOUNTS, SoundHistory, captureValues, mutateValues, randomizeValues } from "../../global/sound-design.js";
+import { canWritePresets, deletePresetFromRepo, presetParamDefs, presetTags, removePreset, savePresetToRepo, upsertPreset } from "../../global/presets.js";
+import { quantize } from "../../global/param-schema.js";
+import { createCtrl, createSection } from "../controls-factory.js";
+import { Events } from "../../global/events.js";
+
+export class PresetPanel {
+  constructor(host) {
+    this._host = host;
+    this.select = null;
+    this.history = new SoundHistory();
+    this.soundLocks = new Set();
+    this.lockButtons = [];
+    this.undoBtn = null;
+    this.redoBtn = null;
+    this.mutateAmountSelect = null;
+  }
+
+  get hasPresets() {
+    return !!this.select;
+  }
+
+  get hasSchema() {
+    return !!this._host._instrument?.constructor.PARAMS;
+  }
+
+  get canUndo() {
+    return this.history.canUndo;
+  }
+
+  get canRedo() {
+    return this.history.canRedo;
+  }
+
+  _userPresetsKey() {
+    return `wam-user-presets-${this._host._instrument?.constructor.name ?? "unknown"}`;
+  }
+
+  loadUserPresets() {
+    try {
+      return JSON.parse(localStorage.getItem(this._userPresetsKey()) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  saveUserPresets(presets) {
+    localStorage.setItem(this._userPresetsKey(), JSON.stringify(presets));
+  }
+
+  /** Build the Presets section (dropdown, ◀ ▶, Rand, Mutate, Undo/Redo, Save/Del/Export). */
+  mount(controls, instrument) {
+    const PresetsObj = instrument.constructor.PRESETS;
+    if (!PresetsObj || Object.keys(PresetsObj).length === 0) return null;
+
+    const { el: presetEl, controls: presetCtrl } = createSection("Presets");
+    const wrap = createCtrl("Preset", { tooltip: "Load a sound preset. ◀ ▶ step through them." });
+    this.select = document.createElement("select");
+    this.select.className = "wam-select";
+    this.refreshOptions();
+
+    const presetRow = document.createElement("div");
+    presetRow.className = "wam-preset-row";
+    presetRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
+    const mkStep = (label, dir, title) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.className = "wam-action-btn wam-preset-step";
+      b.title = title;
+      b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
+      b.addEventListener("click", () => this.stepPreset(dir));
+      return b;
+    };
+    this.select.style.cssText = "flex:1 1 auto;min-width:0;";
+    presetRow.append(mkStep("◀", -1, "Previous preset"), this.select, mkStep("▶", 1, "Next preset"));
+
+    this.select.addEventListener("change", () => {
+      this.recordSound();
+      const name = this.select.value;
+      const userPresets = this.loadUserPresets();
+      if (userPresets[name]) {
+        for (const [key, val] of Object.entries(userPresets[name])) {
+          if (key === "volume") continue;
+          const prop = `_${key}`;
+          if (prop in this._host._instrument) this._host._instrument[prop] = val;
+          else if (key in this._host._instrument) this._host._instrument[key] = val;
+        }
+        this._host._instrument._rebake?.();
+        this.syncSliders();
+        this._host._syncExtraControls();
+      } else {
+        this.applyPreset(name);
+      }
+      this._host._emitChange();
+    });
+    wrap.appendChild(this.select);
+    presetCtrl.appendChild(wrap);
+
+    const actionWrap = createCtrl("Actions");
+    const mkBtn = (text, title, onClick) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.className = "wam-action-btn";
+      b.title = title;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+
+    actionWrap.appendChild(
+      mkBtn("\u2684 Rand", "Randomize the sound within musically useful ranges", () => {
+        this.randomize();
+        this._host._emitChange();
+      }),
+    );
+
+    if (this.hasSchema) {
+      const mutateRow = document.createElement("div");
+      mutateRow.className = "wam-mutate-row";
+      mutateRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
+      const mutateBtn = mkBtn("≈ Mutate", "Nudge the current sound. Amount set by the selector.", () =>
+        this.mutate(parseFloat(this.mutateAmountSelect.value)),
+      );
+      this.mutateAmountSelect = document.createElement("select");
+      this.mutateAmountSelect.className = "wam-select";
+      this.mutateAmountSelect.title = "Mutation amount";
+      for (const [name, amt] of Object.entries(MUTATE_AMOUNTS)) {
+        const opt = document.createElement("option");
+        opt.value = amt;
+        opt.textContent = name[0].toUpperCase() + name.slice(1);
+        if (name === "medium") opt.selected = true;
+        this.mutateAmountSelect.appendChild(opt);
+      }
+      mutateRow.append(mutateBtn, this.mutateAmountSelect);
+      actionWrap.appendChild(mutateRow);
+
+      const histRow = document.createElement("div");
+      histRow.style.cssText = "display:flex;gap:.25rem;";
+      this.undoBtn = mkBtn("↶ Undo", "Undo the last randomize / mutate / preset load", () => this.undo());
+      this.redoBtn = mkBtn("↷ Redo", "Redo", () => this.redo());
+      histRow.append(this.undoBtn, this.redoBtn);
+      actionWrap.appendChild(histRow);
+      this._updateHistoryButtons();
+    }
+
+    actionWrap.appendChild(
+      mkBtn("\uD83D\uDCBE Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
+        this.saveCurrentAsPreset(),
+      ),
+    );
+    actionWrap.appendChild(
+      mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
+        this.deleteSelectedPreset(),
+      ),
+    );
+    actionWrap.appendChild(
+      mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
+        this.exportAllUserPresets(),
+      ),
+    );
+
+    presetCtrl.appendChild(actionWrap);
+    controls.appendChild(presetEl);
+    return this.select;
+  }
+
+  refreshOptions() {
+    const select = this.select;
+    if (!select) return;
+    const prev = select.value;
+    const Cls = this._host._instrument.constructor;
+    const entries = Cls.PRESET_DATA?.presets ?? Object.keys(Cls.PRESETS ?? {}).map((name) => ({ name, tags: [] }));
+    select.replaceChildren();
+    const mkOpt = (name) => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name.replace(/_/g, " ");
+      return opt;
+    };
+    if (entries.some((e) => e.tags?.length)) {
+      const groups = new Map();
+      for (const e of entries) {
+        const tag = e.tags?.[0] ?? "other";
+        if (!groups.has(tag)) groups.set(tag, []);
+        groups.get(tag).push(e.name);
+      }
+      for (const [tag, names] of groups) {
+        const og = document.createElement("optgroup");
+        og.label = tag;
+        for (const n of names) og.appendChild(mkOpt(n));
+        select.appendChild(og);
+      }
+    } else {
+      for (const e of entries) select.appendChild(mkOpt(e.name));
+    }
+    this.refreshUserOptions();
+    if (prev && [...select.options].some((o) => o.value === prev)) select.value = prev;
+  }
+
+  refreshUserOptions() {
+    if (!this.select) return;
+    this.select.querySelectorAll("option[data-user]").forEach((o) => o.remove());
+    const names = Object.keys(this.loadUserPresets());
+    if (names.length === 0) return;
+    const sep = document.createElement("option");
+    sep.disabled = true;
+    sep.textContent = "── User ──";
+    sep.setAttribute("data-user", "");
+    this.select.appendChild(sep);
+    for (const name of names) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      opt.setAttribute("data-user", "");
+      this.select.appendChild(opt);
+    }
+  }
+
+  stepPreset(dir = 1) {
+    const select = this.select;
+    if (!select) return;
+    const opts = [...select.options].filter((o) => !o.disabled);
+    if (!opts.length) return;
+    const i = opts.findIndex((o) => o.value === select.value);
+    const next = opts[(i + dir + opts.length) % opts.length];
+    select.value = next.value;
+    select.dispatchEvent(new Event("change"));
+  }
+
+  applyPreset(name) {
+    const host = this._host;
+    if (!host._instrument) return;
+    host._instrument.applyPreset(name);
+    for (const def of host.constructor.SLIDER_DEFS || []) {
+      if (def.param === "volume") continue;
+      const knob = host._sliders[def.param];
+      if (knob && host._instrument) {
+        const val = host._instrument[def.param];
+        knob.value = val;
+        knob.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: def.param, value: val } }));
+      }
+    }
+    for (const [param, { el }] of Object.entries(host._selects)) {
+      el.value = host._instrument[param];
+    }
+    for (const param of Object.keys(host._toggles)) {
+      host._setToggleState(param, !!host._instrument[param]);
+    }
+    if (this.select) this.select.value = name;
+    host._syncExtraControls();
+  }
+
+  syncSliders() {
+    const host = this._host;
+    for (const def of host.constructor.SLIDER_DEFS || []) {
+      if (def.param === "volume") continue;
+      const slider = host._sliders[def.param];
+      if (slider && host._instrument) slider.value = host._instrument[def.param];
+    }
+  }
+
+  captureSoundPreset() {
+    const host = this._host;
+    const schema = host._instrument?.constructor.PARAMS ?? null;
+    let params;
+    if (schema) {
+      params = {};
+      for (const def of presetParamDefs(schema)) {
+        const v = host._instrument[def.param];
+        if (v === undefined) continue;
+        params[def.param] = (def.type ?? "number") === "number" && typeof v === "number" ? quantize(def, v) : v;
+      }
+    } else {
+      params = {};
+      for (const def of host.constructor.SLIDER_DEFS || []) {
+        if (def.param === "volume" || def.param === "chance") continue;
+        const val = host._instrument[def.param];
+        if (val !== undefined) params[def.param] = val;
+      }
+      for (const param of Object.keys(host._selects)) {
+        const val = host._instrument[param];
+        if (val !== undefined) params[param] = val;
+      }
+      for (const param of Object.keys(host._toggles)) {
+        const val = host._instrument[param];
+        if (val !== undefined) params[param] = val;
+      }
+    }
+    params.volume = Math.round((host._instrument.volume ?? 1) * 100) / 100;
+    return params;
+  }
+
+  async saveCurrentAsPreset() {
+    const host = this._host;
+    const Cls = host._instrument.constructor;
+    const current = this.select?.value ?? "";
+    const name = prompt("Preset name:", current)?.trim();
+    if (!name) return;
+    const params = this.captureSoundPreset();
+
+    if (canWritePresets() && Cls.PRESET_DATA) {
+      const exists = !!Cls.PRESETS[name];
+      if (exists && !confirm(`Overwrite preset "${name}" in the repo?`)) return;
+      const tagInput = prompt("Tags (comma-separated, optional — e.g. bass, acid):", presetTags(Cls.PRESET_DATA, name).join(", "));
+      if (tagInput === null) return;
+      const tags = tagInput.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+      try {
+        await savePresetToRepo(Cls.PRESET_DATA.instrument, { name, tags, params });
+        upsertPreset(Cls, { name, tags, params });
+        this.refreshOptions();
+        this.select.value = name;
+        console.log(`[WAM] Preset "${name}" written to src/web-audio/presets/${Cls.PRESET_DATA.instrument}.json`);
+        return;
+      } catch (err) {
+        console.error(err);
+        alert(`Couldn't write to the repo (${err.message}). Saving as a local user preset instead.`);
+      }
+    }
+    const userPresets = this.loadUserPresets();
+    userPresets[name] = params;
+    this.saveUserPresets(userPresets);
+    this.refreshUserOptions();
+    this.select.value = name;
+    navigator.clipboard.writeText(`"${name}": ${JSON.stringify(params, null, 2)},`).then(() => {
+      console.log(`[WAM] Preset "${name}" saved & copied to clipboard`);
+    });
+  }
+
+  async deleteSelectedPreset() {
+    const name = this.select?.value;
+    if (!name) return;
+    const userPresets = this.loadUserPresets();
+    if (!userPresets[name]) {
+      const Cls = this._host._instrument.constructor;
+      if (!canWritePresets() || !Cls.PRESET_DATA) {
+        alert(`"${name}" is a built-in preset. Delete it under the dev server, or edit src/web-audio/presets/.`);
+        return;
+      }
+      if (Object.keys(Cls.PRESETS).length <= 1) {
+        alert("Can't delete the last preset.");
+        return;
+      }
+      if (!confirm(`Delete built-in preset "${name}" from the repo?`)) return;
+      try {
+        await deletePresetFromRepo(Cls.PRESET_DATA.instrument, name);
+        removePreset(Cls, name);
+        this.refreshOptions();
+        console.log(`[WAM] Preset "${name}" removed from src/web-audio/presets/${Cls.PRESET_DATA.instrument}.json`);
+      } catch (err) {
+        console.error(err);
+        alert(`Couldn't delete from the repo: ${err.message}`);
+      }
+      return;
+    }
+    if (!confirm(`Delete user preset "${name}"?`)) return;
+    delete userPresets[name];
+    this.saveUserPresets(userPresets);
+    this.refreshUserOptions();
+    if (this.select.options.length > 0) this.select.value = this.select.options[0].value;
+  }
+
+  exportAllUserPresets() {
+    const userPresets = this.loadUserPresets();
+    const names = Object.keys(userPresets);
+    if (names.length === 0) {
+      alert("No user presets saved for this instrument.");
+      return;
+    }
+    const json = JSON.stringify(userPresets, null, 2);
+    navigator.clipboard.writeText(json).then(() => {
+      alert(`${names.length} preset(s) copied to clipboard.`);
+      console.log(`[WAM] Exported ${names.length} user presets for ${this._host._instrument?.constructor.name}:\n${json}`);
+    });
+  }
+
+  // ---- Sound design (randomize / mutate / undo / section locks) ----
+
+  recordSound() {
+    if (!this.hasSchema) return;
+    this.history.record(captureValues(this._host._instrument));
+    this._updateHistoryButtons();
+  }
+
+  resetHistory() {
+    this.history.clear();
+    this._updateHistoryButtons();
+  }
+
+  _updateHistoryButtons() {
+    if (this.undoBtn) this.undoBtn.disabled = !this.history.canUndo;
+    if (this.redoBtn) this.redoBtn.disabled = !this.history.canRedo;
+  }
+
+  _applyParamValues(values) {
+    const host = this._host;
+    for (const [param, value] of Object.entries(values)) {
+      const knob = host._sliders[param];
+      const select = host._selects[param]?.el;
+      const toggle = host._toggles[param];
+      if (knob) knob.value = value;
+      if (select) select.value = value;
+      if (toggle) host._setToggleState(param, !!value);
+      const target = knob ?? select ?? toggle?.el;
+      if (target) {
+        target.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param, value } }));
+      } else {
+        host._instrument[param] = value;
+      }
+    }
+    host._instrument._rebake?.();
+    host._instrument._markDirty?.();
+    host._syncExtraControls();
+  }
+
+  attachLocks(root) {
+    const schema = this._host._instrument?.constructor.PARAMS;
+    if (!schema) return;
+    const randomizable = new Set(schema.filter((d) => d.rand !== false).map((d) => d.param));
+    this.soundLocks ??= new Set();
+    this.lockButtons = [];
+    for (const section of root.querySelectorAll(".wam-section:not([data-fx-section])")) {
+      const params = [
+        ...Object.entries(this._host._sliders).filter(([, el]) => section.contains(el)).map(([p]) => p),
+        ...Object.entries(this._host._selects).filter(([, { el }]) => section.contains(el)).map(([p]) => p),
+        ...Object.entries(this._host._toggles).filter(([, { el }]) => section.contains(el)).map(([p]) => p),
+      ].filter((p) => randomizable.has(p));
+      if (!params.length) continue;
+      const title = section.querySelector(".wam-title");
+      if (!title) continue;
+      const btn = document.createElement("button");
+      btn.className = "wam-lock-btn";
+      btn.type = "button";
+      const paint = () => {
+        const locked = params.every((p) => this.soundLocks.has(p));
+        btn.textContent = locked ? "🔒" : "🔓";
+        btn.title = locked ? "Locked: Rand/Mutate leave this section alone" : "Lock this section from Rand/Mutate";
+        btn.toggleAttribute("data-locked", locked);
+        section.toggleAttribute("data-locked", locked);
+      };
+      btn.addEventListener("click", () => {
+        const lock = !params.every((p) => this.soundLocks.has(p));
+        for (const p of params) lock ? this.soundLocks.add(p) : this.soundLocks.delete(p);
+        paint();
+        this._host._emitChange();
+      });
+      title.classList.add("wam-title-lockable");
+      title.appendChild(btn);
+      this.lockButtons.push(paint);
+      paint();
+    }
+  }
+
+  paintLocks() {
+    for (const paint of this.lockButtons) paint();
+  }
+
+  _changeSound(compute) {
+    const host = this._host;
+    const Cls = host._instrument.constructor;
+    const current = captureValues(host._instrument);
+    this.history.record(current);
+    const opts = { locks: this.soundLocks ?? null, constrain: Cls.constrain?.bind(Cls) };
+    this._applyParamValues(compute(Cls.PARAMS, current, opts));
+    this._updateHistoryButtons();
+    host._emitChange();
+  }
+
+  mutate(amount = MUTATE_AMOUNTS.medium) {
+    if (!this.hasSchema) return;
+    this._changeSound((params, current, opts) => mutateValues(params, current, amount, opts));
+  }
+
+  undo() {
+    if (!this.hasSchema) return;
+    const prev = this.history.undo(captureValues(this._host._instrument));
+    if (prev) this._applyParamValues(prev);
+    this._updateHistoryButtons();
+    if (prev) this._host._emitChange();
+  }
+
+  redo() {
+    if (!this.hasSchema) return;
+    const next = this.history.redo(captureValues(this._host._instrument));
+    if (next) this._applyParamValues(next);
+    this._updateHistoryButtons();
+    if (next) this._host._emitChange();
+  }
+
+  randomize() {
+    if (this.hasSchema) {
+      this._changeSound((params, current, opts) => randomizeValues(params, current, opts));
+      return;
+    }
+    const host = this._host;
+    for (const def of host.constructor.SLIDER_DEFS || []) {
+      if (def.param === "volume" || def.param === "chance") continue;
+      const min = parseFloat(def.min);
+      const max = parseFloat(def.max);
+      const step = parseFloat(def.step) || 0.01;
+      let val = def.scale === "log"
+        ? Math.exp(Math.random() * (Math.log(max) - Math.log(min)) + Math.log(min))
+        : min + Math.random() * (max - min);
+      val = Math.min(max, Math.max(min, Math.round(val / step) * step));
+      host._instrument[def.param] = val;
+    }
+    for (const [param, { el, parse }] of Object.entries(host._selects)) {
+      const opts = [...el.options].filter((o) => !o.disabled);
+      if (opts.length > 0) {
+        const pick = opts[Math.floor(Math.random() * opts.length)];
+        el.value = pick.value;
+        host._instrument[param] = parse ? parse(pick.value) : pick.value;
+      }
+    }
+    host._instrument._rebake?.();
+    host._instrument._markDirty?.();
+    this.syncSliders();
+    host._syncExtraControls();
+  }
+}

@@ -8,17 +8,18 @@
  */
 import { TrackEvolver } from "../../global/evolver.js";
 import { generatePattern, notePool } from "../../global/pattern-gen.js";
+import { Events } from "../../global/events.js";
 
 export class EvolveControls {
   // ---- Evolve (global/evolver.js) ----
 
   /** Name of the pattern tab being edited. */
   _editedPatternName() {
-    return Object.entries(this._patternTabs ?? {}).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? "A";
+    return this._seqPanel.editedPatternName();
   }
   /** This panel's evolver (null for instruments without patterns or a pattern role). */
   get evolver() {
-    if (!this._patterns || !this._instrument?.constructor.PATTERN_ROLE) return null;
+    if (!this._seqPanel.patterns || !this._instrument?.constructor.PATTERN_ROLE) return null;
     return (this.__evolver ??= new TrackEvolver(this._evolveAdapter()));
   }
   _evolveAdapter() {
@@ -26,30 +27,24 @@ export class EvolveControls {
     const role = Cls.PATTERN_ROLE;
     return {
       role,
-      get: (name) => (this._patterns?.[name]?.steps ?? []).map((s) => ({ ...s })),
+      get: (name) => (this._seqPanel.patterns?.[name]?.steps ?? []).map((s) => ({ ...s })),
       set: (name, steps) => this._writePatternSteps(name, steps),
       playing: (tick) => {
         this._syncTrack();
-        return tick != null ? this._track.patternAt(tick) : (this._playingPattern ?? "A");
+        return tick != null ? this._track.patternAt(tick) : (this._seqPanel.playingPattern ?? "A");
       },
       notes: () => notePool(this._rootMidi ?? 36, this._scaleName ?? "Minor", Cls.NOTE_RANGE ?? [24, 60]),
       regenerate: () =>
         generatePattern(role, { root: this._rootMidi ?? 36, scale: this._scaleName ?? "Minor", range: Cls.NOTE_RANGE ?? [24, 60], accent: !!Cls.PATTERN_ACCENTS }).steps,
       onChange: (kind, info) => {
         if (kind === "home") this._emitChange(); // permanent changes autosave; temporary ones don't need to
-        this.dispatchEvent(new CustomEvent("evolve-change", { bubbles: true, detail: { kind, ...info } }));
+        this.dispatchEvent(new CustomEvent(Events.EVOLVE_CHANGE, { bubbles: true, detail: { kind, ...info } }));
       },
     };
   }
   /** Write a pattern's steps from code (Evolve): playback, grid and mini strip stay in sync. */
   _writePatternSteps(name, steps) {
-    if (!this._patterns?.[name]) return;
-    const copy = steps.map((s) => ({ ...s }));
-    if (this._editedPatternName() === name) {
-      this._instrument.steps = copy; // → grid + lossless _syncPatternEdit
-    }
-    this._patterns[name].steps = copy.map((s) => ({ ...s }));
-    this._refreshMiniStrip(name);
+    this._seqPanel.writePatternSteps(name, steps);
   }
   /** Performance API: one permanent evolution step of the playing pattern. */
   evolveNow(energy = 0.5) {

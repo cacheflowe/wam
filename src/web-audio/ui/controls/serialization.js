@@ -7,12 +7,13 @@
  * as usual. Moved verbatim from controls-base.js (architecture-refactor Phase 3).
  */
 import { migrateLegacyBinding } from "../../input/input-bindings.js";
+import { Events } from "../../global/events.js";
 
 export class SerializationControls {
   // ---- Serialization ----
 
   _emitChange() {
-    this.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
+    this.dispatchEvent(new CustomEvent(Events.CONTROLS_CHANGE, { bubbles: true }));
   }
   toJSON() {
     if (!this._instrument) return null;
@@ -37,10 +38,10 @@ export class SerializationControls {
       pan: this._channel?.pan ?? 0,
       jamBinding: this._jamBinding ?? null,
       midiParamBindings: { ...this._paramBindings },
-      speedMultiplier: this._speedMultiplier,
+      speedMultiplier: this._seqPanel.speedMultiplier,
       ...(this.__evolver && !this.__evolver.enabled ? { evolveEnabled: false } : {}),
-      ...(this._soundLocks?.size ? { soundLocks: [...this._soundLocks] } : {}),
-      patternParams: this._seq?.getPatternParams(),
+      ...(this._presetPanel.soundLocks?.size ? { soundLocks: [...this._presetPanel.soundLocks] } : {}),
+      patternParams: this._seqPanel.seq?.getPatternParams(),
       sections: {
         ctrl: !this._topSection?.hasAttribute("data-hide-ctrl"),
         fx: !this._topSection?.hasAttribute("data-hide-fx"),
@@ -55,70 +56,18 @@ export class SerializationControls {
   _extraToJSON(params) {}
   /** Add extra top-level fields to the JSON (e.g. chordSize). Override in subclass. */
   _extendJSON(obj) {}
-  /**
-   * Serialize sequencer state (patterns + chain). Override _seqExtendJSON to add
-   * extra fields (e.g. chordSize). Base implementation handles patterns/chain.
-   */
+  /** Serialize sequencer state (patterns + chain). */
   _serializeSequencer(obj) {
-    if (!this._seq) return;
-    // If multi-pattern system is active, serialize patterns + chain
-    if (this._patterns) {
-      obj.patterns = this._patterns;
-      // A temporary Evolve variation is never saved — save its home instead.
-      const v = this.__evolver?.variation;
-      if (v && this._patterns[v.name]) obj.patterns = { ...this._patterns, [v.name]: { ...this._patterns[v.name], steps: this.__evolver.savedSteps(v.name) } };
-      obj.chain = this._chain;
-    } else {
-      // Single pattern (legacy / instruments without multi-pattern)
-      obj.steps = this._seq?.steps ?? [];
-    }
-    this._seqExtendJSON?.(obj);
+    this._seqPanel.serialize(obj, this.__evolver);
   }
-  /** Restore sequencer state. Override _seqRestoreExtra for extra fields. */
+  /** Restore sequencer state. */
   _restoreSequencer(obj) {
-    if (!this._seq) return;
-    if (obj.patterns) {
-      // Multi-pattern system
-      this._patterns = obj.patterns;
-      this._chain = obj.chain ?? [0];
-      const activeName = ['A', 'B', 'C', 'D'][this._chain[this._chainPosition] ?? 0];
-      // Mark the correct tab active BEFORE touching instrument.steps below —
-      // setting instrument.steps fires steps-changed, whose listener calls
-      // _syncPatternEdit(), which trusts the tab's data-active state to know
-      // which pattern to write into. Doing this out of order would corrupt
-      // whichever pattern was still marked active from the initial build.
-      const color = this._defaultColor?.() || '#0f0';
-      this._updateChainBar(color);
-      Object.entries(this._patternTabs ?? {}).forEach(([n, tab]) => {
-        this._stylePatternTab(tab, n === activeName, this._playingPattern === n, color);
-      });
-      // Sync active pattern to the grid AND to instrument.steps — the
-      // UI->Instrument step-change listener reads/rewrites instrument.steps,
-      // so leaving it stale (e.g. the pattern the instrument was created
-      // with) means touching any step after loading a song resets it and
-      // wipes the restored pattern out from under you.
-      const activeSteps = this._patterns[activeName]?.steps ?? this._seq.steps;
-      this._seq.steps = activeSteps;
-      this._instrument.steps = activeSteps.map(s => ({ ...s }));
-      this._refreshAllMiniStrips();
-    } else if (obj.steps) {
-      // Legacy single-pattern: migrate to pattern A
-      if (this._patterns) {
-        this._patterns.A.steps = obj.steps;
-        this._chain = [0];
-        this._seq.steps = obj.steps;
-        this._instrument.steps = obj.steps.map(s => ({ ...s }));
-        this._refreshAllMiniStrips();
-      } else {
-        this._seq.steps = obj.steps;
-        this._instrument.steps = obj.steps.map(s => ({ ...s }));
-      }
-    }
-    this._seqRestoreExtra?.(obj);
+    this._seqPanel.restore(obj);
   }
   fromJSON(obj) {
     if (!obj || !this._instrument) return;
     this.__evolver?.reset(); // a loaded state is a new original
+    this._presetPanel.resetHistory();
     if (obj.params) {
       for (const [key, val] of Object.entries(obj.params)) {
         this._restoreParam(key, val);
@@ -126,9 +75,9 @@ export class SerializationControls {
     }
     this._restoreExtra(obj);
     this._restoreSequencer(obj);
-    this._soundLocks = new Set(obj.soundLocks ?? []);
+    this._presetPanel.soundLocks = new Set(obj.soundLocks ?? []);
     if (obj.evolveEnabled === false && this.evolver) this.evolver.enabled = false;
-    this._paintSectionLocks();
+    this._presetPanel.paintLocks();
     if (obj.fx) this._fxUnit?.fromJSON(obj.fx);
     if (obj.muted != null) this._muteHandle?.setMuted(obj.muted);
     if (obj.soloed != null) {
@@ -149,17 +98,17 @@ export class SerializationControls {
     }
     this._updateBoundClasses();
     if (obj.speedMultiplier != null) {
-      this._speedMultiplier = obj.speedMultiplier;
-      if (this._speedSelect) this._speedSelect.value = obj.speedMultiplier;
+      this._seqPanel.speedMultiplier = obj.speedMultiplier;
+      if (this._seqPanel.speedSelect) this._seqPanel.speedSelect.value = obj.speedMultiplier;
     }
     if (obj.patternParams) {
-      this._seq?.setPatternParams(obj.patternParams);
-      if (this._densityInput && obj.patternParams.playEvery != null)
-        this._densityInput.value = obj.patternParams.playEvery;
-      if (this._rotateInput && obj.patternParams.rotationOffset != null)
-        this._rotateInput.value = obj.patternParams.rotationOffset;
-      if (this._rotateIntervalInput && obj.patternParams.rotationIntervalBars != null)
-        this._rotateIntervalInput.value = obj.patternParams.rotationIntervalBars;
+      this._seqPanel.seq?.setPatternParams(obj.patternParams);
+      if (this._seqPanel.densityInput && obj.patternParams.playEvery != null)
+        this._seqPanel.densityInput.value = obj.patternParams.playEvery;
+      if (this._seqPanel.rotateInput && obj.patternParams.rotationOffset != null)
+        this._seqPanel.rotateInput.value = obj.patternParams.rotationOffset;
+      if (this._seqPanel.rotateIntervalInput && obj.patternParams.rotationIntervalBars != null)
+        this._seqPanel.rotateIntervalInput.value = obj.patternParams.rotationIntervalBars;
     }
     if (obj.sections) {
       // Backward compat: old saves only had a combined 'ctrl' flag (Ctrl+FX
