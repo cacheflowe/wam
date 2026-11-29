@@ -19,7 +19,7 @@
  * API (launchPattern, mutate, setVolume, toggleMute, …). LED output goes through
  * the single shared, batched MidiOutput (see RELIABILITY.md — never flood sysex).
  */
-import { CONTROLS, COMMANDS, LED, findControl, ledColorByPercent } from "./launch-control-xl.js";
+import { CONTROLS, COMMANDS, LED, bindingFor, findControl, ledColorByPercent } from "./launch-control-xl.js";
 import { MUTATE_AMOUNTS } from "../global/sound-design.js";
 import { ledFeedback } from "./led-feedback.js";
 import { sequencerHardware } from "./sequencer-hardware.js";
@@ -218,6 +218,49 @@ export class PerformanceSurface {
       const seq = this._focused?.sequencer;
       seq?.toggleStep?.(top >= 0 ? top : 8 + bottom);
     }
+    this.requestRefresh();
+  }
+
+  /**
+   * Direct on-screen fader drag (no soft-takeover needed; syncs hardware pickup state).
+   * @param {number} i  0–7
+   * @param {number} v  0..1
+   */
+  setFader(i, v) {
+    const ctrl = this._instruments()[i];
+    if (!ctrl?.setVolume) return;
+    const clamped = Math.max(0, Math.min(1, Number(v) || 0));
+    const state = this._faders[i];
+    if (state) {
+      state.ctrl = ctrl;
+      state.picked = true;
+      state.last = clamped;
+      state.set = clamped;
+    }
+    ctrl.setVolume(clamped);
+    this._emitState();
+  }
+
+  /**
+   * Direct on-screen knob drag (`0..1` normalized) routed through the same
+   * control-input binding path as physical Launch Control XL knobs.
+   * @param {string} id  e.g. `"knobA1"`, `"knobC8"`
+   * @param {number} v   0..1
+   */
+  setKnob(id, v) {
+    const clamped = Math.max(0, Math.min(1, Number(v) || 0));
+    if (id === "knobC8" && this._conductor && !this._knobManuallyBound("knobC8")) {
+      this._conductor.energy = clamped;
+      this._emitState();
+      return;
+    }
+    const binding = bindingFor(id, this._out?.template);
+    if (!binding) return;
+    this._target.dispatchEvent(
+      new CustomEvent(Events.CONTROL_INPUT, {
+        detail: { binding, kind: "continuous", value: clamped },
+      }),
+    );
     this.requestRefresh();
   }
 

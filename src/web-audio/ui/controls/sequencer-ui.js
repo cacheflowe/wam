@@ -8,6 +8,26 @@ export class SequencerUI {
   get sequencer() {
     return this._seqPanel.seq;
   }
+  /** Pattern tab currently open for editing (`"A"`..`"D"`), or `null`. */
+  get editedPattern() {
+    return this._seqPanel.patterns ? this._seqPanel.editedPatternName() : null;
+  }
+  /** Select pattern `"A"`..`"D"` for editing in both step grid and tracker. */
+  selectPattern(name) {
+    return this._seqPanel.selectPattern(name);
+  }
+  /** Snapshot of `{ chain, position, playing }` for arrangement/tracker headers. */
+  get chainState() {
+    return {
+      chain: [...(this._seqPanel.chain ?? [])],
+      position: this._seqPanel.chainPosition ?? 0,
+      playing: this._seqPanel.playingPattern ?? null,
+    };
+  }
+  /** Update a single step (`0..15`) in the currently edited pattern via the public sequencer path. */
+  updateStep(i, patch) {
+    return this._seqPanel.seq?.updateStep?.(i, patch) ?? false;
+  }
   get _seq() {
     return this._seqPanel.seq;
   }

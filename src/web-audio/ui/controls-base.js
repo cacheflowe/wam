@@ -95,9 +95,9 @@ export class WebAudioControlsBase extends HTMLElement {
     return this._color ?? this._defaultColor();
   }
 
-  /** Channel-strip title this panel was bound with. (Not `title`: that's the HTMLElement tooltip.) */
+  /** Display title (custom `trackName` if set, else instrument type title). */
   get trackTitle() {
-    return this._title ?? this._defaultTitle();
+    return this._trackName || this._title || this._defaultTitle();
   }
 
   /** True while this panel is the focused (hardware-target) instrument. */
@@ -106,21 +106,9 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   // ---- Override points for subclass identity ----
-
-  /** Default accent color when none provided in options. */
-  _defaultColor() {
-    return "#0f0";
-  }
-
-  /** Default channel strip title when none provided in options. */
-  _defaultTitle() {
-    return "Instrument";
-  }
-
-  /** Title for the FX unit panel. */
-  _fxTitle() {
-    return "FX";
-  }
+  _defaultColor() { return "#0f0"; }
+  _defaultTitle() { return "Instrument"; }
+  _fxTitle() { return "FX"; }
 
   /**
    * Re-evaluate solo state across all live controls instances.
@@ -178,6 +166,7 @@ export class WebAudioControlsBase extends HTMLElement {
 
   _initChannelStrip(instrument, ctx, options) {
     this._channel = new Channel(ctx, { volume: instrument.volume });
+    this._trackName = String(options.trackName ?? "").trim().slice(0, 40);
     const strip = createChannelStrip(this, {
       title: options.title || this._defaultTitle(),
       channel: this._channel,
@@ -185,7 +174,13 @@ export class WebAudioControlsBase extends HTMLElement {
       initialPan: 0,
       noCollapse: false,
       onRemove: options.onRemove ?? null,
+      onRename: (name) => {
+        this._trackName = name;
+        this._emitChange();
+      },
     });
+    this._setStripTrackName = strip.setTrackName;
+    if (this._trackName) strip.setTrackName(this._trackName);
     this._stripEl = strip.strip;
 
     if (CHANNEL_STRIP_COLLAPSED_DEFAULT) this.setAttribute("data-collapsed", "");

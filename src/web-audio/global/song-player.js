@@ -76,7 +76,7 @@ export class SongPlayer {
         continue;
       }
       try {
-        this.tracks.push(this._buildTrack(def, inst.state ?? {}, t));
+        this.tracks.push(this._buildTrack(def, inst.state ?? {}, t, inst.trackName));
       } catch (err) {
         skipped.push({ id: inst.id, reason: String(err?.message ?? err) });
       }
@@ -89,9 +89,10 @@ export class SongPlayer {
     return { tracks: this.tracks, skipped };
   }
 
-  _buildTrack(def, state, transport) {
+  _buildTrack(def, state, transport, entryTrackName = "") {
     const ctx = this.ctx;
     const instrument = createInstrument(def, ctx);
+    const trackName = String(entryTrackName || state.trackName || "").trim();
 
     // Sound params (instrument properties); `volume` is the channel fader.
     // Apply `legacyDefault` for params missing in older song JSON so existing songs sound identical.
@@ -125,7 +126,17 @@ export class SongPlayer {
       params: state.patternParams ?? {},
       speed: state.speedMultiplier ?? 1,
     });
-    return { id: def.id, def, instrument, channel, fx, track, soloed: !!state.soloed };
+    return {
+      id: def.id,
+      trackName,
+      title: trackName || def.label,
+      def,
+      instrument,
+      channel,
+      fx,
+      track,
+      soloed: !!state.soloed,
+    };
   }
 
   get bpm() {

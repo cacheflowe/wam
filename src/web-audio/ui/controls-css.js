@@ -333,9 +333,23 @@ export function injectControlsCSS() {
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] {
       border-bottom-color: transparent; border-radius: 5px; position: relative;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }
+    .wam-strip-type {
+      font-size: 0.58rem; color: #889; background: #ffffff0e; border: 1px solid #ffffff16;
+      border-radius: 3px; padding: 0 4px; line-height: 1.35; white-space: nowrap; flex: 0 0 auto;
+    }
+    .wam-strip-rename-btn {
+      font-size: 0.62rem; line-height: 1; height: 17px; min-height: 17px; padding: 0 3px; margin: 0;
+      background: transparent; border: 1px solid transparent; border-radius: 3px; color: #667;
+      cursor: pointer; opacity: 0.45; flex: 0 0 auto; width: auto;
+    }
+    .wam-strip-name-group:hover .wam-strip-rename-btn { opacity: 0.95; color: #bbb; border-color: #333; }
+    input.wam-strip-name-input {
+      height: 19px; min-height: 19px; max-width: 120px; padding: 0 4px; margin: 0;
+      font-size: 0.72rem; background: #0c0c12; color: #fff; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
+    }
     .wam-channel-strip[data-instrument-strip] .wam-strip-chevron { font-size: 0.8rem; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 54px; width: 54px; max-width: 54px; min-width: 0; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { height: 15px; }

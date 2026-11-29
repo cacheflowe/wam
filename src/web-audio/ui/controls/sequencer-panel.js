@@ -29,6 +29,9 @@ export class SequencerPanel {
     this.densityInput = null;
     this.rotateInput = null;
     this.rotateIntervalInput = null;
+    this.swingInput = null;
+    this.jitterInput = null;
+    this.velVarInput = null;
     this.randBtn = null;
     this.compactBtn = null;
     this._seqSectionEl = null;
@@ -91,6 +94,9 @@ export class SequencerPanel {
     addNum("Density", "Play this pattern every N bars. 1 = every bar.", 1, 16, 1, "playEvery", "densityInput");
     addNum("Rotate", "Shift pattern left by N steps each rotation interval.", 0, 15, 0, "rotationOffset", "rotateInput");
     addNum("Rot.Bars", "Apply rotation every N bars.", 1, 16, 1, "rotationIntervalBars", "rotateIntervalInput");
+    addNum("Swing%", "Delay off-beat 16th steps by 0–75% of a step (33 = triplet shuffle).", 0, 75, 0, "swing", "swingInput");
+    addNum("Jitter", "Humanize timing by ±0–20 ms per hit.", 0, 20, 0, "jitter", "jitterInput");
+    addNum("Vel±%", "Humanize hit velocity by ±0–20%.", 0, 20, 0, "velVar", "velVarInput");
 
     if (onRandomize) {
       const randWrap = createCtrl("Rand", { tooltip: "Randomize the step pattern." });

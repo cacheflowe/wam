@@ -1,3 +1,5 @@
+import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.js";
+
 const DB_NAME = "WamArrangementLibrary";
 const STORE_NAME = "arrangements";
 const DB_VERSION = 1;
@@ -25,6 +27,8 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     super();
     this._built = false;
     this._sampleSongs = [];
+    this._activeSampleSlug = "";
+    this.repoSaveEnabled = canWriteSongs();
   }
 
   connectedCallback() {
@@ -73,6 +77,12 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     saveBtn.addEventListener("click", () => this._handleSave());
     toolbar.appendChild(saveBtn);
 
+    this._repoSaveBtn = mkBtn("💾 Save to Repo", "#3df");
+    this._repoSaveBtn.title = "Write src/data/songs/<slug>.json in the repo (dev server)";
+    this._repoSaveBtn.hidden = !this.repoSaveEnabled;
+    this._repoSaveBtn.addEventListener("click", () => this._handleRepoSave());
+    toolbar.appendChild(this._repoSaveBtn);
+
     const copyBtn = mkBtn("Copy JSON", "#a4f");
     copyBtn.addEventListener("click", () => this._handleCopyJSON());
     toolbar.appendChild(copyBtn);
@@ -96,6 +106,12 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     this._fileInput.addEventListener("change", (e) => this._handleImport(e));
     this.appendChild(this._fileInput);
 
+    this._statusEl = document.createElement("div");
+    this._statusEl.className = "wam-song-repo-status";
+    this._statusEl.style.cssText = "font-size: 0.78rem; color: #4f8; margin-bottom: 0.6rem;";
+    this._statusEl.hidden = true;
+    this.appendChild(this._statusEl);
+
     this._sampleSongsContainer = document.createElement("div");
     this._sampleSongsContainer.style.cssText = "margin-bottom: 1rem;";
     this.appendChild(this._sampleSongsContainer);
@@ -111,22 +127,32 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     if (this._built) this._renderSampleSongs();
   }
 
+  syncSongName(name) {
+    if (!name) return;
+    if (this._nameInput) this._nameInput.value = name;
+    const slug = songSlug(name);
+    const match = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
+    this._activeSampleSlug = match ? match.slug || slug : "";
+    if (this._built) this._renderSampleSongs();
+  }
+
   _renderSampleSongs() {
     if (!this._sampleSongsContainer) return;
     this._sampleSongsContainer.innerHTML = "";
     if (!this._sampleSongs.length) return;
 
     const row = document.createElement("div");
-    row.style.cssText = "display: flex; align-items: center; gap: 0.5rem;";
+    row.style.cssText = "display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;";
 
     const label = document.createElement("label");
-    label.textContent = "Sample Songs:";
-    label.style.cssText = "font-size: 0.8rem; color: #778; white-space: nowrap;";
+    label.textContent = "Bundled Songs:";
+    label.style.cssText = "font-size: 0.8rem; color: #778; white-space: nowrap; margin: 0;";
     row.appendChild(label);
 
     const select = document.createElement("select");
+    this._sampleSelect = select;
     select.style.cssText =
-      "flex: 1; background: #1a1a1a; color: #aaa; border: 1px solid #333; padding: 0 5px; font-family: monospace; font-size: 0.8em; height: 22px; border-radius: 3px; cursor: pointer;";
+      "flex: 1 1 160px; background: #1a1a1a; color: #ccc; border: 1px solid #333; padding: 0 6px; font-family: monospace; font-size: 0.8em; height: 24px; border-radius: 3px; cursor: pointer; margin: 0;";
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
@@ -134,21 +160,38 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     select.appendChild(placeholder);
 
     for (const song of this._sampleSongs) {
+      const slug = song.slug || songSlug(song.name);
       const opt = document.createElement("option");
-      opt.value = song.name;
-      opt.textContent = song.name;
+      opt.value = slug;
+      opt.textContent = `${song.name} (${slug}.json)`;
+      if (slug === this._activeSampleSlug) opt.selected = true;
       select.appendChild(opt);
     }
 
+    const overwriteBtn = document.createElement("button");
+    overwriteBtn.type = "button";
+    overwriteBtn.className = "wam-repo-overwrite-btn";
+    overwriteBtn.textContent = "💾 Overwrite .json";
+    overwriteBtn.title = "Save current playground state directly over the selected bundled song file";
+    overwriteBtn.style.cssText =
+      "background: #3df2; border: 1px solid #3df8; color: #5ef; padding: 0.18rem 0.55rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem; white-space: nowrap; margin: 0;";
+    overwriteBtn.hidden = !this.repoSaveEnabled || !this._activeSampleSlug;
+    overwriteBtn.addEventListener("click", () => {
+      if (select.value) this._handleRepoSave(select.value);
+    });
+
     select.addEventListener("change", () => {
-      const song = this._sampleSongs.find((s) => s.name === select.value);
+      const slug = select.value;
+      this._activeSampleSlug = slug;
+      overwriteBtn.hidden = !this.repoSaveEnabled || !slug;
+      const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
       if (song) {
-        this._fireLoad(song.state, song.name);
-        select.value = "";
+        this._fireLoad(song.state, song.name, slug);
       }
     });
 
     row.appendChild(select);
+    row.appendChild(overwriteBtn);
     this._sampleSongsContainer.appendChild(row);
   }
 
@@ -370,11 +413,64 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     }
   }
 
-  _fireLoad(state, name) {
+  _showStatus(msg, isError = false) {
+    if (!this._statusEl) return;
+    this._statusEl.textContent = msg;
+    this._statusEl.style.color = isError ? "#f66" : "#4f8";
+    this._statusEl.hidden = false;
+  }
+
+  _handleRepoSave(explicitSlug = null) {
+    const existingSong = explicitSlug
+      ? this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === explicitSlug)
+      : null;
+    const rawName = existingSong?.name || this._nameInput.value.trim() || this._activeSampleSlug || "";
+    const slug = explicitSlug || songSlug(rawName);
+    if (!slug) {
+      alert("Enter a song name first to save to src/data/songs/.");
+      return;
+    }
+    const displayName =
+      rawName || slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const match = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
+    if (match && !confirm(`Overwrite bundled song "src/data/songs/${slug}.json"?`)) {
+      return;
+    }
+
+    this.dispatchEvent(
+      new CustomEvent("arrangement-save", {
+        detail: {
+          name: displayName,
+          callback: async (state) => {
+            try {
+              const payload = { ...state, songName: displayName };
+              await saveSongToRepo(slug, payload);
+              if (match) {
+                match.name = displayName;
+                match.state = payload;
+              } else {
+                this._sampleSongs.push({ slug, name: displayName, state: payload });
+              }
+              this._activeSampleSlug = slug;
+              this._nameInput.value = displayName;
+              this._renderSampleSongs();
+              this._showStatus(`✓ Saved to src/data/songs/${slug}.json`);
+            } catch (err) {
+              console.error(err);
+              this._showStatus(`⚠ Repo save failed: ${err.message}`, true);
+            }
+          },
+        },
+      }),
+    );
+  }
+
+  _fireLoad(state, name, slug = null) {
     if (name) this._nameInput.value = name;
+    this._activeSampleSlug = slug || "";
     this.dispatchEvent(
       new CustomEvent("arrangement-load", {
-        detail: { state, name },
+        detail: { state, name, slug: this._activeSampleSlug || null },
       }),
     );
   }

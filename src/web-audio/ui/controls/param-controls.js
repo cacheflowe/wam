@@ -16,7 +16,31 @@ import { isNumeric, optionLabel } from "../../global/param-schema.js";
 import { paramPosition } from "../input-learn.js";
 
 export class ParamControls {
-  // ---- Public hardware / inspection API (Phase 4) ----
+  // ---- Public track identity & hardware inspection API ----
+
+  /** Built-in instrument type title (e.g. `"Sampler"`, `"Poly Synth"`). */
+  get instrumentTitle() {
+    return this._title ?? this._defaultTitle();
+  }
+
+  /** Optional user-assigned custom track name (`""` when unset). */
+  get trackName() {
+    return this._trackName ?? "";
+  }
+
+  set trackName(v) {
+    this.setTrackName(v);
+  }
+
+  /** Set or clear custom track name (`""` resets to default instrument title). */
+  setTrackName(v, { silent = false } = {}) {
+    const clean = String(v ?? "").trim().slice(0, 40);
+    if (clean === (this._trackName ?? "")) return clean;
+    this._trackName = clean;
+    this._setStripTrackName?.(clean);
+    if (!silent) this._emitChange();
+    return clean;
+  }
 
   /** Instrument's static PARAMS schema, or null for unmigrated instruments. */
   get paramSchema() {

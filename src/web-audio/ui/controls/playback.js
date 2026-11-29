@@ -87,10 +87,31 @@ export class Playback {
   }
   /** Set channel-strip volume through the control event path (respects mute). */
   setVolume(v) {
+    const clamped = Math.max(0, Math.min(1, Number(v) || 0));
     const slider = this._sliders.volume;
-    if (!slider) return;
-    slider.value = v;
-    slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "volume", value: v } }));
+    if (!slider) {
+      if (this._channel) this._channel.volume = clamped;
+      this._emitChange();
+      return;
+    }
+    slider.value = clamped;
+    slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "volume", value: clamped } }));
+  }
+  /** Channel-strip stereo pan, -1..1. */
+  get pan() {
+    return this._channel?.pan ?? 0;
+  }
+  /** Set channel-strip pan through the control event path. */
+  setPan(v) {
+    const clamped = Math.max(-1, Math.min(1, Number(v) || 0));
+    const slider = this._sliders.pan;
+    if (!slider) {
+      if (this._channel) this._channel.pan = clamped;
+      this._emitChange();
+      return;
+    }
+    slider.value = clamped;
+    slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "pan", value: clamped } }));
   }
   get muted() {
     return !!this._muteHandle?.isMuted();

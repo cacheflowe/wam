@@ -28,6 +28,7 @@
 import { MODES } from "../midi/performance-surface.js";
 import { COMMANDS, CONTROLS } from "../midi/launch-control-xl.js";
 import { dispatchCommand } from "../input/input-bindings.js";
+import { Events } from "../global/events.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id));
 
@@ -65,7 +66,8 @@ const CSS = /* css */ `
   .wam-hw-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 
   /* Knob: dial, label, value — stacked like a knob with its legend. */
-  .wam-hw-knob { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-align: center; }
+  .wam-hw-knob { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; text-align: center; user-select: none; }
+  .wam-hw-knob[data-knob] { cursor: ns-resize; touch-action: none; }
   .wam-hw-dial {
     width: 26px; height: 26px; border-radius: 50%; position: relative;
     background: conic-gradient(from 225deg, var(--wam-hw-dial, var(--wam-hw-accent, #e6c229)) calc(var(--v, 0) * 270deg), #34343f 0 270deg, transparent 0);
@@ -78,9 +80,12 @@ const CSS = /* css */ `
   .wam-hw-knob[data-empty] .wam-hw-klabel { opacity: 0.3; }
 
   /* Fader: vertical track filled from the bottom, slot name under it. */
-  .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; }
-  .wam-hw-track { width: 10px; height: 64px; border-radius: 3px; background: #2a2a35; position: relative; overflow: hidden; }
-  .wam-hw-track > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c, #6c8); }
+  .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; user-select: none; }
+  .wam-hw-track { width: 14px; height: 64px; border-radius: 3px; background: #2a2a35; position: relative; overflow: hidden; border: 1px solid #383848; }
+  .wam-hw-fader[data-fader] .wam-hw-track { cursor: ns-resize; touch-action: none; }
+  .wam-hw-fader[data-fader] .wam-hw-track:hover { border-color: #667; }
+  .wam-hw-fader[data-fader] .wam-hw-flabel { cursor: pointer; }
+  .wam-hw-track > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c, #6c8); pointer-events: none; }
   .wam-hw-fader[data-muted] .wam-hw-track > i { background: #a44; }
   .wam-hw-fader[data-focused] .wam-hw-flabel { color: var(--c, #e6c229); font-weight: 600; }
   .wam-hw-fader[data-empty] { opacity: 0.3; }
@@ -165,6 +170,60 @@ export class WamHardwareMap extends HTMLElement {
   }
 
   _handlePress(e) {
+    const faderTrack = e.target.closest("[data-fader-track]");
+    if (faderTrack && this.contains(faderTrack) && this.surface?.setFader) {
+      e.preventDefault();
+      const idx = Number(faderTrack.dataset.faderTrack);
+      const rect = faderTrack.getBoundingClientRect();
+      const applyY = (clientY) => {
+        const h = Math.max(1, rect.height);
+        const v = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / h));
+        this.surface.setFader(idx, v);
+      };
+      applyY(e.clientY);
+      const onMove = (ev) => applyY(ev.clientY);
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      return;
+    }
+
+    const faderLabel = e.target.closest("[data-focus-slot]");
+    if (faderLabel && this.contains(faderLabel) && this.surface) {
+      const idx = Number(faderLabel.dataset.focusSlot);
+      const ctrl = this.surface._instruments?.()?.[idx];
+      if (ctrl) {
+        ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl } }));
+      }
+      return;
+    }
+
+    const knobEl = e.target.closest("[data-knob]");
+    if (knobEl && this.contains(knobEl) && this.surface?.setKnob) {
+      e.preventDefault();
+      const id = knobEl.dataset.knob;
+      const startY = e.clientY;
+      const startV = this._state?.knobs?.[id]?.value ?? 0.5;
+      const onMove = (ev) => {
+        const next = Math.max(0, Math.min(1, startV + (startY - ev.clientY) / 110));
+        this.surface.setKnob(id, next);
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      return;
+    }
+
     const el = e.target.closest("[data-cmd],[data-press]");
     if (!el || !this.contains(el)) return;
     if (el.dataset.cmd) dispatchCommand(el.dataset.cmd);
@@ -194,8 +253,8 @@ export class WamHardwareMap extends HTMLElement {
       const a = state.knobs[id];
       if (!a) return `<div class="wam-hw-knob" data-empty><i class="wam-hw-dial"></i><span class="wam-hw-klabel">—</span><span class="wam-hw-kval"></span></div>`;
       const v = a.value != null ? `style="--v:${a.value.toFixed(3)}"` : "";
-      const tip = `${a.label} (${a.param})${a.choice ? " — turn to step through the options" : ""}`;
-      return `<div class="wam-hw-knob" ${a.choice ? "data-choice" : ""} title="${esc(tip)}">
+      const tip = `${a.label} (${a.param}) — drag up/down to adjust`;
+      return `<div class="wam-hw-knob" data-knob="${esc(id)}" ${a.choice ? "data-choice" : ""} title="${esc(tip)}">
           <i class="wam-hw-dial" ${v}></i>
           <span class="wam-hw-klabel">${esc(a.label)}</span>
           <span class="wam-hw-kval">${esc(a.display ?? "")}</span>
@@ -205,9 +264,9 @@ export class WamHardwareMap extends HTMLElement {
     const fader = (f, i) =>
       !f
         ? `<div class="wam-hw-fader" data-empty><span class="wam-hw-track"></span><span class="wam-hw-flabel">${i + 1}</span></div>`
-        : `<div class="wam-hw-fader" ${cssColor(f.color) ? `style="--c:${cssColor(f.color)}"` : ""} ${f.muted ? "data-muted" : ""} ${f.focused ? "data-focused" : ""} title="${esc(f.title)} volume${f.picked ? "" : " — move the fader through the current level to pick it up"}">
-            <span class="wam-hw-track"><i style="height:${Math.round((f.volume ?? 0) * 100)}%"></i></span>
-            <span class="wam-hw-flabel">${esc(f.title)}</span>
+        : `<div class="wam-hw-fader" data-fader="${i}" ${cssColor(f.color) ? `style="--c:${cssColor(f.color)}"` : ""} ${f.muted ? "data-muted" : ""} ${f.focused ? "data-focused" : ""} title="${esc(f.title)} volume (${Math.round((f.volume ?? 0) * 100)}%) — drag fader to adjust">
+            <span class="wam-hw-track" data-fader-track="${i}"><i style="height:${Math.round((f.volume ?? 0) * 100)}%"></i></span>
+            <span class="wam-hw-flabel" data-focus-slot="${i}">${esc(f.title)}</span>
             ${f.picked ? "" : `<span class="wam-hw-pickup">↕ pick</span>`}
           </div>`;
 

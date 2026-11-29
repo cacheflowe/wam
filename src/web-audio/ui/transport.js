@@ -495,6 +495,18 @@ export class WebAudioTransportControls extends HTMLElement {
     this.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
   }
 
+  get masterVolume() {
+    return this._muteHandle?.getVolume() ?? 1;
+  }
+
+  setMasterVolume(v) {
+    const clamped = Math.max(0, Math.min(1, Number(v) || 0));
+    this._muteHandle?.setVolume(clamped);
+    if (this._volSlider) this._volSlider.value = clamped;
+    window._store?.set(StoreKeys.TRANSPORT_VOLUME, clamped);
+    this._emitChange();
+  }
+
   toJSON() {
     return {
       bpm: this.bpm,

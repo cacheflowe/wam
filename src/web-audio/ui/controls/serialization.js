@@ -32,6 +32,7 @@ export class SerializationControls {
     this._extraToJSON(params);
     const obj = {
       params,
+      ...(this._trackName ? { trackName: this._trackName } : {}),
       fx: this._fxUnit?.toJSON(),
       muted: this._muteHandle?.isMuted() ?? false,
       soloed: this._soloHandle?.isSoloed() ?? false,
@@ -68,6 +69,7 @@ export class SerializationControls {
     if (!obj || !this._instrument) return;
     this.__evolver?.reset(); // a loaded state is a new original
     this._presetPanel.resetHistory();
+    this.setTrackName?.(obj.trackName ?? "", { silent: true });
     if (obj.params) {
       // Preserve exact v1 sound on songs saved before newer params existed.
       for (const def of this._instrument.constructor.PARAMS || []) {
@@ -115,6 +117,12 @@ export class SerializationControls {
         this._seqPanel.rotateInput.value = obj.patternParams.rotationOffset;
       if (this._seqPanel.rotateIntervalInput && obj.patternParams.rotationIntervalBars != null)
         this._seqPanel.rotateIntervalInput.value = obj.patternParams.rotationIntervalBars;
+      if (this._seqPanel.swingInput && obj.patternParams.swing != null)
+        this._seqPanel.swingInput.value = obj.patternParams.swing;
+      if (this._seqPanel.jitterInput && obj.patternParams.jitter != null)
+        this._seqPanel.jitterInput.value = obj.patternParams.jitter;
+      if (this._seqPanel.velVarInput && obj.patternParams.velVar != null)
+        this._seqPanel.velVarInput.value = obj.patternParams.velVar;
     }
     if (obj.sections) {
       // Backward compat: old saves only had a combined 'ctrl' flag (Ctrl+FX

@@ -165,11 +165,24 @@ export class PatternTrack {
     const chain = this.activeChain;
     const patternName = PATTERN_NAMES[chain[pos.chainIndex]] ?? "A";
     const steps = this.patterns[patternName]?.steps ?? [];
+    const swing = Math.max(0, Math.min(75, Number(this.params?.swing) || 0)) / 100;
+    const jitterSec = Math.max(0, Math.min(20, Number(this.params?.jitter) || 0)) / 1000;
+    const velVar = Math.max(0, Math.min(20, Number(this.params?.velVar) || 0)) / 100;
     const slots = pos.slots.map(({ index: position, sub, of }) => {
       const index = rotatedIndex(position, pos.rotation);
-      const step = steps[index];
+      const rawStep = steps[index];
       const dur = stepDur / of;
-      return { position, index, step, time: time + sub * dur, dur, fires: stepFires(step, pos.playedCount, this.rng) };
+      const fires = stepFires(rawStep, pos.playedCount, this.rng);
+      let slotTime = time + sub * dur + (position % 2 === 1 ? swing * dur : 0);
+      let step = rawStep;
+      if (fires) {
+        if (jitterSec > 0) slotTime = Math.max(0, slotTime + (this.rng() * 2 - 1) * jitterSec);
+        if (velVar > 0 && rawStep) {
+          const velScale = Math.max(0.1, 1 + (this.rng() * 2 - 1) * velVar);
+          step = { ...rawStep, _velScale: velScale };
+        }
+      }
+      return { position, index, step, time: slotTime, dur, fires };
     });
     this._nextTick = tick + 1;
     return { patternName, launched, position: pos, slots };

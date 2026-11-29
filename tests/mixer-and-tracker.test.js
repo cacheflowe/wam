@@ -1,0 +1,160 @@
+import { describe, it, expect, afterEach } from "vitest";
+import "../src/web-audio/instruments/registry.js";
+import "../src/web-audio/ui/hardware-map.js";
+import "../src/web-audio/ui/mixer-panel.js";
+import "../src/web-audio/ui/tracker-view.js";
+import "../src/app/playground.js";
+import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import WebAudioPercKick from "../src/web-audio/instruments/perc-kick.js";
+import { PerformanceSurface } from "../src/web-audio/midi/performance-surface.js";
+import { AutoMap } from "../src/web-audio/midi/auto-map.js";
+import { formatTrackerNote } from "../src/web-audio/ui/tracker-view.js";
+import { scaleTrackVolumes } from "../src/web-audio/ui/mixer-panel.js";
+
+describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-tracker>", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("drags LCXL faders and knobs on <wam-hardware-map> to update track volume and mapped params", () => {
+    const ctx = new AudioContext();
+    const synth = new WebAudioSynthAcid(ctx);
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(synth, ctx, { title: "Acid", color: "#8f0" });
+    ctrl.setVolume(0.25);
+
+    const am = new AutoMap(document);
+    am.start();
+    am.focus(ctrl);
+
+    const surface = new PerformanceSurface({ output: null, autoMap: am, target: document });
+    surface.setInstrumentsProvider(() => [ctrl]);
+    surface.start();
+
+    const map = document.createElement("wam-hardware-map");
+    map.surface = surface;
+    document.body.appendChild(map);
+    map.render(surface.state);
+
+    // Drag fader 0 directly on the hardware map
+    const faderTrack = map.querySelector('[data-fader-track="0"]');
+    expect(faderTrack).toBeTruthy();
+    faderTrack.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 14 });
+    faderTrack.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientY: 20 }));
+    expect(ctrl.volume).toBeCloseTo(0.8, 2);
+    expect(surface.faderPicked(0)).toBe(true);
+    window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+
+    // Drag mapped knob A1 (cutoff) via surface.setKnob
+    const beforeCutoff = synth.cutoff;
+    surface.setKnob("knobA1", 0.9);
+    expect(synth.cutoff).not.toBe(beforeCutoff);
+
+    surface.stop();
+    am.stop();
+  });
+
+  it("scales all track volumes proportionally in <wam-mixer> and updates pan/mute/solo", () => {
+    const ctx = new AudioContext();
+    const c1 = document.createElement("wam-synth-acid-controls");
+    const c2 = document.createElement("wam-perc-kick-controls");
+    document.body.append(c1, c2);
+    c1.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
+    c2.bind(new WebAudioPercKick(ctx), ctx, { title: "Kick", color: "#f55" });
+    c1.setTrackName("Lead 303");
+    c1.setVolume(0.4);
+    c2.setVolume(0.6);
+
+    const mixer = document.createElement("wam-mixer");
+    mixer.setInstrumentsProvider(() => [c1, c2]);
+    document.body.appendChild(mixer);
+
+    expect(mixer.querySelectorAll(".wam-mix-strip")).toHaveLength(2);
+    expect(mixer.querySelector(".wam-mix-name").textContent).toBe("Lead 303");
+    expect(mixer.querySelector(".wam-mix-sub").textContent).toBe("Acid");
+
+    // Click +15% All-Tracks Trim button
+    const up15 = mixer.querySelector('[data-trim-factor="1.15"]');
+    up15.click();
+    expect(c1.volume).toBeCloseTo(0.46, 2);
+    expect(c2.volume).toBeCloseTo(0.69, 2);
+
+    // Scale down by 0.5x directly
+    scaleTrackVolumes([c1, c2], 0.5);
+    expect(c1.volume).toBeCloseTo(0.23, 2);
+    expect(c2.volume).toBeCloseTo(0.35, 2);
+
+    // Set pan via public Controls API
+    c1.setPan(-0.5);
+    expect(c1.pan).toBeCloseTo(-0.5, 2);
+  });
+
+  it("edits steps, notes, accents, ratchets, and patterns in <wam-tracker> synced with step-seq", () => {
+    expect(formatTrackerNote(36)).toBe("C-2");
+    expect(formatTrackerNote(61)).toBe("C#4");
+
+    const ctx = new AudioContext();
+    const acidCtrl = document.createElement("wam-synth-acid-controls");
+    const kickCtrl = document.createElement("wam-perc-kick-controls");
+    document.body.append(acidCtrl, kickCtrl);
+    acidCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
+    kickCtrl.bind(new WebAudioPercKick(ctx), ctx, { title: "Kick", color: "#f55" });
+    acidCtrl.setTrackName("Acid Bass");
+
+    const tracker = document.createElement("wam-tracker");
+    tracker.setInstrumentsProvider(() => [acidCtrl, kickCtrl]);
+    document.body.appendChild(tracker);
+
+    // 2 columns x 16 step cells = 32 cells
+    expect(tracker.querySelectorAll(".wam-trk-colhead")).toHaveLength(2);
+    expect(tracker.querySelectorAll(".wam-trk-cell")).toHaveLength(32);
+    expect(tracker.querySelector(".wam-trk-name").textContent).toBe("Acid Bass");
+
+    // Clear step 1 on Acid first, then click cell (0, 1) to toggle active
+    acidCtrl.updateStep(1, { active: false });
+    tracker.render();
+    const cell01 = tracker.querySelector('.wam-trk-cell[data-col="0"][data-row="1"]');
+    cell01.click();
+    expect(acidCtrl.sequencer.steps[1].active).toBe(true);
+    expect(acidCtrl._patterns.A.steps[1].active).toBe(true);
+
+    // Keyboard editing on grid: cursor at (0, 2), press 'z' (QWERTY piano C), 'a' (accent), 'r' (ratchet 2x)
+    const grid = tracker.querySelector(".wam-trk-grid");
+    tracker.setCursor(0, 2);
+    tracker.editStep = 0;
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true }));
+    expect(acidCtrl.sequencer.steps[2].active).toBe(true);
+
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(acidCtrl.sequencer.steps[2].accent).toBe(true);
+
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true }));
+    expect(acidCtrl.sequencer.steps[2].ratchet).toBe(2);
+
+    // Switch Acid column to pattern B from tracker header
+    const patB = tracker.querySelector('.wam-trk-colhead[data-col="0"] [data-pattern="B"]');
+    patB.click();
+    expect(acidCtrl.editedPattern).toBe("B");
+  });
+
+  it("toggles Rack / Tracker / Split and Mixer in <playground-app>", () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    expect(app._viewMode).toBe("rack");
+    expect(app._mainTrackerSlot.hidden).toBe(true);
+    expect(app._listWrap.hidden).toBe(false);
+
+    app.setViewMode("tracker");
+    expect(app._mainTrackerSlot.hidden).toBe(false);
+    expect(app._listWrap.hidden).toBe(true);
+
+    app.setViewMode("split");
+    expect(app._mainTrackerSlot.hidden).toBe(false);
+    expect(app._listWrap.hidden).toBe(false);
+
+    app.toggleMixer(true);
+    expect(app._mainMixerSlot.hidden).toBe(false);
+  });
+});

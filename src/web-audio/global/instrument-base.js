@@ -18,6 +18,7 @@ export default class WebAudioInstrumentBase extends EventTarget {
     super();
     this.ctx = ctx;
     this._out = ctx.createGain();
+    this._baseVolume = 1;
     this._steps = [];
     if (preset) this.applyPreset(preset);
   }
@@ -36,9 +37,10 @@ export default class WebAudioInstrumentBase extends EventTarget {
   }
 
   get volume() {
-    return this._out.gain.value;
+    return this._baseVolume;
   }
   set volume(v) {
+    this._baseVolume = v;
     this._out.gain.value = v;
   }
 
@@ -134,6 +136,13 @@ export default class WebAudioInstrumentBase extends EventTarget {
     // gate × the (sub)step; others keep the plain step length.
     const gate = this.gate ?? 1;
     const ratchet = s.ratchet ?? 1;
+    if (s._velScale != null && s._velScale !== 1) {
+      this._velScaled = true;
+      this._out.gain.setValueAtTime(this._baseVolume * s._velScale, Math.max(0, subTime));
+    } else if (this._velScaled) {
+      this._velScaled = false;
+      this._out.gain.setValueAtTime(this._baseVolume, Math.max(0, subTime));
+    }
     if (ratchet > 1) {
       const ratchetDuration = subStepDur / ratchet;
       for (let i = 0; i < ratchet; i++) {

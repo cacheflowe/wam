@@ -20,6 +20,9 @@ import { startSyncBridge } from "../site/sync-bridge.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
+import "../web-audio/ui/mixer-panel.js";
+import "../web-audio/ui/tracker-view.js";
+import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
 import {
   bindingFor,
@@ -300,7 +303,8 @@ export default class PlaygroundApp extends HTMLElement {
       id: entry.instanceId,
       slot,
       instrument: entry.def.id,
-      name: entry.def.label,
+      name: entry.ctrl.trackTitle,
+      ...(entry.ctrl.trackName ? { trackName: entry.ctrl.trackName, instrumentName: entry.def.label } : {}),
       color: entry.def.color,
       notes: note.notes,
       note: note.notes[0] ?? null,
@@ -319,9 +323,33 @@ export default class PlaygroundApp extends HTMLElement {
     clearTimeout(this._instrumentListTimer);
     this._instrumentListTimer = setTimeout(() => {
       performanceStream.instruments(
-        this._slotEntries().map((e, i) => ({ slot: i + 1, id: e.instanceId, instrument: e.def.id, name: e.def.label, color: e.def.color })),
+        this._slotEntries().map((e, i) => ({
+          slot: i + 1,
+          id: e.instanceId,
+          instrument: e.def.id,
+          name: e.ctrl.trackTitle,
+          ...(e.ctrl.trackName ? { trackName: e.ctrl.trackName, instrumentName: e.def.label } : {}),
+          color: e.def.color,
+        })),
       );
     }, 50);
+  }
+
+  /** Keep sidechain/vocoder routing bus labels synced when tracks are renamed. */
+  _syncBusLabels() {
+    let changed = false;
+    for (const entry of this._slotEntries()) {
+      const busItem = this._instrumentBus.get(entry.instanceId);
+      if (!busItem) continue;
+      const next = entry.ctrl.trackName
+        ? `${entry.ctrl.trackName} · ${entry.def.label}`
+        : `${entry.def.label} (${entry.instanceId + 1})`;
+      if (busItem.label !== next) {
+        busItem.label = next;
+        changed = true;
+      }
+    }
+    if (changed) this._dispatchBusUpdate();
   }
 
   /** Scroll an instrument row into view. */
@@ -443,6 +471,20 @@ export default class PlaygroundApp extends HTMLElement {
         border-radius: 4px; cursor: pointer; background: #181826; border: 1px solid #33334c; color: #b8b8d8;
       }
       .wam-col-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; }
+      .wam-view-bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 6px 10px; margin: 4px 0 8px;
+      }
+      .wam-view-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+      .wam-view-chip {
+        font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
+        padding: 0 9px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
+        background: #171726; border: 1px solid #30304d; color: #bcbce0; white-space: nowrap;
+      }
+      .wam-view-chip:hover { border-color: #5b5b8f; color: #fff; }
+      .wam-view-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; font-weight: 600; }
+      .wam-main-mixer-slot { margin-bottom: 8px; }
+      .wam-main-tracker-slot { margin-bottom: 8px; }
       /* Slim bottom footer bar + docked hardware/sequencer sheet */
       .wam-footer-bar {
         position: fixed; left: 0; right: 0; bottom: 0; height: 34px; z-index: 60;
@@ -659,6 +701,13 @@ export default class PlaygroundApp extends HTMLElement {
     // A column falls back to the bottom dock on narrow screens.
     this._hardwareMap = document.createElement("wam-hardware-map");
     this._hardwareMap.surface = performanceSurface;
+    // Dedicated multi-track Mixer (all tracks + proportional All-Tracks level trim).
+    this._mixerEl = document.createElement("wam-mixer");
+    this._mixerEl.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
+    this._mixerEl.setTransport(this._transportEl);
+    // Interactive vertical Tracker view over the same SequencerPanel / PatternTrack data.
+    this._trackerEl = document.createElement("wam-tracker");
+    this._trackerEl.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
     // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
     this._seqOverview.driver = launchpadSequencer;
@@ -708,8 +757,9 @@ export default class PlaygroundApp extends HTMLElement {
     };
     this._footerPlayBtn = mkFooterBtn("wam-footer-play", "▶", "Play / Stop");
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
+    this._footerMixBtn = mkFooterBtn("wam-footer-mix", "🎚 Mix", "Show / hide Mixer & All-Tracks Level Trim");
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", "▦ Grid", "Show / hide Sequencer & Jam Grid");
-    this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", "🎛 LCXL", "Show / hide Mixer & Launch Control XL");
+    this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", "🎛 LCXL", "Show / hide Launch Control XL");
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
 
     const placeLabel = document.createElement("label");
@@ -747,6 +797,7 @@ export default class PlaygroundApp extends HTMLElement {
       const lbl = this._footerFocusBtn.querySelector(".wam-footer-focus-label");
       if (dot) dot.style.setProperty("--c", focusedEntry?.def.color ?? "#555");
       if (lbl) lbl.textContent = focusedEntry ? (focusedEntry.ctrl.trackTitle ?? focusedEntry.def.label) : `${this._slotEntries().length} tracks`;
+      this._footerMixBtn?.toggleAttribute("data-active", activeDock === "mix");
       this._footerGridBtn.toggleAttribute("data-active", activeDock === "grid");
       this._footerLcxlBtn.toggleAttribute("data-active", activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
@@ -794,8 +845,14 @@ export default class PlaygroundApp extends HTMLElement {
       document.body.classList.toggle("wam-footer-open", showFooter);
 
       if (showFooter && activeDock === "lcxl") {
-        dockTitle.textContent = "Mixer / Launch Control XL";
+        dockTitle.textContent = "Launch Control XL";
         if (dockBody.firstElementChild !== map || dockBody.children.length !== 1) dockBody.replaceChildren(map);
+        this._dockSheet.hidden = false;
+      } else if (showFooter && activeDock === "mix") {
+        dockTitle.textContent = "Mixer & All-Tracks Level Trim";
+        if (dockBody.firstElementChild !== this._mixerEl || dockBody.children.length !== 1) {
+          dockBody.replaceChildren(this._mixerEl);
+        }
         this._dockSheet.hidden = false;
       } else if (!wide && activeDock === "grid") {
         dockTitle.textContent = "Sequencer & Jam Grid";
@@ -803,6 +860,9 @@ export default class PlaygroundApp extends HTMLElement {
         this._dockSheet.hidden = false;
       } else {
         this._dockSheet.hidden = true;
+        if (this._mixerOpen && this._mainMixerSlot && this._mixerEl.parentNode !== this._mainMixerSlot) {
+          this._mainMixerSlot.replaceChildren(this._mixerEl);
+        }
       }
 
       if (mapWhere === "drawer" && !(showFooter && activeDock === "lcxl")) {
@@ -828,6 +888,10 @@ export default class PlaygroundApp extends HTMLElement {
       if (!focusedEntry) return;
       focusedEntry.ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: focusedEntry.ctrl } }));
       this._scrollInstrumentIntoView(focusedEntry.row);
+    });
+    this._footerMixBtn.addEventListener("click", () => {
+      activeDock = activeDock === "mix" ? null : "mix";
+      applyPlace();
     });
     this._footerGridBtn.addEventListener("click", () => {
       activeDock = activeDock === "grid" ? null : "grid";
@@ -969,13 +1033,62 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._drawer.addPanel("add", palette, "Add Instrument");
 
+    // Workspace view bar: Rack / Tracker / Split + inline Mixer toggle
+    this._viewMode = "rack"; // "rack" | "tracker" | "split"
+    this._mixerOpen = false;
+    const viewBar = document.createElement("div");
+    viewBar.className = "wam-view-bar";
+
+    const viewLeft = document.createElement("div");
+    viewLeft.className = "wam-view-group";
+    const mkViewChip = (mode, label, tip) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-view-chip";
+      b.dataset.viewMode = mode;
+      b.textContent = label;
+      b.title = tip;
+      b.addEventListener("click", () => this.setViewMode(mode));
+      viewLeft.appendChild(b);
+      return b;
+    };
+    mkViewChip("rack", "🎛 Rack", "Instrument channel strips & controls");
+    mkViewChip("tracker", "▦ Tracker", "Vertical Renoise/M8-style pattern editor across all tracks");
+    mkViewChip("split", "◫ Split", "Show Tracker above the Instrument Rack");
+
+    const viewRight = document.createElement("div");
+    viewRight.className = "wam-view-group";
+    this._mixerToggleBtn = document.createElement("button");
+    this._mixerToggleBtn.type = "button";
+    this._mixerToggleBtn.className = "wam-view-chip";
+    this._mixerToggleBtn.textContent = "🎚 Mixer & Trim";
+    this._mixerToggleBtn.title = "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & All-Tracks ± Level Trim)";
+    this._mixerToggleBtn.addEventListener("click", () => this.toggleMixer());
+    viewRight.appendChild(this._mixerToggleBtn);
+
+    viewBar.append(viewLeft, viewRight);
+    this._viewBar = viewBar;
+    main.appendChild(viewBar);
+
+    this._mainMixerSlot = document.createElement("div");
+    this._mainMixerSlot.className = "wam-main-mixer-slot";
+    this._mainMixerSlot.hidden = true;
+    main.appendChild(this._mainMixerSlot);
+
+    this._mainTrackerSlot = document.createElement("div");
+    this._mainTrackerSlot.className = "wam-main-tracker-slot";
+    this._mainTrackerSlot.hidden = true;
+    main.appendChild(this._mainTrackerSlot);
+
     // Instruments list (full width; track overview lives in <wam-sequencer-overview>).
     this._instrumentList = document.createElement("div");
     this._instrumentList.className = "wam-instrument-list";
     const listWrap = document.createElement("div");
     listWrap.className = "wam-list-wrap";
     listWrap.appendChild(this._instrumentList);
+    this._listWrap = listWrap;
     main.appendChild(listWrap);
+    this._syncWorkspaceViews();
 
     // Route instrument trigger events to the analysis bus
     this._instrumentList.addEventListener(Events.TRIGGER, (e) => {
@@ -994,6 +1107,10 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Save/load listeners
     this._onControlsChange = () => {
+      this._syncBusLabels();
+      this._publishInstrumentList();
+      this._syncFooterState?.();
+      launchpadSequencer.requestRefresh();
       if (!this._isLoadingState) {
         // Clear song association once user makes manual edits
         if (this._currentSongName) this._setCurrentSongName(null);
@@ -1002,6 +1119,61 @@ export default class PlaygroundApp extends HTMLElement {
     };
     this.addEventListener(Events.CONTROLS_CHANGE, this._onControlsChange);
     this._transportEl.addEventListener(Events.TRANSPORT_CHANGE, this._onControlsChange);
+  }
+
+  /** Switch main workspace between `"rack"`, `"tracker"`, and `"split"`. */
+  setViewMode(mode) {
+    if (!["rack", "tracker", "split"].includes(mode)) return;
+    this._viewMode = mode;
+    this._syncWorkspaceViews();
+  }
+
+  /** Show or hide the inline multi-track Mixer above the workspace. */
+  toggleMixer(force) {
+    this._mixerOpen = typeof force === "boolean" ? force : !this._mixerOpen;
+    this._syncWorkspaceViews();
+    return this._mixerOpen;
+  }
+
+  /** Proportionally scale every active/pending track's volume by `factor` (e.g. `0.85` or `1.15`). */
+  scaleAllVolumes(factor) {
+    scaleTrackVolumes(this._slotEntries().map((e) => e.ctrl), factor);
+    this._mixerEl?.requestRender?.();
+    performanceSurface.requestRefresh();
+  }
+
+  _syncWorkspaceViews() {
+    const showTracker = this._viewMode === "tracker" || this._viewMode === "split";
+    const showRack = this._viewMode === "rack" || this._viewMode === "split";
+
+    if (this._viewBar) {
+      this._viewBar.querySelectorAll("[data-view-mode]").forEach((btn) => {
+        btn.toggleAttribute("data-active", btn.dataset.viewMode === this._viewMode);
+      });
+    }
+    this._mixerToggleBtn?.toggleAttribute("data-active", !!this._mixerOpen);
+
+    if (this._mainMixerSlot) {
+      this._mainMixerSlot.hidden = !this._mixerOpen;
+      if (this._mixerOpen && this._mixerEl.parentNode !== this._mainMixerSlot) {
+        this._mainMixerSlot.replaceChildren(this._mixerEl);
+        this._mixerEl.render();
+      }
+    }
+
+    if (this._mainTrackerSlot) {
+      this._mainTrackerSlot.hidden = !showTracker;
+      if (showTracker) {
+        if (this._trackerEl.parentNode !== this._mainTrackerSlot) {
+          this._mainTrackerSlot.replaceChildren(this._trackerEl);
+        }
+        this._trackerEl.render();
+      }
+    }
+
+    if (this._listWrap) {
+      this._listWrap.hidden = !showRack;
+    }
   }
 
   // ---- Audio ----
@@ -1155,7 +1327,7 @@ export default class PlaygroundApp extends HTMLElement {
     ctrl.bind(instrument, this._ctx, {
       ...def.bindOpts(bpm),
       onRemove: () => {
-        if (!confirm(`Remove ${def.label}?`)) return;
+        if (!confirm(`Remove ${ctrl.trackTitle}?`)) return;
         this._removeInstrument(entry, row);
       },
     });
@@ -1187,6 +1359,8 @@ export default class PlaygroundApp extends HTMLElement {
     }
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
+    this._mixerEl?.requestRender?.();
+    this._trackerEl?.requestRender?.();
     this._syncFooterState?.();
     this._publishInstrumentList();
 
@@ -1203,7 +1377,6 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._emptyMsg.hidden = true;
     if (triggerSave && !this._isLoadingState) {
-      if (this._currentSongName) this._setCurrentSongName(null);
       this._debouncedSave();
     }
 
@@ -1226,13 +1399,14 @@ export default class PlaygroundApp extends HTMLElement {
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
+    this._mixerEl?.requestRender?.();
+    this._trackerEl?.requestRender?.();
     this._syncFooterState?.();
     this._publishInstrumentList();
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.hidden = false;
     }
     if (!this._isLoadingState) {
-      if (this._currentSongName) this._setCurrentSongName(null);
       this._debouncedSave();
     }
   }
@@ -1245,10 +1419,7 @@ export default class PlaygroundApp extends HTMLElement {
     if (this._currentSongLabel) {
       if (this._currentSongName) {
         this._currentSongLabel.textContent = `— Playing: ${this._currentSongName}`;
-        // Sync the input in the library element so "Save Current" doesn't require retyping
-        if (this._libraryEl && this._libraryEl._nameInput) {
-          this._libraryEl._nameInput.value = this._currentSongName;
-        }
+        this._libraryEl?.syncSongName?.(this._currentSongName);
       } else {
         this._currentSongLabel.textContent = "";
       }
@@ -1304,6 +1475,9 @@ export default class PlaygroundApp extends HTMLElement {
         try {
           const entry = this._addInstrument(typeDef, false);
           if (entry && instDef.state) entry.ctrl.fromJSON(instDef.state);
+          if (entry && instDef.trackName && !instDef.state?.trackName) {
+            entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
+          }
         } catch (err) {
           console.error(`[playground] Failed to restore "${instDef.id}":`, err);
           failures.push(`${instDef.id}: ${err?.message ?? err}`);
@@ -1314,6 +1488,8 @@ export default class PlaygroundApp extends HTMLElement {
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.hidden = false;
     }
+    this._mixerEl?.requestRender?.();
+    this._trackerEl?.requestRender?.();
     } finally {
       this._isLoadingState = false;
       this._autosave.suspended = false;
@@ -1341,9 +1517,11 @@ export default class PlaygroundApp extends HTMLElement {
       state.instruments.push({
         id: entry.def.id,
         instanceId: entry.instanceId,
+        ...(entry.ctrl.trackName ? { trackName: entry.ctrl.trackName } : {}),
         state: entry.ctrl.toJSON(),
       });
     }
+    this._syncBusLabels();
     return state;
   }
 

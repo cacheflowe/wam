@@ -63,6 +63,9 @@ export default class WebAudioStepSeq extends HTMLElement {
       playEvery: 1,
       rotationOffset: 0,
       rotationIntervalBars: 1,
+      swing: 0,
+      jitter: 0,
+      velVar: 0,
     };
   }
 
@@ -428,6 +431,44 @@ export default class WebAudioStepSeq extends HTMLElement {
     });
   }
 
+  /** Available `[label, midi]` note options for melodic tracks (empty for drum/perc). */
+  get noteOptions() {
+    return [...this._noteOptions];
+  }
+
+  /** Per-step feature flags configured on this sequencer. */
+  get capabilities() {
+    return {
+      notes: this._noteOptions.length > 0,
+      accent: this._hasAccent,
+      probability: this._hasProbability,
+      ratchet: this._hasRatchet,
+      conditions: this._hasConditions,
+    };
+  }
+
+  /**
+   * Patch one step (`{ active?, note?, accent?, probability?, ratchet?, conditions? }`),
+   * sync its DOM cell, and emit `step-change` so pattern storage & other views stay in sync.
+   */
+  updateStep(i, patch) {
+    const step = this._steps[i];
+    if (!step || !patch) return false;
+    if ("active" in patch) step.active = !!patch.active;
+    if ("note" in patch && Number.isFinite(patch.note)) step.note = patch.note;
+    if (this._hasAccent && "accent" in patch) step.accent = !!patch.accent;
+    if (this._hasProbability && "probability" in patch) {
+      step.probability = Math.max(0, Math.min(1, Number(patch.probability)));
+    }
+    if (this._hasRatchet && "ratchet" in patch) step.ratchet = Number(patch.ratchet) || 1;
+    if (this._hasConditions && "conditions" in patch) {
+      step.conditions = normalizeCondition(patch.conditions);
+    }
+    this._syncStepCell(i);
+    this._dispatch(i);
+    return true;
+  }
+
   /**
    * Toggle a step on/off programmatically (same as clicking it). Lets external
    * controllers (e.g. the Launch Control XL's 16 buttons) drive the pattern.
@@ -491,7 +532,9 @@ export default class WebAudioStepSeq extends HTMLElement {
     if (params.playEvery != null) this._patternParams.playEvery = params.playEvery;
     if (params.rotationOffset != null) this._patternParams.rotationOffset = params.rotationOffset;
     if (params.rotationIntervalBars != null) this._patternParams.rotationIntervalBars = params.rotationIntervalBars;
-    // Note: UI update would require re-render; assuming external code handles that
+    if (params.swing != null) this._patternParams.swing = params.swing;
+    if (params.jitter != null) this._patternParams.jitter = params.jitter;
+    if (params.velVar != null) this._patternParams.velVar = params.velVar;
   }
 
   /**

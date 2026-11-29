@@ -4,7 +4,7 @@ What lives where and how audio flows. For the reasons behind it, see [DESIGN.md]
 
 ## System context
 
-wam runs entirely in the browser. Synthesis, sequencing and effects run in the Web Audio engine, and there is no backend. The network is used only by two optional features: multi-client sync over WebSocket (`src/site/sync-*.js`, via Oversite) and, in `vite dev` only, the preset-store endpoint that writes presets back to the repo.
+wam runs entirely in the browser. Synthesis, sequencing and effects run in the Web Audio engine, and there is no backend. The network is used only by two optional features: multi-client sync over WebSocket (`src/site/sync-*.js`, via Oversite) and, in `vite dev` only, the preset-store (`/__wam/presets`) and song-store (`/__wam/songs`) endpoints that write presets and song JSON files back to the repo.
 
 ```
 Apps (src/app/, routed by hash in src/site/app.js)       ← playground, preset-lab, generative, vocoder, LCXL tester
@@ -87,7 +87,7 @@ src/web-audio/
                                sound-design-ui, serialization; install.js)
     controls-factory.js        createSection / createCtrl / channel strip / shared CSS
     knob.js, slider.js, step-seq.js, transport.js, waveform.js, visualizer.js (p5)
-    hardware-map.js, sequencer-overview.js, instrument-minimap.js
+    hardware-map.js, sequencer-overview.js, mixer-panel.js, tracker-view.js, instrument-minimap.js
     analysis-bus.js, recorder.js, drawer.js, arrangement-library.js
     input-learn.js, focus-manager.js, midi-input-picker.js, midi-monitor.js
     sketches/                  Visualizer sketches

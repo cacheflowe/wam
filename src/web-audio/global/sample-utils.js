@@ -121,13 +121,21 @@ export function tryGlobModules(fn) {
  */
 export function resolveSongs(globModules, fallback) {
   const entries = Object.entries(globModules);
-  if (!entries.length) return fallback;
-  return entries.map(([path, state]) => ({
-    name: (state.songName || path.split("/").pop().replace(".json", "").replace(/-/g, " ")).replace(/\b\w/g, (c) =>
-      c.toUpperCase()
-    ),
-    state,
-  }));
+  if (!entries.length) {
+    return (fallback || []).map((s) => ({
+      ...s,
+      slug: s.slug || s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
+    }));
+  }
+  return entries.map(([path, mod]) => {
+    const state = mod?.default && typeof mod.default === "object" ? mod.default : mod;
+    const slug = path.split("/").pop().replace(/\.json$/i, "");
+    return {
+      slug,
+      name: (state.songName || slug.replace(/-/g, " ")).replace(/\b\w/g, (c) => c.toUpperCase()),
+      state,
+    };
+  });
 }
 
 /**

@@ -81,19 +81,19 @@ Design constraints to resolve:
 - [x] Launchpad mute button: tap = mute, hold = momentary solo (Controls `soloed` / `setSoloed` / `toggleSolo`).
 - [x] Jam mode (Launchpad Drums button + overview tab): 2×2 pad per instrument, flashes when it plays; plays immediately while stopped.
 - [x] `<wam-instrument-minimap>`: sticky vertical map of the instrument list right of the panels (focus highlight, on-screen bracket, activity dots, click to jump). *(Follow-up on [../roadmap.md](../roadmap.md): fold into `<wam-sequencer-overview>` so there isn't a redundant vertical map next to the right-column grid.)*
-- [ ] Optional per-track `trackName` (track owns instrument + custom label; shared across channel strip, sequencer overview, routing pickers, hardware map, and tracker column headers).
+- [x] Optional per-track `trackName` (track owns instrument + custom label; shared across channel strip, sequencer overview, routing pickers, hardware map, mixer, and tracker column headers).
 - [ ] Hardware walkthrough on a real device (port names, programmer-mode switch, colors).
 
 ### Step 1 — Read-only tracker view
-- [ ] `<wam-tracker>` component: columns = tracks (instrument color header), rows = steps, playhead row follows `clock.current.tick`.
-- [ ] Cell columns per track: note (resolved pitch), velocity/accent, probability, ratchet, condition. Compact/expand per track.
-- [ ] Shows the pattern currently playing per track (option A) and its chain position.
-- [ ] Toggle between instrument panels and tracker in the playground; both reflect the same data.
+- [x] `<wam-tracker>` component ([ui/tracker-view.js](../../../src/web-audio/ui/tracker-view.js)): columns = tracks (instrument color header + `trackName` + M/S + A–D pattern tabs), rows = steps `00..15`, playhead follows live `step-active`.
+- [x] Cell columns per track: note (resolved pitch `C-3` / `HIT`), accent (`!`), probability (`%`), ratchet (`2x/3x`), condition.
+- [x] Shows the pattern currently edited & playing per track (option A).
+- [x] Toggle between `🎛 Rack`, `▦ Tracker`, and `◫ Split` in the playground; all reflect the same data.
 
 ### Step 2 — Editing
-- [ ] Cursor + keyboard nav; QWERTY piano note entry with octave selection; hex/decimal value entry; delete/insert row; edit step size (cursor jump after entry).
+- [x] Cursor + keyboard nav; QWERTY piano note entry (`Z–M` / `Q–U`) with octave selection; `[`/`]` scale pitch transpose; `A` accent, `R` ratchet, `P` probability, `Enter` toggle, `Del` clear; edit step jump (`+0/+1/+2/+4`).
 - [ ] Block selection, copy/paste, transpose selection, interpolate values across a selection.
-- [ ] Edits go through the same `SequencerPanel` / `PatternTrack` APIs the grid uses (no private reach-ins); grid and tracker stay in sync.
+- [x] Edits go through the same `SequencerPanel` / `WebAudioStepSeq.updateStep()` APIs the grid uses (no private reach-ins); grid and tracker stay in sync.
 - [ ] Record mode: play notes from keyboard/MIDI input into the cursor column while playing.
 
 ### Step 3 — Tracker engine features (song format version bump)

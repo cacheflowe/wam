@@ -75,6 +75,7 @@ export function createChannelStrip(
     noCollapse = false,
     showMuteSolo = true,
     onRemove = null,
+    onRename = null,
   },
 ) {
   // Volume / mute / solo live in the fader state (derived gain — see global/channel.js); the strip is just its UI.
@@ -85,25 +86,99 @@ export function createChannelStrip(
   strip.className = "wam-channel-strip";
   if (!noCollapse) {
     strip.setAttribute("data-instrument-strip", "");
-    strip.addEventListener("click", (e) => {
-      if (e.target !== strip) return;
-      parentEl.dispatchEvent(
-        new CustomEvent("strip-collapse-toggle", {
-          bubbles: true,
-          detail: { onWaveform: false, fromTitle: false },
-        }),
-      );
-    });
+    // Collapse/expand is driven only by the name group (below), not the strip background,
+    // so stray clicks on the dense button row can't toggle the strip.
   }
 
-  // Group 1: Name (+ optional collapse chevron)
+  // Group 1: Name (+ optional custom trackName badge, inline rename, and collapse chevron)
+  let currentCustomName = "";
   const nameGroup = document.createElement("div");
   nameGroup.className = "wam-strip-name-group";
   const nameEl = document.createElement("span");
   nameEl.className = "wam-strip-name";
   nameEl.textContent = title;
   nameGroup.appendChild(nameEl);
+
+  let typeBadge = null;
+  let renameBtn = null;
+  let removeBtn = null;
+  const paintTrackName = () => {
+    nameEl.textContent = currentCustomName || title;
+    if (typeBadge) {
+      typeBadge.textContent = title;
+      typeBadge.hidden = !currentCustomName;
+    }
+    if (removeBtn) {
+      const label = currentCustomName ? `${currentCustomName} (${title})` : title;
+      removeBtn.title = `Remove ${label}`;
+      removeBtn.setAttribute("aria-label", `Remove ${label}`);
+    }
+  };
+  const setTrackName = (raw) => {
+    currentCustomName = String(raw ?? "").trim().slice(0, 40);
+    paintTrackName();
+    return currentCustomName;
+  };
+
   if (!noCollapse) {
+    typeBadge = document.createElement("span");
+    typeBadge.className = "wam-strip-type";
+    typeBadge.hidden = true;
+    nameGroup.appendChild(typeBadge);
+
+    renameBtn = document.createElement("button");
+    renameBtn.type = "button";
+    renameBtn.className = "wam-strip-rename-btn";
+    renameBtn.textContent = "✎";
+    renameBtn.title = "Rename track (leave blank for default instrument name)";
+    renameBtn.setAttribute("aria-label", "Rename track");
+    const openRename = (e) => {
+      e.stopPropagation();
+      if (nameGroup.querySelector(".wam-strip-name-input")) return;
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "wam-strip-name-input";
+      inp.maxLength = 40;
+      inp.placeholder = title;
+      inp.value = currentCustomName;
+      nameEl.hidden = true;
+      typeBadge.hidden = true;
+      renameBtn.hidden = true;
+      nameGroup.insertBefore(inp, nameEl);
+      inp.focus();
+      inp.select();
+
+      let closed = false;
+      const finish = (commit) => {
+        if (closed) return;
+        closed = true;
+        const val = inp.value;
+        inp.remove();
+        nameEl.hidden = false;
+        renameBtn.hidden = false;
+        if (commit) {
+          const clean = setTrackName(val);
+          onRename?.(clean);
+        } else {
+          paintTrackName();
+        }
+      };
+      inp.addEventListener("click", (ev) => ev.stopPropagation());
+      inp.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          finish(true);
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          finish(false);
+        }
+      });
+      inp.addEventListener("blur", () => finish(true));
+    };
+    renameBtn.addEventListener("click", openRename);
+    nameGroup.appendChild(renameBtn);
+
     const chevron = document.createElement("span");
     chevron.className = "wam-strip-chevron";
     chevron.textContent = "▾";
@@ -191,14 +266,12 @@ export function createChannelStrip(
   strip.appendChild(mixGroup);
   strip.appendChild(navGroup);
 
-  let removeBtn = null;
   if (typeof onRemove === "function") {
     removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = "wam-strip-remove-btn";
     removeBtn.textContent = "✕";
-    removeBtn.title = `Remove ${title}`;
-    removeBtn.setAttribute("aria-label", `Remove ${title}`);
+    paintTrackName();
     removeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       onRemove();
@@ -249,6 +322,7 @@ export function createChannelStrip(
     panSlider,
     meter,
     fader,
+    setTrackName,
     isMuted: () => fader.muted,
     isSoloed: () => soloed,
     /** The channel's volume (independent of mute/solo). */

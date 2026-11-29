@@ -28,14 +28,14 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 
 | Goal | Priority | Notes |
 |---|---|---|
-| **Optional track naming (`trackName`)** | High | Optional per-track custom names alongside instrument type (see below + [active/tracker-mode.md](active/tracker-mode.md)); compact collapsed rack, inline `✕` remove, `<wam-sequencer-overview>` consolidation, and mobile slim footer bar toggles are shipped |
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
+| **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Custom `trackName` + interactive `<wam-tracker>` v1 (`Rack / Tracker / Split` toggle, QWERTY piano & step editing) shipped; next up: variable pattern lengths & parameter envelopes ([active/tracker-mode.md](active/tracker-mode.md)) |
 | **MIDI keyboard note input** | Medium | Play the focused instrument from MIDI note-on. Today MIDI notes are used as learn/command bindings (`input/midi-source.js`), not as playable notes [UNVERIFIED that no note-play path exists elsewhere] |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock |
 | **Ad hoc audio loading** | Medium | Drop/select a file onto the sampler (the looper has `loadByFile`; the sampler doesn't) |
-| **Preset import/export files** | Low | Download the user-preset collection as `.json`, drag-drop to import (static-site mode). Dev mode already writes `src/web-audio/presets/*.json` |
-| **Auto-normalization / gain staging** | Medium | Per-instrument default levels, clip protection beyond the master limiter |
-| **Humanization** | Medium | See below |
+| **Preset import/export files** | Low | Download the user-preset collection as `.json`, drag-drop to import (static-site mode). Dev mode already writes `src/web-audio/presets/*.json` and `src/data/songs/*.json` |
+| **Auto-normalization / gain staging** | Medium | Proportional All-Tracks level trim + `<wam-mixer>` shipped; remaining: offline RMS auto-trim after randomize |
+| **Humanization (remaining: trigger delay & ghost notes)** | Low | Per-track `swing` (`0–75%`), `jitter` (`±0–20 ms`), and `velVar` (`±0–20%`) shipped in `PatternTrack`; remaining: fixed trigger offset & inactive-step ghost hits |
 | **Visualizer modes** | Medium | Corner position presets (LED panel capture); focused-knob full-view mode |
 | **Multi-section songs** | — | Moved to [active/tracker-mode.md](active/tracker-mode.md) |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |

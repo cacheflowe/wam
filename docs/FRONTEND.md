@@ -17,6 +17,8 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
 | `WamMidiMonitor` | `<wam-midi-monitor>` | `midi-monitor.js` | Live debug view of normalized `wam-control-input` events |
 | `InstrumentSourcePicker` | `<wam-instrument-source-picker>` | `instrument-source-picker.js` | Instrument-bus dropdown for FX modulator/carrier/trigger routing; emits `source-change` |
+| `WamMixer` | `<wam-mixer>` | `mixer-panel.js` | Multi-track mixer (draggable vertical faders, pan bars, mute/solo, Master strip, proportional All-Tracks level trim) |
+| `WamTracker` | `<wam-tracker>` | `tracker-view.js` | Interactive vertical Tracker pattern editor (`00..15` rows, QWERTY piano entry, scale pitch/accent/ratchet/prob shortcuts, live playheads) |
 | `*Controls` | various | per-instrument files | UI panel for each instrument; wraps instrument + analyser + FxUnit + waveform |
 
 ### `WebAudioControlsBase` layout
