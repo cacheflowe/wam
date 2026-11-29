@@ -33,6 +33,7 @@ export function createUnisonOscBank(ctx, {
   type,
   detune,
   spread,
+  stereoSpread = 0,
   freq,
   glideFrom = 0,
   glideTime = 0,
@@ -40,10 +41,12 @@ export function createUnisonOscBank(ctx, {
   start,
   stop,
   dest,
+  nodes = null,
 }) {
   const oscs = [];
   for (let i = 0; i < voices; i++) {
-    const offset = voices > 1 ? (i / (voices - 1) - 0.5) * spread : 0;
+    const norm = voices > 1 ? i / (voices - 1) - 0.5 : 0;
+    const offset = norm * spread;
     const osc = ctx.createOscillator();
     osc.type = type;
     osc.detune.value = detune + offset;
@@ -57,9 +60,18 @@ export function createUnisonOscBank(ctx, {
     } else {
       osc.frequency.value = freq;
     }
-    osc.connect(dest);
+    if (voices > 1 && stereoSpread > 0 && typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, norm * 2 * stereoSpread));
+      osc.connect(panner);
+      panner.connect(dest);
+      if (nodes) nodes.push(panner);
+    } else {
+      osc.connect(dest);
+    }
     osc.start(start);
     osc.stop(stop);
+    if (nodes) nodes.push(osc);
     oscs.push(osc);
   }
   return oscs;

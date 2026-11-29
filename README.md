@@ -29,6 +29,7 @@ npm test              # Vitest, single run
 
 Routed by hash in `src/site/app.js`:
 - `#playground-app`: the main instrument playground
+- `#preset-lab`: dedicated sound & preset curator (`Gen 8` / `Breed 8`, section locks, tag browser, repo JSON save & toss)
 - `#generative-music`
 - `#generative-music-plants`
 - `#generative-ambient`

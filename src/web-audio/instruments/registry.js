@@ -76,16 +76,21 @@ export const INSTRUMENTS = Object.freeze([
     sequenced: false, options: LOOP_OPTIONS, samples: "percloops",
   },
   {
+    id: "sampler", label: "Sampler", color: "#f8a", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
+    sequenced: true, samples: "kicks", sampleCategory: "01-kick",
+  },
+  // Legacy sampler IDs kept for saved songs/sessions (hidden from "+ Add Instrument" palette)
+  {
     id: "sampler-kicks", label: "Sampler (Kicks)", color: "#f8a", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "kicks",
+    sequenced: true, samples: "kicks", sampleCategory: "01-kick", hidden: true,
   },
   {
     id: "sampler-snares", label: "Sampler (Snares)", color: "#fa8", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "snares",
+    sequenced: true, samples: "snares", sampleCategory: "02-snare", hidden: true,
   },
   {
     id: "sampler-hits", label: "Sampler (Hits)", color: "#8af", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "hits",
+    sequenced: true, samples: "hits", sampleCategory: "04-perc", hidden: true,
   },
   {
     id: "vocoder", label: "Vocoder", color: "#4fd", Instrument: WebAudioVocoderFx, controlsTag: "wam-vocoder-fx-controls",
@@ -115,14 +120,18 @@ export function createInstrument(idOrDef, ctx) {
 /**
  * Options for `controls.bind(instrument, ctx, options)`.
  * @param {object} def
- * @param {{ bpm?: number, files?: string[] }} [o]  files: the app's sample list for `def.samples`
+ * @param {{ bpm?: number, files?: string[], categories?: object[] }} [o]  files/categories: app-provided sample catalog
  */
-export function controlsOptions(def, { bpm, files } = {}) {
+export function controlsOptions(def, { bpm, files, categories } = {}) {
   const opts = { color: def.color };
   if (!def.noFx) opts.fx = { bpm, ...(def.fx ?? {}) };
   if (def.samples) {
     opts.files = files ?? [];
     opts.basePath = "";
+    if (Array.isArray(categories) && categories.length > 0 && def.sampleCategory) {
+      opts.categories = categories;
+      opts.initialCategory = def.sampleCategory;
+    }
   }
   return opts;
 }

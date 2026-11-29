@@ -6,21 +6,14 @@ import presetData from "../presets/perc-hihat.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
 /**
- * WebAudioPercHihat — 909-style hi-hat with metallic oscillators + noise.
+ * WebAudioPercHihat — Modern 808/909-inspired hi-hat, shaker & cymbal voice.
  *
- * Combines 6 detuned square oscillators (metallic ring) with filtered noise,
- * controlled by a mix knob. Supports open/closed modes with choke behavior
- * (triggering a closed hat cuts any ringing open hat).
- *
- * Usage:
- *   const hihat = new WebAudioPercHihat(ctx);
- *   hihat.connect(ctx.destination);
- *   hihat.trigger(0.7, time);        // uses current open/closed setting
- *   hihat.trigger(0.7, time, true);   // force open
- *   hihat.trigger(0.7, time, false);  // force closed (chokes open)
+ * Combines a gain-staged 6-oscillator inharmonic square bank (routed through a
+ * metallic bandpass formant) with crisp filtered air noise, variable attack
+ * (for crisp ticks through soft shakers), click-free choke, and subtle saturation.
  */
 export default class WebAudioPercHihat extends WebAudioInstrumentBase {
-  // Metallic oscillator frequency ratios (909-inspired, relative to base tone)
+  // 808/909-inspired inharmonic cymbal ratios
   static METAL_RATIOS = [1, 1.4471, 1.617, 1.9265, 2.5028, 2.6637];
 
   /** Presets live in ../presets/perc-hihat.json (written by the dev preset store). */
@@ -34,48 +27,81 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
 
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
-   * UI, serialization, randomize/mutate, and hardware mapping. Open/closed is
-   * per-step sequencer data, not a sound param.
+   * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
-    { param: "tone", label: "Tone", min: 150, max: 600, step: 1,
-      group: "body", role: "pitch", priority: 1, rand: { min: 250, max: 450 },
-      tooltip: "Base frequency for metallic oscillators. Tunes the hat's pitch." },
+    { param: "tone", label: "Tone", min: 150, max: 700, step: 1,
+      group: "body", role: "pitch", priority: 1, rand: { min: 250, max: 480 },
+      tooltip: "Base frequency for the 6 metallic oscillators." },
     { param: "metalMix", label: "Metal", min: 0, max: 1, step: 0.01,
-      group: "body", role: "tone", priority: 1, rand: { min: 0.15, max: 0.8 },
-      tooltip: "Balance between metallic oscillators (1) and noise (0)." },
+      group: "body", role: "tone", priority: 1, rand: { min: 0.15, max: 0.78 },
+      tooltip: "Balance between metallic cymbal bank (1) and air noise (0)." },
     { param: "filterFreq", label: "Freq", min: 2000, max: 16000, step: 1, scale: "log",
-      group: "filter", role: "cutoff", priority: 1, rand: { min: 5500, max: 12000 },
-      tooltip: "Highpass filter frequency. Higher = brighter, thinner." },
+      group: "filter", role: "cutoff", priority: 1, rand: { min: 5200, max: 12500 },
+      tooltip: "Highpass cutoff frequency. Higher = crisper, lighter." },
     { param: "filterQ", label: "Q", min: 0.1, max: 5, step: 0.1,
-      group: "filter", role: "resonance", priority: 2, rand: { min: 0.4, max: 1.6 },
-      tooltip: "Filter resonance. Higher = more ringing, focused." },
-    { param: "decay", label: "Closed", min: 0.01, max: 0.2, step: 0.01,
+      group: "filter", role: "resonance", priority: 2, rand: { min: 0.4, max: 1.8 },
+      tooltip: "Filter resonance for metallic focus." },
+    { param: "attack", label: "Attack", min: 0, max: 0.06, step: 0.001, legacyDefault: 0,
+      group: "amp-env", role: "attack", priority: 2, rand: { min: 0.001, max: 0.018, bias: 2.2 },
+      tooltip: "Attack time. 0–1ms = razor tick; 15–40ms = shaker / brushed groove." },
+    { param: "decay", label: "Closed", min: 0.01, max: 0.25, step: 0.005,
       group: "amp-env", role: "decay", priority: 1, rand: { min: 0.03, max: 0.1 },
       tooltip: "Closed hat decay time." },
-    { param: "openDecay", label: "Open", min: 0.05, max: 0.8, step: 0.01,
-      group: "amp-env", role: "release", priority: 2, rand: { min: 0.18, max: 0.45 },
-      tooltip: "Open hat decay time. Open hats are choked by closed hits." },
+    { param: "openDecay", label: "Open", min: 0.05, max: 0.9, step: 0.01,
+      group: "amp-env", role: "release", priority: 2, rand: { min: 0.18, max: 0.48 },
+      tooltip: "Open hat decay time (choked cleanly by subsequent hits)." },
+    { param: "drive", label: "Crisp", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.4, bias: 1.8 },
+      tooltip: "Harmonic saturation for analog cymbal sizzle and presence." },
   ];
 
   /** Cross-param rules applied after randomize/mutate (see sound-design.js). */
   static constrain(v) {
-    // Open hats must ring clearly longer than closed ones.
-    if (v.openDecay < v.decay * 2.5) v.openDecay = Math.min(0.8, Math.round(v.decay * 3 * 100) / 100);
+    if (v.openDecay < v.decay * 2.5) v.openDecay = Math.min(0.9, Math.round(v.decay * 3 * 100) / 100);
+    if (v.attack > v.decay * 0.6) v.attack = Math.max(0.001, Math.round(v.decay * 0.45 * 1000) / 1000);
     return v;
   }
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this.attack = 0.001;
+    this._drive = 0.15;
     this._noiseBuffer = this._buildNoiseBuffer();
-    this._activeGain = null; // for choke behavior
+    this._activeVoice = null; // { gain, start, peak, decay }
     this.isOpen = false;
+
+    this._driveNode = ctx.createWaveShaper();
+    this._driveNode.connect(this._out);
+    this._updateDriveCurve(this._drive);
+
     this.applyPreset(preset);
+  }
+
+  _updateDriveCurve(amount) {
+    const samples = 512;
+    const curve = new Float32Array(samples);
+    const k = 1 + amount * 12;
+    const norm = Math.tanh(k) * (1 + amount * 0.12);
+    for (let i = 0; i < samples; i++) {
+      const x = (i / (samples - 1)) * 2 - 1;
+      curve[i] = Math.tanh(k * x) / norm;
+    }
+    this._driveNode.curve = curve;
+    this._driveNode.oversample = amount > 0.2 ? "2x" : "none";
+  }
+
+  set drive(v) {
+    this._drive = v;
+    if (this._driveNode) this._updateDriveCurve(v);
+  }
+  get drive() {
+    return this._drive ?? 0;
   }
 
   _buildNoiseBuffer() {
     const ctx = this.ctx;
-    const length = Math.floor(ctx.sampleRate * 0.5);
+    const length = Math.floor(ctx.sampleRate * 0.8);
     const buf = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
@@ -91,63 +117,141 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     const ctx = this.ctx;
     const t = atTime > 0 ? atTime : ctx.currentTime;
     const isOpen = open !== undefined ? open : this.isOpen;
-    const decay = isOpen ? this.openDecay : this.decay;
+    const rawAtk = this.attack ?? 0;
+    const driveAmt = this._drive ?? 0;
 
-    // Choke: kill any previous ringing hat
-    if (this._activeGain) {
-      this._activeGain.gain.cancelScheduledValues(t);
-      this._activeGain.gain.setValueAtTime(this._activeGain.gain.value, t);
-      this._activeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.005);
-      this._activeGain = null;
+    // Exact v1 hi-hat path when attack & drive are 0 (existing songs sound identical)
+    if (rawAtk <= 0.0001 && driveAmt <= 0.001) {
+      const legacyDecay = isOpen ? this.openDecay : this.decay;
+      if (this._activeVoice?.gain) {
+        const g = this._activeVoice.gain.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(g.value, t);
+        g.exponentialRampToValueAtTime(0.001, t + 0.005);
+        this._activeVoice = null;
+      }
+      const amp = ctx.createGain();
+      amp.gain.setValueAtTime(velocity, t);
+      amp.gain.exponentialRampToValueAtTime(0.001, t + legacyDecay);
+      amp.connect(this._out);
+      this._activeVoice = isOpen ? { gain: amp, start: t, peak: velocity, decay: legacyDecay } : null;
+
+      const hpf = ctx.createBiquadFilter();
+      hpf.type = "highpass";
+      hpf.frequency.value = this.filterFreq;
+      hpf.Q.value = this.filterQ;
+      hpf.connect(amp);
+
+      if (this.metalMix > 0.01) {
+        const metalGain = ctx.createGain();
+        metalGain.gain.value = this.metalMix;
+        metalGain.connect(hpf);
+        for (const ratio of WebAudioPercHihat.METAL_RATIOS) {
+          const osc = ctx.createOscillator();
+          osc.type = "square";
+          osc.frequency.value = this.tone * ratio;
+          osc.connect(metalGain);
+          osc.start(t);
+          osc.stop(t + legacyDecay + 0.05);
+        }
+      }
+      const legacyNoiseMix = 1 - this.metalMix;
+      if (legacyNoiseMix > 0.01) {
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.value = legacyNoiseMix;
+        noiseGain.connect(hpf);
+        const noise = ctx.createBufferSource();
+        noise.buffer = this._noiseBuffer;
+        const bpf = ctx.createBiquadFilter();
+        bpf.type = "bandpass";
+        bpf.frequency.value = this.filterFreq;
+        bpf.Q.value = this.filterQ * 0.5;
+        noise.connect(bpf);
+        bpf.connect(noiseGain);
+        noise.start(t);
+        noise.stop(t + legacyDecay + 0.05);
+      }
+      return this;
     }
 
-    // Master amp for this hit (shared by metal + noise layers)
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(velocity, t);
-    amp.gain.exponentialRampToValueAtTime(0.001, t + decay);
-    amp.connect(this._out);
-    this._activeGain = isOpen ? amp : null; // only track open hats for choke
+    const atk = Math.max(0.001, rawAtk);
+    const decay = Math.max(0.01, isOpen ? this.openDecay : this.decay);
+    const dest = driveAmt > 0.005 ? this._driveNode : this._out;
 
-    // Highpass on the output for brightness
+    // Click-free choke of any ringing previous hat
+    if (this._activeVoice && t >= this._activeVoice.start) {
+      const prev = this._activeVoice;
+      const g = prev.gain.gain;
+      if (typeof g.cancelAndHoldAtTime === "function") {
+        g.cancelAndHoldAtTime(t);
+      } else {
+        g.cancelScheduledValues(t);
+        const elapsed = Math.max(0, t - prev.start);
+        const est = prev.peak * Math.exp((-elapsed / Math.max(0.01, prev.decay)) * 6.9);
+        g.setValueAtTime(Math.max(0.0005, Math.min(prev.peak, est)), t);
+      }
+      g.linearRampToValueAtTime(0.0001, t + 0.005);
+      this._activeVoice = null;
+    }
+
+    const mix = Math.max(0, Math.min(1, this.metalMix ?? 0.5));
+    const metalAmt = Math.sin(mix * Math.PI * 0.5);
+    const noiseAmt = Math.cos(mix * Math.PI * 0.5);
+
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0.0005, t);
+    amp.gain.linearRampToValueAtTime(velocity, t + atk);
+    amp.gain.exponentialRampToValueAtTime(0.0005, t + atk + decay);
+    amp.connect(dest);
+    this._activeVoice = { gain: amp, start: t, peak: velocity, decay: atk + decay };
+
     const hpf = ctx.createBiquadFilter();
     hpf.type = "highpass";
     hpf.frequency.value = this.filterFreq;
     hpf.Q.value = this.filterQ;
     hpf.connect(amp);
 
-    // ---- Metallic oscillator layer ----
-    if (this.metalMix > 0.01) {
+    const stopAt = t + atk + decay + 0.04;
+
+    // ---- 1. Metallic 6-oscillator cymbal circuit + bandpass body formant ----
+    if (metalAmt > 0.01) {
+      const metalFormant = ctx.createBiquadFilter();
+      metalFormant.type = "bandpass";
+      metalFormant.frequency.value = Math.min(11000, Math.max(3400, this.tone * 11));
+      metalFormant.Q.value = 0.85;
+
       const metalGain = ctx.createGain();
-      metalGain.gain.value = this.metalMix;
+      // 6 square oscs scaled to ~0.26 each so they sit cleanly with noise without harsh clipping
+      metalGain.gain.value = metalAmt * 0.26;
+      metalFormant.connect(metalGain);
       metalGain.connect(hpf);
 
       for (const ratio of WebAudioPercHihat.METAL_RATIOS) {
         const osc = ctx.createOscillator();
         osc.type = "square";
         osc.frequency.value = this.tone * ratio;
-        osc.connect(metalGain);
+        osc.connect(metalFormant);
         osc.start(t);
-        osc.stop(t + decay + 0.05);
+        osc.stop(stopAt);
       }
     }
 
-    // ---- Noise layer ----
-    const noiseMix = 1 - this.metalMix;
-    if (noiseMix > 0.01) {
+    // ---- 2. Crisp Air Noise Layer ----
+    if (noiseAmt > 0.01) {
       const noiseGain = ctx.createGain();
-      noiseGain.gain.value = noiseMix;
+      noiseGain.gain.value = noiseAmt * 1.15;
       noiseGain.connect(hpf);
 
       const noise = ctx.createBufferSource();
       noise.buffer = this._noiseBuffer;
       const bpf = ctx.createBiquadFilter();
       bpf.type = "bandpass";
-      bpf.frequency.value = this.filterFreq;
-      bpf.Q.value = this.filterQ * 0.5;
+      bpf.frequency.value = Math.min(14000, this.filterFreq * 1.15);
+      bpf.Q.value = Math.max(0.35, this.filterQ * 0.45);
       noise.connect(bpf);
       bpf.connect(noiseGain);
       noise.start(t);
-      noise.stop(t + decay + 0.05);
+      noise.stop(stopAt);
     }
 
     return this;
@@ -192,15 +296,19 @@ export class WebAudioPercHihatControls extends WebAudioControlsBase {
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
 
-    const { el, controls: sec } = createSection("Hi-Hat");
+    const { el: toneEl, controls: toneSec } = createSection("Cymbal & Filter");
+    toneSec.appendChild(mkSlider("tone"));
+    toneSec.appendChild(mkSlider("metalMix"));
+    toneSec.appendChild(mkSlider("filterFreq"));
+    toneSec.appendChild(mkSlider("filterQ"));
+    toneSec.appendChild(mkSlider("drive"));
+    controls.appendChild(toneEl);
 
-    sec.appendChild(mkSlider("tone"));
-    sec.appendChild(mkSlider("metalMix"));
-    sec.appendChild(mkSlider("filterFreq"));
-    sec.appendChild(mkSlider("filterQ"));
-    sec.appendChild(mkSlider("decay"));
-    sec.appendChild(mkSlider("openDecay"));
-    controls.appendChild(el);
+    const { el: envEl, controls: envSec } = createSection("Envelope");
+    envSec.appendChild(mkSlider("attack"));
+    envSec.appendChild(mkSlider("decay"));
+    envSec.appendChild(mkSlider("openDecay"));
+    controls.appendChild(envEl);
 
     // ---- Sequencer ----
     this._buildSequencerSection({ onRandomize: () => this.randomize() });
@@ -223,7 +331,6 @@ export class WebAudioPercHihatControls extends WebAudioControlsBase {
   _triggerJam(time, stepDurationSec) {
     this._instrument.trigger(0.7, time, false);
   }
-
 
   _extendJSON(obj) {}
 

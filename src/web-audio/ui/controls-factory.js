@@ -65,7 +65,17 @@ export function createSection(label) {
  */
 export function createChannelStrip(
   parentEl,
-  { title, channel = null, getOutGain, initialVol = 1, initialPan = 0, pan = true, noCollapse = false, showMuteSolo = true },
+  {
+    title,
+    channel = null,
+    getOutGain,
+    initialVol = 1,
+    initialPan = 0,
+    pan = true,
+    noCollapse = false,
+    showMuteSolo = true,
+    onRemove = null,
+  },
 ) {
   // Volume / mute / solo live in the fader state (derived gain — see global/channel.js); the strip is just its UI.
   const fader = channel ?? gainFaderState(getOutGain, initialVol);
@@ -73,6 +83,18 @@ export function createChannelStrip(
 
   const strip = document.createElement("div");
   strip.className = "wam-channel-strip";
+  if (!noCollapse) {
+    strip.setAttribute("data-instrument-strip", "");
+    strip.addEventListener("click", (e) => {
+      if (e.target !== strip) return;
+      parentEl.dispatchEvent(
+        new CustomEvent("strip-collapse-toggle", {
+          bubbles: true,
+          detail: { onWaveform: false, fromTitle: false },
+        }),
+      );
+    });
+  }
 
   // Group 1: Name (+ optional collapse chevron)
   const nameGroup = document.createElement("div");
@@ -163,12 +185,26 @@ export function createChannelStrip(
 
   if (muteBtn || soloBtn) mixGroup.appendChild(muteSoloGroup);
 
-  strip.appendChild(mixGroup);
-
   // Group 5: Section nav toggles (Ctrl/Seq/FX) — filled by bind()
   const navGroup = document.createElement("div");
   navGroup.className = "wam-strip-nav-group";
+  strip.appendChild(mixGroup);
   strip.appendChild(navGroup);
+
+  let removeBtn = null;
+  if (typeof onRemove === "function") {
+    removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "wam-strip-remove-btn";
+    removeBtn.textContent = "✕";
+    removeBtn.title = `Remove ${title}`;
+    removeBtn.setAttribute("aria-label", `Remove ${title}`);
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onRemove();
+    });
+    strip.appendChild(removeBtn);
+  }
 
   parentEl.appendChild(strip);
 

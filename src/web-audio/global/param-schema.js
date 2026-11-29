@@ -19,6 +19,7 @@
  *     role: "cutoff",                     // see ROLES — drives hardware layout
  *     priority: 1,                        // lower = more important (1–3)
  *     rand: { min, max } | { weights } | false,  // curated randomize range
+ *     legacyDefault: 0,                   // optional neutral value for old song JSON missing this param
  *     tooltip: "…",
  *   }
  */
@@ -154,6 +155,9 @@ export function validateParams(params, name = "PARAMS") {
       if (r && (r.min < def.min || r.max > def.max || r.min > r.max)) {
         problems.push(`${where}: rand range [${r.min}, ${r.max}] outside [${def.min}, ${def.max}]`);
       }
+      if ("legacyDefault" in def && (typeof def.legacyDefault !== "number" || def.legacyDefault < def.min || def.legacyDefault > def.max)) {
+        problems.push(`${where}: legacyDefault ${def.legacyDefault} outside [${def.min}, ${def.max}]`);
+      }
     } else if (type === "enum") {
       if (!Array.isArray(def.options) || def.options.length === 0) problems.push(`${where}: enum needs options`);
       if (def.rand?.weights && def.rand.weights.length !== def.options?.length) {
@@ -162,8 +166,13 @@ export function validateParams(params, name = "PARAMS") {
       if (def.optionLabels && def.optionLabels.length !== def.options?.length) {
         problems.push(`${where}: optionLabels length must match options`);
       }
+      if ("legacyDefault" in def && !def.options?.includes(def.legacyDefault)) {
+        problems.push(`${where}: legacyDefault "${def.legacyDefault}" not in options`);
+      }
     } else if (type !== "bool") {
       problems.push(`${where}: unknown type "${type}"`);
+    } else if ("legacyDefault" in def && typeof def.legacyDefault !== "boolean") {
+      problems.push(`${where}: legacyDefault must be boolean`);
     }
   }
   return problems;

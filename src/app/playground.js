@@ -20,7 +20,6 @@ import { startSyncBridge } from "../site/sync-bridge.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
-import "../web-audio/ui/instrument-minimap.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
 import {
   bindingFor,
@@ -123,14 +122,28 @@ const SAMPLE_SETS = {
   hits: SAMPLE_FILES_HITS,
   vocals: LOOP_FILES_VOCALS,
 };
+const FALLBACK_SAMPLER_CATEGORIES = [
+  { id: "01-kick", label: "Kick", melodic: false, files: SAMPLE_FILES_KICKS },
+  { id: "02-snare", label: "Snare", melodic: false, files: SAMPLE_FILES_SNARES },
+  { id: "04-perc", label: "Perc", melodic: false, files: SAMPLE_FILES_HITS },
+];
+let activeSamplerCategories = FALLBACK_SAMPLER_CATEGORIES;
+
 const stepSequenced = (ctrl, step, time, dur) => ctrl.step(step, time, dur);
 const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
   id: def.id,
   label: def.label,
   color: def.color,
+  hidden: !!def.hidden,
+  sampleCategory: def.sampleCategory ?? null,
   make: (ctx) => createInstrument(def, ctx),
   tag: def.controlsTag,
-  bindOpts: (bpm) => controlsOptions(def, { bpm, files: SAMPLE_SETS[def.samples] }),
+  bindOpts: (bpm) =>
+    controlsOptions(def, {
+      bpm,
+      files: SAMPLE_SETS[def.samples],
+      categories: def.sampleCategory ? activeSamplerCategories : undefined,
+    }),
   // Step-less types (loop players) own their timing: step(globalStep, bpm, time).
   step: def.sequenced ? stepSequenced : null,
 }));
@@ -174,6 +187,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._addCSS();
     this._buildUI();
     this._loadInitialState();
+    this._loadSamplerLibrary();
 
     // Hardware control: track the focused instrument and let the Launch Control
     // XL's 16 buttons drive its sequencer. Guarantee a jam binding on focus.
@@ -209,9 +223,8 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._onInstrumentFocus = (e) => {
       const ctrl = e.detail?.controls;
-      // Newly-added instruments become the focused/hardware-target instrument
-      // like any other focus, but shouldn't auto-expand — they should appear
-      // collapsed until the user opens them.
+      // keepCollapsed (set by e.g. the Launchpad focus path) makes the focused
+      // instrument the hardware target without expanding it.
       const keepCollapsed = !!e.detail?.keepCollapsed;
       const idx = ctrl ? this._instruments.findIndex((en) => en.ctrl === ctrl) : -1;
       // Publish the focused instrument's serializable id (not the element).
@@ -228,7 +241,8 @@ export default class PlaygroundApp extends HTMLElement {
         entry.ctrl.setAllPanels?.(expand);
         if (entry.ctrl) entry.ctrl.collapsed = !expand;
       }
-      if (idx >= 0) this._scrollInstrumentIntoView(this._instruments[idx].row);
+      if (idx >= 0 && !keepCollapsed) this._scrollInstrumentIntoView(this._instruments[idx].row);
+      this._syncFooterState?.();
 
       if (!ctrl?.ensureJamBinding) return;
       ctrl.ensureJamBinding(idx >= 0 && idx < 9 ? String(idx + 1) : null);
@@ -345,12 +359,18 @@ export default class PlaygroundApp extends HTMLElement {
       }
       main {
         margin: 0 auto;
-        padding: 2rem;
+        padding: 1.25rem 1.5rem 2rem;
+      }
+      body.wam-footer-open {
+        --wam-footer-offset: 34px;
+      }
+      body.wam-footer-open main {
+        padding-bottom: 3.25rem;
       }
 
       @media (max-width: 600px) {
         main {
-          padding: 1rem;
+          padding: 0.5rem 0.5rem 3.25rem;
         }
       }
       /* Room for the hardware-map column (see the MIDI drawer placement setting). */
@@ -360,7 +380,7 @@ export default class PlaygroundApp extends HTMLElement {
       /* Drawer launchers (top bar). */
       .wam-topbar {
         position: relative; z-index: 50; background: #0d0d14;
-        padding: 0.5rem 0 0.6rem; margin-bottom: 1.25rem; border-bottom: 1px solid #24243a;
+        padding: 0.4rem 0 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid #24243a;
       }
       .wam-topbar[data-compact] { padding-top: 0; margin-bottom: 0.75rem; }
       .wam-topbar-tools {
@@ -408,14 +428,67 @@ export default class PlaygroundApp extends HTMLElement {
         background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0;
       }
       .wam-viz-btn[data-active] { background: #2a2060; border-color: #9b8dff; }
-      .wam-list-wrap { display: flex; gap: 1rem; align-items: flex-start; }
-      .wam-instrument-list { display: flex; flex-direction: column; gap: 1rem; flex: 1; min-width: 0; }
+      .wam-list-wrap { display: flex; align-items: flex-start; }
+      .wam-instrument-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
       .wam-empty-msg { opacity: .4; font-style: italic; }
-      .wam-instrument-row { position: relative; border: 1px solid #ffffff18; border-radius: 6px; }
-      .wam-remove-btn {
-        position: absolute; top: -.5rem; right: -.5rem; background: #ff334422;
-        border: 1px solid #ff334466; color: #f88; padding: .2rem .5rem;
-        border-radius: 4px; cursor: pointer; font-size: .75rem; z-index: 1;
+      .wam-instrument-row { position: relative; }
+      .wam-instrument-row:has(:not([data-collapsed])) { margin: 2px 0; }
+      .wam-instrument-row:has(.wam-focused) > .wam-panel {
+        border-color: color-mix(in srgb, var(--slider-accent, #6366f1) 50%, #242436);
+      }
+      /* Column toggle chip (wide screens) */
+      .wam-col-toggles { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+      .wam-col-chip {
+        font-family: inherit; font-size: .7rem; line-height: 1.3; padding: 2px 8px; margin: 0; width: auto;
+        border-radius: 4px; cursor: pointer; background: #181826; border: 1px solid #33334c; color: #b8b8d8;
+      }
+      .wam-col-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; }
+      /* Slim bottom footer bar + docked hardware/sequencer sheet */
+      .wam-footer-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; height: 34px; z-index: 60;
+        display: flex; align-items: center; gap: 5px; padding: 0 8px;
+        background: rgba(13, 13, 22, 0.97); border-top: 1px solid #282840;
+        backdrop-filter: blur(6px);
+      }
+      body.wam-hw-column-open .wam-footer-bar,
+      body.wam-hw-column-open .wam-dock-sheet {
+        right: var(--wam-hw-column-width, 540px);
+      }
+      .wam-footer-btn {
+        font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
+        padding: 0 8px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
+        background: #19192b; border: 1px solid #343454; color: #cfcff0;
+        display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto;
+        touch-action: manipulation;
+      }
+      .wam-footer-btn[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; }
+      .wam-footer-play[data-playing] { background: #193824; border-color: #3cb54f; color: #8ef5a2; }
+      .wam-footer-focus {
+        flex: 1 1 60px; min-width: 0; overflow: hidden; justify-content: flex-start;
+        background: transparent; border-color: transparent; color: #9a9ab8; padding: 0 4px;
+      }
+      .wam-footer-focus-dot {
+        width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c, #555);
+      }
+      .wam-footer-focus-label {
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem;
+      }
+      .wam-dock-sheet {
+        position: fixed; left: 0; right: 0; bottom: 34px; z-index: 55;
+        max-height: 45vh; overflow-y: auto; overflow-x: hidden;
+        background: rgba(13, 13, 20, 0.98); border-top: 1px solid #2e2e48;
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5); padding: 6px 10px 8px;
+      }
+      .wam-dock-sheet[hidden], .wam-footer-bar[hidden] { display: none !important; }
+      .wam-dock-sheet wam-sequencer-overview { margin-top: 0; }
+      .wam-dock-head {
+        display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
+        font-size: .7rem; color: #9a9ab8;
+      }
+      .wam-dock-close {
+        font-family: inherit; font-size: .72rem; line-height: 1; height: 20px; min-height: 20px;
+        padding: 0 6px; margin: 0; width: auto; border-radius: 3px; cursor: pointer;
+        background: transparent; border: 1px solid #343454; color: #9a9ab8;
       }
       /* Evolve & recover panels */
       .wam-evolve-panel {
@@ -486,6 +559,14 @@ export default class PlaygroundApp extends HTMLElement {
     mkLauncher("evolve", "∿ Evolve");
     mkLauncher("record", "⏺ Record");
     mkLauncher("viz", "◎ Viz");
+    const presetLabLink = document.createElement("a");
+    presetLabLink.href = "#preset-lab";
+    presetLabLink.target = "_blank";
+    presetLabLink.rel = "noopener";
+    presetLabLink.className = "wam-launcher";
+    presetLabLink.textContent = "🧪 Sounds ↗";
+    presetLabLink.title = "Open Preset Lab in a new tab to generate, curate & save synth presets";
+    toolbar.appendChild(presetLabLink);
 
     this._currentSongLabel = document.createElement("span");
     this._currentSongLabel.className = "wam-song-label";
@@ -578,35 +659,99 @@ export default class PlaygroundApp extends HTMLElement {
     // A column falls back to the bottom dock on narrow screens.
     this._hardwareMap = document.createElement("wam-hardware-map");
     this._hardwareMap.surface = performanceSurface;
-    // Every instrument's steps (mirrors the Launchpad), stacked under the map.
+    // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
     this._seqOverview.driver = launchpadSequencer;
-    // Fixed right-hand column (styles in hardware-map.js).
+    // Fixed right-hand column on wide screens (styles in hardware-map.js).
     this._hwColumn = document.createElement("div");
     this._hwColumn.className = "wam-hw-column";
+
+    // Column toggle bar so desktop users can collapse the LCXL map to give the sequencer grid full height.
+    const colToggleBar = document.createElement("div");
+    colToggleBar.className = "wam-col-toggles";
+    const colLcxlBtn = document.createElement("button");
+    colLcxlBtn.type = "button";
+    colLcxlBtn.className = "wam-col-chip";
+    colLcxlBtn.textContent = "🎛 LCXL Map";
+    colLcxlBtn.title = "Show or hide the Launch Control XL view";
+    colToggleBar.appendChild(colLcxlBtn);
+
+    // Slim bottom footer bar + docked sheet for narrow/mobile screens (and bottom-dock mode):
+    // keeps LCXL and Seq Grid hidden by default on mobile so instruments get full vertical room.
+    this._dockSheet = document.createElement("section");
+    this._dockSheet.className = "wam-dock-sheet";
+    this._dockSheet.hidden = true;
+    const dockHead = document.createElement("div");
+    dockHead.className = "wam-dock-head";
+    const dockTitle = document.createElement("span");
+    const dockClose = document.createElement("button");
+    dockClose.type = "button";
+    dockClose.className = "wam-dock-close";
+    dockClose.textContent = "✕ Hide";
+    dockHead.append(dockTitle, dockClose);
+    const dockBody = document.createElement("div");
+    this._dockSheet.append(dockHead, dockBody);
+
+    this._footerBar = document.createElement("nav");
+    this._footerBar.className = "wam-footer-bar";
+    this._footerBar.setAttribute("aria-label", "Quick controls");
+    this._footerBar.hidden = true;
+
+    const mkFooterBtn = (cls, label, title) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `wam-footer-btn ${cls}`.trim();
+      b.innerHTML = label;
+      b.title = title;
+      this._footerBar.appendChild(b);
+      return b;
+    };
+    this._footerPlayBtn = mkFooterBtn("wam-footer-play", "▶", "Play / Stop");
+    this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
+    this._footerGridBtn = mkFooterBtn("wam-footer-grid", "▦ Grid", "Show / hide Sequencer & Jam Grid");
+    this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", "🎛 LCXL", "Show / hide Mixer & Launch Control XL");
+    this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
+
     const placeLabel = document.createElement("label");
     placeLabel.className = "wam-midi-opt";
     const placeSelect = document.createElement("select");
     placeSelect.className = "wam-select";
-    for (const [v, t] of [["auto", "Auto (right column when an LCXL is connected)"], ["column", "Right column"], ["bottom", "Bottom of the page"], ["drawer", "In this drawer only"]]) {
+    for (const [v, t] of [["auto", "Auto (right column when an LCXL is connected)"], ["column", "Right column"], ["bottom", "Bottom bar toggle"], ["drawer", "In this drawer only"]]) {
       placeSelect.add(new Option(t, v));
     }
     placeLabel.append("Hardware map:", placeSelect);
     this._midiPanelEl.appendChild(placeLabel);
     const placeKey = "wam_hardware_map_place";
     let place = "auto";
+    let colLcxlOpen = true;
+    let activeDock = null; // null | "grid" | "lcxl" — hidden by default on mobile!
     try {
       place = localStorage.getItem(placeKey) ?? (localStorage.getItem("wam_hardware_map_docked") === "1" ? "bottom" : "auto");
+      const savedCol = localStorage.getItem("wam_col_lcxl_open");
+      if (savedCol === "0") colLcxlOpen = false;
     } catch {}
     placeSelect.value = place;
     const narrow = window.matchMedia?.("(max-width: 1100px)");
-    // Put `nodes` in `parent` in this order, moving only what's out of place
-    // (a move disconnects/reconnects custom elements, so skip no-op moves).
     const arrange = (parent, nodes) => {
       nodes.forEach((n, i) => {
         if (parent.children[i] !== n) parent.insertBefore(n, parent.children[i] ?? null);
       });
     };
+
+    this._syncFooterState = () => {
+      const playing = !!this._transportEl?.playing;
+      this._footerPlayBtn.textContent = playing ? "■" : "▶";
+      this._footerPlayBtn.toggleAttribute("data-playing", playing);
+      const focusedEntry = this._slotEntries().find((en) => en.ctrl?.focused);
+      const dot = this._footerFocusBtn.querySelector(".wam-footer-focus-dot");
+      const lbl = this._footerFocusBtn.querySelector(".wam-footer-focus-label");
+      if (dot) dot.style.setProperty("--c", focusedEntry?.def.color ?? "#555");
+      if (lbl) lbl.textContent = focusedEntry ? (focusedEntry.ctrl.trackTitle ?? focusedEntry.def.label) : `${this._slotEntries().length} tracks`;
+      this._footerGridBtn.toggleAttribute("data-active", activeDock === "grid");
+      this._footerLcxlBtn.toggleAttribute("data-active", activeDock === "lcxl");
+      colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
+    };
+
     const applyPlace = () => {
       const wide = !narrow?.matches;
       let mapWhere = place === "auto" ? (ledFeedback.connected ? "column" : "drawer") : place;
@@ -615,34 +760,100 @@ export default class PlaygroundApp extends HTMLElement {
       const overview = this._seqOverview;
       const column = this._hwColumn;
       const topBar = this._topBar;
-      map.toggleAttribute("docked", mapWhere === "bottom");
-      if (mapWhere === "column") map.setAttribute("layout", "column");
+      const showFooter = !wide || mapWhere === "bottom";
+
+      map.removeAttribute("docked");
+      if (wide && mapWhere === "column") map.setAttribute("layout", "column");
       else map.removeAttribute("layout");
 
       if (wide) {
-        arrange(column, mapWhere === "column" ? [topBar, map, overview] : [topBar, overview]);
+        const colItems = [topBar];
+        if (mapWhere === "column") {
+          colItems.push(colToggleBar);
+          if (colLcxlOpen) colItems.push(map);
+          else if (map.parentNode === column) map.remove();
+        } else if (colToggleBar.parentNode === column) {
+          colToggleBar.remove();
+        }
+        colItems.push(overview);
+        arrange(column, colItems);
         if (column.parentNode !== document.body) document.body.appendChild(column);
+        if (activeDock === "grid") activeDock = null;
       } else {
         column.remove();
         if (this._main.firstElementChild !== topBar) this._main.prepend(topBar);
       }
+
       topBar.toggleAttribute("data-compact", wide);
       this._transportEl.toggleAttribute("compact", wide);
-      if (mapWhere === "drawer") {
-        if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
-      } else if (mapWhere === "bottom" && map.parentNode !== document.body) {
-        document.body.appendChild(map);
+      this._footerGridBtn.hidden = wide;
+
+      if (this._footerBar.parentNode !== document.body) document.body.appendChild(this._footerBar);
+      if (this._dockSheet.parentNode !== document.body) document.body.appendChild(this._dockSheet);
+      this._footerBar.hidden = !showFooter;
+      document.body.classList.toggle("wam-footer-open", showFooter);
+
+      if (showFooter && activeDock === "lcxl") {
+        dockTitle.textContent = "Mixer / Launch Control XL";
+        if (dockBody.firstElementChild !== map || dockBody.children.length !== 1) dockBody.replaceChildren(map);
+        this._dockSheet.hidden = false;
+      } else if (!wide && activeDock === "grid") {
+        dockTitle.textContent = "Sequencer & Jam Grid";
+        if (dockBody.firstElementChild !== overview || dockBody.children.length !== 1) dockBody.replaceChildren(overview);
+        this._dockSheet.hidden = false;
+      } else {
+        this._dockSheet.hidden = true;
       }
-      if (!wide) {
-        // Narrow: sequences live in the MIDI drawer (after the map if it's there).
-        const after = mapWhere === "drawer" ? map : placeLabel;
+
+      if (mapWhere === "drawer" && !(showFooter && activeDock === "lcxl")) {
+        if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
+      } else if (mapWhere === "bottom" && activeDock !== "lcxl" && map.parentNode) {
+        map.remove();
+      }
+      if (!wide && activeDock !== "grid") {
+        const after = map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (after.nextSibling !== overview) this._midiPanelEl.insertBefore(overview, after.nextSibling);
       }
       document.body.classList.toggle("wam-hw-column-open", wide);
+      this._syncFooterState();
     };
+
+    this._footerPlayBtn.addEventListener("click", () => {
+      if (!this._transportEl) return;
+      this._transportEl.playing ? this._transportEl.stop() : this._transportEl.play();
+      this._syncFooterState();
+    });
+    this._footerFocusBtn.addEventListener("click", () => {
+      const focusedEntry = this._slotEntries().find((en) => en.ctrl?.focused) ?? this._slotEntries()[0];
+      if (!focusedEntry) return;
+      focusedEntry.ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: focusedEntry.ctrl } }));
+      this._scrollInstrumentIntoView(focusedEntry.row);
+    });
+    this._footerGridBtn.addEventListener("click", () => {
+      activeDock = activeDock === "grid" ? null : "grid";
+      applyPlace();
+    });
+    this._footerLcxlBtn.addEventListener("click", () => {
+      activeDock = activeDock === "lcxl" ? null : "lcxl";
+      applyPlace();
+    });
+    this._footerAddBtn.addEventListener("click", () => this._drawer.toggle("add"));
+    dockClose.addEventListener("click", () => {
+      activeDock = null;
+      applyPlace();
+    });
+    colLcxlBtn.addEventListener("click", () => {
+      colLcxlOpen = !colLcxlOpen;
+      try { localStorage.setItem("wam_col_lcxl_open", colLcxlOpen ? "1" : "0"); } catch {}
+      applyPlace();
+    });
+    this._transportEl.addEventListener("transport-play", this._syncFooterState);
+    this._transportEl.addEventListener("transport-stop", this._syncFooterState);
+
     placeSelect.addEventListener("change", () => {
       place = placeSelect.value;
       try { localStorage.setItem(placeKey, place); } catch {}
+      if (place === "bottom") activeDock = "lcxl";
       applyPlace();
     });
     document.addEventListener("wam-lcxl-connection", applyPlace);
@@ -651,8 +862,10 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap = () => {
       document.removeEventListener("wam-lcxl-connection", applyPlace);
       narrow?.removeEventListener?.("change", applyPlace);
-      document.body.classList.remove("wam-hw-column-open");
+      document.body.classList.remove("wam-hw-column-open", "wam-footer-open");
       if (this._hardwareMap.parentNode === document.body) this._hardwareMap.remove();
+      this._footerBar?.remove();
+      this._dockSheet?.remove();
       this._hwColumn.remove();
     };
 
@@ -743,6 +956,7 @@ export default class PlaygroundApp extends HTMLElement {
     document.body.appendChild(this._vizEl);
 
     for (const def of INSTRUMENT_TYPES) {
+      if (def.hidden) continue;
       const btn = document.createElement("button");
       btn.textContent = `+ ${def.label}`;
       btn.className = "wam-palette-btn";
@@ -755,15 +969,12 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._drawer.addPanel("add", palette, "Add Instrument");
 
-    // Instruments list
+    // Instruments list (full width; track overview lives in <wam-sequencer-overview>).
     this._instrumentList = document.createElement("div");
     this._instrumentList.className = "wam-instrument-list";
-    // Panels + a sticky vertical map of them on the right (hidden on narrow screens).
     const listWrap = document.createElement("div");
     listWrap.className = "wam-list-wrap";
-    this._minimap = document.createElement("wam-instrument-minimap");
-    this._minimap.items = () => this._slotEntries().map((e) => ({ ctrl: e.ctrl, row: e.row }));
-    listWrap.append(this._instrumentList, this._minimap);
+    listWrap.appendChild(this._instrumentList);
     main.appendChild(listWrap);
 
     // Route instrument trigger events to the analysis bus
@@ -934,18 +1145,25 @@ export default class PlaygroundApp extends HTMLElement {
     }
 
     const ctrl = document.createElement(def.tag);
+    const row = document.createElement("div");
+    row.className = "wam-instrument-row";
 
-    ctrl.bind(instrument, this._ctx, def.bindOpts(bpm));
+    const instanceId = this._instanceCounter++;
+    const analysisKey = `${def.label} ${instanceId}`;
+    const entry = { def, ctrl, instrument, instanceId, analysisKey, row };
+
+    ctrl.bind(instrument, this._ctx, {
+      ...def.bindOpts(bpm),
+      onRemove: () => {
+        if (!confirm(`Remove ${def.label}?`)) return;
+        this._removeInstrument(entry, row);
+      },
+    });
     ctrl.clock = this._clock; // pattern position comes from the global clock
     ctrl.connect(this._transportEl.masterGain);
     this._transportEl.registerInstrument(ctrl);
     this._transportEl.broadcastScale();
-
-    const instanceId = this._instanceCounter++;
-    const analysisKey = `${def.label} ${instanceId}`;
     this._analysisBus.addInstrument(analysisKey, ctrl);
-
-    const entry = { def, ctrl, instrument, instanceId, analysisKey };
 
     // Tell this track's FX sidechain picker its own id so it can't sidechain off itself.
     ctrl.setSidechainHostId?.(instanceId);
@@ -969,34 +1187,18 @@ export default class PlaygroundApp extends HTMLElement {
     }
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
-    this._minimap?.requestRefresh();
+    this._syncFooterState?.();
     this._publishInstrumentList();
 
-    // Wrapper row
-    const row = document.createElement("div");
-    row.className = "wam-instrument-row";
-
-    const removeBtn = document.createElement("button");
-    removeBtn.textContent = "✕ Remove";
-    removeBtn.className = "wam-remove-btn";
-    removeBtn.addEventListener("click", () => {
-      if (!confirm(`Remove ${def.label}?`)) return;
-      this._removeInstrument(entry, row);
-    });
-
-    row.appendChild(removeBtn);
     row.appendChild(ctrl);
     this._instrumentList.appendChild(row);
-    entry.row = row;
 
     // A freshly-added instrument becomes the focused/hardware-target instrument
-    // (same as clicking its title), but stays collapsed instead of auto-expanding.
+    // (same as clicking its title) and expands so its controls are visible.
     // Skip this while restoring a saved song (triggerSave === false) — loading
     // shouldn't steal focus onto whichever instrument happens to load last.
     if (triggerSave) {
-      ctrl.dispatchEvent(
-        new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl, keepCollapsed: true } }),
-      );
+      ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl } }));
     }
 
     this._emptyMsg.hidden = true;
@@ -1024,7 +1226,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
-    this._minimap?.requestRefresh();
+    this._syncFooterState?.();
     this._publishInstrumentList();
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.hidden = false;
@@ -1080,8 +1282,8 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._instruments = [];
     this._pendingInstruments = [];
-    this._minimap?.requestRefresh();
     launchpadSequencer.requestRefresh();
+    this._syncFooterState?.();
     this._instrumentBus.clear();
     this._dispatchBusUpdate();
 
@@ -1148,6 +1350,26 @@ export default class PlaygroundApp extends HTMLElement {
   /** Request an autosave (debounced; flushed on page hide/unload). See playground-autosave.js. */
   _debouncedSave() {
     this._autosave?.schedule();
+  }
+
+  /** Fetch dev sample library manifest (`/__wam/samples`) and upgrade active samplers. */
+  async _loadSamplerLibrary() {
+    if (typeof fetch !== "function") return;
+    try {
+      const res = await fetch("/__wam/samples", { headers: { Accept: "application/json" } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.available && Array.isArray(data.categories) && data.categories.length > 0) {
+        activeSamplerCategories = data.categories;
+        for (const entry of [...this._instruments, ...this._pendingInstruments]) {
+          if (typeof entry.ctrl.setSampleCategories === "function") {
+            entry.ctrl.setSampleCategories(activeSamplerCategories, entry.def.sampleCategory ?? null);
+          }
+        }
+      }
+    } catch {
+      // Static build or test environment without dev server — keep fallback categories.
+    }
   }
 
   _showSaveStatus(status) {

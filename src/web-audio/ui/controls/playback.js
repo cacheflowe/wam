@@ -33,7 +33,7 @@ export class Playback {
   }
   /** True when this panel has a sequencer and a pattern-generation role. */
   get canRandomizePattern() {
-    return !!(this._seqPanel.seq && this._instrument?.constructor.PATTERN_ROLE);
+    return !!(this._seqPanel.seq && (this._instrument?.patternRole ?? this._instrument?.constructor.PATTERN_ROLE));
   }
   /**
    * Launch a pattern: it loops alone (chain = [it]) starting at the next bar
@@ -63,13 +63,13 @@ export class Playback {
    */
   randomize(opts = {}) {
     const Cls = this._instrument?.constructor;
-    const role = Cls?.PATTERN_ROLE;
+    const role = this._instrument?.patternRole ?? Cls?.PATTERN_ROLE;
     if (!role || !this._seq) return null;
     const { steps, meta } = generatePattern(role, {
       root: this._rootMidi ?? 36,
       scale: this._scaleName ?? "Minor",
-      range: Cls.NOTE_RANGE ?? [24, 60],
-      accent: !!Cls.PATTERN_ACCENTS,
+      range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
+      accent: !!Cls?.PATTERN_ACCENTS,
       ...opts,
     });
     this._lastPatternMeta = meta;

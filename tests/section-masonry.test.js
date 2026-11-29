@@ -1,0 +1,134 @@
+import { describe, expect, it, afterEach } from "vitest";
+import "../src/web-audio/instruments/registry.js";
+import WebAudioSynthPoly from "../src/web-audio/instruments/synth-poly.js";
+import { computeGridCols, computeSectionSpan, packSkyline } from "../src/web-audio/ui/controls/section-masonry.js";
+import { createSection } from "../src/web-audio/ui/controls-factory.js";
+
+describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("computes regular macro-columns and uniform 1-col / 2-col spans", () => {
+    expect(computeGridCols(800)).toBe(4);
+    expect(computeGridCols(360)).toBe(2);
+    expect(computeGridCols(260)).toBe(1);
+
+    const mkKnobs = (n) => {
+      const { el, controls } = createSection(`${n} knobs`);
+      for (let i = 0; i < n; i++) {
+        const k = document.createElement("wam-knob");
+        controls.appendChild(k);
+      }
+      return el;
+    };
+
+    const two = mkKnobs(2);
+    const four = mkKnobs(4);
+    const eight = mkKnobs(8);
+
+    // Desktop (4 cols): 1-row groups take 1 col; 6+ control groups take 2 cols
+    expect(computeSectionSpan(two, 4)).toBe(1);
+    expect(computeSectionSpan(four, 4)).toBe(1);
+    expect(computeSectionSpan(eight, 4)).toBe(2);
+
+    // Mobile (2 cols): 1–3 knob groups take 1 col, 4-knob ADSR takes 2 cols
+    expect(computeSectionSpan(two, 2)).toBe(1);
+    expect(computeSectionSpan(four, 2)).toBe(2);
+  });
+
+  it("tucks subsequent short sections into vertical valleys next to taller 2-row sections", () => {
+    // 4 macro-columns total (200px each):
+    // Item 0: span 1, height 130 (2-row block at col 0)
+    // Item 1: span 1, height 62  (1-row block at col 1)
+    // Item 2: span 2, height 62  (1-row block at cols 2..3)
+    // Item 3: span 1, height 62  -> tucks at col 1, y = 74 (under Item 1, NOT below 130!)
+    // Item 4: span 2, height 62  -> tucks at cols 2..3, y = 74 (under Item 2!)
+    const spans = [1, 1, 2, 1, 2];
+    const heights = [130, 62, 62, 62, 62];
+    const { placements, totalHeight } = packSkyline(spans, heights, 4, 200, 6, {
+      padX: 8,
+      padTop: 6,
+      padBottom: 8,
+    });
+
+    expect(placements[0]).toMatchObject({ col: 0, span: 1, y: 6 });
+    expect(placements[1]).toMatchObject({ col: 1, span: 1, y: 6 });
+    expect(placements[2]).toMatchObject({ col: 2, span: 2, y: 6 });
+    expect(placements[3]).toMatchObject({ col: 1, span: 1, y: 74 });
+    expect(placements[4]).toMatchObject({ col: 2, span: 2, y: 74 });
+    // Total height fits cleanly within the 2-row height (~144px) rather than stacking to 206px+
+    expect(totalHeight).toBeLessThan(155);
+  });
+
+  it("preserves left-to-right sequential order when heights only differ by a few pixels", () => {
+    // Item 0 at col 0 is 68px tall, Item 1 at col 1 is 64px tall (4px difference < 14px band).
+    // Item 2 (span 1) should still start at col 0 (leftmost) rather than jumping right to col 1.
+    const { placements } = packSkyline([1, 1, 1], [68, 64, 64], 2, 200, 6);
+    expect(placements[2].col).toBe(0);
+    expect(placements[2].y).toBe(6 + 68 + 6);
+  });
+
+  it("packs live Poly Synth Ctrl and FX in separate horizontal bands with aligned widths", () => {
+    const ctx = new AudioContext();
+    const synth = new WebAudioSynthPoly(ctx);
+    const ctrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(synth, ctx, { color: "#0cf" });
+    ctrl.setAllPanels(true);
+    ctrl.collapsed = false;
+
+    // Preset section uses 1 compact column on desktop and full-width on 2-col phones
+    const presetSec = ctrl.querySelector(".wam-preset-section");
+    expect(presetSec).toBeTruthy();
+    expect(computeSectionSpan(presetSec, 4)).toBe(1);
+    expect(computeSectionSpan(presetSec, 2)).toBe(2);
+
+    // Preset actions are wrapped in a horizontal .wam-preset-actions row
+    const actionsRow = ctrl.querySelector(".wam-preset-actions");
+    expect(actionsRow).toBeTruthy();
+    expect(actionsRow.parentElement.classList.contains("wam-ctrl")).toBe(true);
+
+    // Sequencer section is merged into .wam-pattern-row alongside Patterns, Chain, and Actions
+    const patternRow = ctrl.querySelector(".wam-pattern-row");
+    expect(patternRow).toBeTruthy();
+    expect(patternRow.querySelectorAll(":scope > .wam-section").length).toBe(4);
+
+    // Simulate a measured 820px wide container and per-section heights in jsdom
+    const topControls = ctrl._topControls;
+    Object.defineProperty(topControls, "clientWidth", { value: 820, configurable: true });
+    for (const sec of topControls.querySelectorAll(".wam-section")) {
+      const kCount = sec.querySelectorAll("wam-knob").length;
+      Object.defineProperty(sec, "offsetHeight", {
+        value: kCount >= 7 ? 128 : 64,
+        configurable: true,
+      });
+    }
+
+    ctrl._masonry.layout();
+    expect(topControls.hasAttribute("data-masonry")).toBe(true);
+    expect(topControls.hasAttribute("data-fx-divider")).toBe(true);
+    expect(parseInt(topControls.style.height, 10)).toBeGreaterThan(200);
+
+    const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
+    const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
+    expect(ctrlSecs.length).toBeGreaterThan(0);
+    expect(fxSecs.length).toBe(5);
+
+    // Dedicated FX band: every Ctrl bottom is strictly above every FX top
+    const maxCtrlBottom = Math.max(...ctrlSecs.map((s) => parseInt(s.style.top, 10) + s.offsetHeight));
+    const minFxTop = Math.min(...fxSecs.map((s) => parseInt(s.style.top, 10)));
+    expect(minFxTop).toBeGreaterThan(maxCtrlBottom);
+
+    const voiceSec = ctrlSecs.find((s) => s.querySelector(".wam-title")?.textContent?.startsWith("Voice"));
+    expect(voiceSec).toBeTruthy();
+    expect(voiceSec.style.position).toBe("absolute");
+    expect(parseInt(voiceSec.style.width, 10)).toBeGreaterThan(180);
+    expect(parseInt(voiceSec.style.width, 10)).toBeLessThan(240);
+
+    // Hiding FX clears the FX band divider cleanly
+    ctrl._applyTopSectionPart("fx", false);
+    ctrl._masonry.layout();
+    expect(topControls.hasAttribute("data-fx-divider")).toBe(false);
+  });
+});

@@ -28,7 +28,7 @@ Two payoffs, in order:
 
 | Tracker | wam today | Gap |
 |---|---|---|
-| Channel | Instrument track ([registry.js](../../../src/web-audio/instruments/registry.js)) | Chord instruments (`chordSize`) need multiple note columns per track (Renoise-style). |
+| Channel / Track | Instrument entry (`playground.js` + [registry.js](../../../src/web-audio/instruments/registry.js)) | A **Track** should be the first-class owner of an optional `trackName` (shown alongside instrument type), mixer `Channel`, patterns, and its assigned `Instrument`. Chord instruments (`chordSize`) also need multiple note columns per track (Renoise-style). |
 | Pattern (rows) | Per-track A–D, `STEPS = 16` ([pattern-track.js](../../../src/web-audio/global/pattern-track.js)) | Fixed length; `STEPS` appears in ~39 places across `src/web-audio`. |
 | Order list | Per-track `chain` | No song-level arrangement; no linear "play to end" mode. |
 | Note length / note-off | `gate` param (note length in steps, [instrument-base.js](../../../src/web-audio/global/instrument-base.js)) | Tracker notes sustain until the next event; no per-step length or note-off. |
@@ -80,7 +80,8 @@ Design constraints to resolve:
 - [x] Public Controls getters `color`, `trackTitle`, `focused`.
 - [x] Launchpad mute button: tap = mute, hold = momentary solo (Controls `soloed` / `setSoloed` / `toggleSolo`).
 - [x] Jam mode (Launchpad Drums button + overview tab): 2×2 pad per instrument, flashes when it plays; plays immediately while stopped.
-- [x] `<wam-instrument-minimap>`: sticky vertical map of the instrument list right of the panels (focus highlight, on-screen bracket, activity dots, click to jump).
+- [x] `<wam-instrument-minimap>`: sticky vertical map of the instrument list right of the panels (focus highlight, on-screen bracket, activity dots, click to jump). *(Follow-up on [../roadmap.md](../roadmap.md): fold into `<wam-sequencer-overview>` so there isn't a redundant vertical map next to the right-column grid.)*
+- [ ] Optional per-track `trackName` (track owns instrument + custom label; shared across channel strip, sequencer overview, routing pickers, hardware map, and tracker column headers).
 - [ ] Hardware walkthrough on a real device (port names, programmer-mode switch, colors).
 
 ### Step 1 — Read-only tracker view

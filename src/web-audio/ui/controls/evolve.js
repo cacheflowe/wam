@@ -19,23 +19,28 @@ export class EvolveControls {
   }
   /** This panel's evolver (null for instruments without patterns or a pattern role). */
   get evolver() {
-    if (!this._seqPanel.patterns || !this._instrument?.constructor.PATTERN_ROLE) return null;
+    const role = this._instrument?.patternRole ?? this._instrument?.constructor.PATTERN_ROLE;
+    if (!this._seqPanel.patterns || !role) return null;
     return (this.__evolver ??= new TrackEvolver(this._evolveAdapter()));
   }
   _evolveAdapter() {
-    const Cls = this._instrument.constructor;
-    const role = Cls.PATTERN_ROLE;
+    const inst = this._instrument;
+    const Cls = inst.constructor;
+    const getRole = () => inst.patternRole ?? Cls.PATTERN_ROLE;
+    const getRange = () => inst.noteRange ?? Cls.NOTE_RANGE ?? [24, 60];
     return {
-      role,
+      get role() {
+        return getRole();
+      },
       get: (name) => (this._seqPanel.patterns?.[name]?.steps ?? []).map((s) => ({ ...s })),
       set: (name, steps) => this._writePatternSteps(name, steps),
       playing: (tick) => {
         this._syncTrack();
         return tick != null ? this._track.patternAt(tick) : (this._seqPanel.playingPattern ?? "A");
       },
-      notes: () => notePool(this._rootMidi ?? 36, this._scaleName ?? "Minor", Cls.NOTE_RANGE ?? [24, 60]),
+      notes: () => notePool(this._rootMidi ?? 36, this._scaleName ?? "Minor", getRange()),
       regenerate: () =>
-        generatePattern(role, { root: this._rootMidi ?? 36, scale: this._scaleName ?? "Minor", range: Cls.NOTE_RANGE ?? [24, 60], accent: !!Cls.PATTERN_ACCENTS }).steps,
+        generatePattern(getRole(), { root: this._rootMidi ?? 36, scale: this._scaleName ?? "Minor", range: getRange(), accent: !!Cls.PATTERN_ACCENTS }).steps,
       onChange: (kind, info) => {
         if (kind === "home") this._emitChange(); // permanent changes autosave; temporary ones don't need to
         this.dispatchEvent(new CustomEvent(Events.EVOLVE_CHANGE, { bubbles: true, detail: { kind, ...info } }));

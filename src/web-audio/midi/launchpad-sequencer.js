@@ -169,6 +169,11 @@ export class LaunchpadSequencer {
     return this._instruments().filter((c) => c?.sequencer);
   }
 
+  /** Every bound instrument in panel order, including non-sequenced tracks (loop player, vocoder). */
+  get allInstruments() {
+    return this._instruments().filter(Boolean);
+  }
+
   get mode() {
     return this._mode;
   }

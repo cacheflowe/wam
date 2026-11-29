@@ -34,9 +34,9 @@ const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobs
 const CSS = /* css */ `
   wam-hardware-map { display: block; font-size: 0.68rem; line-height: 1.25; color: #c8c8e0; }
   wam-hardware-map[docked] {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    position: fixed; left: 0; right: 0; bottom: var(--wam-footer-offset, 0px); z-index: 50;
     background: rgba(13, 13, 20, 0.97); border-top: 1px solid #2a2a3a;
-    padding: 6px 12px 8px; max-height: 60vh; overflow: auto;
+    padding: 6px 10px 8px; max-height: 44vh; overflow: auto;
   }
   wam-hardware-map[docked] .wam-hw-wrap { max-width: 820px; margin: 0 auto; }
   /* Docked under the main area, not under the right column. */
@@ -116,6 +116,15 @@ const CSS = /* css */ `
   .wam-hw-ebar { flex: 1; height: 6px; border-radius: 3px; background: #2a2a35; overflow: hidden; }
   .wam-hw-ebar > i { display: block; height: 100%; background: linear-gradient(90deg, #3c9a4b, #e6c229 60%, #e05a2a); }
   .wam-hw-log { margin: 0; padding-left: 1.1rem; opacity: .8; font-size: 0.62rem; }
+  @media (max-width: 640px) {
+    .wam-hw-device { grid-template-columns: repeat(8, minmax(0, 1fr)) 42px; gap: 3px 2px; padding: 5px 4px; }
+    .wam-hw-dial { width: 20px; height: 20px; }
+    .wam-hw-dial::after { inset: 3px; }
+    .wam-hw-kval { font-size: 0.54rem; }
+    .wam-hw-track { height: 38px; width: 8px; }
+    .wam-hw-btn { min-height: 22px; font-size: 0.52rem; padding: 1px; }
+    .wam-hw-side .wam-hw-btn { min-height: 20px; font-size: 0.5rem; }
+  }
 `;
 
 let cssInjected = false;

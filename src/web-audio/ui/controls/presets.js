@@ -9,8 +9,8 @@ export class PresetControls {
   get hasPresets() {
     return this._presetPanel.hasPresets;
   }
-  _buildPresetSection(controls, instrument) {
-    return this._presetPanel.mount(controls, instrument);
+  _buildPresetSection(controls, instrument, options) {
+    return this._presetPanel.mount(controls, instrument, options);
   }
   _refreshPresetOptions() {
     return this._presetPanel.refreshOptions();

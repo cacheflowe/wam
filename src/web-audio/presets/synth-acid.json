@@ -154,6 +154,160 @@
         "filterLfoOffset": 0,
         "volume": 0.85
       }
+    },
+    {
+      "name": "Hyper Sound",
+      "tags": [],
+      "params": {
+        "cutoff": 327,
+        "resonance": 13.8,
+        "envMod": 0.5,
+        "decay": 0.15,
+        "attack": 0.002,
+        "distortion": 0.31,
+        "portamento": 0.053,
+        "oscType": "square",
+        "unisonVoices": 2,
+        "unisonDetune": 4,
+        "filterLfoActive": false,
+        "filterLfoLow": 376,
+        "filterLfoHigh": 957,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Iron Tone",
+      "tags": [],
+      "params": {
+        "cutoff": 1458,
+        "resonance": 11.1,
+        "envMod": 0.66,
+        "decay": 0.26,
+        "attack": 0.012,
+        "distortion": 0.46,
+        "portamento": 0.069,
+        "oscType": "square",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 118,
+        "filterLfoHigh": 871,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Hollow Square",
+      "tags": [],
+      "params": {
+        "cutoff": 1360,
+        "resonance": 11.3,
+        "envMod": 0.59,
+        "decay": 0.3,
+        "attack": 0.018,
+        "distortion": 0.26,
+        "portamento": 0.027,
+        "oscType": "square",
+        "unisonVoices": 2,
+        "unisonDetune": 9,
+        "filterLfoActive": false,
+        "filterLfoLow": 120,
+        "filterLfoHigh": 2637,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Bendy Edge",
+      "tags": [],
+      "params": {
+        "cutoff": 566,
+        "resonance": 16.2,
+        "envMod": 0.5,
+        "decay": 0.14,
+        "attack": 0.018,
+        "distortion": 0.44,
+        "portamento": 0.047,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 732,
+        "filterLfoHigh": 3359,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Neon Voice",
+      "tags": [],
+      "params": {
+        "cutoff": 1452,
+        "resonance": 17.3,
+        "envMod": 0.39,
+        "decay": 0.53,
+        "attack": 0.005,
+        "distortion": 0.28,
+        "portamento": 0.039,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 151,
+        "filterLfoHigh": 1507,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Wistful",
+      "tags": [],
+      "params": {
+        "cutoff": 272,
+        "resonance": 10.7,
+        "envMod": 0.49,
+        "decay": 0.52,
+        "attack": 0.014,
+        "distortion": 0,
+        "portamento": 0.017,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 760,
+        "filterLfoHigh": 5501,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Fatty",
+      "tags": [],
+      "params": {
+        "cutoff": 847,
+        "resonance": 18.9,
+        "envMod": 0.9,
+        "decay": 0.52,
+        "attack": 0.008,
+        "distortion": 0.3,
+        "portamento": 0.071,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 820,
+        "filterLfoHigh": 1112,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
     }
   ]
 }

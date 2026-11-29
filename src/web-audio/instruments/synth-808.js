@@ -9,22 +9,8 @@ import presetData from "../presets/synth-808.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
 /**
- * WebAudioSynth808 — pitched 808-style sub-bass synthesizer.
- *
- * A sine oscillator sweeps from a starting pitch (target + pitchSweepSemitones)
- * down to the target note over `pitchDecay` seconds, with an exponential
- * amplitude decay. The characteristic 808 "boom" comes from the pitch sweep
- * landing on the fundamental while the sub-bass sustains.
- *
- * Optional soft-clip distortion for the "dirty 808" trap sound.
- * Optional click transient (pre-baked noise burst) for punch and presence.
- * Optional sub oscillator (one octave down) for extra weight.
- * Optional tone lowpass filter for bright/dark shaping.
- *
- * Usage:
- *   const bass = new WebAudioSynth808(ctx, { decay: 1.2, pitchSweepSemitones: 24 });
- *   bass.connect(ctx.destination);
- *   bass.trigger(36, stepDurSec, atTime); // C2
+ * WebAudioSynth808 — Modern pitched 808 sub-bass synthesizer with portamento glide,
+ * punch sustain hold, oversampled harmonic saturation, click transient, and sub layer.
  */
 export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   /** Presets live in ../presets/synth-808.json (written by the dev preset store). */
@@ -39,28 +25,33 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
-   * UI, serialization, randomize/mutate, and hardware mapping. `rand` ranges
-   * keep rolled sounds subby and mostly clean.
+   * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
     // ---- Tone ----
     { param: "tone", label: "Tone", min: 50, max: 8000, step: 1, scale: "log",
-      group: "filter", role: "tone", priority: 1, rand: { min: 800, max: 5000 },
-      tooltip: "Tone filter cutoff. Lower = rounder, darker bass." },
+      group: "filter", role: "tone", priority: 1, rand: { min: 600, max: 4800 },
+      tooltip: "Tone lowpass cutoff. Lower = warm round sub; higher = upper-harmonic bite." },
     // ---- Shape ----
     { param: "decay", label: "Decay", min: 0.1, max: 3, step: 0.01,
-      group: "amp-env", role: "decay", priority: 1, rand: { min: 0.3, max: 2 },
-      tooltip: "Amplitude decay time. Longer = sustained sub-bass thump." },
+      group: "amp-env", role: "decay", priority: 1, rand: { min: 0.35, max: 2.1 },
+      tooltip: "Amplitude decay time. Longer = sustained sub-bass tail." },
+    { param: "punch", label: "Punch", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "body", role: "snap", priority: 2, rand: { min: 0, max: 0.75 },
+      tooltip: "Initial body hold & chest-thump punch before decay." },
     { param: "pitchSweepSemitones", label: "Pitch Sweep", min: 0, max: 36, step: 1,
-      group: "pitch", role: "pitchAmt", priority: 1, rand: { min: 5, max: 30 },
+      group: "pitch", role: "pitchAmt", priority: 1, rand: { min: 5, max: 28 },
       tooltip: "Starting pitch above target in semitones — creates the 808 pitch drop." },
     { param: "pitchDecay", label: "Pitch Decay", min: 0.01, max: 1, step: 0.01,
-      group: "pitch", role: "pitchDecay", priority: 1, rand: { min: 0.03, max: 0.25 },
+      group: "pitch", role: "pitchDecay", priority: 1, rand: { min: 0.025, max: 0.22 },
       tooltip: "How quickly the pitch drop resolves to the target note." },
+    { param: "glide", label: "Glide", min: 0, max: 0.4, step: 0.005, legacyDefault: 0,
+      group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.14, bias: 2.2 },
+      tooltip: "Portamento slide time between notes (Drill / UK bass glides)." },
     // ---- Character ----
     { param: "distortion", label: "Distortion", min: 0, max: 1, step: 0.01,
-      group: "character", role: "drive", priority: 1, rand: { min: 0, max: 0.4, bias: 2 },
-      tooltip: "Adds saturation and harmonic content to the bass." },
+      group: "character", role: "drive", priority: 1, rand: { min: 0, max: 0.45, bias: 1.8 },
+      tooltip: "Harmonic saturation so sub bass cuts through small speakers." },
     { param: "click", label: "Click", min: 0, max: 1, step: 0.01,
       group: "character", role: "click", priority: 2, rand: { min: 0, max: 0.6 },
       tooltip: "Adds a transient click at note onset for extra punch." },
@@ -78,9 +69,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
   /** Cross-param rules applied after randomize/mutate (see sound-design.js). */
   static constrain(v) {
-    // A big, slow pitch drop reads as a siren rather than a boom.
     if (v.pitchSweepSemitones > 24 && v.pitchDecay > 0.15) v.pitchDecay = 0.15;
-    // Heavy drive plus a loud click gets harsh; keep the dirt in the body.
     if (v.distortion > 0.25 && v.click > 0.4) v.click = 0.4;
     return v;
   }
@@ -90,8 +79,11 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
    * @param {string} [preset="Default"]
    */
   constructor(ctx, preset = "Default") {
-    super(ctx, null); // creates ctx + _out, skips preset (extra nodes not ready yet)
+    super(ctx, null);
 
+    this.punch = 0;
+    this.glide = 0;
+    this._lastFreq = 0;
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
 
@@ -112,6 +104,11 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     this.octaveOffset = 0;
     this.octaveJumpProb = 0;
     this.applyPreset(preset);
+  }
+
+  /** Clear portamento memory when stopping/restarting transport. */
+  reset() {
+    this._lastFreq = 0;
   }
 
   // ---- Properties ----
@@ -138,14 +135,15 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
    * Schedule one 808 hit.
    *
    * @param {number} midi        MIDI note number (24–48 typical for 808 bass)
-   * @param {number} stepDurSec  Duration of one sequencer step in seconds (unused but kept for API consistency)
+   * @param {number} stepDurSec  Duration of one sequencer step in seconds
    * @param {number} atTime      AudioContext scheduled time
    */
   trigger(midi, stepDurSec, atTime) {
     const ctx = this.ctx;
     const shifted = midi + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const targetFreq = WebAudioInstrumentBase._midiToFreq(shifted);
-    const startFreq = targetFreq * Math.pow(2, this.pitchSweepSemitones / 12);
+    const prevFreq = this._lastFreq;
+    this._lastFreq = targetFreq;
 
     const osc = ctx.createOscillator();
     const dist = ctx.createWaveShaper();
@@ -153,19 +151,30 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
     osc.type = "sine";
 
-    // Pitch sweep: start high, exponentially fall to target
-    osc.frequency.setValueAtTime(startFreq, atTime);
-    osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.pitchDecay);
+    // Portamento glide from previous note when glide > 0, else classic 808 pitch drop
+    if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+      osc.frequency.setValueAtTime(prevFreq, atTime);
+      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.glide);
+    } else {
+      const startFreq = targetFreq * Math.pow(2, this.pitchSweepSemitones / 12);
+      osc.frequency.setValueAtTime(startFreq, atTime);
+      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.pitchDecay);
+    }
 
     dist.curve = this._distortionCurve;
+    if ((this.punch > 0 || this.glide > 0) && this._distortion > 0.15) dist.oversample = "2x";
 
-    // Amplitude: instant peak, exponential decay
+    // Amplitude: optional punch hold before exponential decay
     vca.gain.setValueAtTime(1.0, atTime);
+    const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
+    if (holdDur > 0.002) {
+      vca.gain.setValueAtTime(0.95, atTime + holdDur);
+    }
     vca.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
 
     osc.connect(dist);
     dist.connect(vca);
-    vca.connect(this._filter); // → tone filter → _out
+    vca.connect(this._filter);
 
     osc.start(atTime);
     osc.stop(atTime + this.decay + 0.05);
@@ -190,12 +199,17 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       };
     }
 
-    // Sub oscillator — one octave below, through tone filter
+    // Sub oscillator — one octave below, through tone filter (glides in lockstep)
     if (this.subOscMix > 0) {
       const subOsc = ctx.createOscillator();
       const subGain = ctx.createGain();
       subOsc.type = "sine";
-      subOsc.frequency.value = targetFreq / 2;
+      if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+        subOsc.frequency.setValueAtTime(prevFreq / 2, atTime);
+        subOsc.frequency.exponentialRampToValueAtTime(targetFreq / 2, atTime + this.glide);
+      } else {
+        subOsc.frequency.value = targetFreq / 2;
+      }
       subGain.gain.setValueAtTime(this.subOscMix, atTime);
       subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
       subOsc.connect(subGain);
@@ -236,15 +250,12 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     this._scaleName = "Minor";
   }
 
-  // ---- Identity overrides ----
-
   _defaultColor() {
     return "#fa0";
   }
   _defaultTitle() {
     return "808 Bass";
   }
-
   _fxTitle() {
     return "Bass FX";
   }
@@ -256,43 +267,32 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     }
   }
 
-  // ---- Build controls ----
-
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
 
-    // ---- Tone ----
-    const { el: toneEl, controls: toneCtrl } = createSection("Tone");
-
-    toneCtrl.appendChild(mkSlider("tone"));
-    controls.appendChild(toneEl);
-
-    // ---- Shape ----
-    const { el: shapeEl, controls: shapeCtrl } = createSection("Shape");
+    const { el: shapeEl, controls: shapeCtrl } = createSection("Shape & Glide");
     shapeCtrl.appendChild(mkSlider("decay"));
+    shapeCtrl.appendChild(mkSlider("punch"));
     shapeCtrl.appendChild(mkSlider("pitchSweepSemitones"));
     shapeCtrl.appendChild(mkSlider("pitchDecay"));
+    shapeCtrl.appendChild(mkSlider("glide"));
     controls.appendChild(shapeEl);
 
-    // ---- Character ----
-    const { el: charEl, controls: charCtrl } = createSection("Character");
+    const { el: charEl, controls: charCtrl } = createSection("Tone & Grit");
+    charCtrl.appendChild(mkSlider("tone"));
     charCtrl.appendChild(mkSlider("distortion"));
     charCtrl.appendChild(mkSlider("click"));
     charCtrl.appendChild(mkSlider("subOscMix"));
     controls.appendChild(charEl);
 
-    // ---- Octave ----
     const { el: octEl, controls: octCtrl } = createSection("Octave");
     octCtrl.appendChild(mkSlider("octaveOffset", { label: "Offset" }));
     octCtrl.appendChild(mkSlider("octaveJumpProb", { label: "Jump Prob" }));
     controls.appendChild(octEl);
 
-    // ---- Sequencer ----
     this._buildSequencerSection({ onRandomize: () => this.randomize() });
     this._createSequencer(expanded, color);
   }
-
-  // ---- Subclass hooks ----
 
   _seqInitOptions(color) {
     return {
@@ -310,7 +310,6 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     this._scaleName = scaleName;
     this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 48));
   }
-
 
   _extendJSON(obj) {}
 

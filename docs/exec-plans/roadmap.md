@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-11-25
+Last reviewed: 2026-11-27
 
 ## Vision
 
@@ -28,8 +28,8 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 
 | Goal | Priority | Notes |
 |---|---|---|
+| **Optional track naming (`trackName`)** | High | Optional per-track custom names alongside instrument type (see below + [active/tracker-mode.md](active/tracker-mode.md)); compact collapsed rack, inline `✕` remove, `<wam-sequencer-overview>` consolidation, and mobile slim footer bar toggles are shipped |
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
-| **FM synth quality** | High | Sounds weaker than Mono; retune presets, fix silent presets |
 | **MIDI keyboard note input** | Medium | Play the focused instrument from MIDI note-on. Today MIDI notes are used as learn/command bindings (`input/midi-source.js`), not as playable notes [UNVERIFIED that no note-play path exists elsewhere] |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock |
 | **Ad hoc audio loading** | Medium | Drop/select a file onto the sampler (the looper has `loadByFile`; the sampler doesn't) |
@@ -40,6 +40,12 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Multi-section songs** | — | Moved to [active/tracker-mode.md](active/tracker-mode.md) |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |
 | **npm package publication** | Low | Named module exports per instrument |
+
+### Track identity (remaining: `trackName`)
+
+Compact collapsed single-line strips, inline strip `✕` remove with confirmation, content-sized section packing, slim mobile footer bar toggles (`▦ Grid` / `🎛 LCXL` hidden by default on narrow screens), and folding `<wam-instrument-minimap>` navigation + non-sequenced rows into `<wam-sequencer-overview>` are complete. Remaining piece preparing for [active/tracker-mode.md](active/tracker-mode.md):
+
+- **Optional track names (`trackName`) alongside instrument type**: let users name a track (e.g. `"Sub"`, `"Main Lead"`, `"Ghost Hat"`) while keeping the instrument type visible (`Sampler`, `Poly Synth`). Stored on the track entry in song JSON (where a track owns an instrument), and surfaced everywhere a track is referenced: channel strip, `<wam-sequencer-overview>`, `<wam-hardware-map>`, sidechain/vocoder source pickers, performance stream, and future `<wam-tracker>` column headers.
 
 ### Humanization (not started)
 
@@ -64,7 +70,7 @@ Arpeggiator, Karplus-Strong pluck, melodic sampler, granular synth, standalone b
 
 ### Production synth consolidation
 
-`synth-poly.js` covers the polysynth goal. Still open: pitch envelope, wavetables via `PeriodicWave`, and presets that reproduce Mono/Pad/Acid before deciding whether to retire them.
+`synth-poly.js` covers the polysynth goal (including stereo unison width, 12dB/24dB filter slope, pre-filter drive, and pitch transient envelope). Still open: wavetables via `PeriodicWave`, and presets that reproduce Mono/Pad/Acid before deciding whether to retire them.
 
 ## Reference libraries (study, don't depend on)
 

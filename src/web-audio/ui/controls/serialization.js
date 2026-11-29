@@ -69,6 +69,12 @@ export class SerializationControls {
     this.__evolver?.reset(); // a loaded state is a new original
     this._presetPanel.resetHistory();
     if (obj.params) {
+      // Preserve exact v1 sound on songs saved before newer params existed.
+      for (const def of this._instrument.constructor.PARAMS || []) {
+        if ("legacyDefault" in def && !(def.param in obj.params)) {
+          this._restoreParam(def.param, def.legacyDefault);
+        }
+      }
       for (const [key, val] of Object.entries(obj.params)) {
         this._restoreParam(key, val);
       }

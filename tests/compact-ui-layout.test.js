@@ -1,0 +1,185 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import "../src/web-audio/instruments/registry.js";
+import Kick808 from "../src/web-audio/instruments/perc-kick.js";
+import { LaunchpadSequencer } from "../src/web-audio/midi/launchpad-sequencer.js";
+import "../src/web-audio/ui/sequencer-overview.js";
+import "../src/app/playground.js";
+
+describe("Compact UI, inline remove button, sequencer overview & mobile footer bar", () => {
+  const origMatchMedia = window.matchMedia;
+  const origConfirm = window.confirm;
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    window.matchMedia = origMatchMedia;
+    window.confirm = origConfirm;
+    vi.restoreAllMocks();
+  });
+
+  it("renders inline .wam-strip-remove-btn in the channel strip and invokes onRemove without toggling collapse", () => {
+    const ctx = new AudioContext();
+    const kick = new Kick808(ctx);
+    const ctrl = document.createElement("wam-perc-kick-controls");
+    document.body.appendChild(ctrl);
+
+    const onRemove = vi.fn();
+    ctrl.bind(kick, ctx, { title: "Kick", color: "#ff5500", onRemove });
+
+    const strip = ctrl.querySelector(".wam-channel-strip");
+    expect(strip?.hasAttribute("data-instrument-strip")).toBe(true);
+    // Both Vol and Pan inline knobs live right in the channel strip mix group
+    expect(strip?.querySelector('wam-knob[param="volume"]')).toBeTruthy();
+    expect(strip?.querySelector('wam-knob[param="pan"]')).toBeTruthy();
+    expect(ctrl._panSlider).toBe(strip?.querySelector('wam-knob[param="pan"]'));
+
+    const removeBtn = strip?.querySelector(".wam-strip-remove-btn");
+    expect(removeBtn).toBeTruthy();
+    expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
+
+    // Clicking Seq directly on a collapsed strip opens just Seq and clears data-collapsed
+    ctrl._seqBtn.click();
+    expect(ctrl.hasAttribute("data-collapsed")).toBe(false);
+    ctrl._seqBtn.click();
+    expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
+
+    let collapseToggled = false;
+    ctrl.addEventListener("strip-collapse-toggle", () => {
+      collapseToggled = true;
+    });
+
+    removeBtn.click();
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(collapseToggled).toBe(false);
+    expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
+  });
+
+  it("lists both sequenced and non-sequenced tracks in <wam-sequencer-overview> and expands on name click", () => {
+    const target = new EventTarget();
+    const lp = new LaunchpadSequencer(target);
+
+    const seqTrack = Object.assign(new EventTarget(), {
+      trackTitle: "Kick",
+      color: "#f50",
+      muted: false,
+      soloed: false,
+      focused: false,
+      collapsed: true,
+      sequencer: {
+        steps: Array.from({ length: 16 }, (_, i) => ({ active: i % 4 === 0 })),
+        toggleStep: vi.fn(),
+      },
+      toggleMute() {
+        this.muted = !this.muted;
+      },
+    });
+
+    const loopTrack = Object.assign(new EventTarget(), {
+      trackTitle: "Loop Player",
+      color: "#0af",
+      muted: false,
+      soloed: false,
+      focused: false,
+      collapsed: true,
+      sequencer: null,
+      toggleMute() {
+        this.muted = !this.muted;
+      },
+    });
+
+    lp.setInstrumentsProvider(() => [seqTrack, loopTrack]);
+    expect(lp.instruments).toEqual([seqTrack]);
+    expect(lp.allInstruments).toEqual([seqTrack, loopTrack]);
+
+    const overview = document.createElement("wam-sequencer-overview");
+    overview.driver = lp;
+    document.body.appendChild(overview);
+
+    const rows = overview.querySelectorAll(".wam-so-row");
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelectorAll(".wam-so-cell").length).toBe(16);
+    expect(rows[1].querySelector(".wam-so-noseq")).toBeTruthy();
+
+    let focusDetail = null;
+    loopTrack.addEventListener("wam-instrument-focus", (e) => {
+      focusDetail = e.detail;
+    });
+    rows[1].querySelector(".wam-so-name").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    expect(focusDetail).toBeTruthy();
+    expect(focusDetail.controls).toBe(loopTrack);
+    expect(focusDetail.keepCollapsed).toBeUndefined();
+
+    // Non-sequenced mute button toggles track mute directly
+    rows[1].querySelector(".wam-so-mute").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    expect(loopTrack.muted).toBe(true);
+  });
+
+  it("hides LCXL and Seq Grid by default on narrow/mobile screens and toggles them from the slim footer bar", () => {
+    const listeners = new Set();
+    window.matchMedia = vi.fn((query) => ({
+      matches: query.includes("max-width: 1100px"),
+      media: query,
+      addEventListener: (_ev, fn) => listeners.add(fn),
+      removeEventListener: (_ev, fn) => listeners.delete(fn),
+    }));
+
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    // Minimap column is gone from playground
+    expect(app.querySelector("wam-instrument-minimap")).toBeNull();
+
+    // Slim footer bar is visible on narrow screens, while the docked sheet is hidden by default
+    const footer = document.body.querySelector(".wam-footer-bar");
+    const sheet = document.body.querySelector(".wam-dock-sheet");
+    expect(footer).toBeTruthy();
+    expect(footer.hidden).toBe(false);
+    expect(sheet).toBeTruthy();
+    expect(sheet.hidden).toBe(true);
+
+    const gridBtn = footer.querySelector(".wam-footer-grid");
+    const lcxlBtn = footer.querySelector(".wam-footer-lcxl");
+
+    // Toggle Seq Grid open
+    gridBtn.click();
+    expect(sheet.hidden).toBe(false);
+    expect(sheet.querySelector("wam-sequencer-overview")).toBeTruthy();
+    expect(gridBtn.hasAttribute("data-active")).toBe(true);
+
+    // Switch to LCXL view (mutually exclusive sheet)
+    lcxlBtn.click();
+    expect(sheet.hidden).toBe(false);
+    expect(sheet.querySelector("wam-hardware-map")).toBeTruthy();
+    expect(sheet.querySelector("wam-sequencer-overview")).toBeNull();
+    expect(lcxlBtn.hasAttribute("data-active")).toBe(true);
+    expect(gridBtn.hasAttribute("data-active")).toBe(false);
+
+    // Toggle LCXL off so instruments reclaim full viewport height
+    lcxlBtn.click();
+    expect(sheet.hidden).toBe(true);
+
+    // Add an instrument via the palette and verify inline remove button uses window.confirm
+    const addKickBtn = app.querySelector(".wam-palette-btn");
+    expect(addKickBtn).toBeTruthy();
+    addKickBtn.click();
+
+    const firstRow = app.querySelector(".wam-instrument-row");
+    expect(firstRow).toBeTruthy();
+    expect(firstRow.querySelector(".wam-remove-btn")).toBeNull();
+    const inlineRemove = firstRow.querySelector(".wam-strip-remove-btn");
+    expect(inlineRemove).toBeTruthy();
+
+    const beforeCount = app.querySelectorAll(".wam-instrument-row").length;
+    const confirmSpy = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    window.confirm = confirmSpy;
+
+    inlineRemove.click();
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(app.querySelectorAll(".wam-instrument-row").length).toBe(beforeCount);
+
+    inlineRemove.click();
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    expect(app.querySelectorAll(".wam-instrument-row").length).toBe(beforeCount - 1);
+
+    app.remove();
+  });
+});

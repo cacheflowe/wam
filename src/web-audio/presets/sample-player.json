@@ -14,6 +14,7 @@
         "octaveOffset": 0,
         "octaveJumpProb": 0,
         "reverseChance": 0,
+        "boost": 1.6,
         "volume": 1
       }
     },
@@ -30,6 +31,7 @@
         "octaveOffset": 0,
         "octaveJumpProb": 0,
         "reverseChance": 0,
+        "boost": 1.6,
         "volume": 1
       }
     },
@@ -46,6 +48,7 @@
         "octaveOffset": 0,
         "octaveJumpProb": 0,
         "reverseChance": 0,
+        "boost": 1.6,
         "volume": 0.8
       }
     },
@@ -62,6 +65,7 @@
         "octaveOffset": 0,
         "octaveJumpProb": 0,
         "reverseChance": 0,
+        "boost": 1.6,
         "volume": 0.9
       }
     },
@@ -78,6 +82,7 @@
         "octaveOffset": 0,
         "octaveJumpProb": 0.3,
         "reverseChance": 0.3,
+        "boost": 1.6,
         "volume": 1
       }
     }

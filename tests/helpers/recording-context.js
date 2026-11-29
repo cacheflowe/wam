@@ -143,8 +143,18 @@ export function createRecordingContext() {
       makeNode("comp", { threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25 }),
     createDelay: () => makeNode("delay", { delayTime: 0 }),
     createStereoPanner: () => makeNode("panner", { pan: 0 }),
+    createChannelMerger: () => makeNode("merger"),
+    createChannelSplitter: () => makeNode("splitter"),
+    audioWorklet: { addModule: () => Promise.resolve() },
     createAnalyser: () =>
-      makeNode("analyser", {}, { fftSize: 256, frequencyBinCount: 128, getByteTimeDomainData() {}, getByteFrequencyData() {} }),
+      makeNode("analyser", {}, {
+        fftSize: 256,
+        frequencyBinCount: 128,
+        getByteTimeDomainData() {},
+        getByteFrequencyData() {},
+        getFloatTimeDomainData() {},
+        getFloatFrequencyData() {},
+      }),
     createBuffer: (channels, length, sampleRate) => ({
       numberOfChannels: channels,
       length,

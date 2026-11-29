@@ -3,145 +3,330 @@
   "presets": [
     {
       "name": "808",
-      "tags": [],
+      "tags": [
+        "drum",
+        "sub"
+      ],
       "params": {
-        "startFreq": 140,
-        "endFreq": 35,
-        "sweepTime": 0.1,
-        "decay": 0.45,
-        "click": 0.1,
-        "drive": 0,
-        "volume": 1
+        "startFreq": 135,
+        "endFreq": 38,
+        "sweepTime": 0.09,
+        "punch": 0.3,
+        "decay": 0.55,
+        "body": 0.5,
+        "click": 0.12,
+        "drive": 0.05,
+        "tone": 5500,
+        "volume": 0.95
       }
     },
     {
       "name": "909",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
-        "startFreq": 200,
-        "endFreq": 50,
-        "sweepTime": 0.05,
+        "startFreq": 195,
+        "endFreq": 52,
+        "sweepTime": 0.045,
+        "punch": 0.72,
         "decay": 0.28,
-        "click": 0.7,
-        "drive": 0.2,
-        "volume": 1
+        "body": 0.42,
+        "click": 0.65,
+        "drive": 0.22,
+        "tone": 11000,
+        "volume": 0.95
       }
     },
     {
       "name": "Default",
-      "tags": [],
+      "tags": [
+        "drum",
+        "warm"
+      ],
       "params": {
-        "startFreq": 150,
-        "endFreq": 40,
-        "sweepTime": 0.08,
-        "decay": 0.35,
-        "click": 0.3,
-        "drive": 0,
-        "volume": 1
+        "startFreq": 155,
+        "endFreq": 44,
+        "sweepTime": 0.065,
+        "punch": 0.5,
+        "decay": 0.34,
+        "body": 0.38,
+        "click": 0.32,
+        "drive": 0.12,
+        "tone": 9000,
+        "volume": 0.95
       }
     },
     {
       "name": "Punchy",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
-        "startFreq": 200,
+        "startFreq": 210,
         "endFreq": 50,
-        "sweepTime": 0.05,
-        "decay": 0.25,
+        "sweepTime": 0.04,
+        "punch": 0.82,
+        "decay": 0.24,
+        "body": 0.45,
         "click": 0.5,
-        "drive": 0.1,
-        "volume": 1
+        "drive": 0.18,
+        "tone": 10000,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "UKG Skippy",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "startFreq": 180,
+        "endFreq": 54,
+        "sweepTime": 0.035,
+        "punch": 0.68,
+        "decay": 0.19,
+        "body": 0.35,
+        "click": 0.38,
+        "drive": 0.16,
+        "tone": 7500,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Deep House",
+      "tags": [
+        "drum",
+        "warm",
+        "dark"
+      ],
+      "params": {
+        "startFreq": 128,
+        "endFreq": 45,
+        "sweepTime": 0.06,
+        "punch": 0.42,
+        "decay": 0.32,
+        "body": 0.55,
+        "click": 0.15,
+        "drive": 0.14,
+        "tone": 2800,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Techno Rumble",
+      "tags": [
+        "drum",
+        "dark",
+        "gritty"
+      ],
+      "params": {
+        "startFreq": 170,
+        "endFreq": 42,
+        "sweepTime": 0.055,
+        "punch": 0.65,
+        "decay": 0.44,
+        "body": 0.65,
+        "click": 0.35,
+        "drive": 0.42,
+        "tone": 3200,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "Breakbeat Thump",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "startFreq": 165,
+        "endFreq": 56,
+        "sweepTime": 0.04,
+        "punch": 0.58,
+        "decay": 0.22,
+        "body": 0.48,
+        "click": 0.28,
+        "drive": 0.28,
+        "tone": 4800,
+        "volume": 0.92
       }
     },
     {
       "name": "Boomy",
-      "tags": [],
+      "tags": [
+        "drum",
+        "sub"
+      ],
       "params": {
-        "startFreq": 100,
-        "endFreq": 30,
-        "sweepTime": 0.15,
-        "decay": 0.6,
+        "startFreq": 110,
+        "endFreq": 34,
+        "sweepTime": 0.13,
+        "punch": 0.25,
+        "decay": 0.65,
+        "body": 0.55,
         "click": 0.1,
-        "drive": 0,
+        "drive": 0.06,
+        "tone": 4200,
         "volume": 0.9
       }
     },
     {
       "name": "Hard",
-      "tags": [],
+      "tags": [
+        "drum",
+        "gritty"
+      ],
       "params": {
-        "startFreq": 250,
-        "endFreq": 45,
+        "startFreq": 245,
+        "endFreq": 46,
         "sweepTime": 0.04,
+        "punch": 0.88,
         "decay": 0.3,
-        "click": 0.8,
-        "drive": 0.5,
-        "volume": 1
-      }
-    },
-    {
-      "name": "Distorted",
-      "tags": [],
-      "params": {
-        "startFreq": 180,
-        "endFreq": 40,
-        "sweepTime": 0.06,
-        "decay": 0.35,
-        "click": 0.4,
-        "drive": 0.8,
+        "body": 0.52,
+        "click": 0.72,
+        "drive": 0.48,
+        "tone": 8500,
         "volume": 0.9
       }
     },
     {
-      "name": "Sub",
-      "tags": [],
+      "name": "Distorted",
+      "tags": [
+        "drum",
+        "gritty"
+      ],
       "params": {
-        "startFreq": 80,
-        "endFreq": 30,
-        "sweepTime": 0.2,
+        "startFreq": 185,
+        "endFreq": 42,
+        "sweepTime": 0.055,
+        "punch": 0.6,
+        "decay": 0.36,
+        "body": 0.5,
+        "click": 0.4,
+        "drive": 0.75,
+        "tone": 5200,
+        "volume": 0.85
+      }
+    },
+    {
+      "name": "Gabber Slam",
+      "tags": [
+        "drum",
+        "gritty",
+        "bright"
+      ],
+      "params": {
+        "startFreq": 280,
+        "endFreq": 48,
+        "sweepTime": 0.06,
+        "punch": 0.95,
+        "decay": 0.42,
+        "body": 0.75,
+        "click": 0.7,
+        "drive": 0.92,
+        "tone": 6800,
+        "volume": 0.82
+      }
+    },
+    {
+      "name": "Sub",
+      "tags": [
+        "drum",
+        "sub",
+        "dark"
+      ],
+      "params": {
+        "startFreq": 92,
+        "endFreq": 32,
+        "sweepTime": 0.14,
+        "punch": 0.18,
         "decay": 0.7,
-        "click": 0,
-        "drive": 0,
-        "volume": 1
+        "body": 0.6,
+        "click": 0.04,
+        "drive": 0.04,
+        "tone": 1600,
+        "volume": 0.95
       }
     },
     {
       "name": "Punch",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
-        "startFreq": 401,
+        "startFreq": 320,
         "endFreq": 51,
-        "sweepTime": 0.15,
-        "decay": 1.09,
-        "click": 0.65,
-        "drive": 0.38,
-        "volume": 1
+        "sweepTime": 0.08,
+        "punch": 0.78,
+        "decay": 0.48,
+        "body": 0.45,
+        "click": 0.6,
+        "drive": 0.32,
+        "tone": 8800,
+        "volume": 0.92
       }
     },
     {
       "name": "Disthump",
-      "tags": [],
+      "tags": [
+        "drum",
+        "gritty",
+        "sub"
+      ],
       "params": {
-        "startFreq": 279,
-        "endFreq": 26,
-        "sweepTime": 0.15,
-        "decay": 0.94,
+        "startFreq": 250,
+        "endFreq": 34,
+        "sweepTime": 0.11,
+        "punch": 0.55,
+        "decay": 0.68,
+        "body": 0.58,
         "click": 0.26,
-        "drive": 0.51,
-        "volume": 1
+        "drive": 0.5,
+        "tone": 4400,
+        "volume": 0.88
       }
     },
     {
       "name": "TomUp",
-      "tags": [],
+      "tags": [
+        "perc",
+        "fx"
+      ],
       "params": {
         "startFreq": 110,
         "endFreq": 171,
-        "sweepTime": 0.46,
-        "decay": 0.43,
-        "click": 0.02,
-        "drive": 0.6,
-        "volume": 1
+        "sweepTime": 0.36,
+        "punch": 0,
+        "decay": 0.4,
+        "body": 0.3,
+        "click": 0.08,
+        "drive": 0.45,
+        "tone": 4500,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "Thunkk",
+      "tags": [
+        "drum",
+        "sub"
+      ],
+      "params": {
+        "startFreq": 124,
+        "endFreq": 37,
+        "sweepTime": 0.065,
+        "punch": 0.39,
+        "decay": 0.45,
+        "body": 0.6,
+        "click": 0.09,
+        "drive": 0.23,
+        "tone": 9810,
+        "volume": 0.95
       }
     }
   ]

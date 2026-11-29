@@ -31,6 +31,7 @@ export class SequencerPanel {
     this.rotateIntervalInput = null;
     this.randBtn = null;
     this.compactBtn = null;
+    this._seqSectionEl = null;
     this._miniPlayheadPattern = null;
   }
 
@@ -118,6 +119,7 @@ export class SequencerPanel {
     seqCtrl.appendChild(compactWrap);
     this.compactBtn = compactBtn;
 
+    this._seqSectionEl = el;
     seqControls?.appendChild(el);
     return { el, controls: seqCtrl };
   }
@@ -168,6 +170,9 @@ export class SequencerPanel {
   _buildPatternSelector(container, color) {
     const patternRow = document.createElement("div");
     patternRow.className = "wam-pattern-row";
+    if (this._seqSectionEl && this._seqSectionEl.parentNode === container) {
+      patternRow.appendChild(this._seqSectionEl);
+    }
 
     // --- Pattern tabs ---
     const { el: tabsEl, controls: tabsGroup } = createSection("Patterns");

@@ -122,6 +122,7 @@ class MockAudioContext {
   createAnalyser() { return makeAnalyser(); }
   createStereoPanner() { return makeStereoPanner(); }
   createMediaStreamSource() { return makeNode(); }
+  createMediaStreamDestination() { return makeNode({ stream: {} }); }
   createChannelMerger() { return makeNode(); }
   createChannelSplitter() { return makeNode(); }
   createConstantSource() { return makeNode({ offset: makeAudioParam(0), start() {}, stop() {} }); }

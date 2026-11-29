@@ -73,3 +73,11 @@ btn.addEventListener("click", (e) => { if (e.detail === 0) fire(); }); // Enter 
 **Root cause:** moving a node calls `disconnectedCallback` then `connectedCallback`. Components that tear down in `disconnectedCallback` but only set up in `init()` (or that build their DOM on every connect) never recover.
 
 **Fix:** make connect idempotent and resume what disconnect stopped: build once (`if (!this._built)` / reuse the canvas), and re-attach listeners or loops when already initialized (`if (this._ctx) this._attachInputLearn()`, `if (this._analyser) this._startLoop()`). In the app, move only when the node is actually out of place, so you don't trigger reconnects you don't need (`arrange()` in `playground.js`).
+
+## `<wam-step-seq>.setNoteOptions()` snapping to lowest octave after starting with empty `noteOptions`
+
+**Symptom:** Switching Sampler from drum mode (`noteOptions: []`) into melodic mode snapped step notes to the bottom of the range (or left `instrument.steps` out of sync), while a stray `+ 24` in `SamplePlayer.triggerSequenceStep` transposed `note: 60` (`C4`, already 1.0× natural pitch) up two octaves (`4.0×` speed).
+
+**Root cause:** When `<wam-step-seq>` initialized with `noteOptions: []`, each `<select class="wass-note">` had no `<option>` children, so `parseInt(sel.value)` returned `NaN`. In `vals.reduce((a, b) => Math.abs(b - prev) < Math.abs(a - prev) ? b : a, vals[0])`, comparisons with `NaN` are always `false`, collapsing every step to `vals[0]`.
+
+**Fix:** Fall back to `this._steps[i]?.note ?? 60` when `parseInt(sel.value, 10)` is not finite (`step-seq.js`), sync `this._syncPatternEdit()` after `setNoteOptions(...)`, and pass `s.note ?? 60` directly in `SamplePlayer.triggerSequenceStep` without adding `+ 24`.

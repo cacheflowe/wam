@@ -31,9 +31,11 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
 | `controls/jam.js` | jam binding / keys / trigger notification, jam-learn input interception |
-| `controls/preset-panel.js` | standalone `PresetPanel` (presets, user presets, save / delete / export, randomize / mutate / undo / redo, section locks) |
+| `controls/preset-panel.js` | standalone `PresetPanel` — slim live performance controls by default (`◀ ▶` steppers, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`); opt-in `options.curationMode` attaches per-section `🔒` randomize locks and full curation management |
+| `controls/preset-curator.js` | `PresetCurator` workbench (`🎲 Gen 8` / `≈ Breed 8` candidate pills, 1-click tag pills, modal-free `💾 Save`, 1-click `✕ Toss` + `↶ Restore`), hosted by `#preset-lab` (`src/app/preset-lab.js`) or inline when `curationMode: true` |
 | `controls/presets.js` | thin prototype facade delegating to `this._presetPanel` |
 | `controls/sound-design-ui.js` | thin prototype facade exposing `SoundDesignControls` API (`randomizeSound`, `canUndoSound`, etc.) |
+| `controls/section-masonry.js` | `SectionMasonry` regular `1-col`/`2-col` macro-column skyline packer for `.wam-section-top > .wam-controls`, keeping `Ctrl` above a divided dedicated `FX` band (`[data-fx-section]`); falls back to CSS `flex-wrap` when unmeasured |
 | `controls/serialization.js` | `toJSON` / `fromJSON` + hooks |
 
 `installMethods` throws on a name collision, and groups are installed **before** `applyInputLearnMixin` (the mixin only fills gaps; `jam.js` overrides `_handleControlInput`). Pinned by [tests/controls-split.test.js](../tests/controls-split.test.js).
@@ -75,12 +77,15 @@ The analysers tap post-fader. Bus sends tap `preFaderOutput` (post-FX, pre-volum
 
 Every Controls component includes a permanent channel strip (always visible, not inside the collapsed panel):
 
-- **Volume**: `controls._channel.volume` (not `instrument.volume`)
-- **Pan**: `controls._channel.pan` (`StereoPannerNode`)
+- **Volume**: `controls._channel.volume` (not `instrument.volume`) — compact inline 20 px dial on the strip (shows value badge while dragging)
+- **Pan**: `controls._channel.pan` (`StereoPannerNode`) — compact inline 20 px dial right next to `Vol` on the strip (double-click resets to center `0`)
 - **Mute / Solo**: independent flags on the `Channel`. The fader gain is derived as `volume × !muted × !soloSuppressed`, so nothing has to remember a pre-mute volume
 - **VU meter** — peak level via a dedicated `AnalyserNode`
+- **Inline remove action** (optional) — passing `onRemove` in `bind(instrument, ctx, { ..., onRemove })` / `createChannelStrip(..., { onRemove })` renders a compact `.wam-strip-remove-btn` (`✕`) inline at the right edge of the strip (`stopPropagation()` keeps it separate from collapse toggling)
 
 The strip is created by `createChannelStrip()` (exported from `controls-factory.js`). The strip never mutates its host panel: clicking it dispatches a bubbling `strip-collapse-toggle` event, and the owning panel (`WebAudioControlsBase`) decides whether to toggle `data-collapsed` on itself. Collapse policy (`CHANNEL_STRIP_COLLAPSED_DEFAULT`) lives with the panel, not the strip.
+
+Instrument strips carry `[data-instrument-strip]` and keep the **same single-line ~28 px height and fixed column widths** (`Name`, `54 px` `Meter + Waveform`, uniform `74 px` `Jam` slot across 1-button synths, 2-button Loop Player, and 0-button Vocoder, inline `Vol + Pan + Mute + Solo`, `128 px` `Ctrl / Seq / FX` toggles, and `20 px` `✕`) whether collapsed or expanded, so expanding a track never shifts column alignment across the rack.
 
 
 ### Volume node vs. instrument volume

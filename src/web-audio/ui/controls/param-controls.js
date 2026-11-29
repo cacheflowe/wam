@@ -11,7 +11,7 @@
  * Part of WebAudioControlsBase (ui/controls-base.js): installed onto its
  * prototype (see ./install.js).
  */
-import { createCtrl } from "../controls-factory.js";
+import { createCtrl, createSection } from "../controls-factory.js";
 import { isNumeric, optionLabel } from "../../global/param-schema.js";
 import { paramPosition } from "../input-learn.js";
 

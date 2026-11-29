@@ -3,155 +3,444 @@
   "presets": [
     {
       "name": "808",
-      "tags": [],
+      "tags": [
+        "drum",
+        "warm"
+      ],
       "params": {
         "toneWave": "sine",
         "clapMode": false,
-        "toneFreq": 180,
-        "toneSweep": 60,
-        "toneDecay": 0.12,
-        "noiseFreq": 1200,
-        "noiseDecay": 0.2,
-        "noiseSweep": 0,
-        "noiseMix": 0.5,
-        "buzz": 0.15,
-        "volume": 1
+        "toneFreq": 182,
+        "toneSweep": 65,
+        "toneDecay": 0.11,
+        "noiseFreq": 1350,
+        "noiseDecay": 0.18,
+        "noiseSweep": 0.08,
+        "noiseMix": 0.48,
+        "snap": 0.3,
+        "buzz": 0.12,
+        "drive": 0.08,
+        "volume": 0.95
       }
     },
     {
       "name": "909",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
         "toneWave": "triangle",
         "clapMode": false,
-        "toneFreq": 220,
-        "toneSweep": 100,
-        "toneDecay": 0.06,
-        "noiseFreq": 2000,
-        "noiseDecay": 0.12,
-        "noiseSweep": 0.4,
-        "noiseMix": 0.65,
-        "buzz": 0.3,
-        "volume": 1
+        "toneFreq": 215,
+        "toneSweep": 115,
+        "toneDecay": 0.07,
+        "noiseFreq": 1900,
+        "noiseDecay": 0.14,
+        "noiseSweep": 0.38,
+        "noiseMix": 0.6,
+        "snap": 0.55,
+        "buzz": 0.28,
+        "drive": 0.2,
+        "volume": 0.95
       }
     },
     {
       "name": "Default",
-      "tags": [],
+      "tags": [
+        "drum",
+        "warm"
+      ],
       "params": {
-        "toneWave": "sine",
+        "toneWave": "triangle",
         "clapMode": false,
-        "toneFreq": 200,
-        "toneSweep": 80,
+        "toneFreq": 195,
+        "toneSweep": 95,
         "toneDecay": 0.08,
         "noiseFreq": 1500,
         "noiseDecay": 0.15,
-        "noiseSweep": 0,
-        "noiseMix": 0.6,
+        "noiseSweep": 0.2,
+        "noiseMix": 0.55,
+        "snap": 0.4,
         "buzz": 0.2,
-        "volume": 1
+        "drive": 0.15,
+        "volume": 0.95
       }
     },
     {
       "name": "Tight",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
         "toneWave": "triangle",
         "clapMode": false,
-        "toneFreq": 250,
-        "toneSweep": 100,
-        "toneDecay": 0.04,
-        "noiseFreq": 2500,
-        "noiseDecay": 0.08,
-        "noiseSweep": 0.2,
-        "noiseMix": 0.7,
-        "buzz": 0.1,
-        "volume": 1
+        "toneFreq": 245,
+        "toneSweep": 120,
+        "toneDecay": 0.045,
+        "noiseFreq": 2400,
+        "noiseDecay": 0.075,
+        "noiseSweep": 0.22,
+        "noiseMix": 0.62,
+        "snap": 0.65,
+        "buzz": 0.08,
+        "drive": 0.18,
+        "volume": 0.95
       }
     },
     {
       "name": "Clap",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
         "toneWave": "sine",
         "clapMode": true,
         "toneFreq": 200,
         "toneSweep": 50,
-        "toneDecay": 0.02,
-        "noiseFreq": 1800,
-        "noiseDecay": 0.18,
-        "noiseSweep": 0,
+        "toneDecay": 0.03,
+        "noiseFreq": 1450,
+        "noiseDecay": 0.19,
+        "noiseSweep": 0.15,
         "noiseMix": 0.95,
-        "buzz": 0,
+        "snap": 0.25,
+        "buzz": 0.05,
+        "drive": 0.22,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Fat Clap",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": true,
+        "toneFreq": 175,
+        "toneSweep": 40,
+        "toneDecay": 0.04,
+        "noiseFreq": 1150,
+        "noiseDecay": 0.24,
+        "noiseSweep": 0.2,
+        "noiseMix": 0.92,
+        "snap": 0.4,
+        "buzz": 0.12,
+        "drive": 0.34,
         "volume": 0.9
       }
     },
     {
+      "name": "DnB Crack",
+      "tags": [
+        "drum",
+        "bright",
+        "gritty"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "toneFreq": 265,
+        "toneSweep": 145,
+        "toneDecay": 0.055,
+        "noiseFreq": 2200,
+        "noiseDecay": 0.11,
+        "noiseSweep": 0.35,
+        "noiseMix": 0.56,
+        "snap": 0.82,
+        "buzz": 0.18,
+        "drive": 0.36,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "UKG Rim",
+      "tags": [
+        "perc",
+        "bright"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "toneFreq": 365,
+        "toneSweep": 160,
+        "toneDecay": 0.032,
+        "noiseFreq": 3200,
+        "noiseDecay": 0.045,
+        "noiseSweep": 0.1,
+        "noiseMix": 0.28,
+        "snap": 0.78,
+        "buzz": 0,
+        "drive": 0.24,
+        "volume": 0.95
+      }
+    },
+    {
       "name": "Rim",
-      "tags": [],
+      "tags": [
+        "perc",
+        "bright"
+      ],
       "params": {
         "toneWave": "square",
         "clapMode": false,
         "toneFreq": 400,
         "toneSweep": 150,
         "toneDecay": 0.03,
-        "noiseFreq": 4000,
+        "noiseFreq": 3800,
         "noiseDecay": 0.04,
         "noiseSweep": 0,
-        "noiseMix": 0.3,
+        "noiseMix": 0.25,
+        "snap": 0.7,
         "buzz": 0,
-        "volume": 1
+        "drive": 0.18,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Crisp Break",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "toneFreq": 228,
+        "toneSweep": 90,
+        "toneDecay": 0.065,
+        "noiseFreq": 1650,
+        "noiseDecay": 0.13,
+        "noiseSweep": 0.25,
+        "noiseMix": 0.52,
+        "snap": 0.52,
+        "buzz": 0.26,
+        "drive": 0.28,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Electro Snap",
+      "tags": [
+        "drum",
+        "bright"
+      ],
+      "params": {
+        "toneWave": "sine",
+        "clapMode": false,
+        "toneFreq": 240,
+        "toneSweep": 180,
+        "toneDecay": 0.075,
+        "noiseFreq": 2600,
+        "noiseDecay": 0.12,
+        "noiseSweep": 0.5,
+        "noiseMix": 0.58,
+        "snap": 0.62,
+        "buzz": 0.08,
+        "drive": 0.2,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Dub Side",
+      "tags": [
+        "perc",
+        "dark"
+      ],
+      "params": {
+        "toneWave": "sine",
+        "clapMode": false,
+        "toneFreq": 320,
+        "toneSweep": 110,
+        "toneDecay": 0.05,
+        "noiseFreq": 1800,
+        "noiseDecay": 0.06,
+        "noiseSweep": 0.15,
+        "noiseMix": 0.22,
+        "snap": 0.6,
+        "buzz": 0.06,
+        "drive": 0.26,
+        "volume": 0.92
       }
     },
     {
       "name": "Industrial",
-      "tags": [],
+      "tags": [
+        "drum",
+        "gritty",
+        "dark"
+      ],
       "params": {
         "toneWave": "square",
         "clapMode": false,
-        "toneFreq": 150,
-        "toneSweep": 40,
-        "toneDecay": 0.15,
-        "noiseFreq": 800,
-        "noiseDecay": 0.25,
-        "noiseSweep": 0.6,
-        "noiseMix": 0.4,
-        "buzz": 0.4,
-        "volume": 0.9
+        "toneFreq": 155,
+        "toneSweep": 55,
+        "toneDecay": 0.14,
+        "noiseFreq": 900,
+        "noiseDecay": 0.24,
+        "noiseSweep": 0.55,
+        "noiseMix": 0.48,
+        "snap": 0.58,
+        "buzz": 0.35,
+        "drive": 0.68,
+        "volume": 0.85
       }
     },
     {
       "name": "Brush",
-      "tags": [],
+      "tags": [
+        "perc",
+        "warm"
+      ],
       "params": {
         "toneWave": "sine",
         "clapMode": false,
         "toneFreq": 180,
         "toneSweep": 30,
         "toneDecay": 0.03,
-        "noiseFreq": 3000,
-        "noiseDecay": 0.35,
-        "noiseSweep": 0.3,
-        "noiseMix": 0.85,
-        "buzz": 0.5,
-        "volume": 0.6
+        "noiseFreq": 2800,
+        "noiseDecay": 0.3,
+        "noiseSweep": 0.28,
+        "noiseMix": 0.86,
+        "snap": 0.1,
+        "buzz": 0.42,
+        "drive": 0.06,
+        "volume": 0.72
       }
     },
     {
       "name": "Snappy",
-      "tags": [],
+      "tags": [
+        "drum",
+        "bright"
+      ],
       "params": {
         "toneWave": "triangle",
         "clapMode": false,
-        "toneFreq": 302,
-        "toneSweep": 74,
-        "toneDecay": 0.13,
-        "noiseFreq": 1022,
-        "noiseDecay": 0.15,
-        "noiseSweep": 0.13,
-        "noiseMix": 0.53,
-        "buzz": 0.02,
-        "volume": 1
+        "toneFreq": 285,
+        "toneSweep": 95,
+        "toneDecay": 0.09,
+        "noiseFreq": 1350,
+        "noiseDecay": 0.14,
+        "noiseSweep": 0.2,
+        "noiseMix": 0.54,
+        "snap": 0.6,
+        "buzz": 0.12,
+        "drive": 0.22,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Clicky",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": true,
+        "toneFreq": 307,
+        "toneSweep": 144,
+        "toneDecay": 0.04,
+        "noiseFreq": 3555,
+        "noiseDecay": 0.13,
+        "noiseSweep": 0.54,
+        "noiseMix": 0.76,
+        "snap": 0.73,
+        "buzz": 0.37,
+        "drive": 0.23,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "Thick Layered",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": true,
+        "toneFreq": 250,
+        "toneSweep": 141,
+        "toneDecay": 0.09,
+        "noiseFreq": 1598,
+        "noiseDecay": 0.28,
+        "noiseSweep": 0.31,
+        "noiseMix": 0.63,
+        "snap": 0.31,
+        "buzz": 0.28,
+        "drive": 0.22,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "Old Round",
+      "tags": [
+        "perc",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "square",
+        "clapMode": false,
+        "toneFreq": 279,
+        "toneSweep": 49,
+        "toneDecay": 0.15,
+        "noiseFreq": 1726,
+        "noiseDecay": 0.21,
+        "noiseSweep": 0.41,
+        "noiseMix": 0.8,
+        "snap": 0.36,
+        "buzz": 0.41,
+        "drive": 0.15,
+        "volume": 0.72
+      }
+    },
+    {
+      "name": "Punt",
+      "tags": [
+        "perc",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "square",
+        "clapMode": false,
+        "toneFreq": 224,
+        "toneSweep": 46,
+        "toneDecay": 0.1,
+        "noiseFreq": 3432,
+        "noiseDecay": 0.09,
+        "noiseSweep": 0.36,
+        "noiseMix": 0.68,
+        "snap": 0.52,
+        "buzz": 0.1,
+        "drive": 0.18,
+        "volume": 0.72
+      }
+    },
+    {
+      "name": "Amber Tap",
+      "tags": [
+        "perc",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "sine",
+        "clapMode": false,
+        "toneFreq": 168,
+        "toneSweep": 71,
+        "toneDecay": 0.09,
+        "noiseFreq": 999,
+        "noiseDecay": 0.26,
+        "noiseSweep": 0.54,
+        "noiseMix": 0.61,
+        "snap": 0.59,
+        "buzz": 0.14,
+        "drive": 0.31,
+        "volume": 0.72
       }
     }
   ]

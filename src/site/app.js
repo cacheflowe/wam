@@ -10,6 +10,7 @@ window._syncManager = syncManager; // console access: _syncManager.settings, .st
 
 // import apps
 import "../app/playground.js";
+import "../app/preset-lab.js";
 import "../app/generative-music.js";
 import "../app/generative-music-plants.js";
 import "../app/generative-ambient.js";
@@ -78,6 +79,7 @@ class CustomApp extends HTMLElement {
           <header><h1>wam</h1></header>
           <div>
             <a href="#playground-app" role="button">Instrument Playground</a><br /><br />
+            <a href="#preset-lab" role="button">Preset Lab (Sound Curator)</a><br /><br />
             <a href="#generative-music" role="button">Generative Music</a><br /><br />
             <a href="#generative-music-plants" role="button">Plantasia</a><br /><br />
             <a href="#generative-ambient" role="button">Generative Ambient</a><br /><br />

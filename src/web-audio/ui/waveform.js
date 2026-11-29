@@ -247,7 +247,7 @@ export default class WebAudioWaveform extends HTMLElement {
     WebAudioWaveform.#cssInjected = true;
     const s = document.createElement("style");
     s.textContent = `
-      wam-waveform { display: block; cursor: pointer; }
+      wam-waveform { display: block; cursor: pointer; min-width: 0; overflow: hidden; }
       wam-waveform canvas { display: block; width: 100%; height: 100%; }
     `;
     document.head.appendChild(s);

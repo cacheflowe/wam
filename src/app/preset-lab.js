@@ -1,0 +1,967 @@
+/**
+ * Preset Lab (`#preset-lab`) — Dedicated Sound & Preset Curation App.
+ *
+ * Moves batch random/mutated candidate generation ("Gen 8" / "Breed 8"),
+ * per-section randomize locks, tag-filtered preset browsing, 1-click Toss/Restore,
+ * and repo-backed JSON preset saving out of live Playground instruments into a
+ * focused sound-design studio with hands-free audition loops.
+ */
+import { Clock } from "../web-audio/global/clock.js";
+import { canWritePresets, presetTags } from "../web-audio/global/presets.js";
+import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
+
+const STORAGE_INST_KEY = "wam_preset_lab_inst";
+
+/** All synthesized instruments that support sound presets. */
+export function getCuratableInstruments() {
+  return INSTRUMENTS.filter(
+    (def) =>
+      !def.hidden &&
+      !def.samples &&
+      def.Instrument?.PRESETS &&
+      Object.keys(def.Instrument.PRESETS).length > 0,
+  );
+}
+
+const ROOT_OPTIONS = [
+  { label: "C2 (36)", midi: 36 },
+  { label: "F2 (41)", midi: 41 },
+  { label: "A2 (45)", midi: 45 },
+  { label: "C3 (48)", midi: 48 },
+  { label: "G3 (55)", midi: 55 },
+  { label: "C4 (60)", midi: 60 },
+  { label: "C5 (72)", midi: 72 },
+];
+
+const MINOR_ARP = [0, 3, 7, 10, 12, 10, 7, 3];
+const BASS_RIFF = [0, null, 0, 12, null, 7, 0, null, 0, null, 3, 5, null, 7, 10, null];
+const KEYS_MOTIF = [0, null, 3, null, 7, null, 10, null, 12, null, 7, null, 5, null, 3, null];
+
+let stylesInjected = false;
+function injectPresetLabCSS() {
+  if (stylesInjected) return;
+  stylesInjected = true;
+  const style = document.createElement("style");
+  style.id = "wam-preset-lab-css";
+  style.textContent = /* css */ `
+    preset-lab {
+      display: block;
+      min-height: 100vh;
+      background: #0b0d13;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding-bottom: 2.5rem;
+    }
+    .plab-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: .65rem .85rem;
+      display: flex;
+      flex-direction: column;
+      gap: .6rem;
+    }
+    .plab-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem .75rem;
+      padding: .45rem .65rem;
+      background: #121621;
+      border: 1px solid #232a3b;
+      border-radius: 6px;
+    }
+    .plab-brand {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      flex-wrap: wrap;
+    }
+    .plab-title {
+      font-size: .95rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+      color: #f8fafc;
+      margin: 0;
+    }
+    .plab-nav-link {
+      font-size: .74rem;
+      padding: .22rem .5rem;
+      border-radius: 4px;
+      background: #1a2030;
+      border: 1px solid #2d364d;
+      color: #cbd5e1;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .plab-nav-link:hover {
+      background: #252e44;
+      color: #fff;
+    }
+    .plab-store-badge {
+      font-size: .68rem;
+      padding: .16rem .45rem;
+      border-radius: 999px;
+      border: 1px solid #2b4c3f;
+      background: rgba(16, 185, 129, .12);
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+    .plab-store-badge[data-local] {
+      border-color: #524120;
+      background: rgba(245, 158, 11, .12);
+      color: #fcd34d;
+    }
+    .plab-audition {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .35rem;
+    }
+    .plab-btn {
+      font-size: .75rem;
+      line-height: 1.2;
+      padding: .26rem .55rem;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f1f5f9;
+      cursor: pointer;
+      white-space: nowrap;
+      margin: 0;
+      width: auto;
+    }
+    .plab-btn:hover {
+      background: #283548;
+      border-color: #475569;
+    }
+    .plab-btn[data-active] {
+      background: #10b981;
+      border-color: #059669;
+      color: #052e16;
+      font-weight: 700;
+    }
+    .plab-select, .plab-num {
+      font-size: .73rem;
+      padding: .2rem .4rem;
+      height: 1.75rem;
+      border-radius: 4px;
+      border: 1px solid #2d3748;
+      background: #0f1420;
+      color: #e2e8f0;
+      margin: 0;
+      width: auto;
+    }
+    .plab-num { width: 4.1rem; }
+    .plab-inst-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem;
+    }
+    .plab-inst-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .76rem;
+      font-weight: 600;
+      padding: .28rem .6rem;
+      border-radius: 5px;
+      border: 1px solid #262e42;
+      background: #131824;
+      color: #cbd5e1;
+      cursor: pointer;
+      margin: 0;
+      width: auto;
+      white-space: nowrap;
+    }
+    .plab-inst-tab::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--inst-color, #6ee7b7);
+    }
+    .plab-inst-tab[data-active] {
+      background: #1c2438;
+      border-color: var(--inst-color, #6ee7b7);
+      color: #fff;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--inst-color, #6ee7b7) 45%, transparent);
+    }
+    .plab-inst-count {
+      font-size: .66rem;
+      padding: .05rem .34rem;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      color: #94a3b8;
+    }
+    .plab-workbench {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1fr);
+      gap: .6rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .plab-workbench { grid-template-columns: 1fr; }
+    }
+    .plab-card {
+      background: #121621;
+      border: 1px solid #232a3b;
+      border-radius: 6px;
+      padding: .55rem .65rem;
+      display: flex;
+      flex-direction: column;
+      gap: .45rem;
+    }
+    .plab-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .4rem;
+      flex-wrap: wrap;
+    }
+    .plab-card-title {
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #94a3b8;
+    }
+    .plab-card-tools {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      flex-wrap: wrap;
+    }
+    .plab-card .wam-curate-panel {
+      margin-top: 0;
+      border: none;
+      padding: 0;
+      background: transparent;
+    }
+    .plab-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .28rem;
+    }
+    .plab-tag-filter {
+      font-size: .68rem;
+      padding: .14rem .42rem;
+      border-radius: 999px;
+      border: 1px solid #2a3348;
+      background: #171d2c;
+      color: #94a3b8;
+      cursor: pointer;
+      margin: 0;
+      width: auto;
+      white-space: nowrap;
+    }
+    .plab-tag-filter[data-active] {
+      background: #312e81;
+      border-color: #6366f1;
+      color: #e0e7ff;
+      font-weight: 600;
+    }
+    .plab-search {
+      font-size: .72rem;
+      padding: .16rem .45rem;
+      height: 1.55rem;
+      border-radius: 4px;
+      border: 1px solid #2a3348;
+      background: #0d111a;
+      color: #e2e8f0;
+      margin: 0 0 0 auto;
+      width: 9rem;
+    }
+    .plab-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: .3rem;
+      max-height: 185px;
+      overflow-y: auto;
+      padding-right: .15rem;
+    }
+    .plab-preset-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .14rem;
+      padding: .3rem .45rem;
+      border-radius: 4px;
+      border: 1px solid #242c40;
+      background: #161c2a;
+      color: #e2e8f0;
+      cursor: pointer;
+      text-align: left;
+      margin: 0;
+      width: 100%;
+    }
+    .plab-preset-chip:hover {
+      border-color: #3b4968;
+      background: #1c2436;
+    }
+    .plab-preset-chip[data-active] {
+      border-color: var(--lab-accent, #6366f1);
+      background: color-mix(in srgb, var(--lab-accent, #6366f1) 16%, #161c2a);
+    }
+    .plab-preset-name {
+      font-size: .73rem;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+    .plab-preset-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .18rem;
+    }
+    .plab-preset-mini-tag {
+      font-size: .6rem;
+      color: #94a3b8;
+      background: rgba(255,255,255,.06);
+      padding: 0 .28rem;
+      border-radius: 3px;
+    }
+    .plab-shortcuts {
+      font-size: .67rem;
+      color: #64748b;
+    }
+    .plab-shortcuts kbd {
+      font-family: ui-monospace, monospace;
+      font-size: .64rem;
+      padding: .05rem .28rem;
+      border-radius: 3px;
+      background: #1a2133;
+      border: 1px solid #2d3852;
+      color: #cbd5e1;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+export default class PresetLabApp extends HTMLElement {
+  connectedCallback() {
+    injectPresetLabCSS();
+    this._defs = getCuratableInstruments();
+    this._ctx = null;
+    this._masterGain = null;
+    this._clock = null;
+    this._offTick = null;
+    this._looping = false;
+    this._bpm = 122;
+    this._phrase = "groove";
+    this._rootMidi = 48;
+    this._activeTag = "all";
+    this._searchQuery = "";
+
+    this._activeDef = null;
+    this._instrument = null;
+    this._ctrl = null;
+
+    this._buildUI();
+
+    const initialId = this._initialInstrumentId();
+    this.selectInstrument(initialId);
+
+    this._onKeyDown = (e) => this._handleKeyDown(e);
+    document.addEventListener("keydown", this._onKeyDown);
+  }
+
+  disconnectedCallback() {
+    if (this._onKeyDown) document.removeEventListener("keydown", this._onKeyDown);
+    this.stopLoop();
+    this._teardownInstrument();
+    if (this._ctx && typeof this._ctx.close === "function") {
+      this._ctx.close().catch(() => {});
+    }
+  }
+
+  _initialInstrumentId() {
+    const hash = document.location.hash.replace(/^#/, "");
+    for (const part of hash.split("&")) {
+      if (part.startsWith("inst=")) {
+        const id = decodeURIComponent(part.slice(5));
+        if (this._defs.some((d) => d.id === id)) return id;
+      }
+    }
+    const saved = localStorage.getItem(STORAGE_INST_KEY);
+    if (saved && this._defs.some((d) => d.id === saved)) return saved;
+    return this._defs[0]?.id ?? "acid";
+  }
+
+  _ensureAudio() {
+    if (this._ctx) return this._ctx;
+    const ctx = new AudioContext();
+    const master = ctx.createGain();
+    master.gain.value = 0.85;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.ratio.value = 4;
+    master.connect(comp);
+    comp.connect(ctx.destination);
+
+    const clock = new Clock(ctx, { bpm: this._bpm });
+    this._offTick = clock.onTick((pos) => this._onClockTick(pos));
+
+    this._ctx = ctx;
+    this._masterGain = master;
+    this._clock = clock;
+    return ctx;
+  }
+
+  async _resumeAudio() {
+    const ctx = this._ensureAudio();
+    if (ctx.state !== "running") {
+      try {
+        await ctx.resume();
+      } catch {
+        // Ignore in non-gesture test environments
+      }
+    }
+  }
+
+  _buildUI() {
+    const shell = document.createElement("div");
+    shell.className = "plab-shell";
+
+    // ---- Top bar ----
+    const topbar = document.createElement("header");
+    topbar.className = "plab-topbar";
+
+    const brand = document.createElement("div");
+    brand.className = "plab-brand";
+
+    const backLink = document.createElement("a");
+    backLink.href = "#";
+    backLink.className = "plab-nav-link";
+    backLink.textContent = "← Apps";
+
+    const title = document.createElement("h1");
+    title.className = "plab-title";
+    title.textContent = "🧪 Preset Lab";
+
+    const storeBadge = document.createElement("span");
+    storeBadge.className = "plab-store-badge";
+    const repoWritable = canWritePresets();
+    if (repoWritable) {
+      storeBadge.textContent = "● Repo JSON (src/web-audio/presets/)";
+      storeBadge.title = "Saves & Tosses write directly to src/web-audio/presets/*.json";
+    } else {
+      storeBadge.setAttribute("data-local", "");
+      storeBadge.textContent = "● Browser Storage (use Export JSON)";
+      storeBadge.title = "Run npm run dev to write directly to src/web-audio/presets/*.json";
+    }
+
+    const pgLink = document.createElement("a");
+    pgLink.href = "#playground-app";
+    pgLink.className = "plab-nav-link";
+    pgLink.textContent = "♪ Playground →";
+
+    brand.append(backLink, title, storeBadge, pgLink);
+
+    // ---- Audition transport ----
+    const audition = document.createElement("div");
+    audition.className = "plab-audition";
+
+    this._hitBtn = document.createElement("button");
+    this._hitBtn.type = "button";
+    this._hitBtn.className = "plab-btn";
+    this._hitBtn.textContent = "▶ Hit";
+    this._hitBtn.title = "Trigger a single audition note/hit (Space)";
+    this._hitBtn.addEventListener("click", () => this.triggerHit());
+
+    this._loopBtn = document.createElement("button");
+    this._loopBtn.type = "button";
+    this._loopBtn.className = "plab-btn";
+    this._loopBtn.textContent = "⟳ Loop";
+    this._loopBtn.title = "Loop a test phrase hands-free while curating (L)";
+    this._loopBtn.addEventListener("click", () => this.toggleLoop());
+
+    this._phraseSelect = document.createElement("select");
+    this._phraseSelect.className = "plab-select";
+    this._phraseSelect.title = "Test phrase used by Loop mode";
+    for (const [val, label] of [
+      ["groove", "Phrase: Auto Groove"],
+      ["pulse", "Phrase: Quarter Pulse"],
+      ["arp", "Phrase: Minor Arp"],
+      ["seq", "Phrase: Instrument Seq"],
+    ]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = label;
+      this._phraseSelect.appendChild(opt);
+    }
+    this._phraseSelect.addEventListener("change", () => {
+      this._phrase = this._phraseSelect.value;
+      if (this._phrase === "seq" && this._ctrl) {
+        this._ctrl._applyPanel?.(this._ctrl._seqSection, this._ctrl._seqBtn, true);
+      }
+    });
+
+    this._rootSelect = document.createElement("select");
+    this._rootSelect.className = "plab-select";
+    this._rootSelect.title = "Root note for melodic auditioning";
+    for (const r of ROOT_OPTIONS) {
+      const opt = document.createElement("option");
+      opt.value = String(r.midi);
+      opt.textContent = r.label;
+      if (r.midi === this._rootMidi) opt.selected = true;
+      this._rootSelect.appendChild(opt);
+    }
+    this._rootSelect.addEventListener("change", () => {
+      this._rootMidi = parseInt(this._rootSelect.value, 10) || 48;
+    });
+
+    this._bpmInput = document.createElement("input");
+    this._bpmInput.type = "number";
+    this._bpmInput.className = "plab-num";
+    this._bpmInput.min = "60";
+    this._bpmInput.max = "200";
+    this._bpmInput.value = String(this._bpm);
+    this._bpmInput.title = "Loop BPM";
+    this._bpmInput.addEventListener("change", () => {
+      const next = Math.max(60, Math.min(200, parseInt(this._bpmInput.value, 10) || 120));
+      this._bpm = next;
+      this._bpmInput.value = String(next);
+      if (this._clock) this._clock.bpm = next;
+    });
+
+    audition.append(this._hitBtn, this._loopBtn, this._phraseSelect, this._rootSelect, this._bpmInput);
+    topbar.append(brand, audition);
+    shell.appendChild(topbar);
+
+    // ---- Instrument tabs ----
+    this._instBar = document.createElement("div");
+    this._instBar.className = "plab-inst-bar";
+    shell.appendChild(this._instBar);
+
+    // ---- Workbench (Curator + Browser) ----
+    const workbench = document.createElement("div");
+    workbench.className = "plab-workbench";
+
+    // Card 1: Candidate Generator & Approval
+    const curateCard = document.createElement("section");
+    curateCard.className = "plab-card";
+    const curateHead = document.createElement("div");
+    curateHead.className = "plab-card-head";
+    const curateTitle = document.createElement("span");
+    curateTitle.className = "plab-card-title";
+    curateTitle.textContent = "Generate, Breed & Approve";
+
+    const curateTools = document.createElement("div");
+    curateTools.className = "plab-card-tools";
+
+    const unlockBtn = document.createElement("button");
+    unlockBtn.type = "button";
+    unlockBtn.className = "plab-btn";
+    unlockBtn.textContent = "🔓 Unlock All";
+    unlockBtn.title = "Clear all section 🔒 locks on the active instrument";
+    unlockBtn.addEventListener("click", () => {
+      const panel = this._ctrl?._presetPanel;
+      if (!panel) return;
+      panel.soundLocks.clear();
+      panel.paintLocks();
+    });
+
+    const exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "plab-btn";
+    exportBtn.textContent = "📋 Export User JSON";
+    exportBtn.title = "Copy local user presets for this instrument to clipboard";
+    exportBtn.addEventListener("click", () => this._ctrl?._presetPanel?.exportAllUserPresets());
+
+    curateTools.append(unlockBtn, exportBtn);
+    curateHead.append(curateTitle, curateTools);
+
+    this._curatorSlot = document.createElement("div");
+
+    const shortcuts = document.createElement("div");
+    shortcuts.className = "plab-shortcuts";
+    shortcuts.innerHTML =
+      `<kbd>Space</kbd> Hit · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Lock sections below with <kbd>🔒</kbd>`;
+
+    curateCard.append(curateHead, this._curatorSlot, shortcuts);
+
+    // Card 2: Tag-Filterable Preset Browser
+    const browserCard = document.createElement("section");
+    browserCard.className = "plab-card";
+    const browserHead = document.createElement("div");
+    browserHead.className = "plab-card-head";
+    this._browserTitle = document.createElement("span");
+    this._browserTitle.className = "plab-card-title";
+    this._browserTitle.textContent = "Preset Browser";
+
+    this._searchInput = document.createElement("input");
+    this._searchInput.type = "search";
+    this._searchInput.className = "plab-search";
+    this._searchInput.placeholder = "Filter presets…";
+    this._searchInput.addEventListener("keydown", (e) => e.stopPropagation());
+    this._searchInput.addEventListener("input", () => {
+      this._searchQuery = this._searchInput.value.trim().toLowerCase();
+      this._renderBrowserGrid();
+    });
+
+    browserHead.append(this._browserTitle, this._searchInput);
+
+    this._tagFilterRow = document.createElement("div");
+    this._tagFilterRow.className = "plab-filter-row";
+
+    this._browserGrid = document.createElement("div");
+    this._browserGrid.className = "plab-preset-grid";
+
+    browserCard.append(browserHead, this._tagFilterRow, this._browserGrid);
+
+    workbench.append(curateCard, browserCard);
+    shell.appendChild(workbench);
+
+    // ---- Active Instrument Controls Host ----
+    this._instrumentHost = document.createElement("div");
+    this._instrumentHost.className = "plab-instrument-host";
+    shell.appendChild(this._instrumentHost);
+
+    this.replaceChildren(shell);
+  }
+
+  _teardownInstrument() {
+    if (this._ctrl) {
+      this._ctrl.disconnect?.();
+      this._ctrl.remove();
+      this._ctrl = null;
+    }
+    this._instrument = null;
+  }
+
+  selectInstrument(id) {
+    const def = this._defs.find((d) => d.id === id) ?? this._defs[0];
+    if (!def) return null;
+    this._activeDef = def;
+    this._activeTag = "all";
+    localStorage.setItem(STORAGE_INST_KEY, def.id);
+    this.style.setProperty("--lab-accent", def.color);
+
+    // Pick a sensible default octave for bass vs mid/high synths
+    if (def.patternRole === "bass") this._rootMidi = 36;
+    else this._rootMidi = 48;
+    if (this._rootSelect) this._rootSelect.value = String(this._rootMidi);
+
+    const ctx = this._ensureAudio();
+    this._teardownInstrument();
+
+    const instrument = createInstrument(def, ctx);
+    const ctrl = document.createElement(def.controlsTag);
+    this._instrumentHost.replaceChildren(ctrl);
+    ctrl.bind(instrument, ctx, {
+      ...controlsOptions(def, { bpm: this._bpm }),
+      curationMode: true,
+      externalCurator: true,
+    });
+    ctrl.clock = this._clock;
+    ctrl.connect(this._masterGain);
+
+    // Expand Ctrl + FX immediately for sound design; keep Seq collapsed unless Phrase = Seq
+    ctrl.collapsed = false;
+    ctrl._applyTopSectionPart?.("ctrl", true);
+    ctrl._applyTopSectionPart?.("fx", true);
+    ctrl._applyPanel?.(ctrl._seqSection, ctrl._seqBtn, this._phrase === "seq");
+
+    this._instrument = instrument;
+    this._ctrl = ctrl;
+
+    // Mount the instrument's PresetCurator into our dedicated workbench card
+    const panel = ctrl._presetPanel;
+    if (panel?.curator) {
+      const curatorEl = panel.curator.mount({ alwaysOpen: true });
+      this._curatorSlot.replaceChildren(curatorEl);
+      panel.curator.onChange = () => {
+        this._renderInstrumentTabs();
+        this._renderBrowser();
+      };
+      panel.select?.addEventListener("change", () => this._highlightActiveChip());
+    } else {
+      this._curatorSlot.replaceChildren();
+    }
+
+    this._renderInstrumentTabs();
+    this._renderBrowser();
+    return ctrl;
+  }
+
+  _presetEntriesFor(def, ctrl = null) {
+    const Cls = def.Instrument;
+    const builtIn = Cls?.PRESET_DATA?.presets
+      ? Cls.PRESET_DATA.presets.map((p) => ({ name: p.name, tags: p.tags ?? [], user: false }))
+      : Object.keys(Cls?.PRESETS ?? {}).map((name) => ({
+          name,
+          tags: presetTags(Cls?.PRESET_DATA, name),
+          user: false,
+        }));
+    const userObj = ctrl?._presetPanel?.loadUserPresets?.() ?? {};
+    const builtInNames = new Set(builtIn.map((p) => p.name));
+    const userEntries = Object.keys(userObj)
+      .filter((n) => !builtInNames.has(n))
+      .map((name) => ({ name, tags: ["user"], user: true }));
+    return [...builtIn, ...userEntries];
+  }
+
+  _renderInstrumentTabs() {
+    if (!this._instBar) return;
+    this._instBar.replaceChildren();
+    for (const def of this._defs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "plab-inst-tab";
+      btn.dataset.instId = def.id;
+      btn.style.setProperty("--inst-color", def.color);
+      btn.toggleAttribute("data-active", def.id === this._activeDef?.id);
+
+      const count = this._presetEntriesFor(def, def.id === this._activeDef?.id ? this._ctrl : null).length;
+      const lbl = document.createElement("span");
+      lbl.textContent = def.label;
+      const badge = document.createElement("span");
+      badge.className = "plab-inst-count";
+      badge.textContent = String(count);
+
+      btn.append(lbl, badge);
+      btn.addEventListener("click", () => this.selectInstrument(def.id));
+      this._instBar.appendChild(btn);
+    }
+  }
+
+  _renderBrowser() {
+    if (!this._activeDef || !this._tagFilterRow) return;
+    const entries = this._presetEntriesFor(this._activeDef, this._ctrl);
+    this._browserTitle.textContent = `${this._activeDef.label} Presets (${entries.length})`;
+
+    const tagCounts = new Map();
+    for (const e of entries) {
+      for (const t of e.tags) {
+        const key = t.toLowerCase();
+        tagCounts.set(key, (tagCounts.get(key) ?? 0) + 1);
+      }
+    }
+    if (this._activeTag !== "all" && !tagCounts.has(this._activeTag)) {
+      this._activeTag = "all";
+    }
+
+    this._tagFilterRow.replaceChildren();
+    const mkFilter = (tag, label) => {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "plab-tag-filter";
+      pill.dataset.tag = tag;
+      pill.textContent = label;
+      pill.toggleAttribute("data-active", this._activeTag === tag);
+      pill.addEventListener("click", () => {
+        this._activeTag = tag;
+        this._renderBrowser();
+      });
+      this._tagFilterRow.appendChild(pill);
+    };
+
+    mkFilter("all", `All (${entries.length})`);
+    for (const [tag, count] of tagCounts) {
+      mkFilter(tag, `${tag} (${count})`);
+    }
+
+    this._renderBrowserGrid(entries);
+  }
+
+  _renderBrowserGrid(entries = this._presetEntriesFor(this._activeDef, this._ctrl)) {
+    if (!this._browserGrid) return;
+    this._browserGrid.replaceChildren();
+    const currentName = this._ctrl?._presetPanel?.select?.value ?? "";
+
+    const filtered = entries.filter((e) => {
+      if (this._activeTag !== "all" && !e.tags.some((t) => t.toLowerCase() === this._activeTag)) {
+        return false;
+      }
+      if (this._searchQuery) {
+        const hay = `${e.name} ${e.tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(this._searchQuery)) return false;
+      }
+      return true;
+    });
+
+    for (const entry of filtered) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "plab-preset-chip";
+      chip.dataset.presetName = entry.name;
+      chip.toggleAttribute("data-active", entry.name === currentName);
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "plab-preset-name";
+      nameEl.textContent = entry.name.replace(/_/g, " ");
+      chip.appendChild(nameEl);
+
+      if (entry.tags.length) {
+        const tagWrap = document.createElement("span");
+        tagWrap.className = "plab-preset-tags";
+        for (const t of entry.tags.slice(0, 3)) {
+          const mt = document.createElement("span");
+          mt.className = "plab-preset-mini-tag";
+          mt.textContent = t;
+          tagWrap.appendChild(mt);
+        }
+        chip.appendChild(tagWrap);
+      }
+
+      chip.addEventListener("click", async () => {
+        const select = this._ctrl?._presetPanel?.select;
+        if (!select) return;
+        await this._resumeAudio();
+        select.value = entry.name;
+        select.dispatchEvent(new Event("change"));
+        if (!this._looping) this._ctrl._presetPanel.audition({ onlyIfRunning: true });
+        this._highlightActiveChip();
+      });
+
+      this._browserGrid.appendChild(chip);
+    }
+  }
+
+  _highlightActiveChip() {
+    if (!this._browserGrid) return;
+    const currentName = this._ctrl?._presetPanel?.select?.value ?? "";
+    for (const chip of this._browserGrid.querySelectorAll(".plab-preset-chip")) {
+      chip.toggleAttribute("data-active", chip.dataset.presetName === currentName);
+    }
+  }
+
+  async triggerHit() {
+    await this._resumeAudio();
+    await this._ctrl?._presetPanel?.audition();
+  }
+
+  async toggleLoop(force) {
+    const next = typeof force === "boolean" ? force : !this._looping;
+    if (next) {
+      await this._resumeAudio();
+      this._looping = true;
+      this._clock?.start();
+    } else {
+      this.stopLoop();
+    }
+    this._loopBtn?.toggleAttribute("data-active", this._looping);
+    if (this._loopBtn) this._loopBtn.textContent = this._looping ? "■ Stop Loop" : "⟳ Loop";
+    return this._looping;
+  }
+
+  stopLoop() {
+    this._looping = false;
+    this._clock?.stop();
+    this._loopBtn?.removeAttribute("data-active");
+    if (this._loopBtn) this._loopBtn.textContent = "⟳ Loop";
+  }
+
+  _onClockTick(pos) {
+    if (!this._ctrl || !this._instrument) return;
+    const { step, time, dur } = pos;
+
+    if (this._phrase === "seq") {
+      this._ctrl.step?.(step, time, dur);
+      return;
+    }
+
+    const role = this._activeDef?.patternRole ?? "keys";
+    const root = this._rootMidi;
+
+    if (this._phrase === "pulse") {
+      if (step % 4 === 0) this._triggerAuditionNote(root, dur * 1.8, 0.88, time);
+      return;
+    }
+
+    if (this._phrase === "arp") {
+      if (step % 2 === 0) {
+        const semi = MINOR_ARP[(step >> 1) % MINOR_ARP.length];
+        this._triggerAuditionNote(root + semi, dur * 1.6, 0.85, time);
+      }
+      return;
+    }
+
+    // Auto Groove tailored to each instrument's musical role
+    if (role === "kick") {
+      if (step % 4 === 0 || step === 14) {
+        this._triggerAuditionNote(root, dur, step === 14 ? 0.65 : 0.95, time, step);
+      }
+    } else if (role === "snare") {
+      if (step === 4 || step === 12 || step === 15) {
+        this._triggerAuditionNote(root, dur, step === 15 ? 0.5 : 0.92, time, step);
+      }
+    } else if (role === "hat") {
+      if (step % 2 === 0 || step === 15) {
+        this._triggerAuditionNote(root, dur, step % 4 === 2 ? 0.92 : 0.65, time, step);
+      }
+    } else if (role === "fx") {
+      if (step === 0 || step === 8) {
+        this._triggerAuditionNote(root, dur * 4, 0.9, time, step);
+      }
+    } else if (role === "bass") {
+      const semi = BASS_RIFF[step];
+      if (semi !== null) {
+        this._triggerAuditionNote(root + semi, dur * 1.4, semi === 12 ? 0.95 : 0.82, time, step);
+      }
+    } else if (this._activeDef?.id === "pad") {
+      if (step === 0 || step === 8) {
+        const base = step === 0 ? root : root + 3;
+        this._triggerAuditionNote(base, dur * 7, 0.8, time, step);
+      }
+    } else {
+      const semi = KEYS_MOTIF[step];
+      if (semi !== null) {
+        this._triggerAuditionNote(root + semi, dur * 1.8, 0.84, time, step);
+      }
+    }
+  }
+
+  _triggerAuditionNote(midi, durSec, vel, time, step = 0) {
+    const inst = this._instrument;
+    if (!inst) return;
+    inst.onTick?.(step);
+    if (typeof inst.triggerSequenceStep === "function") {
+      inst.triggerSequenceStep(
+        step,
+        { active: true, note: midi, accent: vel >= 0.9, velocity: vel, ratchet: 1 },
+        time,
+        durSec,
+      );
+    } else if (typeof this._ctrl?._triggerJam === "function") {
+      this._ctrl._triggerJam(time, durSec);
+    } else if (typeof inst.trigger === "function") {
+      inst.trigger(time);
+    }
+  }
+
+  _handleKeyDown(e) {
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const curator = this._ctrl?._presetPanel?.curator;
+    const key = e.key.toLowerCase();
+    if (key === " ") {
+      e.preventDefault();
+      this.triggerHit();
+    } else if (key === "l") {
+      e.preventDefault();
+      this.toggleLoop();
+    } else if (key === "g" && curator) {
+      e.preventDefault();
+      this._resumeAudio();
+      curator.generateCandidates("random", 8);
+    } else if (key === "b" && curator) {
+      e.preventDefault();
+      this._resumeAudio();
+      curator.generateCandidates("mutate", 8);
+    } else if (key >= "1" && key <= "8" && curator?.candidates?.length) {
+      e.preventDefault();
+      this._resumeAudio();
+      curator.selectCandidate(parseInt(key, 10) - 1);
+    }
+  }
+}
+
+if (!customElements.get("preset-lab")) {
+  customElements.define("preset-lab", PresetLabApp);
+}

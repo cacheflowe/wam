@@ -82,22 +82,18 @@ small {
   animation: flash-anim 2s 1;
 }
 
-/* Sequencer pattern row: Patterns / Chain / Actions as bordered .wam-section
-   cards in the same auto-fill grid the Ctrl/FX sections use (see
-   .wam-section-top > .wam-controls in controls-factory.js) — cards wrap onto
-   their own rows on narrow screens instead of bunching up in one flex row. */
+/* Sequencer pattern row: Sequencer + Patterns + Chain + Actions flow together
+   in a compact content-sized row instead of wide equal-width rows. */
 .wam-pattern-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
-  padding: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 0 6px;
 }
 
-/* Each card holds one row (tabs / chain bar / ops), not a grid of small
-   controls — override .wam-section-controls' auto-fill grid (meant for many
-   knob-sized children) so that single row fills the card's full width. */
-.wam-pattern-row .wam-section-controls {
-  display: block;
+.wam-pattern-row > .wam-section {
+  flex: 0 1 auto;
 }
 
 .wam-pattern-tabs {

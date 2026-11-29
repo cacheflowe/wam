@@ -14,6 +14,7 @@ import { PresetPanel } from "./controls/preset-panel.js";
 import { SoundDesignControls } from "./controls/sound-design-ui.js";
 import { SerializationControls } from "./controls/serialization.js";
 import { ParamControls } from "./controls/param-controls.js";
+import { SectionMasonry } from "./controls/section-masonry.js";
 import { isNumeric } from "../global/param-schema.js";
 import { Events } from "../global/events.js";
 
@@ -70,6 +71,7 @@ export class WebAudioControlsBase extends HTMLElement {
     // Composed sequencer & preset panels + headless PatternTrack
     this._seqPanel = new SequencerPanel(this);
     this._presetPanel = new PresetPanel(this);
+    this._masonry = new SectionMasonry(this);
     this._tick = 0; // fallback tick counter when no clock is attached (tests, standalone)
     /** Global Clock (global/clock.js). When set, pattern position comes from clock.current.tick. */
     this.clock = null;
@@ -78,6 +80,7 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._masonry.disconnect();
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
     this._teardownInputLearn();
@@ -157,18 +160,20 @@ export class WebAudioControlsBase extends HTMLElement {
     this._initSections();
 
     const mkSlider = this._makeSliderFactory(instrument);
-    this._buildPresetSection(this._topControls, instrument);
+    this._buildPresetSection(this._topControls, instrument, options);
     this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
-    this._attachSectionLocks(this._topControls);
+    if (options.curationMode || options.sectionLocks) this._attachSectionLocks(this._topControls);
     this._wireControlInput();
 
     this._fxUnit = this._createFxUnit(this._topControls, ctx, options);
+    if (!this._fxUnit && this._fxBtn) this._fxBtn.style.display = "none";
     for (const [param, control] of Object.entries(this._fxUnit?._learnRegistry ?? {})) {
       this._wireInputLearn(control, param);
     }
 
     this._setupRouting(instrument, ctx, strip, waveform, color);
     this._wireSequencerSync();
+    this._masonry.observe(this._topControls);
   }
 
   _initChannelStrip(instrument, ctx, options) {
@@ -179,6 +184,7 @@ export class WebAudioControlsBase extends HTMLElement {
       initialVol: instrument.volume,
       initialPan: 0,
       noCollapse: false,
+      onRemove: options.onRemove ?? null,
     });
     this._stripEl = strip.strip;
 
@@ -236,12 +242,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlBtn = mkToggle("Ctrl", "Show/hide instrument parameters");
     this._seqBtn = mkToggle("Seq", "Show/hide step sequencer");
     this._fxBtn = mkToggle("FX", "Show/hide effects chain");
-    const navWrap = createCtrl("Panels", { tooltip: "Toggle instrument UI sections." });
-    const navBtns = document.createElement("div");
-    navBtns.style.cssText = "display:flex;gap:4px;";
-    navBtns.append(this._ctrlBtn, this._seqBtn, this._fxBtn);
-    navWrap.appendChild(navBtns);
-    strip.navGroup.appendChild(navWrap);
+    strip.navGroup.append(this._ctrlBtn, this._seqBtn, this._fxBtn);
 
     const waveform = document.createElement("wam-waveform");
     strip.vizGroup.appendChild(waveform);
@@ -271,18 +272,24 @@ export class WebAudioControlsBase extends HTMLElement {
     this._seqControls.className = "wam-controls";
     this._seqSection.appendChild(this._seqControls);
 
+    const syncCollapsed = () => {
+      this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden");
+    };
     this._seqBtn.addEventListener("click", () => {
       const nowHidden = this._seqSection.hasAttribute("data-hidden");
       this._seqSection.toggleAttribute("data-hidden", !nowHidden);
       this._seqBtn.toggleAttribute("data-active", nowHidden);
+      syncCollapsed();
       this._emitChange();
     });
     this._ctrlBtn.addEventListener("click", () => {
       this._applyTopSectionPart("ctrl", this._topSection.hasAttribute("data-hide-ctrl"));
+      syncCollapsed();
       this._emitChange();
     });
     this._fxBtn.addEventListener("click", () => {
       this._applyTopSectionPart("fx", this._topSection.hasAttribute("data-hide-fx"));
+      syncCollapsed();
       this._emitChange();
     });
   }
@@ -531,6 +538,7 @@ export class WebAudioControlsBase extends HTMLElement {
     btn?.toggleAttribute("data-active", visible);
     const bothHidden = this._topSection.hasAttribute("data-hide-ctrl") && this._topSection.hasAttribute("data-hide-fx");
     this._topSection.toggleAttribute("data-hidden", bothHidden);
+    this._masonry.schedule();
   }
 
   /**

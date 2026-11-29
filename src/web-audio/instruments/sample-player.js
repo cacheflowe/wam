@@ -1,6 +1,6 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
-import { scaleNoteOptions, buildChordFromScale } from "../global/scales.js";
+import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
@@ -31,8 +31,24 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 
   /** trigger() argument layout, for note events (see global/note-event.js). */
   static TRIGGER_ARGS = { trigger: ["notes", "duration", "velocity", "time"], triggerDrum: ["velocity", "duration", "time"] };
-  /** Pattern generator role (see global/pattern-gen.js). */
+  /** Pattern generator fallback role (see global/pattern-gen.js) and melodic range around natural pitch 60. */
   static PATTERN_ROLE = "kick";
+  static NOTE_RANGE = [55, 72];
+
+  /** Dynamic pattern role for shared Playback.randomize() / Evolve: melodic roles when pitched, folder-matched drum roles otherwise. */
+  get patternRole() {
+    const cat = this._activeCategory ?? "";
+    if (this._melodicMode) {
+      if (/bass/i.test(cat)) return "bass";
+      if (/pad/i.test(cat)) return "pad";
+      if (/lead/i.test(cat)) return "lead";
+      return "keys";
+    }
+    if (/snare|clap/i.test(cat)) return "snare";
+    if (/hat|cymbal|perc|top/i.test(cat)) return "hat";
+    if (/fx/i.test(cat)) return "fx";
+    return WebAudioSamplePlayer.PATTERN_ROLE;
+  }
 
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
@@ -40,6 +56,9 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
    */
   static PARAMS = [
     // ---- Sample ----
+    { param: "boost", label: "Boost", min: 0.25, max: 4, step: 0.05, legacyDefault: 1,
+      group: "amp-env", role: "level", priority: 1, rand: false,
+      tooltip: "Sample level boost (1 = unity, up to 4× / +12 dB to match synth levels)." },
     { param: "choke", label: "Choke", type: "bool",
       group: "seq", role: "voices", priority: 3, rand: false,
       tooltip: "Cut previous sound on retrigger. Off = polyphonic layering." },
@@ -85,8 +104,15 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
   constructor(ctx, preset = "Default") {
     super(ctx, null);
     this._samples = new Map(); // key → { buffer, reverseBuffer, label }
-    this._sampleKeys = []; // ordered list of keys
+    this._catalog = new Map(); // key → { url, label } (lazy, decoded on demand)
+    this._loadingPromises = new Map(); // key → Promise<string|null>
+    this._categories = []; // [{ id, label, melodic?, files: [{ label, file }] }]
+    this._activeCategory = null;
+    this._sampleKeys = []; // ordered list of keys in active category/set
     this._activeSampleKey = null;
+
+    // Sample gain boost (1 = unity; 1.6 default gives samples +4 dB headroom alongside synths)
+    this.boost = 1.6;
 
     // ADSR
     this.attack = 0.002;
@@ -134,8 +160,92 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     }
   }
 
+  /**
+   * Register sample descriptors without eagerly decoding every file.
+   * Only the active sample is decoded upfront; others decode on selection.
+   */
+  registerSamples(basePath, files, { selectFirst = true, selectKey = null } = {}) {
+    this._sampleKeys = [];
+    for (const { label, file } of files || []) {
+      const key = (basePath ?? "") + file;
+      this._catalog.set(key, { url: key, label: label || key });
+      if (!this._sampleKeys.includes(key)) this._sampleKeys.push(key);
+    }
+    const target = selectKey && this._sampleKeys.includes(selectKey)
+      ? selectKey
+      : selectFirst
+        ? (this._sampleKeys[0] ?? null)
+        : null;
+    this._activeSampleKey = null;
+    if (target) this.selectSample(target);
+  }
+
+  /**
+   * Ensure a registered sample key is fetched and decoded into AudioBuffers.
+   * Deduplicates concurrent requests for the same key.
+   */
+  ensureSampleLoaded(key) {
+    if (!key) return Promise.resolve(null);
+    if (this._samples.has(key)) return Promise.resolve(key);
+    if (this._loadingPromises.has(key)) return this._loadingPromises.get(key);
+    const entry = this._catalog.get(key);
+    if (!entry) return Promise.resolve(null);
+
+    const p = this.loadSample(entry.url, entry.label)
+      .catch((err) => {
+        console.warn(`[SamplePlayer] Failed to load "${key}":`, err);
+        return null;
+      })
+      .finally(() => {
+        this._loadingPromises.delete(key);
+      });
+    this._loadingPromises.set(key, p);
+    return p;
+  }
+
+  /**
+   * Provide categorized sample folders: [{ id, label, melodic?, files: [{ label, file }] }].
+   */
+  setCategories(categories, initialCategoryId = null) {
+    this._categories = Array.isArray(categories) ? categories : [];
+    if (this._categories.length === 0) return false;
+    const targetId = this._categories.some((c) => c.id === initialCategoryId)
+      ? initialCategoryId
+      : this._categories[0].id;
+    return this.selectCategory(targetId);
+  }
+
+  /**
+   * Switch active sample category and lazily decode its selected sample.
+   */
+  selectCategory(categoryId, { selectKey = null } = {}) {
+    const cat = this._categories.find((c) => c.id === categoryId);
+    if (!cat) return false;
+    this._activeCategory = cat.id;
+    this.registerSamples("", cat.files, { selectFirst: true, selectKey });
+    return true;
+  }
+
   selectSample(key) {
-    if (this._samples.has(key)) this._activeSampleKey = key;
+    if (this._samples.has(key)) {
+      this._activeSampleKey = key;
+      return Promise.resolve(key);
+    }
+    if (this._catalog.has(key)) {
+      this._activeSampleKey = key;
+      return this.ensureSampleLoaded(key);
+    }
+    return Promise.resolve(null);
+  }
+
+  /** Step backward (-1) or forward (+1) through the current sample list. */
+  stepSample(dir = 1) {
+    const n = this._sampleKeys.length;
+    if (!n) return null;
+    const cur = Math.max(0, this._sampleKeys.indexOf(this._activeSampleKey));
+    const next = this._sampleKeys[(cur + dir + n) % n];
+    this.selectSample(next);
+    return next;
   }
 
   getSample(key) {
@@ -145,11 +255,20 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
   getRandomSample() {
     if (this._sampleKeys.length === 0) return null;
     const key = this._sampleKeys[Math.floor(Math.random() * this._sampleKeys.length)];
-    return { ...this._samples.get(key), key };
+    if (!this._samples.has(key)) this.ensureSampleLoaded(key);
+    const decoded = this._samples.get(key);
+    const label = decoded?.label ?? this._catalog.get(key)?.label ?? key;
+    return { ...(decoded || {}), label, key };
   }
 
   get loaded() {
-    return this._samples.size > 0;
+    return this._samples.size > 0 || this._catalog.size > 0;
+  }
+  get categories() {
+    return this._categories;
+  }
+  get activeCategory() {
+    return this._activeCategory;
   }
   get sampleKeys() {
     return this._sampleKeys;
@@ -198,14 +317,15 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       this._activeVoices = [];
     }
 
-    // Pick sample
-    let sample;
-    if (sampleKey && this._samples.has(sampleKey)) {
-      sample = this._samples.get(sampleKey);
-    } else {
-      sample = this._samples.get(this._activeSampleKey);
+    // Pick sample (if still decoding lazily, trigger load and skip this hit cleanly)
+    const targetKey = sampleKey && (this._samples.has(sampleKey) || this._catalog.has(sampleKey))
+      ? sampleKey
+      : this._activeSampleKey;
+    const sample = targetKey ? this._samples.get(targetKey) : null;
+    if (!sample) {
+      if (targetKey && this._catalog.has(targetKey)) this.ensureSampleLoaded(targetKey);
+      return;
     }
-    if (!sample) return;
 
     // Reverse decision
     const useReverse = reverse || Math.random() < this.reverseChance;
@@ -230,6 +350,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     source.playbackRate.value = playbackRate;
     source.loop = false;
 
+    const levelBoost = this.boost ?? 1;
     if (this.useEnvelope) {
       // ADSR envelope
       const env = ctx.createGain();
@@ -237,7 +358,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       const d = this.decay;
       const s = this.sustain;
       const r = this.release;
-      const peakGain = velocity;
+      const peakGain = velocity * levelBoost;
       const sustainGain = peakGain * s;
 
       env.gain.setValueAtTime(0, t);
@@ -262,9 +383,9 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       };
       this._activeVoices.push(voice);
     } else {
-      // No envelope — play sample at velocity, let it finish naturally
+      // No envelope — play sample at boosted velocity, let it finish naturally
       const gain = ctx.createGain();
-      gain.gain.value = velocity;
+      gain.gain.value = velocity * levelBoost;
       source.connect(gain);
       gain.connect(this._out);
 
@@ -292,7 +413,8 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
   triggerSequenceStep(index, s, subTime, subStepDur) {
     let midi;
     if (this._melodicMode) {
-      const rootNote = (s.note ?? 60) + 24;
+      // MIDI 60 = 1.0x natural sample pitch (matching _triggerSingle and DEFAULT_PATTERN)
+      const rootNote = s.note ?? 60;
       const chordSize = this._chordSize ?? 1;
       midi = chordSize === 1 ? rootNote : buildChordFromScale(rootNote, this._scaleName ?? "Chromatic", chordSize);
     } else {
@@ -319,9 +441,14 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
 
   constructor() {
     super();
+    this._categoryWrap = null;
+    this._categorySelect = null;
     this._fileSelect = null;
+    this._pendingRestore = null;
     this._melodicMode = false;
     this._chordSize = 1;
+    this._rootMidi = 29;
+    this._scaleName = "Minor";
   }
 
   _defaultColor() {
@@ -334,46 +461,110 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     return "Sampler FX";
   }
 
+  /** Omit the Presets UI section: the Sample folder + file picker IS the sound selector. */
+  _buildPresetSection() {
+    return null;
+  }
+
+  /** Let hardware "Preset ◀ / ▶" buttons step through samples in the active folder. */
+  get hasPresets() {
+    return (this._instrument?.sampleKeys?.length ?? 0) > 0;
+  }
+
+  stepPreset(dir = 1) {
+    const next = this._instrument?.stepSample(dir);
+    if (next && this._fileSelect) {
+      this._fileSelect.value = next;
+      this._auditionIfRunning(next);
+      this._emitChange();
+    }
+  }
+
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
 
     // ---- Sample selection ----
     const { el: sampleEl, controls: sampleCtrl } = createSection("Sample");
 
-    // File dropdown
-    const fileWrap = createCtrl("File", { tooltip: "Select which sample file to play." });
-    this._fileSelect = document.createElement("select");
-    this._fileSelect.className = "wam-select";
-    if (options.files) {
-      for (const { label, file } of options.files) {
-        const opt = document.createElement("option");
-        opt.value = file;
-        opt.textContent = label;
-        this._fileSelect.appendChild(opt);
-      }
-    }
-    this._fileSelect.addEventListener("change", () => {
-      this._instrument.selectSample(this._fileSelect.value);
+    // Category dropdown (shown when multiple categories are available)
+    this._categoryWrap = createCtrl("Folder", { tooltip: "Choose sample category folder." });
+    this._categorySelect = document.createElement("select");
+    this._categorySelect.className = "wam-select";
+    this._categorySelect.addEventListener("change", () => {
+      this._applyCategorySelection(this._categorySelect.value, { userInitiated: true });
       this._emitChange();
     });
-    fileWrap.appendChild(this._fileSelect);
+    this._categoryWrap.appendChild(this._categorySelect);
+    this._categoryWrap.hidden = true;
+    sampleCtrl.appendChild(this._categoryWrap);
+
+    // File dropdown + ◀ ▶ stepper
+    const fileWrap = createCtrl("Sample", { tooltip: "Select sample file. ◀ ▶ step through the folder." });
+    this._fileSelect = document.createElement("select");
+    this._fileSelect.className = "wam-select";
+    this._fileSelect.style.cssText = "flex:1 1 auto;min-width:0;";
+
+    const fileRow = document.createElement("div");
+    fileRow.className = "wam-preset-row";
+    fileRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
+    const mkStepBtn = (label, dir, title) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.className = "wam-action-btn wam-preset-step";
+      b.title = title;
+      b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
+      b.addEventListener("click", () => {
+        const next = this._instrument?.stepSample(dir);
+        if (next && this._fileSelect) {
+          this._fileSelect.value = next;
+          this._auditionIfRunning(next);
+          this._emitChange();
+        }
+      });
+      return b;
+    };
+    fileRow.append(mkStepBtn("◀", -1, "Previous sample"), this._fileSelect, mkStepBtn("▶", 1, "Next sample"));
+
+    this._fileSelect.addEventListener("change", () => {
+      const val = this._fileSelect.value;
+      this._instrument.selectSample(val);
+      this._auditionIfRunning(val);
+      this._emitChange();
+    });
+    fileWrap.appendChild(fileRow);
     sampleCtrl.appendChild(fileWrap);
 
-    // Random sample picker
-    const randWrap = createCtrl("Random", { tooltip: "Pick a random sample from the loaded set." });
+    // Random sample picker + preview trigger
+    const randWrap = createCtrl("Actions", { tooltip: "Pick a random sample in this folder or audition the active sample." });
+    const actionRow = document.createElement("div");
+    actionRow.style.cssText = "display:flex;gap:.25rem;";
     const randBtn = document.createElement("button");
     randBtn.className = "wam-wave-btn";
     randBtn.textContent = "PICK";
+    randBtn.title = "Pick a random sample from the current folder";
     randBtn.addEventListener("click", () => {
       if (!this._instrument?.loaded) return;
       const sample = this._instrument.getRandomSample();
       if (sample) {
         this._instrument.selectSample(sample.key);
         this._fileSelect.value = sample.key;
+        this._auditionIfRunning(sample.key);
         this._emitChange();
       }
     });
-    randWrap.appendChild(randBtn);
+    const playBtn = document.createElement("button");
+    playBtn.className = "wam-wave-btn";
+    playBtn.textContent = "▶ HIT";
+    playBtn.title = "Audition the selected sample";
+    playBtn.addEventListener("click", async () => {
+      if (!this._instrument?.loaded) return;
+      if (ctx.state === "suspended") await ctx.resume();
+      const key = this._instrument.activeSampleKey;
+      await this._instrument.ensureSampleLoaded(key);
+      this._instrument.triggerDrum(0.9, 0.5, ctx.currentTime);
+    });
+    actionRow.append(randBtn, playBtn);
+    randWrap.appendChild(actionRow);
     sampleCtrl.appendChild(randWrap);
 
     // Melodic mode toggle
@@ -383,21 +574,14 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._melodicBtn.textContent = "MELODIC";
     if (this._melodicMode) this._melodicBtn.classList.add("wam-wave-active");
     this._melodicBtn.addEventListener("click", () => {
-      this._melodicMode = !this._melodicMode;
-      this._instrument.melodicMode = this._melodicMode;
-      this._melodicBtn.classList.toggle("wam-wave-active", this._melodicMode);
-      // Update sequencer note options
-      if (this._melodicMode) {
-        this._seq?.setNoteOptions(scaleNoteOptions(this._rootMidi ?? 48, this._scaleName ?? "Chromatic", 36, 72));
-      } else {
-        this._seq?.setNoteOptions([]);
-      }
+      this._setMelodicState(!this._melodicMode);
       this._emitChange();
     });
     melodicWrap.appendChild(this._melodicBtn);
     sampleCtrl.appendChild(melodicWrap);
 
-    // Choke toggle (mono voice — cut previous on retrigger)
+    // Sample gain boost (0.25× – 4×) & choke toggle
+    sampleCtrl.appendChild(mkSlider("boost"));
     sampleCtrl.appendChild(mkSlider("choke"));
 
     // Chord size (only effective in melodic mode)
@@ -448,11 +632,120 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._instrument.chordSize = this._chordSize;
     this._createSequencer(expanded, color);
 
-    // Load samples
-    if (options.files) {
-      this._basePath = options.basePath ?? "";
-      this._instrument.loadAll(this._basePath, options.files);
+    // Load samples: categorized library (lazy) or flat file list
+    this._basePath = options.basePath ?? "";
+    if (Array.isArray(options.categories) && options.categories.length > 0) {
+      this.setSampleCategories(options.categories, options.initialCategory ?? null);
+    } else if (options.files) {
+      this._populateFileOptions(options.files, this._basePath);
+      this._instrument.registerSamples(this._basePath, options.files);
     }
+  }
+
+  /** Audition sample on manual selection when AudioContext is already active. */
+  _auditionIfRunning(key) {
+    const ctx = this._instrument?.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    this._instrument.ensureSampleLoaded(key).then((loadedKey) => {
+      if (loadedKey && this._instrument?.activeSampleKey === loadedKey) {
+        this._instrument.triggerDrum(0.85, 0.5, ctx.currentTime);
+      }
+    });
+  }
+
+  _populateFileOptions(files, basePath = "") {
+    if (!this._fileSelect) return;
+    this._fileSelect.innerHTML = "";
+    for (const { label, file } of files || []) {
+      const opt = document.createElement("option");
+      opt.value = basePath + file;
+      opt.textContent = label;
+      this._fileSelect.appendChild(opt);
+    }
+  }
+
+  _setMelodicState(enabled) {
+    this._melodicMode = !!enabled;
+    if (this._instrument) this._instrument.melodicMode = this._melodicMode;
+    if (this._melodicBtn) this._melodicBtn.classList.toggle("wam-wave-active", this._melodicMode);
+    if (this._seq) {
+      this._seq.setNoteOptions(
+        this._melodicMode ? scaleNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor", 48, 72) : [],
+      );
+      if (this._melodicMode) this._syncPatternEdit();
+    }
+  }
+
+  _applyCategorySelection(categoryId, { userInitiated = false, selectKey = null } = {}) {
+    const cats = this._instrument?.categories ?? [];
+    const cat = cats.find((c) => c.id === categoryId) ?? cats[0];
+    if (!cat) return false;
+    this._instrument.selectCategory(cat.id, { selectKey });
+    if (this._categorySelect) this._categorySelect.value = cat.id;
+    this._populateFileOptions(cat.files, "");
+    if (this._fileSelect && this._instrument.activeSampleKey) {
+      this._fileSelect.value = this._instrument.activeSampleKey;
+    }
+    if (userInitiated && typeof cat.melodic === "boolean") {
+      this._setMelodicState(cat.melodic);
+    }
+    return true;
+  }
+
+  /**
+   * Update available sample categories (e.g. when `/__wam/samples` resolves).
+   * Preserves or re-applies any saved `{ category, file }` state from `fromJSON`.
+   */
+  setSampleCategories(categories, preferredCategoryId = null) {
+    if (!this._instrument || !Array.isArray(categories) || categories.length === 0) return;
+    const savedCat = this._pendingRestore?.category || this._instrument.activeCategory || preferredCategoryId;
+    const savedFile = this._pendingRestore?.file || this._fileSelect?.value || "";
+
+    this._instrument.setCategories(categories, savedCat);
+    if (this._categorySelect) {
+      this._categorySelect.innerHTML = "";
+      for (const cat of categories) {
+        const opt = document.createElement("option");
+        opt.value = cat.id;
+        opt.textContent = `${cat.label} (${cat.files.length})`;
+        this._categorySelect.appendChild(opt);
+      }
+    }
+    if (this._categoryWrap) {
+      this._categoryWrap.hidden = categories.length <= 1;
+    }
+
+    const resolvedMatch = this._findMatchingSample(categories, savedCat, savedFile);
+    const targetCat = resolvedMatch?.categoryId
+      ?? (categories.some((c) => c.id === savedCat) ? savedCat : (preferredCategoryId ?? categories[0].id));
+    this._applyCategorySelection(targetCat, {
+      userInitiated: false,
+      selectKey: resolvedMatch?.file ?? null,
+    });
+  }
+
+  /** Match exact sample URL or fallback to matching filename across categories. */
+  _findMatchingSample(categories, categoryHint, fileUrl) {
+    if (!fileUrl) return null;
+    const basename = decodeURIComponent(fileUrl.split("/").pop() || "");
+    const ordered = categoryHint
+      ? [
+          ...categories.filter((c) => c.id === categoryHint),
+          ...categories.filter((c) => c.id !== categoryHint),
+        ]
+      : categories;
+
+    for (const cat of ordered) {
+      const exact = cat.files.find((f) => f.file === fileUrl);
+      if (exact) return { categoryId: cat.id, file: exact.file };
+    }
+    if (basename) {
+      for (const cat of ordered) {
+        const byName = cat.files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === basename);
+        if (byName) return { categoryId: cat.id, file: byName.file };
+      }
+    }
+    return null;
   }
 
   // ---- Subclass hooks ----
@@ -466,13 +759,19 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       color,
     };
     if (this._melodicMode) {
-      seqOpts.noteOptions = scaleNoteOptions(this._rootMidi ?? 48, this._scaleName ?? "Chromatic", 36, 72);
+      seqOpts.noteOptions = scaleNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor", 48, 72);
     }
     return seqOpts;
   }
 
   _triggerJam(time, stepDurationSec) {
     if (!this._instrument?.loaded) return;
+    if (this._melodicMode) {
+      const notes = scaleNotesInRange(this._rootMidi ?? 29, this._scaleName ?? "Minor", 55, 72);
+      const midi = notes.length ? notes[Math.floor(Math.random() * notes.length)] : 60;
+      this._instrument.trigger(midi, stepDurationSec || 0.25, 0.9, time);
+      return;
+    }
     this._instrument.triggerDrum(0.9, 0.5, time);
   }
 
@@ -483,32 +782,42 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._scaleName = scaleName;
     this._instrument.setScale(rootMidi, scaleName);
     if (this._seq && this._melodicMode) {
-      this._seq.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 36, 72));
+      this._seq.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 48, 72));
+      this._syncPatternEdit();
     }
   }
 
   // ---- Serialization ----
 
   _extendJSON(obj) {
-    obj.file = this._fileSelect?.value || "";
+    if (this._instrument?.activeCategory) {
+      obj.category = this._instrument.activeCategory;
+    }
+    obj.file = this._fileSelect?.value || this._instrument?.activeSampleKey || "";
     obj.melodicMode = this._melodicMode;
     obj.chordSize = this._chordSize;
   }
 
   _restoreExtra(obj) {
-    if (obj.file && this._fileSelect) {
+    if (obj.category || obj.file) {
+      this._pendingRestore = { category: obj.category ?? null, file: obj.file ?? null };
+    }
+    const cats = this._instrument?.categories ?? [];
+    if (cats.length > 0 && (obj.category || obj.file)) {
+      const match = this._findMatchingSample(cats, obj.category, obj.file);
+      const targetCat = match?.categoryId ?? (cats.some((c) => c.id === obj.category) ? obj.category : null);
+      if (targetCat) {
+        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: match?.file ?? null });
+      } else if (match?.file && this._fileSelect) {
+        this._fileSelect.value = match.file;
+        this._instrument?.selectSample(match.file);
+      }
+    } else if (obj.file && this._fileSelect) {
       this._fileSelect.value = obj.file;
       this._instrument?.selectSample(obj.file);
     }
     if (obj.melodicMode != null) {
-      this._melodicMode = obj.melodicMode;
-      this._instrument.melodicMode = obj.melodicMode;
-      if (this._melodicBtn) {
-        this._melodicBtn.classList.toggle("wam-wave-active", obj.melodicMode);
-      }
-      if (this._melodicMode && this._seq) {
-        this._seq.setNoteOptions(scaleNoteOptions(this._rootMidi ?? 48, this._scaleName ?? "Chromatic", 36, 72));
-      }
+      this._setMelodicState(obj.melodicMode);
     }
     if (obj.chordSize != null) {
       this._chordSize = obj.chordSize;

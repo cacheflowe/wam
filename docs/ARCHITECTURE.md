@@ -7,7 +7,7 @@ What lives where and how audio flows. For the reasons behind it, see [DESIGN.md]
 wam runs entirely in the browser. Synthesis, sequencing and effects run in the Web Audio engine, and there is no backend. The network is used only by two optional features: multi-client sync over WebSocket (`src/site/sync-*.js`, via Oversite) and, in `vite dev` only, the preset-store endpoint that writes presets back to the repo.
 
 ```
-Apps (src/app/, routed by hash in src/site/app.js)       ← playground, generative, vocoder, LCXL tester
+Apps (src/app/, routed by hash in src/site/app.js)       ← playground, preset-lab, generative, vocoder, LCXL tester
   │  create AudioContext + Clock, add instruments from the registry
 Controls layer (Web Components, src/web-audio/ui/)       ← panels, knobs, step grid, FX unit, transport
   │  bind(instrument, ctx, options); step() per clock tick

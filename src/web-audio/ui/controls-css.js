@@ -47,66 +47,74 @@ export function injectControlsCSS() {
       padding: 6px 14px 10px;
     }
 
-    /* ---- Combined Ctrl+FX row ---- */
-    .wam-section-top {
-      padding: 4px 0;
-    }
+    /* ---- Combined Ctrl+FX row (2D Skyline Masonry when measured, flex-wrap fallback) ---- */
+    .wam-section-top { padding: 0; }
     .wam-section-top > .wam-controls {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 8px;
-      padding: 6px 14px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 8px 8px;
     }
-    /* FX sections get a slightly darker background to differentiate from Ctrl */
+    .wam-section-top > .wam-controls[data-masonry] { display: block; position: relative; padding: 0; }
+    .wam-section-top > .wam-controls[data-masonry][data-fx-divider]::before {
+      content: ""; position: absolute; left: 8px; right: 8px;
+      top: var(--wam-fx-divider-y, 0px); height: 1px; background: #23263a; pointer-events: none;
+    }
+    .wam-section-top:not([data-hide-fx]) > .wam-controls:not([data-masonry]) > wam-fx-unit {
+      display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; flex: 1 1 100%; width: 100%;
+    }
+    .wam-section-top:not([data-hide-ctrl]):not([data-hide-fx]) > .wam-controls:not([data-masonry]) > wam-fx-unit {
+      padding-top: 6px; margin-top: 2px; border-top: 1px solid #23263a;
+    }
     .wam-controls .wam-section[data-fx-section] {
       background: rgba(15, 20, 35, 0.3);
       border-color: #2a2a3a;
     }
-    /* Ctrl and FX toggle independently within the same flowing grid, keyed
-       off the data-fx-section marker FX sections already carry. Descendant
-       (not child) combinator — <wam-fx-unit> sits between .wam-controls and
-       its .wam-section children via display:contents, which doesn't change
-       the DOM tree that selectors match against. */
-    .wam-section-top[data-hide-ctrl] .wam-controls .wam-section:not([data-fx-section]) {
-      display: none;
-    }
-    .wam-section-top[data-hide-fx] .wam-controls .wam-section[data-fx-section] {
-      display: none;
-    }
+    .wam-section-top[data-hide-ctrl] .wam-controls .wam-section:not([data-fx-section]) { display: none; }
+    .wam-section-top[data-hide-fx] .wam-controls .wam-section[data-fx-section] { display: none; }
     .wam-section {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 8px;
+      flex: 0 1 auto;
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+      gap: 4px;
+      padding: 5px 7px;
       border: 1px solid #2a2a2a;
-      border-radius: 6px;
+      border-radius: 5px;
       background: rgba(255, 255, 255, 0.02);
     }
+    .wam-section:has(.wam-curate-panel:not([hidden])) { flex: 1 1 100%; }
     .wam-section .wam-title { padding: 0; }
     .wam-title-lockable { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
     .wam-lock-btn {
-      all: unset;
-      cursor: pointer;
-      font-size: 0.7rem;
-      line-height: 1;
-      opacity: 0.3;
-      filter: grayscale(1);
-      transition: opacity 0.15s;
+      all: unset; cursor: pointer; font-size: 0.7rem; line-height: 1;
+      opacity: 0.3; filter: grayscale(1); transition: opacity 0.15s;
     }
     .wam-lock-btn:hover { opacity: 0.8; }
     .wam-lock-btn[data-locked] { opacity: 1; filter: none; }
     .wam-section[data-locked] { border-style: dashed; }
     .wam-section-controls {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-      align-items: start;
-      gap: 8px 6px;
-    }
-    .wam-wave-row {
       display: flex;
-      gap: 6px;
-      width: 100%;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 4px 6px;
     }
+    .wam-section-controls wam-knob { min-width: 38px; gap: 1px; }
+    .wam-section-controls wam-knob .wam-knob-svg { width: 32px; height: 32px; }
+    .wam-section-controls wam-slider { flex: 1 1 110px; min-width: 96px; }
+    .wam-preset-section > .wam-section-controls {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+    }
+    .wam-preset-section .wam-ctrl { width: 100%; }
+    .wam-preset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .wam-preset-actions .wam-action-btn { padding: 0 7px; }
+    .wam-mutate-row .wam-select { min-width: 58px; }
+    .wam-wave-row { display: flex; gap: 4px; flex-wrap: wrap; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach
@@ -125,9 +133,11 @@ export function injectControlsCSS() {
       font-size: 0.8em;
       height: 22px;
       min-height: 22px;
+      margin: 0;
       line-height: 1;
       box-sizing: border-box;
       border-radius: 3px;
+      white-space: nowrap;
       cursor: pointer;
     }
     /* ---- Passive inputs (select, number, wave) ---- */
@@ -140,9 +150,10 @@ export function injectControlsCSS() {
     }
     .wam-select { 
       padding: 0 5px; 
-      min-width:100px; 
-      max-width: 160px; 
+      min-width: 64px; 
+      max-width: 150px; 
     }
+    .wam-preset-row .wam-select { min-width: 0; max-width: none; }
     input.wam-num-input {
       padding: 0 5px;
       width: 52px;
@@ -212,6 +223,7 @@ export function injectControlsCSS() {
       font-size: 0.8em;
       height: 22px;
       min-height: 22px;
+      margin: 0;
       line-height: 1;
       box-sizing: border-box;
       border-radius: 3px;
@@ -254,132 +266,126 @@ export function injectControlsCSS() {
     .wam-ctrl {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
       min-width: 0;
-      grid-column: span 2;
+      flex: 0 1 auto;
     }
-    .wam-ctrl-wide { grid-column: span 4; }
+    .wam-ctrl-wide { flex: 1 1 170px; min-width: 140px; }
     .wam-ctrl label {
-      font-size: 0.7em;
+      font-size: 0.68em;
       color: #555;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+      margin: 0;
     }
     .wam-ctrl > :nth-child(2) {
-      margin-bottom: var(--pico-spacing);
+      margin-bottom: 0;
     }
     /* ---- Action row ---- */
     .wam-action-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
       border-top: 1px solid #1e1e1e;
     }
     /* ---- Section visibility ---- */
     [data-hidden] { display: none !important; }
     .wam-section-seq { border-top: 1px solid #1d1d1d; }
     .wam-section-top[data-hidden] + .wam-section-seq { border-top: none; }
-    .wam-section-top[data-hidden] + .wam-section-seq { border-top: none; }
-    /* ---- Channel strip ---- */
+    /* ---- Channel strip (base used by <wam-transport>; instruments add [data-instrument-strip]) ---- */
     .wam-channel-strip {
-      display: flex;
-      align-items: center;
-      gap: 6px 10px;
-      flex-wrap: wrap;
-      padding: 6px 12px;
-      border-bottom: 1px solid #1d1d1d;
-      border-radius: 5px 5px 0 0;
-      overflow: visible;
-      /* Sticky so the name/mute/solo/collapse row stays reachable while
-         scrolling through a tall expanded panel — most useful on mobile. */
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      background: #141414;
+      display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; padding: 4px 10px;
+      border-bottom: 1px solid #1d1d1d; border-radius: 5px 5px 0 0; overflow: visible;
+      position: sticky; top: 0; z-index: 10; background: #141414;
     }
-    .wam-strip-name-group {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex: 0 1 160px;
-      min-width: 80px;
-      overflow: hidden;
-    }
+    .wam-strip-name-group { display: flex; align-items: center; gap: 5px; flex: 0 1 150px; min-width: 72px; overflow: hidden; }
     .wam-strip-name {
-      font-size: 1rem;
-      color: var(--slider-accent, #0f0);
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      opacity: 0.75;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 0.92rem; color: var(--slider-accent, #0f0); text-transform: uppercase;
+      letter-spacing: 0.08em; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .wam-strip-chevron {
-      font-size: 1.1rem;
-      color: #555;
-      transition: transform 0.15s ease;
-      line-height: 1;
-      flex-shrink: 0;
-    }
+    .wam-strip-chevron { font-size: 0.95rem; color: #555; transition: transform 0.15s ease; line-height: 1; flex-shrink: 0; }
     [data-collapsed] > .wam-channel-strip .wam-strip-chevron { transform: rotate(-90deg); }
-    .wam-strip-viz-group {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex: 1 1 90px;
-      max-width: 180px;
-      min-width: 70px;
-    }
+    .wam-strip-viz-group { display: flex; align-items: center; gap: 4px; flex: 0 1 68px; max-width: 68px; min-width: 0; overflow: hidden; }
     .wam-strip-viz-group wam-level-meter { flex-shrink: 0; }
-    .wam-strip-viz-group wam-waveform {
-      flex: 1;
-      height: 30px;
-      min-width: 40px;
-      background: #080808;
-      border-radius: 2px;
-    }
-    .wam-strip-jam-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex: 0 0 auto;
-    }
+    .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: 20px; min-width: 0; background: #080808; border-radius: 2px; }
+    .wam-strip-jam-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
     .wam-strip-jam-group:empty { display: none; }
-    .wam-strip-mix-group {
-      display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      flex: 2 1 180px;
-      min-width: 140px;
-    }
-    .wam-strip-mix-group wam-knob             { flex: 0 0 auto; }
-    .wam-strip-mix-group wam-knob[param="pan"] { flex: 0 0 auto; }
-    .wam-strip-mute-solo-group {
-      display: flex;
-      gap: 6px;
-      flex: 0 0 auto;
-    }
-    .wam-strip-nav-group {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      flex: 0 0 auto;
-      margin-left: auto;
-    }
+    .wam-strip-mix-group { display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 120px; }
+    .wam-strip-mix-group wam-knob { flex: 0 0 auto; min-width: 38px; gap: 1px; }
+    .wam-strip-mix-group wam-knob .wam-knob-svg { width: 30px; height: 30px; }
+    .wam-strip-mute-solo-group { display: flex; gap: 4px; flex: 0 0 auto; }
+    .wam-strip-nav-group { display: flex; align-items: flex-end; gap: 4px; flex: 0 0 auto; margin-left: auto; }
     .wam-strip-nav-group .wam-ctrl { min-width: auto; }
     .wam-strip-nav-group:empty { display: none; }
-    @media (max-width: 520px) {
-      .wam-strip-name-group { flex: 0 0 100%; overflow: visible; padding-bottom: 2px; }
-      .wam-strip-nav-group  { margin-left: 0; }
-      /* Stack mute/solo into a narrow column instead of a row, freeing
-         horizontal space for the vol/pan knobs. */
-      .wam-strip-mute-solo-group { flex-direction: column; gap: 2px; }
-      .wam-strip-mute-solo-group .wam-ctrl label { display: none; }
-      /* Waveform is a nice-to-have at this width — shrink it to reclaim space. */
-      .wam-strip-viz-group { max-width: 90px; }
-      .wam-strip-viz-group wam-waveform { height: 20px; }
+    .wam-strip-remove-btn {
+      font-family: monospace; font-size: 0.72rem; line-height: 1; height: 20px; min-height: 20px;
+      padding: 0 5px; margin: 0 0 0 2px; background: transparent; color: #755;
+      border: 1px solid #332426; border-radius: 3px; cursor: pointer; flex: 0 0 auto;
+    }
+    .wam-strip-remove-btn:hover { background: #5a1820; border-color: #c44; color: #fee; }
+    /* ---- Unified slim instrument channel strip (collapsed & expanded share height + column widths) ---- */
+    .wam-channel-strip[data-instrument-strip] {
+      flex-wrap: nowrap; padding: 2px 8px; gap: 6px; min-height: 28px;
+      border-left: 3px solid var(--slider-accent, #0f0);
+    }
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] {
+      border-bottom-color: transparent; border-radius: 5px; position: relative;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; }
+    .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-chevron { font-size: 0.8rem; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 54px; width: 54px; max-width: 54px; min-width: 0; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { height: 15px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 74px; width: 74px; gap: 3px; overflow: hidden; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: flex; visibility: hidden; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn {
+      flex: 1 1 0; width: 0; min-width: 0; height: 19px; min-height: 19px; padding: 0 5px;
+      font-size: 0.66rem; letter-spacing: 0.03em; text-align: center; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { flex: 0 0 auto; min-width: max-content; gap: 6px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob {
+      flex-direction: row; align-items: center; min-width: 0; gap: 2px; position: relative;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-label {
+      font-size: 0.58rem; letter-spacing: 0; color: #777; margin: 0;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-value { display: none; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-svg { width: 20px; height: 20px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob.wam-knob-active .wam-knob-value {
+      display: block; position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+      background: #111; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
+      padding: 1px 4px; font-size: 0.62rem; white-space: nowrap; z-index: 30; pointer-events: none;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: row; gap: 3px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-ctrl label,
+    .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-ctrl label { display: none; }
+    .wam-channel-strip[data-instrument-strip] .wam-mute-btn,
+    .wam-channel-strip[data-instrument-strip] .wam-solo-btn {
+      min-width: 38px; height: 19px; min-height: 19px; padding: 0 5px; font-size: 0.64rem; text-align: center;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
+      flex: 0 0 128px; min-width: 128px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn {
+      height: 19px; min-height: 19px; padding: 0 6px; font-size: 0.64rem;
+    }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn {
+      flex: 0 0 20px; width: 20px; height: 19px; min-height: 19px; padding: 0; margin: 0; text-align: center;
+    }
+    [data-no-sequencer] .wam-strip-nav-group .wam-toggle-btn:nth-child(2) { display: none; }
+    @media (max-width: 640px) {
+      .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 64px; width: auto; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { display: none; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 auto; min-width: 0; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 52px; width: 52px; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: none; }
+      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob[param="pan"],
+      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { display: none; }
+      :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] { flex-wrap: wrap; }
+      :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; margin-left: auto; }
     }
     /* ---- Expanded / collapsed ---- */
     /* Sections are hidden via data-hidden (setAllPanels). data-collapsed only
@@ -404,6 +410,98 @@ export function injectControlsCSS() {
       line-height: 1;
       font-family: monospace;
       font-size: 0.5rem;
+    }
+    /* ---- Preset Curation Workbench (ui/controls/preset-curator.js) ---- */
+    .wam-action-btn[data-active] {
+      border-color: var(--slider-accent, #0f0);
+      color: var(--slider-accent, #0f0);
+      background: #1a241a;
+    }
+    .wam-curate-panel {
+      flex: 1 1 100%;
+      width: 100%;
+      margin-top: 0.35rem;
+      padding: 0.45rem 0.55rem;
+      background: #0d0d0d;
+      border: 1px solid #262626;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .wam-curate-panel[hidden] { display: none; }
+    .wam-curate-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .wam-curate-cands {
+      display: inline-flex;
+      gap: 0.2rem;
+      flex-wrap: wrap;
+    }
+    .wam-curate-cand {
+      min-width: 1.55rem;
+      height: 1.45rem;
+      padding: 0 0.3rem;
+      font-family: monospace;
+      font-size: 0.68rem;
+      background: #161616;
+      color: #888;
+      border: 1px solid #2c2c2c;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .wam-curate-cand[data-visited] { color: #ccc; border-color: #444; }
+    .wam-curate-cand[data-active] {
+      background: #1c281c;
+      color: var(--slider-accent, #0f0);
+      border-color: var(--slider-accent, #0f0);
+      font-weight: 700;
+    }
+    .wam-curate-input,
+    .wam-curate-tag-input {
+      height: 1.55rem !important;
+      margin: 0 !important;
+      padding: 0 0.4rem !important;
+      font-family: monospace;
+      font-size: 0.72rem !important;
+      background: #141414 !important;
+      color: #eee !important;
+      border: 1px solid #333 !important;
+      border-radius: 3px;
+    }
+    .wam-curate-input { width: 145px; flex: 0 1 160px; }
+    .wam-curate-tag-input { width: 68px; flex: 0 0 68px; }
+    .wam-curate-primary { border-color: #2f6f3e !important; color: #8ef5a2 !important; }
+    .wam-curate-danger  { border-color: #6f2f2f !important; color: #ff8e8e !important; }
+    .wam-curate-status {
+      font-family: monospace;
+      font-size: 0.65rem;
+      color: #8ad88a;
+      margin-left: 0.25rem;
+    }
+    .wam-curate-status[data-error] { color: #ff7a7a; }
+    .wam-curate-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.22rem;
+    }
+    .wam-curate-tag {
+      padding: 0.08rem 0.38rem;
+      font-family: monospace;
+      font-size: 0.62rem;
+      background: #151515;
+      color: #777;
+      border: 1px solid #2a2a2a;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .wam-curate-tag[data-active] {
+      background: #1e2b1e;
+      color: var(--slider-accent, #0f0);
+      border-color: var(--slider-accent, #0f0);
     }
   `;
   document.head.appendChild(s);

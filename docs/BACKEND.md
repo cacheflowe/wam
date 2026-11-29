@@ -30,16 +30,16 @@ The catalog of playable types (id, label, color, Controls tag, default FX, `sequ
 | Class | File | `trigger(...)` | Notable features |
 |---|---|---|---|
 | `WebAudioSynthAcid` | `synth-acid.js` | `(midi, stepDurSec, accent, atTime)` | Mono bass: filter sweep, portamento, unison, distortion. Has `reset()` (clears glide state). |
-| `WebAudioSynth808` | `synth-808.js` | `(midi, stepDurSec, atTime)` | Pitched bass: pitch sweep, click transient, sub oscillator |
-| `WebAudioSynthFM` | `synth-fm.js` | `(midiNotes, stepDurSec, atTime)`, where `midiNotes` is a number or a chord array | 2-op FM, mod envelope, BPM-synced filter LFO, chord mode, unison |
-| `WebAudioSynthMono` | `synth-mono.js` | `(midiNote, durationSec, velocity = 1, atTime = 0)` | Mono subtractive, ADSR, filter envelope, LFO |
-| `WebAudioSynthPad` | `synth-pad.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Chord voicing, constant-power voice scaling |
-| `WebAudioSynthPoly` | `synth-poly.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Dual osc + sub + noise, unison, per-voice filter ADSR + key track, dual tempo-syncable LFOs, voice stealing, chords. Built on `dsp/`. Has `reset()`. |
+| `WebAudioSynth808` | `synth-808.js` | `(midi, stepDurSec, atTime)` | Pitched bass: pitch sweep, portamento glide, punch hold, click transient, sub oscillator. Has `reset()`. |
+| `WebAudioSynthFM` | `synth-fm.js` | `(midiNotes, stepDurSec, atTime)`, where `midiNotes` is a number or a chord array | 2-op + sub FM, selectable carrier/mod waveforms, gated carrier & mod ADSR, pitch-scaled feedback, stereo unison, warm drive, BPM-synced filter LFO, chord mode |
+| `WebAudioSynthMono` | `synth-mono.js` | `(midiNote, durationSec, velocity = 1, atTime = 0)` | Mono subtractive, stereo unison, sub osc, ADSR, filter envelope + drive, LFO. Has `reset()`. |
+| `WebAudioSynthPad` | `synth-pad.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Chord voicing, stereo dual-osc spread, root sub-octave layer, constant-power voice scaling |
+| `WebAudioSynthPoly` | `synth-poly.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Dual osc + sub + noise, stereo unison, 12dB/24dB filter slope, pitch transient env, per-voice filter ADSR + drive + key track, dual tempo-syncable LFOs, voice stealing, chords. Built on `dsp/`. Has `reset()`. |
 | `WebAudioSynthBlipFX` | `synth-blipfx.js` | `(atTime)` | Procedural SFX: 6 waveforms, FM, bit-crush, randomization |
-| `WebAudioPercKick` | `perc-kick.js` | `(velocity = 1, atTime = 0)` | Sine sweep, click transient, drive |
-| `WebAudioPercSnare` | `perc-snare.js` | `(velocity = 1, atTime = 0)` | Noise + tone snare |
-| `WebAudioPercHihat` | `perc-hihat.js` | `(velocity = 1, atTime = 0, open)` | Bandpass noise, open/closed |
-| `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode. Has `reset()`. |
+| `WebAudioPercKick` | `perc-kick.js` | `(velocity = 1, atTime = 0)` | 2-stage punch pitch sweep, body hold + harmonic warmth, bandpass click, oversampled drive + tone LPF |
+| `WebAudioPercSnare` | `perc-snare.js` | `(velocity = 1, atTime = 0)` | Dual-mode shell body, equal-power tone/noise mix, stick snap, 4-tap formant clap, wire buzz, drive |
+| `WebAudioPercHihat` | `perc-hihat.js` | `(velocity = 1, atTime = 0, open)` | 6-osc metallic cymbal formant + air noise, variable attack (ticks to shakers), click-free choke, crisp drive |
+| `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode, lazy multi-folder category catalog (`/__wam/samples` via `vite-plugins/wam-sample-library.js`). Has `reset()`. |
 | `WebAudioLoopPlayer` | `sample-looper.js` | `(globalStep, bpm, atTime)`, driven every tick (not sequenced) | Loop playback, BPM sync, time-stretch, reverse, random jumps. Has `stop()` and `reset()`. |
 | `WebAudioVocoderFx` | `../fx/fx-vocoder.js` | n/a (bus FX, see below) | Registered as the `vocoder` instrument type |
 
@@ -130,7 +130,7 @@ Common per-voice DSP is factored into standalone functions that **schedule on ex
 | `dsp/envelope.js` | `scheduleEnvelope` | acid (VCA), via wrappers below | Gated A→D→S→R core, linear or exponential decay/release. If note-off lands mid-attack/decay, releases from the level actually reached. |
 | `dsp/envelope.js` | `applyADSR` | mono, pad, poly, FM (mod env) | Linear ADSR contour on a VCA gain param. |
 | `dsp/envelope.js` | `applyFilterEnv` | mono, poly | Octave-based ADSR filter sweep (`base·2^envAmt`). |
-| `dsp/oscillator.js` | `createUnisonOscBank` | mono, poly | Detuned unison oscillators with optional portamento glide. |
+| `dsp/oscillator.js` | `createUnisonOscBank` | mono, poly | Detuned unison oscillators with optional stereo pan spread and portamento glide. |
 | `dsp/distortion.js` | `makeSoftClipCurve` | acid, 808 | Soft-clip waveshaper curve. |
 
 `WebAudioSynthPoly` (the flagship subtractive synth) is built entirely on these primitives — it's the proof that the foundation supports new instruments.

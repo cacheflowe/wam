@@ -34,7 +34,7 @@ const CSS = /* css */ `
   .wam-so-empty { opacity: .6; }
 
   /* Steps */
-  .wam-so-row { display: grid; grid-template-columns: 78px 1fr 22px; align-items: center; gap: 6px;
+  .wam-so-row { display: grid; grid-template-columns: 92px 1fr 22px; align-items: center; gap: 6px;
     padding: 2px 4px; border-left: 2px solid transparent; border-right: 2px solid transparent; }
   .wam-so-row[data-win] { border-color: #8a8aa8; background: #ffffff06; }
   .wam-so-row[data-win-first] { border-top: 2px solid #8a8aa8; border-radius: 4px 4px 0 0; }
@@ -42,8 +42,12 @@ const CSS = /* css */ `
   .wam-so-row[data-win-first][data-win-last] { border-radius: 4px; }
   .wam-so-name { display: flex; align-items: center; gap: 4px; min-width: 0; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wam-so-name::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+  .wam-so-name::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 2px;
+    background: color-mix(in srgb, var(--c) 45%, #222); transition: background 80ms; }
+  .wam-so-row[data-flash] .wam-so-name::before,
+  .wam-so-row[data-focused] .wam-so-name::before { background: var(--c); }
   .wam-so-row[data-focused] .wam-so-name { color: #fff; font-weight: 600; }
+  .wam-so-noseq { font-size: .6rem; opacity: .45; font-style: italic; padding: 0 4px; }
   .wam-so-steps { display: grid; grid-template-columns: repeat(8, 1fr) 4px repeat(8, 1fr); gap: 2px; }
   .wam-so-cell { height: 12px; border-radius: 2px; cursor: pointer;
     background: color-mix(in srgb, var(--c) 14%, #15151e); }
@@ -156,17 +160,37 @@ export class WamSequencerOverview extends HTMLElement {
     const tab = e.target.closest("[data-mode]");
     if (tab) return d.setMode(tab.dataset.mode);
     const pad = e.target.closest(".wam-so-pad");
-    if (pad) return d.jam(Number(pad.dataset.index));
+    if (pad) {
+      const r = this._rows[Number(pad.dataset.index)];
+      if (!r) return;
+      if (r.seqIdx >= 0) return d.jam(r.seqIdx);
+      if (r.ctrl.jam) return r.ctrl.jam();
+      return this._focusCtrl(r.ctrl);
+    }
     const rowEl = e.target.closest(".wam-so-row");
     if (!rowEl) return;
-    const idx = Number(rowEl.dataset.index);
+    const r = this._rows[Number(rowEl.dataset.index)];
+    if (!r) return;
     const cell = e.target.closest("[data-step]");
-    if (cell) return d.toggleStep(idx, Number(cell.dataset.step));
+    if (cell && r.seqIdx >= 0) return d.toggleStep(r.seqIdx, Number(cell.dataset.step));
     if (e.target.closest(".wam-so-mute")) {
-      this._muteHeld = idx;
-      return d.muteDown(idx); // tap = mute, hold = solo (released in _releaseMute)
+      if (r.seqIdx >= 0) {
+        this._muteHeld = r.seqIdx;
+        return d.muteDown(r.seqIdx); // tap = mute, hold = solo (released in _releaseMute)
+      }
+      r.ctrl.toggleMute?.();
+      return d.requestRefresh?.();
     }
-    if (e.target.closest(".wam-so-name")) return d.focus(idx);
+    if (e.target.closest(".wam-so-name, .wam-so-noseq")) return this._focusCtrl(r.ctrl);
+  }
+
+  _focusCtrl(ctrl) {
+    if (!ctrl) return;
+    if (ctrl.focused && !ctrl.collapsed) {
+      ctrl.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      return;
+    }
+    ctrl.dispatchEvent(new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: ctrl } }));
   }
 
   _releaseMute() {
@@ -176,7 +200,7 @@ export class WamSequencerOverview extends HTMLElement {
     this._driver?.muteUp(idx);
   }
 
-  _rebuild(list, mode) {
+  _rebuild(list, seqList, mode) {
     this._list = list;
     this._builtMode = mode;
     this._body.innerHTML = "";
@@ -185,8 +209,9 @@ export class WamSequencerOverview extends HTMLElement {
       this._body.innerHTML = `<div class="wam-so-empty">Add an instrument to see its sequence here.</div>`;
       return;
     }
-    if (mode === MODES.JAM) return this._buildJam(list);
+    if (mode === MODES.JAM) return this._buildJam(list, seqList);
     this._rows = list.map((ctrl, index) => {
+      const seqIdx = seqList.indexOf(ctrl);
       const row = document.createElement("div");
       row.className = "wam-so-row";
       row.dataset.index = index;
@@ -194,45 +219,54 @@ export class WamSequencerOverview extends HTMLElement {
       const name = document.createElement("span");
       name.className = "wam-so-name";
       name.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
-      name.title = `Focus ${name.textContent}`;
-      const steps = document.createElement("div");
-      steps.className = "wam-so-steps";
+      name.title = `Jump to ${name.textContent}`;
       const cells = [];
-      for (let i = 0; i < 16; i++) {
-        if (i === 8) {
-          const gap = document.createElement("span");
-          gap.className = "wam-so-gap";
-          steps.appendChild(gap);
+      let mid;
+      if (seqIdx >= 0) {
+        const steps = document.createElement("div");
+        steps.className = "wam-so-steps";
+        for (let i = 0; i < 16; i++) {
+          if (i === 8) {
+            const gap = document.createElement("span");
+            gap.className = "wam-so-gap";
+            steps.appendChild(gap);
+          }
+          const c = document.createElement("span");
+          c.className = "wam-so-cell";
+          c.dataset.step = i;
+          c.title = `Step ${i + 1}`;
+          steps.appendChild(c);
+          cells.push(c);
         }
-        const c = document.createElement("span");
-        c.className = "wam-so-cell";
-        c.dataset.step = i;
-        c.title = `Step ${i + 1}`;
-        steps.appendChild(c);
-        cells.push(c);
+        mid = steps;
+      } else {
+        mid = document.createElement("span");
+        mid.className = "wam-so-noseq";
+        mid.textContent = "audio / loop — click to open";
       }
       const mute = document.createElement("span");
       mute.className = "wam-so-mute";
       mute.textContent = "M";
-      mute.title = "Tap: mute · Hold: solo while held";
-      row.append(name, steps, mute);
+      mute.title = seqIdx >= 0 ? "Tap: mute · Hold: solo while held" : "Tap: mute";
+      row.append(name, mid, mute);
       this._body.appendChild(row);
-      return { ctrl, row, cells, mute };
+      return { ctrl, seqIdx, row, cells, mute };
     });
   }
 
-  _buildJam(list) {
+  _buildJam(list, seqList) {
     const grid = document.createElement("div");
     grid.className = "wam-so-jam";
     this._rows = list.map((ctrl, index) => {
+      const seqIdx = seqList.indexOf(ctrl);
       const pad = document.createElement("div");
       pad.className = "wam-so-pad";
       pad.dataset.index = index;
       pad.style.setProperty("--c", ctrl.color ?? "#0f0");
       pad.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
-      pad.title = `Jam ${pad.textContent}`;
+      pad.title = seqIdx >= 0 || ctrl.jam ? `Jam ${pad.textContent}` : `Jump to ${pad.textContent}`;
       grid.appendChild(pad);
-      return { ctrl, pad };
+      return { ctrl, seqIdx, pad };
     });
     const hint = document.createElement("div");
     hint.className = "wam-so-hint";
@@ -243,43 +277,50 @@ export class WamSequencerOverview extends HTMLElement {
   render() {
     if (!this._built) return;
     const d = this._driver;
-    const list = d?.instruments ?? [];
+    const seqList = d?.instruments ?? [];
+    const list = d?.allInstruments ?? seqList;
     const { mode = MODES.STEPS, offset = 0, size = 4, connected = false } = d?.state ?? {};
-    if (mode !== this._builtMode || list.length !== this._list.length || list.some((c, i) => c !== this._list[i])) this._rebuild(list, mode);
-    const last = Math.min(list.length, offset + size) - 1;
+    if (mode !== this._builtMode || list.length !== this._list.length || list.some((c, i) => c !== this._list[i])) {
+      this._rebuild(list, seqList, mode);
+    }
+    const last = Math.min(seqList.length, offset + size) - 1;
 
     this._status.textContent = connected ? "Launchpad ●" : "Launchpad not connected";
     this._status.toggleAttribute("data-on", connected);
     this._up.disabled = offset <= 0;
-    this._down.disabled = offset + size >= list.length;
+    this._down.disabled = offset + size >= seqList.length;
     for (const t of this._tabs) t.toggleAttribute("data-on", t.dataset.mode === mode);
 
     const anySoloed = list.some((c) => c.soloed);
-    for (const [i, r] of this._rows.entries()) {
-      const inWin = i >= offset && i <= last;
-      const silenced = d?.isSilenced(r.ctrl, anySoloed) ?? false;
+    for (const r of this._rows) {
+      const inWin = r.seqIdx >= 0 && r.seqIdx >= offset && r.seqIdx <= last;
+      const silenced = d?.isSilenced ? d.isSilenced(r.ctrl, anySoloed) : !!(r.ctrl.muted || (anySoloed && !r.ctrl.soloed));
+      const flashing = !!d?.isFlashing?.(r.ctrl);
       if (r.pad) {
-        r.pad.toggleAttribute("data-flash", !!d?.isFlashing(r.ctrl));
+        r.pad.toggleAttribute("data-flash", flashing);
         r.pad.toggleAttribute("data-focused", !!r.ctrl.focused);
         r.pad.toggleAttribute("data-silenced", silenced);
         r.pad.toggleAttribute("data-off-page", !inWin && !!connected);
         continue;
       }
       r.row.toggleAttribute("data-win", inWin);
-      r.row.toggleAttribute("data-win-first", inWin && i === offset);
-      r.row.toggleAttribute("data-win-last", inWin && i === last);
+      r.row.toggleAttribute("data-win-first", inWin && r.seqIdx === offset);
+      r.row.toggleAttribute("data-win-last", inWin && r.seqIdx === last);
       r.row.toggleAttribute("data-focused", !!r.ctrl.focused);
+      r.row.toggleAttribute("data-flash", flashing);
       r.row.toggleAttribute("data-muted", !!r.ctrl.muted);
       r.row.toggleAttribute("data-soloed", !!r.ctrl.soloed);
       r.row.toggleAttribute("data-silenced", silenced);
       r.mute.textContent = r.ctrl.soloed ? "S" : "M";
-      const steps = r.ctrl.sequencer?.steps ?? [];
-      const head = d?.playheadOf(r.ctrl) ?? -1;
-      r.cells.forEach((c, s) => {
-        c.toggleAttribute("data-on", !!steps[s]?.active);
-        c.toggleAttribute("data-head", s === head);
-        c.style.visibility = s < steps.length ? "" : "hidden";
-      });
+      if (r.seqIdx >= 0) {
+        const steps = r.ctrl.sequencer?.steps ?? [];
+        const head = d?.playheadOf(r.ctrl) ?? -1;
+        r.cells.forEach((c, s) => {
+          c.toggleAttribute("data-on", !!steps[s]?.active);
+          c.toggleAttribute("data-head", s === head);
+          c.style.visibility = s < steps.length ? "" : "hidden";
+        });
+      }
     }
   }
 }

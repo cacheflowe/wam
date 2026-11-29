@@ -10,6 +10,7 @@ import { canWritePresets, deletePresetFromRepo, presetParamDefs, presetTags, rem
 import { quantize } from "../../global/param-schema.js";
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
+import { PresetCurator } from "./preset-curator.js";
 
 export class PresetPanel {
   constructor(host) {
@@ -21,6 +22,8 @@ export class PresetPanel {
     this.undoBtn = null;
     this.redoBtn = null;
     this.mutateAmountSelect = null;
+    this.curator = new PresetCurator(this);
+    this.curateBtn = null;
   }
 
   get hasPresets() {
@@ -55,12 +58,19 @@ export class PresetPanel {
     localStorage.setItem(this._userPresetsKey(), JSON.stringify(presets));
   }
 
-  /** Build the Presets section (dropdown, ◀ ▶, Rand, Mutate, Undo/Redo, Save/Del/Export). */
-  mount(controls, instrument) {
+  /**
+   * Build the Presets section.
+   * Live mode (default): slim performance strip (`◀ [Preset] ▶`, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`).
+   * Curation mode (`options.curationMode`): adds inline curator/manage tools unless `options.externalCurator` hosts them.
+   */
+  mount(controls, instrument, options = {}) {
     const PresetsObj = instrument.constructor.PRESETS;
     if (!PresetsObj || Object.keys(PresetsObj).length === 0) return null;
+    const inlineCuration = !!options.curationMode && !options.externalCurator;
+    const externalCuration = !!options.curationMode && !!options.externalCurator;
 
     const { el: presetEl, controls: presetCtrl } = createSection("Presets");
+    presetEl.classList.add("wam-preset-section");
     const wrap = createCtrl("Preset", { tooltip: "Load a sound preset. ◀ ▶ step through them." });
     this.select = document.createElement("select");
     this.select.className = "wam-select";
@@ -98,12 +108,15 @@ export class PresetPanel {
       } else {
         this.applyPreset(name);
       }
+      this.curator?.syncFromSelectedPreset();
       this._host._emitChange();
     });
-    wrap.appendChild(this.select);
+    wrap.appendChild(presetRow);
     presetCtrl.appendChild(wrap);
 
     const actionWrap = createCtrl("Actions");
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "wam-preset-actions";
     const mkBtn = (text, title, onClick) => {
       const b = document.createElement("button");
       b.textContent = text;
@@ -113,9 +126,15 @@ export class PresetPanel {
       return b;
     };
 
-    actionWrap.appendChild(
+    if (inlineCuration) {
+      actionsRow.appendChild(
+        mkBtn("▶ Hit", "Trigger a preview note/hit to audition the current sound", () => this.audition()),
+      );
+    }
+    actionsRow.appendChild(
       mkBtn("\u2684 Rand", "Randomize the sound within musically useful ranges", () => {
         this.randomize();
+        this.audition({ onlyIfRunning: true });
         this._host._emitChange();
       }),
     );
@@ -123,7 +142,7 @@ export class PresetPanel {
     if (this.hasSchema) {
       const mutateRow = document.createElement("div");
       mutateRow.className = "wam-mutate-row";
-      mutateRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
+      mutateRow.style.cssText = "display:inline-flex;gap:.2rem;align-items:stretch;";
       const mutateBtn = mkBtn("≈ Mutate", "Nudge the current sound. Amount set by the selector.", () =>
         this.mutate(parseFloat(this.mutateAmountSelect.value)),
       );
@@ -133,41 +152,78 @@ export class PresetPanel {
       for (const [name, amt] of Object.entries(MUTATE_AMOUNTS)) {
         const opt = document.createElement("option");
         opt.value = amt;
-        opt.textContent = name[0].toUpperCase() + name.slice(1);
+        opt.textContent = name[0].toUpperCase() + name[1] + name.slice(2);
         if (name === "medium") opt.selected = true;
         this.mutateAmountSelect.appendChild(opt);
       }
       mutateRow.append(mutateBtn, this.mutateAmountSelect);
-      actionWrap.appendChild(mutateRow);
+      actionsRow.appendChild(mutateRow);
 
       const histRow = document.createElement("div");
-      histRow.style.cssText = "display:flex;gap:.25rem;";
-      this.undoBtn = mkBtn("↶ Undo", "Undo the last randomize / mutate / preset load", () => this.undo());
-      this.redoBtn = mkBtn("↷ Redo", "Redo", () => this.redo());
+      histRow.style.cssText = "display:inline-flex;gap:.2rem;";
+      this.undoBtn = mkBtn("↶", "Undo the last randomize / mutate / preset load", () => this.undo());
+      this.redoBtn = mkBtn("↷", "Redo", () => this.redo());
       histRow.append(this.undoBtn, this.redoBtn);
-      actionWrap.appendChild(histRow);
+      actionsRow.appendChild(histRow);
       this._updateHistoryButtons();
     }
 
-    actionWrap.appendChild(
-      mkBtn("\uD83D\uDCBE Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
-        this.saveCurrentAsPreset(),
-      ),
-    );
-    actionWrap.appendChild(
-      mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
-        this.deleteSelectedPreset(),
-      ),
-    );
-    actionWrap.appendChild(
-      mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
-        this.exportAllUserPresets(),
-      ),
-    );
+    if (inlineCuration) {
+      this.curateBtn = mkBtn("✨ Curate", "Open rapid preset curation workbench (Gen 8 / Breed 8, tag pills, 1-click Save & Toss)", () => {
+        const open = this.curator.toggle();
+        this.curateBtn.toggleAttribute("data-active", open);
+        this._host._masonry?.schedule();
+      });
+      actionsRow.appendChild(this.curateBtn);
+    } else {
+      this.curateBtn = null;
+    }
 
+    if (!externalCuration) {
+      actionsRow.appendChild(
+        mkBtn("\uD83D\uDCBE Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
+          this.saveCurrentAsPreset(),
+        ),
+      );
+    }
+    if (inlineCuration) {
+      actionsRow.appendChild(
+        mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
+          this.deleteSelectedPreset(),
+        ),
+      );
+      actionsRow.appendChild(
+        mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
+          this.exportAllUserPresets(),
+        ),
+      );
+    }
+
+    actionWrap.appendChild(actionsRow);
     presetCtrl.appendChild(actionWrap);
+    if (inlineCuration) presetCtrl.appendChild(this.curator.mount());
     controls.appendChild(presetEl);
     return this.select;
+  }
+
+  /** Play a preview hit/note on the host instrument for sound-design auditioning. */
+  async audition({ onlyIfRunning = false } = {}) {
+    const inst = this._host?._instrument;
+    const ctx = inst?.ctx;
+    if (!inst || !ctx) return;
+    if (ctx.state !== "running") {
+      if (onlyIfRunning) return;
+      try {
+        await ctx.resume();
+      } catch {
+        return;
+      }
+    }
+    if (typeof this._host._triggerJam === "function") {
+      this._host._triggerJam(ctx.currentTime, 0.25);
+    } else if (typeof inst.trigger === "function") {
+      inst.trigger(60, 0.25, 0.85, ctx.currentTime);
+    }
   }
 
   refreshOptions() {

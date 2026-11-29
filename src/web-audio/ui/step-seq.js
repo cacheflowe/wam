@@ -162,6 +162,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       // Note select
       const noteSelect = document.createElement("select");
       noteSelect.className = "wass-note";
+      if (!noteOptions.length) noteSelect.style.display = "none";
       noteOptions.forEach(([name, midi]) => {
         const opt = document.createElement("option");
         opt.value = midi;
@@ -412,7 +413,8 @@ export default class WebAudioStepSeq extends HTMLElement {
     const vals = opts.map(([, m]) => m);
     this._noteSelects.forEach((sel, i) => {
       sel.style.display = "";
-      const prev = parseInt(sel.value);
+      const parsed = parseInt(sel.value, 10);
+      const prev = Number.isFinite(parsed) ? parsed : (this._steps[i]?.note ?? 60);
       sel.innerHTML = "";
       opts.forEach(([name, midi]) => {
         const opt = document.createElement("option");

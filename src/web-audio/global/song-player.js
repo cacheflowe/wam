@@ -94,7 +94,14 @@ export class SongPlayer {
     const instrument = createInstrument(def, ctx);
 
     // Sound params (instrument properties); `volume` is the channel fader.
-    for (const [key, value] of Object.entries(state.params ?? {})) {
+    // Apply `legacyDefault` for params missing in older song JSON so existing songs sound identical.
+    const savedParams = state.params ?? {};
+    for (const def of instrument.constructor.PARAMS ?? []) {
+      if ("legacyDefault" in def && !(def.param in savedParams) && def.param in instrument) {
+        instrument[def.param] = def.legacyDefault;
+      }
+    }
+    for (const [key, value] of Object.entries(savedParams)) {
       if (key === "volume" || value == null) continue;
       if (key in instrument) instrument[key] = value;
     }

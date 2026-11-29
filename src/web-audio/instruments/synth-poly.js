@@ -1,6 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
+import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
@@ -9,33 +10,20 @@ import presetData from "../presets/synth-poly.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
 /**
- * WebAudioSynthPoly — robust polyphonic subtractive synthesizer.
+ * WebAudioSynthPoly — Flagship polyphonic subtractive synthesizer.
  *
- * The flagship "do-everything" subtractive voice, built on the shared DSP
- * primitives (applyADSR, applyFilterEnv, createUnisonOscBank):
+ *   Osc A (stereo unison) ─┐
+ *   Osc B (stereo unison) ─┤
+ *   Sub (mono center)     ─┤→ voiceMixer → [drive] → filter (12dB / 24dB) → amp → out
+ *   Noise                 ─┘                            ▲                    ▲
+ *                                                 filter ADSR            amp ADSR
+ *                                                 (+ key track)          (+ LFO)
  *
- *   Osc A ─┐
- *   Osc B ─┤
- *   Sub   ─┤→ voiceMixer → filter → amp → out
- *   Noise ─┘                 ▲        ▲
- *                       filter ADSR  amp ADSR
- *                       (+ key track) (+ LFO)
- *
- * Per-note fire-and-forget voices give true polyphony with a per-voice filter
- * envelope. Voice stealing (oldest-first) bounds the active node count. Each
- * oscillator can run unison voices for thickness. Two LFOs (free-running or
- * tempo-synced) route to pitch, filter, or amp.
- *
- * trigger() accepts a single MIDI note or an array (chord).
- *
- * Usage:
- *   const poly = new WebAudioSynthPoly(ctx, "Default");
- *   poly.connect(fxUnit);
- *   poly.trigger([48, 52, 55], stepDurSec, 0.9, atTime);
- *   poly.bpm = 128; // for tempo-synced LFOs
+ * Includes per-voice stereo unison width, pitch transient envelope (for plucks,
+ * brass, and rave stabs), selectable 12dB / 24dB cascaded filter slope, and
+ * pre-filter soft-clip drive.
  */
 export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
-  /** Tempo-sync divisions for the LFOs (beats per cycle; 0 = free-running). */
   static LFO_SYNC = [
     { label: "Free", beats: 0 },
     { label: "1 bar", beats: 4 },
@@ -46,12 +34,6 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     { label: "1/16", beats: 0.25 },
   ];
 
-  /**
-   * Param schema (see global/param-schema.js). Single source of truth for the
-   * UI, serialization, randomize/mutate, and hardware mapping. `rand` ranges
-   * are the musically useful sub-ranges a randomize/mutate may land in.
-   * Waveform option order: saw, square, triangle, sine.
-   */
   static PARAMS = [
     // ---- Osc A ----
     { param: "oscAType", label: "A Wave", type: "enum", options: ["sawtooth", "square", "triangle", "sine"],
@@ -79,10 +61,10 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     { param: "oscBLevel", label: "B Level", min: 0, max: 1, step: 0.01,
       group: "osc", role: "level", priority: 2, rand: { min: 0, max: 0.7 },
       tooltip: "Oscillator B mix level." },
-    // ---- Mix ----
+    // ---- Mix & Unison ----
     { param: "subLevel", label: "Sub", min: 0, max: 1, step: 0.01,
       group: "osc", role: "level", priority: 2, rand: { min: 0, max: 0.5 },
-      tooltip: "Sub oscillator (sine, one octave below) level." },
+      tooltip: "Sub oscillator (sine, one octave below, mono center) level." },
     { param: "noiseLevel", label: "Noise", min: 0, max: 1, step: 0.01,
       group: "osc", role: "noise", priority: 2, rand: { min: 0, max: 0.15, bias: 2 },
       tooltip: "White-noise level." },
@@ -92,16 +74,26 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     { param: "unisonDetune", label: "U.Spread", min: 0, max: 50, step: 1,
       group: "osc", role: "detune", priority: 2, rand: { min: 0, max: 25 },
       tooltip: "Unison detune spread in cents." },
-    // ---- Filter ----
+    { param: "stereoWidth", label: "Width", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "osc", role: "detune", priority: 3, rand: { min: 0.25, max: 0.85 },
+      tooltip: "Stereo pan spread across unison voices." },
+    // ---- Filter & Drive ----
     { param: "filterType", label: "Filter Type", type: "enum", options: ["lowpass", "highpass", "bandpass", "notch"],
-      group: "filter", role: "filterType", priority: 3, rand: { weights: [6, 1, 1, 0] },
+      group: "filter", role: "filterType", priority: 3, rand: { weights: [7, 1, 1, 0] },
       tooltip: "Filter mode." },
+    { param: "filterSlope", label: "Slope", type: "enum", options: [12, 24], legacyDefault: 12,
+      optionLabels: ["12dB", "24dB"],
+      group: "filter", role: "filterType", priority: 3, rand: { weights: [2, 4] },
+      tooltip: "12dB gentle 2-pole or 24dB cascaded 4-pole ladder slope." },
     { param: "filterFreq", label: "Cutoff", min: 20, max: 16000, step: 1, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 300, max: 6000 },
       tooltip: "Filter base cutoff." },
     { param: "filterQ", label: "Res", min: 0.1, max: 20, step: 0.1,
       group: "filter", role: "resonance", priority: 1, rand: { min: 0.5, max: 10 },
       tooltip: "Filter resonance." },
+    { param: "drive", label: "Drive", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.35, bias: 2 },
+      tooltip: "Warm pre-filter saturation." },
     { param: "filterEnvAmt", label: "Env Amt", min: -6, max: 6, step: 0.1,
       group: "filter", role: "envAmt", priority: 1, rand: { min: -1.5, max: 4 },
       tooltip: "Filter envelope depth in octaves." },
@@ -121,7 +113,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     { param: "filterRelease", label: "F.Rel", min: 0.01, max: 8, step: 0.01,
       group: "filter-env", role: "filterRelease", priority: 2, rand: { min: 0.05, max: 1.5 },
       tooltip: "Filter envelope release." },
-    // ---- Amp envelope ----
+    // ---- Amp & Pitch Envelope ----
     { param: "attack", label: "Attack", min: 0.001, max: 8, step: 0.001,
       group: "amp-env", role: "attack", priority: 1, rand: { min: 0.001, max: 0.5, bias: 2 },
       tooltip: "Amplitude attack." },
@@ -136,10 +128,16 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       tooltip: "Amplitude release." },
     { param: "gate", label: "Gate", min: 0.1, max: 16, step: 0.05, scale: "log",
       group: "amp-env", role: "gate", priority: 2, rand: false,
-      tooltip: "Sequenced note length, in steps. Long attacks need a long gate to bloom." },
+      tooltip: "Sequenced note length, in steps." },
     { param: "glide", label: "Glide", min: 0, max: 2, step: 0.01,
       group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.1, bias: 2 },
       tooltip: "Portamento glide time." },
+    { param: "pitchEnvAmt", label: "P.Env", min: -24, max: 24, step: 1, legacyDefault: 0,
+      group: "pitch", role: "pitchAmt", priority: 2, rand: false,
+      tooltip: "Pitch envelope offset in semitones for plucks, brass, and stabs." },
+    { param: "pitchEnvDecay", label: "P.Dec", min: 0.005, max: 0.5, step: 0.005, legacyDefault: 0.04,
+      group: "pitch", role: "pitchDecay", priority: 3, rand: { min: 0.015, max: 0.12 },
+      tooltip: "Pitch envelope decay time in seconds." },
     // ---- LFO 1 ----
     { param: "lfo1Sync", label: "L1 Sync", type: "enum", options: [0, 4, 2, 1, 0.5, 1 / 3, 0.25],
       optionLabels: ["Free", "1 bar", "1/2", "1/4", "1/8", "1/8T", "1/16"],
@@ -186,37 +184,26 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       tooltip: "Max simultaneous voices (0 = unlimited)." },
   ];
 
-  /**
-   * Cross-param rules applied after randomize/mutate (see sound-design.js).
-   * Keeps rolled sounds out of harsh, seasick, or silent corners.
-   */
   static constrain(v) {
     for (const n of [1, 2]) {
-      // Pitch LFO depth is ×1200 cents — cap at ~±1 semitone of vibrato.
       if (v[`lfo${n}Dest`] === "pitch" && v[`lfo${n}Depth`] > 0.08) v[`lfo${n}Depth`] = 0.08;
-      // Deep tremolo chops the sound to silence.
       if (v[`lfo${n}Dest`] === "amp" && v[`lfo${n}Depth`] > 0.5) v[`lfo${n}Depth`] = 0.5;
     }
-    // A highpass with a high cutoff leaves nothing but fizz.
     if (v.filterType === "highpass" && v.filterFreq > 1500) v.filterFreq = 1500;
-    // A closed lowpass with little envelope sweep is near-silent mud.
     if (v.filterType === "lowpass" && v.filterFreq < 400 && v.filterEnvAmt < 1) v.filterEnvAmt = 1;
-    // High resonance + a big upward sweep screams.
     if (v.filterQ > 12 && v.filterEnvAmt > 3) v.filterEnvAmt = 3;
-    // Keep the oscillators audible.
     if (v.oscALevel + v.oscBLevel + v.subLevel < 0.4) v.oscALevel = 0.6;
-    // Spread does nothing on a single voice; keep it at 0 so the knob reads honestly.
-    if (v.unisonVoices <= 1) v.unisonDetune = 0;
+    if (v.unisonVoices <= 1) {
+      v.unisonDetune = 0;
+      v.stereoWidth = 0;
+    }
     return v;
   }
 
-  /** Presets live in ../presets/synth-poly.json (written by the dev preset store). */
   static PRESET_DATA = presetData;
   static PRESETS = presetMap(presetData);
 
-  /** trigger() argument layout, for note events (see global/note-event.js). */
   static TRIGGER_ARGS = { trigger: ["notes", "duration", "velocity", "time"] };
-  /** Pattern generator role + note range (see global/pattern-gen.js). */
   static PATTERN_ROLE = "keys";
   static NOTE_RANGE = [36, 72];
 
@@ -225,37 +212,43 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     this._lastFreq = 0;
     this._activeVoices = [];
     this._bpm = 120;
-    // Chord context for sequenced steps (mirrored from Controls on change)
     this._scaleName = "Minor";
     this._chordSize = 1;
 
-    // Pre-baked 1s white-noise buffer, looped per voice when noise is enabled.
     const len = Math.ceil(ctx.sampleRate);
     this._noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const nd = this._noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
 
-    // ---- Defaults (overridden by applyPreset) ----
     this.oscAType = "sawtooth"; this.oscASemi = 0; this.oscADetune = 0; this.oscALevel = 0.7;
     this.oscBType = "sawtooth"; this.oscBSemi = 0; this.oscBDetune = 8; this.oscBLevel = 0.5;
     this.subLevel = 0; this.noiseLevel = 0;
-    this.unisonVoices = 1; this.unisonDetune = 0;
-    this.filterType = "lowpass"; this.filterFreq = 1400; this.filterQ = 3;
+    this.unisonVoices = 1; this.unisonDetune = 0; this.stereoWidth = 0;
+    this.filterType = "lowpass"; this.filterSlope = 12; this.filterFreq = 1400; this.filterQ = 3;
+    this._drive = 0; this._driveCurve = makeSoftClipCurve(0);
     this.filterEnvAmt = 1.5; this.filterKeytrack = 0.3;
     this.filterAttack = 0.02; this.filterDecay = 0.3; this.filterSustain = 0.2; this.filterRelease = 0.4;
     this.attack = 0.01; this.decay = 0.3; this.sustain = 0.6; this.release = 0.4;
     this.glide = 0;
+    this.pitchEnvAmt = 0; this.pitchEnvDecay = 0.04;
     this.lfo1Rate = 5; this.lfo1Sync = 0; this.lfo1Shape = "sine"; this.lfo1Depth = 0; this.lfo1Dest = "filter";
     this.lfo2Rate = 0.5; this.lfo2Sync = 0; this.lfo2Shape = "sine"; this.lfo2Depth = 0; this.lfo2Dest = "pitch";
     this.voiceLimit = 12;
     this.octaveOffset = 0;
     this.octaveJumpProb = 0;
-    this.gate = 1; // note length in steps (sequencer)
+    this.gate = 1;
 
     this.applyPreset(preset);
   }
 
-  /** BPM is forwarded by the controls for tempo-synced LFOs. */
+  get drive() {
+    return this._drive ?? 0;
+  }
+  set drive(v) {
+    this._drive = v;
+    this._driveCurve = makeSoftClipCurve(v);
+  }
+
   get bpm() {
     return this._bpm;
   }
@@ -263,17 +256,10 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     this._bpm = v;
   }
 
-  /** Clear portamento memory — call when stopping/restarting the sequencer. */
   reset() {
     this._lastFreq = 0;
   }
 
-  /**
-   * @param {number|number[]} midiNotes  Single MIDI note or chord array.
-   * @param {number} durationSec
-   * @param {number} [velocity]  0–1
-   * @param {number} [atTime]    AudioContext time
-   */
   trigger(midiNotes, durationSec, velocity = 1, atTime = 0) {
     const ctx = this.ctx;
     const t = atTime > 0 ? atTime : ctx.currentTime;
@@ -283,13 +269,10 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     const prevFreq = this._lastFreq;
 
     this._steal(notes.length);
-
     for (const midi of notes) this._voice(midi, durationSec, peak, t, prevFreq);
-
     this._lastFreq = 440 * Math.pow(2, (notes[0] - 69) / 12);
   }
 
-  /** Prune ended voices and steal the oldest until the new note count fits. */
   _steal(newCount) {
     if (this.voiceLimit <= 0) return;
     const now = this.ctx.currentTime;
@@ -309,11 +292,15 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     const stopTime = t + durationSec + Math.max(this.release, this.filterRelease) + 0.1;
     const uni = Math.max(1, Math.round(this.unisonVoices));
     const uniComp = 1 / Math.sqrt(uni);
+    const width = uni > 1 ? (this.stereoWidth ?? 0) : 0;
 
     const voiceMixer = ctx.createGain();
     const filter = ctx.createBiquadFilter();
+    const is24dB = Number(this.filterSlope) === 24;
+    const filter2 = is24dB ? ctx.createBiquadFilter() : null;
     const amp = ctx.createGain();
     const nodes = [voiceMixer, filter, amp];
+    if (filter2) nodes.push(filter2);
     const oscs = [];
 
     // ---- Oscillator A ----
@@ -324,9 +311,10 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     oscs.push(
       ...createUnisonOscBank(ctx, {
         voices: uni, type: this.oscAType,
-        detune: this.oscASemi * 100 + this.oscADetune, spread: this.unisonDetune,
+        detune: this.oscASemi * 100 + this.oscADetune,
+        spread: this.unisonDetune, stereoSpread: width,
         freq: noteFreq, glideFrom: prevFreq, glideTime: this.glide,
-        start: t, stop: stopTime, dest: aGain,
+        start: t, stop: stopTime, dest: aGain, nodes,
       }),
     );
 
@@ -338,18 +326,36 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     oscs.push(
       ...createUnisonOscBank(ctx, {
         voices: uni, type: this.oscBType,
-        detune: this.oscBSemi * 100 + this.oscBDetune, spread: this.unisonDetune,
+        detune: this.oscBSemi * 100 + this.oscBDetune,
+        spread: this.unisonDetune, stereoSpread: width,
         freq: noteFreq, glideFrom: prevFreq, glideTime: this.glide,
-        start: t, stop: stopTime, dest: bGain,
+        start: t, stop: stopTime, dest: bGain, nodes,
       }),
     );
 
-    // ---- Sub oscillator (sine, one octave below) ----
+    // ---- Pitch Transient Envelope (plucks / brass / stabs) ----
+    const pEnv = this.pitchEnvAmt ?? 0;
+    if (pEnv !== 0) {
+      const pDec = Math.max(0.005, this.pitchEnvDecay ?? 0.04);
+      for (const osc of oscs) {
+        const restDetune = osc.detune.value;
+        osc.detune.setValueAtTime(restDetune + pEnv * 100, t);
+        osc.detune.linearRampToValueAtTime(restDetune, t + pDec);
+      }
+    }
+
+    // ---- Sub oscillator (sine, one octave below, mono center) ----
     if (this.subLevel > 0) {
       const subOsc = ctx.createOscillator();
       const subGain = ctx.createGain();
       subOsc.type = "sine";
-      subOsc.frequency.value = noteFreq / 2;
+      const isModernVoice = is24dB || width > 0 || (this._drive ?? 0) > 0.005 || pEnv !== 0;
+      if (isModernVoice && this.glide > 0 && prevFreq > 0) {
+        subOsc.frequency.setValueAtTime(prevFreq / 2, t);
+        subOsc.frequency.linearRampToValueAtTime(noteFreq / 2, t + this.glide);
+      } else {
+        subOsc.frequency.value = noteFreq / 2;
+      }
       subGain.gain.value = this.subLevel;
       subOsc.connect(subGain);
       subGain.connect(voiceMixer);
@@ -372,15 +378,19 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       nodes.push(noise, noiseGain);
     }
 
-    // ---- Filter (per voice) with key tracking + envelope ----
-    filter.type = this.filterType;
-    filter.Q.value = this.filterQ;
+    // ---- Filter (12dB or cascaded 24dB) with key tracking + envelope ----
     const base = Math.max(20, Math.min(20000, this.filterFreq * Math.pow(2, (this.filterKeytrack * (midi - 60)) / 12)));
-    applyFilterEnv(filter.frequency, {
-      base, envAmtOctaves: this.filterEnvAmt, sustain: this.filterSustain,
-      attack: this.filterAttack, decay: this.filterDecay, release: this.filterRelease,
-      start: t, releaseAt: t + durationSec,
-    });
+    const stageQ = is24dB ? Math.max(0.5, Math.sqrt(Math.max(0.25, this.filterQ)) * 1.15) : this.filterQ;
+    const filters = filter2 ? [filter, filter2] : [filter];
+    for (const f of filters) {
+      f.type = this.filterType;
+      f.Q.value = stageQ;
+      applyFilterEnv(f.frequency, {
+        base, envAmtOctaves: this.filterEnvAmt, sustain: this.filterSustain,
+        attack: this.filterAttack, decay: this.filterDecay, release: this.filterRelease,
+        start: t, releaseAt: t + durationSec,
+      });
+    }
 
     // ---- Amp envelope ----
     applyADSR(amp.gain, {
@@ -389,24 +399,38 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
       releaseAt: t + durationSec,
     });
 
-    voiceMixer.connect(filter);
-    filter.connect(amp);
+    // ---- Pre-filter saturation drive (only inserted when drive > 0) ----
+    if ((this._drive ?? 0) > 0.005) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this._driveCurve;
+      if (this._drive > 0.2) shaper.oversample = "2x";
+      voiceMixer.connect(shaper);
+      shaper.connect(filter);
+      nodes.push(shaper);
+    } else {
+      voiceMixer.connect(filter);
+    }
+
+    if (filter2) {
+      filter.connect(filter2);
+      filter2.connect(amp);
+    } else {
+      filter.connect(amp);
+    }
     amp.connect(this._out);
 
     // ---- LFOs ----
-    this._applyLFO(1, { filter, amp, oscs, start: t, stop: stopTime }, nodes);
-    this._applyLFO(2, { filter, amp, oscs, start: t, stop: stopTime }, nodes);
+    this._applyLFO(1, { filters, amp, oscs, start: t, stop: stopTime }, nodes);
+    this._applyLFO(2, { filters, amp, oscs, start: t, stop: stopTime }, nodes);
 
     if (this.voiceLimit > 0) this._activeVoices.push({ amp, stopTime });
 
-    // Clean up the whole voice when its longest oscillator ends.
     oscs[oscs.length - 1].onended = () => {
       for (const n of nodes) n.disconnect();
     };
   }
 
-  /** Wire LFO `n` (1 or 2) to its destination. */
-  _applyLFO(n, { filter, amp, oscs, start, stop }, nodes) {
+  _applyLFO(n, { filters, amp, oscs, start, stop }, nodes) {
     const depth = this[`lfo${n}Depth`];
     const dest = this[`lfo${n}Dest`];
     if (depth <= 0 || dest === "off") return;
@@ -421,15 +445,14 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     lfoOsc.connect(lfoGain);
 
     if (dest === "pitch") {
-      lfoGain.gain.value = depth * 1200; // cents
+      lfoGain.gain.value = depth * 1200;
       for (const o of oscs) lfoGain.connect(o.detune);
     } else if (dest === "amp") {
       lfoGain.gain.value = depth * 0.5;
       lfoGain.connect(amp.gain);
     } else {
-      // filter
-      lfoGain.gain.value = depth * 2400; // cents on filter detune
-      lfoGain.connect(filter.detune);
+      lfoGain.gain.value = depth * 2400;
+      for (const f of filters) lfoGain.connect(f.detune);
     }
 
     lfoOsc.start(start);
@@ -437,7 +460,6 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     nodes.push(lfoOsc, lfoGain);
   }
 
-  /** Trigger the sequence step, building a chord from the current scale and handling ratchet. */
   triggerSequenceStep(index, s, subTime, subStepDur) {
     const chordSize = this._chordSize ?? 1;
     const chord = chordSize === 1 ? s.note : buildChordFromScale(s.note, this._scaleName, chordSize);
@@ -492,9 +514,9 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     if (this._instrument) this._instrument.bpm = v;
   }
 
-  /** Build a labeled <select> bound to an instrument param. */
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
+
     // ---- Osc A ----
     const { el: aEl, controls: aCtrl } = createSection("Osc A");
     aCtrl.appendChild(mkSlider("oscAType", { label: "Wave" }));
@@ -511,19 +533,22 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     bCtrl.appendChild(mkSlider("oscBLevel", { label: "Level" }));
     controls.appendChild(bEl);
 
-    // ---- Mix ----
-    const { el: mixEl, controls: mixCtrl } = createSection("Mix");
+    // ---- Mix & Unison ----
+    const { el: mixEl, controls: mixCtrl } = createSection("Mix & Stereo");
     mixCtrl.appendChild(mkSlider("subLevel"));
     mixCtrl.appendChild(mkSlider("noiseLevel"));
     mixCtrl.appendChild(mkSlider("unisonVoices"));
     mixCtrl.appendChild(mkSlider("unisonDetune", { label: "Spread" }));
+    mixCtrl.appendChild(mkSlider("stereoWidth", { label: "Width" }));
     controls.appendChild(mixEl);
 
     // ---- Filter ----
-    const { el: fEl, controls: fCtrl } = createSection("Filter");
+    const { el: fEl, controls: fCtrl } = createSection("Filter & Drive");
     fCtrl.appendChild(mkSlider("filterType", { label: "Type" }));
+    fCtrl.appendChild(mkSlider("filterSlope", { label: "Slope" }));
     fCtrl.appendChild(mkSlider("filterFreq"));
     fCtrl.appendChild(mkSlider("filterQ"));
+    fCtrl.appendChild(mkSlider("drive"));
     fCtrl.appendChild(mkSlider("filterEnvAmt"));
     fCtrl.appendChild(mkSlider("filterKeytrack"));
     controls.appendChild(fEl);
@@ -536,14 +561,16 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     feCtrl.appendChild(mkSlider("filterRelease"));
     controls.appendChild(feEl);
 
-    // ---- Amp Envelope ----
-    const { el: envEl, controls: envCtrl } = createSection("Envelope");
+    // ---- Amp & Pitch Envelope ----
+    const { el: envEl, controls: envCtrl } = createSection("Amp & Pitch");
     envCtrl.appendChild(mkSlider("attack"));
     envCtrl.appendChild(mkSlider("decay"));
     envCtrl.appendChild(mkSlider("sustain"));
     envCtrl.appendChild(mkSlider("release"));
     envCtrl.appendChild(mkSlider("gate"));
     envCtrl.appendChild(mkSlider("glide"));
+    envCtrl.appendChild(mkSlider("pitchEnvAmt"));
+    envCtrl.appendChild(mkSlider("pitchEnvDecay"));
     controls.appendChild(envEl);
 
     // ---- LFO 1 & 2 ----
@@ -590,8 +617,6 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     this._createSequencer(expanded, color);
   }
 
-  // ---- Subclass hooks ----
-
   _seqInitOptions(color) {
     return {
       steps: WebAudioSynthPolyControls.DEFAULT_PATTERN(),
@@ -609,9 +634,6 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     this._instrument.setScale(rootMidi, scaleName);
     this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 84));
   }
-
-
-  // ---- Serialization ----
 
   _extendJSON(obj) {
     obj.chordSize = this._chordSize;

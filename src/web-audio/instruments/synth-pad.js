@@ -8,29 +8,27 @@ import presetData from "../presets/synth-pad.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
 export default class WebAudioSynthPad extends WebAudioInstrumentBase {
-  /** Presets live in ../presets/synth-pad.json (written by the dev preset store). */
   static PRESET_DATA = presetData;
   static PRESETS = presetMap(presetData);
 
-  /** trigger() argument layout, for note events (see global/note-event.js). */
   static TRIGGER_ARGS = { trigger: ["notes", "duration", "velocity", "time"] };
-  /** Pattern generator role + note range (see global/pattern-gen.js). */
   static PATTERN_ROLE = "pad";
   static NOTE_RANGE = [36, 72];
 
-  /**
-   * Param schema (see global/param-schema.js). Single source of truth for the
-   * UI, serialization, randomize/mutate, and hardware mapping. `rand` ranges
-   * keep rolls lush: soft attacks, long releases, gentle filtering.
-   */
   static PARAMS = [
     // ---- Tone ----
     { param: "oscType", label: "Shape", type: "enum", options: ["sine", "triangle", "sawtooth", "square"],
       group: "osc", role: "wave", priority: 1, rand: { weights: [3, 3, 3, 1] },
       tooltip: "Oscillator waveform." },
     { param: "detune2", label: "Spread", min: 0, max: 60, step: 1,
-      group: "osc", role: "detune", priority: 1, rand: { min: 4, max: 25 },
-      tooltip: "Dual-oscillator spread in cents for chorus-like thickness." },
+      group: "osc", role: "detune", priority: 1, rand: { min: 6, max: 26 },
+      tooltip: "Dual-oscillator detune spread in cents for lush chorus." },
+    { param: "stereoWidth", label: "Width", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "osc", role: "detune", priority: 2, rand: { min: 0.35, max: 0.9 },
+      tooltip: "Stereo pan spread between the dual detuned voices." },
+    { param: "subLevel", label: "Warmth", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "osc", role: "level", priority: 2, rand: { min: 0, max: 0.45 },
+      tooltip: "Root sub-octave sine warmth layer." },
     // ---- Envelope ----
     { param: "attack", label: "Attack", min: 0.01, max: 8, step: 0.01,
       group: "amp-env", role: "attack", priority: 1, rand: { min: 0.05, max: 1.2, bias: 1.5 },
@@ -53,13 +51,13 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       tooltip: "Filter mode." },
     { param: "filterFreq", label: "Cutoff", min: 80, max: 16000, step: 10, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 600, max: 9000 },
-      tooltip: "Output lowpass cutoff. Shapes brightness of the whole pad." },
+      tooltip: "Output filter cutoff." },
     { param: "filterQ", label: "Res", min: 0.1, max: 10, step: 0.1,
       group: "filter", role: "resonance", priority: 2, rand: { min: 0.3, max: 4 },
       tooltip: "Filter resonance." },
     { param: "filterEnvAmt", label: "Env Amt", min: -6, max: 6, step: 0.1,
       group: "filter", role: "envAmt", priority: 2, rand: { min: -1, max: 2 },
-      tooltip: "Filter envelope depth in octaves. Negative = downward sweep." },
+      tooltip: "Filter envelope depth in octaves." },
     { param: "velToFilter", label: "Vel→Flt", min: 0, max: 1, step: 0.01,
       group: "filter", priority: 3, rand: { min: 0, max: 0.4 },
       tooltip: "Velocity modulates filter cutoff (0–2 octaves at max)." },
@@ -72,7 +70,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       tooltip: "Filter envelope decay time." },
     { param: "filterSustain", label: "F.Sus", min: 0, max: 1, step: 0.01,
       group: "filter-env", role: "filterSustain", priority: 3, rand: { min: 0, max: 0.8 },
-      tooltip: "Filter sustain level (0 = full decay back to base)." },
+      tooltip: "Filter sustain level." },
     // ---- LFO ----
     { param: "lfoRate", label: "LFO Rate", min: 0.01, max: 20, step: 0.01,
       group: "mod", role: "lfoRate", priority: 2, rand: { min: 0.05, max: 4, bias: 2 },
@@ -95,20 +93,14 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       tooltip: "Probability of randomly jumping an octave on each note." },
     { param: "voiceLimit", label: "V.Limit", min: 0, max: 16, step: 1,
       group: "seq", role: "voices", priority: 3, rand: false,
-      tooltip: "Max simultaneous voices. Oldest voice stolen when exceeded. 0 = unlimited." },
+      tooltip: "Max simultaneous voices. Oldest voice stolen when exceeded." },
   ];
 
-  /**
-   * Cross-param rules applied after randomize/mutate (see sound-design.js).
-   * Keeps rolled pads soft and in tune.
-   */
   static constrain(v) {
-    // Pitch LFO depth is ×1200 cents — a pad wants a gentle drift, not a siren.
     if (v.lfoDest === "pitch" && v.lfoDepth > 0.04) v.lfoDepth = 0.04;
-    // A highpass with a high cutoff thins a pad to nothing.
     if (v.filterType === "highpass" && v.filterFreq > 1200) v.filterFreq = 1200;
-    // Bandpass at high Q gets whistly.
     if (v.filterType === "bandpass" && v.filterQ > 3) v.filterQ = 3;
+    if (v.detune2 <= 0) v.stereoWidth = 0;
     return v;
   }
 
@@ -122,8 +114,9 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     this._filter.Q.value = 0.8;
     this._filter.connect(this._out);
 
-    // Defaults
     this.detune2 = 0;
+    this.stereoWidth = 0;
+    this.subLevel = 0;
     this.filterEnvAmt = 0;
     this.filterAttack = 0.5;
     this.filterDecay = 0.4;
@@ -136,15 +129,12 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     this.velToFilter = 0;
     this.octaveOffset = 0;
     this.octaveJumpProb = 0;
-    this.gate = 4; // note length in steps (sequencer)
-    // Chord context for sequenced steps (mirrored from Controls on change)
+    this.gate = 4;
     this._scaleName = "Minor";
     this._chordSize = 3;
 
     this.applyPreset(preset);
   }
-
-  // ---- Properties ----
 
   get filterFreq() {
     return this._filter.frequency.value;
@@ -168,12 +158,6 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     this._filter.type = v;
   }
 
-  /**
-   * @param {number|number[]} midiNotes  Single MIDI note or chord array
-   * @param {number} durationSec
-   * @param {number} [velocity]  0–1
-   * @param {number} [atTime]    AudioContext time
-   */
   trigger(midiNotes, durationSec, velocity = 1, atTime = 0) {
     const ctx = this.ctx;
     const t = atTime > 0 ? atTime : ctx.currentTime;
@@ -183,7 +167,6 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     const mixerGain = this.detune2 > 0 ? 0.7 : 1;
     const noteStopTime = t + durationSec + this.release + 0.1;
 
-    // Voice stealing — remove ended voices, then steal oldest if over limit
     if (this.voiceLimit > 0) {
       const now = ctx.currentTime;
       this._activeVoices = this._activeVoices.filter((v) => v.stopTime > now);
@@ -198,8 +181,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       }
     }
 
-    // Filter envelope — last trigger wins on shared filter
-    const velShift = velocity * this.velToFilter * 2; // 0–2 octaves velocity boost
+    const velShift = velocity * this.velToFilter * 2;
     const baseFreq = this.filterFreq * Math.pow(2, velShift);
     if (this.filterEnvAmt !== 0 || velShift !== 0) {
       const peakFreq = Math.max(20, Math.min(20000, baseFreq * Math.pow(2, this.filterEnvAmt)));
@@ -211,7 +193,6 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       this._filter.frequency.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
     }
 
-    // Per-note filter LFO — connects to shared filter
     if (this.lfoDepth > 0 && this.lfoDest === "filter") {
       const lfoOsc = ctx.createOscillator();
       const lfoGain = ctx.createGain();
@@ -224,10 +205,12 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       lfoOsc.stop(noteStopTime);
     }
 
-    notes.forEach((midi) => {
+    const panAmt = this.detune2 > 0 ? (this.stereoWidth ?? 0) * 0.85 : 0;
+
+    notes.forEach((midi, idx) => {
       const freq = 440 * Math.pow(2, (midi - 69) / 12);
 
-      const makeVoice = (detuneOffset) => {
+      const makeVoice = (detuneOffset, panPos = 0) => {
         const osc = ctx.createOscillator();
         const amp = ctx.createGain();
 
@@ -247,11 +230,17 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
         });
 
         osc.connect(amp);
-        amp.connect(this._filter);
+        if (panPos !== 0 && typeof ctx.createStereoPanner === "function") {
+          const panner = ctx.createStereoPanner();
+          panner.pan.value = panPos;
+          amp.connect(panner);
+          panner.connect(this._filter);
+        } else {
+          amp.connect(this._filter);
+        }
         osc.start(t);
         osc.stop(noteStopTime);
 
-        // Per-voice pitch/amp LFO
         if (this.lfoDepth > 0 && this.lfoDest !== "filter") {
           const lfoOsc = ctx.createOscillator();
           const lfoGain = ctx.createGain();
@@ -274,14 +263,34 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
         }
       };
 
-      makeVoice(this.detune2 > 0 ? this.detune2 / 2 : 0);
-      if (this.detune2 > 0) makeVoice(-this.detune2 / 2);
+      makeVoice(this.detune2 > 0 ? this.detune2 / 2 : 0, panAmt ? -panAmt : 0);
+      if (this.detune2 > 0) makeVoice(-this.detune2 / 2, panAmt ? panAmt : 0);
+
+      // Root sub-octave warmth layer (anchored on lowest chord voice so chords don't muddy)
+      if (idx === 0 && (this.subLevel ?? 0) > 0.01) {
+        const subOsc = ctx.createOscillator();
+        const subAmp = ctx.createGain();
+        subOsc.type = "sine";
+        subOsc.frequency.value = freq / 2;
+        applyADSR(subAmp.gain, {
+          start: t,
+          peak: velocity * this.subLevel * 0.55,
+          attack: this.attack,
+          decay: this.decay,
+          sustain: this.sustain,
+          release: this.release,
+          releaseAt: t + durationSec,
+        });
+        subOsc.connect(subAmp);
+        subAmp.connect(this._filter);
+        subOsc.start(t);
+        subOsc.stop(noteStopTime);
+      }
     });
 
     return this;
   }
 
-  /** Trigger the sequence step, building a chord from the current scale and handling ratchet. */
   triggerSequenceStep(index, s, subTime, subStepDur) {
     const chordSize = this._chordSize ?? 1;
     const chord = chordSize === 1 ? s.note : buildChordFromScale(s.note, this._scaleName, chordSize);
@@ -333,14 +342,14 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
 
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     const color = options.color || this._defaultColor();
-    // ---- Tone ----
-    const { el: toneEl, controls: toneCtrl } = createSection("Tone");
 
+    const { el: toneEl, controls: toneCtrl } = createSection("Tone & Stereo");
     toneCtrl.appendChild(mkSlider("oscType"));
     toneCtrl.appendChild(mkSlider("detune2"));
+    toneCtrl.appendChild(mkSlider("stereoWidth"));
+    toneCtrl.appendChild(mkSlider("subLevel"));
     controls.appendChild(toneEl);
 
-    // ---- Envelope ----
     const { el: envEl, controls: envCtrl } = createSection("Envelope");
     envCtrl.appendChild(mkSlider("attack"));
     envCtrl.appendChild(mkSlider("decay"));
@@ -349,24 +358,19 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
     envCtrl.appendChild(mkSlider("gate"));
     controls.appendChild(envEl);
 
-    // ---- Filter ----
     const { el: filterEl, controls: filterCtrl } = createSection("Filter");
     filterCtrl.appendChild(mkSlider("filterType"));
-    filterCtrl.appendChild(
-      mkSlider("filterFreq"),
-    );
+    filterCtrl.appendChild(mkSlider("filterFreq"));
     filterCtrl.appendChild(mkSlider("filterQ"));
     filterCtrl.appendChild(mkSlider("filterEnvAmt"));
     controls.appendChild(filterEl);
 
-    // ---- Filter Envelope ----
     const { el: fenvEl, controls: fenvCtrl } = createSection("Filter Env");
     fenvCtrl.appendChild(mkSlider("filterAttack"));
     fenvCtrl.appendChild(mkSlider("filterDecay"));
     fenvCtrl.appendChild(mkSlider("filterSustain"));
     controls.appendChild(fenvEl);
 
-    // ---- LFO ----
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
     lfoCtrl.appendChild(mkSlider("lfoRate", { label: "Rate" }));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
@@ -374,19 +378,16 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
     lfoCtrl.appendChild(mkSlider("lfoDest"));
     controls.appendChild(lfoEl);
 
-    // ---- Octave ----
     const { el: octEl, controls: octCtrl } = createSection("Octave");
     octCtrl.appendChild(mkSlider("octaveOffset", { label: "Offset" }));
     octCtrl.appendChild(mkSlider("octaveJumpProb", { label: "Jump Prob" }));
     controls.appendChild(octEl);
 
-    // ---- Voice ----
     const { el: voiceEl, controls: voiceCtrl } = createSection("Voice");
     voiceCtrl.appendChild(mkSlider("voiceLimit"));
     voiceCtrl.appendChild(mkSlider("velToFilter"));
     controls.appendChild(voiceEl);
 
-    // ---- Sequencer ----
     const { controls: seqCtrl } = this._buildSequencerSection({ onRandomize: () => this.randomize() });
 
     const chordWrap = createCtrl("Chord", { tooltip: "Number of notes per step trigger." });
@@ -409,11 +410,8 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
     this._instrument.chordSize = this._chordSize;
     this._instrument.setScale(this._rootMidi, this._scaleName);
 
-    // Step sequencer
     this._createSequencer(expanded, color);
   }
-
-  // ---- Subclass hooks ----
 
   _seqInitOptions(color) {
     return {
@@ -432,7 +430,6 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
     this._scaleName = scaleName;
     this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 36, 72));
   }
-
 
   _extendJSON(obj) {
     obj.chordSize = this._chordSize;

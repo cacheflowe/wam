@@ -3,12 +3,14 @@
   "presets": [
     {
       "name": "Default",
-      "tags": [],
+      "tags": ["bass", "sub"],
       "params": {
         "tone": 3000,
         "decay": 0.8,
+        "punch": 0,
         "pitchSweepSemitones": 24,
         "pitchDecay": 0.1,
+        "glide": 0,
         "distortion": 0,
         "click": 0.4,
         "subOscMix": 0,
@@ -17,12 +19,14 @@
     },
     {
       "name": "Boom",
-      "tags": [],
+      "tags": ["bass", "sub"],
       "params": {
         "tone": 2000,
         "decay": 3,
+        "punch": 0,
         "pitchSweepSemitones": 12,
         "pitchDecay": 0.2,
+        "glide": 0,
         "distortion": 0,
         "click": 0.2,
         "subOscMix": 0.5,
@@ -31,13 +35,15 @@
     },
     {
       "name": "Tight",
-      "tags": [],
+      "tags": ["bass", "bright"],
       "params": {
         "tone": 4000,
         "decay": 0.4,
+        "punch": 0.45,
         "pitchSweepSemitones": 24,
         "pitchDecay": 0.06,
-        "distortion": 0,
+        "glide": 0,
+        "distortion": 0.08,
         "click": 0.6,
         "subOscMix": 0,
         "volume": 1
@@ -45,12 +51,14 @@
     },
     {
       "name": "Dirty",
-      "tags": [],
+      "tags": ["bass", "gritty"],
       "params": {
         "tone": 2500,
         "decay": 0.7,
+        "punch": 0,
         "pitchSweepSemitones": 24,
         "pitchDecay": 0.1,
+        "glide": 0,
         "distortion": 0.5,
         "click": 0.4,
         "subOscMix": 0,
@@ -59,13 +67,15 @@
     },
     {
       "name": "Deep",
-      "tags": [],
+      "tags": ["bass", "sub", "dark"],
       "params": {
         "tone": 1500,
         "decay": 2,
+        "punch": 0.35,
         "pitchSweepSemitones": 8,
         "pitchDecay": 0.25,
-        "distortion": 0,
+        "glide": 0,
+        "distortion": 0.05,
         "click": 0.1,
         "subOscMix": 0.7,
         "volume": 0.9
@@ -73,16 +83,114 @@
     },
     {
       "name": "Trap",
-      "tags": [],
+      "tags": ["bass", "bright"],
       "params": {
         "tone": 5000,
         "decay": 0.6,
+        "punch": 0,
         "pitchSweepSemitones": 36,
         "pitchDecay": 0.04,
+        "glide": 0,
         "distortion": 0,
         "click": 0.8,
         "subOscMix": 0.2,
         "volume": 0.95
+      }
+    },
+    {
+      "name": "Spinz Punch",
+      "tags": ["bass", "sub", "warm"],
+      "params": {
+        "tone": 2800,
+        "decay": 1.15,
+        "punch": 0.68,
+        "pitchSweepSemitones": 19,
+        "pitchDecay": 0.045,
+        "glide": 0.04,
+        "distortion": 0.22,
+        "click": 0.32,
+        "subOscMix": 0.25,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Drill Glide",
+      "tags": ["bass", "gritty", "sub"],
+      "params": {
+        "tone": 2400,
+        "decay": 1.4,
+        "punch": 0.55,
+        "pitchSweepSemitones": 14,
+        "pitchDecay": 0.05,
+        "glide": 0.12,
+        "distortion": 0.32,
+        "click": 0.22,
+        "subOscMix": 0.35,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "Sub Weight",
+      "tags": ["bass", "sub", "dark"],
+      "params": {
+        "tone": 950,
+        "decay": 1.6,
+        "punch": 0.6,
+        "pitchSweepSemitones": 10,
+        "pitchDecay": 0.07,
+        "glide": 0.06,
+        "distortion": 0.14,
+        "click": 0.08,
+        "subOscMix": 0.65,
+        "volume": 0.94
+      }
+    },
+    {
+      "name": "Electro Sub",
+      "tags": ["bass", "warm"],
+      "params": {
+        "tone": 3200,
+        "decay": 0.52,
+        "punch": 0.5,
+        "pitchSweepSemitones": 22,
+        "pitchDecay": 0.055,
+        "glide": 0,
+        "distortion": 0.18,
+        "click": 0.45,
+        "subOscMix": 0.2,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Distorted Slide",
+      "tags": ["bass", "gritty"],
+      "params": {
+        "tone": 2100,
+        "decay": 1.25,
+        "punch": 0.65,
+        "pitchSweepSemitones": 16,
+        "pitchDecay": 0.06,
+        "glide": 0.16,
+        "distortion": 0.62,
+        "click": 0.2,
+        "subOscMix": 0.3,
+        "volume": 0.84
+      }
+    },
+    {
+      "name": "UK Bass Drop",
+      "tags": ["bass", "sub", "warm"],
+      "params": {
+        "tone": 1800,
+        "decay": 0.95,
+        "punch": 0.72,
+        "pitchSweepSemitones": 15,
+        "pitchDecay": 0.08,
+        "glide": 0.09,
+        "distortion": 0.26,
+        "click": 0.18,
+        "subOscMix": 0.45,
+        "volume": 0.9
       }
     }
   ]
