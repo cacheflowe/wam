@@ -10,8 +10,22 @@
 import { Events } from "../global/events.js";
 import { NOTE_NAMES } from "../global/scales.js";
 import { injectTrackerCSS } from "./tracker-css.js";
+import { PressGuard } from "./press-guard.js";
+import {
+  captureTrackerSnapshot,
+  copySelectionRect,
+  handleTrackerKeyDown,
+  isCellInRect,
+  pasteClipboardRows,
+  restoreTrackerSnapshot,
+  selectionRect,
+  snapNoteToTrack,
+  transposeSelectionRect,
+  transposeStepNote,
+} from "./tracker-edit.js";
 
 const STEPS = 16;
+const MAX_HISTORY = 40;
 const LOWER_PIANO = { z: 0, s: 1, x: 2, d: 3, c: 4, v: 5, g: 6, b: 7, h: 8, n: 9, j: 10, m: 11 };
 const UPPER_PIANO = { q: 12, "2": 13, w: 14, "3": 15, e: 16, r: 17, "5": 18, t: 19, "6": 20, y: 21, "7": 22, u: 23 };
 
@@ -30,14 +44,35 @@ export class WamTracker extends HTMLElement {
     this._getInstruments = () => [];
     this.cursorCol = 0;
     this.cursorRow = 0;
+    this._selAnchor = null;
+    this._clipboard = null;
+    this._undoStack = [];
+    this._redoStack = [];
     this.baseOctave = 3;
     this.editStep = 1;
+    this.recordArmed = false;
+    this.scaleSnap = true;
     this._raf = null;
     this._cellMap = new Map(); // "col:row" -> HTMLElement
     this._rowHeadEls = [];
 
     this._onAnyChange = () => this.requestRender();
     this._onStepActive = () => this._paintPlayheads();
+    this._onMidiNote = (e) => this._handleMidiNote(e.detail);
+    // Re-render only when the Launchkey's own Rec / Scale toggles actually changed (its state event fires
+    // every step; rebuilding the grid that often swallows taps on touch screens).
+    this._lkSeen = null;
+    this._guard = new PressGuard(this, () => this.requestRender());
+    this._onLaunchkeyState = (e) => {
+      if (!e.detail) return;
+      const rec = !!e.detail.recordArmed;
+      const snap = !!e.detail.scaleSnap;
+      if (this._lkSeen && this._lkSeen.rec === rec && this._lkSeen.snap === snap) return;
+      this._lkSeen = { rec, snap };
+      this.recordArmed = rec;
+      this.scaleSnap = snap;
+      this.requestRender();
+    };
   }
 
   setInstrumentsProvider(fn) {
@@ -57,10 +92,14 @@ export class WamTracker extends HTMLElement {
       document.addEventListener(ev, this._onAnyChange);
     }
     document.addEventListener(Events.STEP_ACTIVE, this._onStepActive);
+    document.addEventListener(Events.MIDI_NOTE, this._onMidiNote);
+    document.addEventListener(Events.LAUNCHKEY_STATE, this._onLaunchkeyState);
+    this._guard.connect();
     this.render();
   }
 
   disconnectedCallback() {
+    this._guard.disconnect();
     for (const ev of [
       Events.CONTROLS_CHANGE,
       Events.SOLO_CHANGE,
@@ -71,6 +110,8 @@ export class WamTracker extends HTMLElement {
       document.removeEventListener(ev, this._onAnyChange);
     }
     document.removeEventListener(Events.STEP_ACTIVE, this._onStepActive);
+    document.removeEventListener(Events.MIDI_NOTE, this._onMidiNote);
+    document.removeEventListener(Events.LAUNCHKEY_STATE, this._onLaunchkeyState);
   }
 
   /** Sequenced controls columns shown in the tracker. */
@@ -79,7 +120,7 @@ export class WamTracker extends HTMLElement {
   }
 
   requestRender() {
-    if (this._raf != null) return;
+    if (this._raf != null || this._guard.shouldDefer()) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this._raf = raf(() => {
       this._raf = null;
@@ -147,10 +188,41 @@ export class WamTracker extends HTMLElement {
     stepWrap.appendChild(stepSel);
     tools.appendChild(stepWrap);
 
+    // Rec arm + Scale snap + Undo/Redo
+    const recBtn = document.createElement("button");
+    recBtn.type = "button";
+    recBtn.className = "wam-trk-btn";
+    recBtn.setAttribute("data-rec", "");
+    recBtn.textContent = "● Rec";
+    recBtn.title = "Record incoming MIDI keyboard notes into tracker";
+    recBtn.toggleAttribute("data-active", !!this.recordArmed);
+    recBtn.addEventListener("click", () => {
+      this.recordArmed = !this.recordArmed;
+      recBtn.toggleAttribute("data-active", this.recordArmed);
+    });
+    tools.appendChild(recBtn);
+
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "wam-trk-btn";
+    undoBtn.textContent = "↶";
+    undoBtn.title = "Undo tracker edit (Ctrl/Cmd+Z)";
+    undoBtn.disabled = this._undoStack.length === 0;
+    undoBtn.addEventListener("click", () => this.undo());
+
+    const redoBtn = document.createElement("button");
+    redoBtn.type = "button";
+    redoBtn.className = "wam-trk-btn";
+    redoBtn.textContent = "↷";
+    redoBtn.title = "Redo tracker edit (Ctrl/Cmd+Y)";
+    redoBtn.disabled = this._redoStack.length === 0;
+    redoBtn.addEventListener("click", () => this.redo());
+    tools.append(undoBtn, redoBtn);
+
     const help = document.createElement("div");
     help.className = "wam-trk-help";
     help.innerHTML =
-      `<kbd>↑↓←→</kbd> Move · <kbd>Enter</kbd> Toggle · <kbd>Z–M</kbd>/<kbd>Q–U</kbd> Note · <kbd>[</kbd><kbd>]</kbd> Pitch · <kbd>A</kbd> Acc · <kbd>R</kbd> Ratchet · <kbd>P</kbd> Prob · <kbd>Del</kbd> Clear`;
+      `<kbd>Shift+Arrows</kbd> Select · <kbd>Ctrl+C/V</kbd> Copy/Paste · <kbd>Alt+↑↓</kbd> Transpose · <kbd>Ctrl+Z</kbd> Undo · <kbd>Z–M</kbd>/<kbd>Q–U</kbd> Note`;
 
     bar.append(tools, help);
     this.appendChild(bar);
@@ -289,6 +361,7 @@ export class WamTracker extends HTMLElement {
     cell.style.setProperty("--c", ctrl.color || "#6366f1");
     cell.toggleAttribute("data-beat", beat);
     cell.toggleAttribute("data-active", !!step?.active);
+    cell.toggleAttribute("data-selected", isCellInRect(col, row, this._selAnchor ? this._rect() : null));
     cell.toggleAttribute("data-cursor", col === this.cursorCol && row === this.cursorRow);
 
     const noteSpan = document.createElement("span");
@@ -355,25 +428,116 @@ export class WamTracker extends HTMLElement {
     cell.appendChild(meta);
 
     cell.addEventListener("click", (e) => {
-      this.setCursor(col, row);
-      this._gridEl?.focus({ preventScroll: true });
-      if (!e.shiftKey) {
+      if (e.shiftKey) {
+        if (!this._selAnchor) this._selAnchor = { col: this.cursorCol, row: this.cursorRow };
+        this.setCursor(col, row, { keepSelection: true });
+      } else {
+        this._selAnchor = null;
+        this.setCursor(col, row);
+        this._pushHistory();
         ctrl.updateStep(row, { active: !step?.active });
       }
+      this._gridEl?.focus({ preventScroll: true });
     });
 
     return cell;
   }
 
-  setCursor(col, row) {
+  _rect() {
+    return selectionRect(this._selAnchor, this.cursorCol, this.cursorRow);
+  }
+
+  _paintSelection() {
+    const rect = this._selAnchor ? this._rect() : null;
+    for (const [key, cell] of this._cellMap) {
+      const [c, r] = key.split(":").map(Number);
+      cell.toggleAttribute("data-selected", isCellInRect(c, r, rect));
+    }
+  }
+
+  _pushHistory() {
+    const snap = captureTrackerSnapshot(this.tracks());
+    this._undoStack.push(snap);
+    if (this._undoStack.length > MAX_HISTORY) this._undoStack.shift();
+    this._redoStack = [];
+  }
+
+  undo() {
+    const prev = this._undoStack.pop();
+    if (!prev) return false;
+    this._redoStack.push(captureTrackerSnapshot(this.tracks()));
+    restoreTrackerSnapshot(prev);
+    this.render();
+    return true;
+  }
+
+  redo() {
+    const next = this._redoStack.pop();
+    if (!next) return false;
+    this._undoStack.push(captureTrackerSnapshot(this.tracks()));
+    restoreTrackerSnapshot(next);
+    this.render();
+    return true;
+  }
+
+  copySelection() {
+    this._clipboard = copySelectionRect(this.tracks(), this._rect());
+    return this._clipboard;
+  }
+
+  pasteClipboard() {
+    if (!this._clipboard?.length) return false;
+    this._pushHistory();
+    pasteClipboardRows(this.tracks(), this._clipboard, this.cursorCol, this.cursorRow, STEPS);
+    return true;
+  }
+
+  transposeSelection(dir) {
+    this._pushHistory();
+    transposeSelectionRect(this.tracks(), this._rect(), dir, !!this._selAnchor);
+  }
+
+  _handleMidiNote(detail) {
+    if (!detail?.note || detail.consumedByStepHold || detail.recordedLiveStep || !this.isConnected) return;
+    if (this.closest("[hidden]")) return;
+    const tracks = this.tracks();
+    if (!tracks.length) return;
+    const armed = detail.recordArmed || this.recordArmed;
+    let col = this.cursorCol;
+    if (armed && detail.controls) {
+      const idx = tracks.indexOf(detail.controls);
+      if (idx >= 0) col = idx;
+    }
+    const ctrl = tracks[col];
+    if (!ctrl) return;
+    const playingStep = ctrl.sequencer?.activeStep ?? -1;
+    const targetRow = armed && playingStep >= 0 ? playingStep : this.cursorRow;
+    const note = snapNoteToTrack(ctrl, detail.rawNote ?? detail.note, detail.scaleSnap ?? this.scaleSnap);
+    this._pushHistory();
+    ctrl.updateStep(targetRow, {
+      active: true,
+      note,
+      ...(ctrl.sequencer?.capabilities?.accent ? { accent: (detail.velocity ?? 0.8) >= 0.9 } : {}),
+    });
+    if (playingStep < 0 && typeof ctrl._instrument?.triggerSequenceStep === "function") {
+      ctrl.playNote?.(note, { velocity: detail.velocity ?? 0.85, snapToScale: false });
+    }
+    if (!(armed && playingStep >= 0) && this.editStep > 0) {
+      this.setCursor(col, targetRow + this.editStep);
+    }
+  }
+
+  setCursor(col, row, { keepSelection = false } = {}) {
     const tracks = this.tracks();
     if (!tracks.length) return;
     const prev = this._cellMap.get(`${this.cursorCol}:${this.cursorRow}`);
     prev?.removeAttribute("data-cursor");
+    if (!keepSelection) this._selAnchor = null;
     this.cursorCol = ((col % tracks.length) + tracks.length) % tracks.length;
     this.cursorRow = ((row % STEPS) + STEPS) % STEPS;
     const next = this._cellMap.get(`${this.cursorCol}:${this.cursorRow}`);
     next?.setAttribute("data-cursor", "");
+    this._paintSelection();
   }
 
   _paintPlayheads() {
@@ -399,115 +563,19 @@ export class WamTracker extends HTMLElement {
   }
 
   _transposeStep(ctrl, row, step, dir) {
-    const opts = ctrl.sequencer?.noteOptions ?? [];
-    if (opts.length > 0) {
-      const midis = opts.map(([, m]) => m);
-      const cur = step?.note ?? midis[0];
-      let idx = midis.findIndex((m) => m === cur);
-      if (idx < 0) {
-        idx = midis.reduce((best, m, i) => (Math.abs(m - cur) < Math.abs(midis[best] - cur) ? i : best), 0);
-      }
-      const nextIdx = Math.max(0, Math.min(midis.length - 1, idx + dir));
-      ctrl.updateStep(row, { active: true, note: midis[nextIdx] });
-    } else {
-      const cur = step?.note ?? 60;
-      ctrl.updateStep(row, { active: true, note: Math.max(0, Math.min(127, cur + dir)) });
-    }
+    this._pushHistory();
+    ctrl.updateStep(row, { active: true, note: transposeStepNote(ctrl, step, dir) });
   }
 
   _enterPianoNote(ctrl, row, semitoneOffset) {
-    const targetMidi = (this.baseOctave + 1) * 12 + semitoneOffset;
-    const opts = ctrl.sequencer?.noteOptions ?? [];
-    let midi = targetMidi;
-    if (opts.length > 0) {
-      const midis = opts.map(([, m]) => m);
-      midi = midis.reduce((a, b) => (Math.abs(b - targetMidi) < Math.abs(a - targetMidi) ? b : a), midis[0]);
-    }
+    const midi = snapNoteToTrack(ctrl, (this.baseOctave + 1) * 12 + semitoneOffset, true);
+    this._pushHistory();
     ctrl.updateStep(row, { active: true, note: midi });
     if (this.editStep > 0) this.setCursor(this.cursorCol, this.cursorRow + this.editStep);
   }
 
   _handleKeyDown(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const tracks = this.tracks();
-    if (!tracks.length) return;
-    const ctrl = tracks[this.cursorCol];
-    const step = ctrl?.sequencer?.steps?.[this.cursorRow];
-    const caps = ctrl?.sequencer?.capabilities ?? {};
-    const key = e.key.toLowerCase();
-
-    // Let Space pass through to global Play/Stop command
-    if (e.key === " ") return;
-
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.setCursor(this.cursorCol, this.cursorRow - 1);
-      return;
-    }
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.setCursor(this.cursorCol, this.cursorRow + 1);
-      return;
-    }
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.setCursor(this.cursorCol - 1, this.cursorRow);
-      return;
-    }
-    if (e.key === "ArrowRight" || e.key === "Tab") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.setCursor(this.cursorCol + (e.shiftKey ? -1 : 1), this.cursorRow);
-      return;
-    }
-    if (e.key === "Enter" || e.key === ".") {
-      e.preventDefault();
-      e.stopPropagation();
-      ctrl.updateStep(this.cursorRow, { active: !step?.active });
-      if (this.editStep > 0) this.setCursor(this.cursorCol, this.cursorRow + this.editStep);
-      return;
-    }
-    if (e.key === "Backspace" || e.key === "Delete") {
-      e.preventDefault();
-      e.stopPropagation();
-      ctrl.updateStep(this.cursorRow, { active: false });
-      if (this.editStep > 0) this.setCursor(this.cursorCol, this.cursorRow + this.editStep);
-      return;
-    }
-    if (e.key === "[" || e.key === "]") {
-      e.preventDefault();
-      e.stopPropagation();
-      this._transposeStep(ctrl, this.cursorRow, step, e.key === "]" ? 1 : -1);
-      return;
-    }
-    if (key === "a" && caps.accent) {
-      e.preventDefault();
-      e.stopPropagation();
-      ctrl.updateStep(this.cursorRow, { active: true, accent: !step?.accent });
-      return;
-    }
-    if (key === "r" && caps.ratchet) {
-      e.preventDefault();
-      e.stopPropagation();
-      const next = ((step?.ratchet ?? 1) % 3) + 1;
-      ctrl.updateStep(this.cursorRow, { active: true, ratchet: next });
-      return;
-    }
-    if (key === "p" && caps.probability) {
-      e.preventDefault();
-      e.stopPropagation();
-      this._cycleProb(ctrl, this.cursorRow, step);
-      return;
-    }
-    if (caps.notes && (key in LOWER_PIANO || key in UPPER_PIANO)) {
-      e.preventDefault();
-      e.stopPropagation();
-      const semi = key in LOWER_PIANO ? LOWER_PIANO[key] : UPPER_PIANO[key];
-      this._enterPianoNote(ctrl, this.cursorRow, semi);
-    }
+    handleTrackerKeyDown(this, e, LOWER_PIANO, UPPER_PIANO);
   }
 }
 

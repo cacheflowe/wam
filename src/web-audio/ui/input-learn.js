@@ -1,6 +1,7 @@
 import { bindingsEqual, dispatchBindingFeedback } from "../input/input-bindings.js";
 import { ensureMidiInputSource } from "../input/midi-source.js";
 import { ensureKeyboardInputSource } from "../input/keyboard-source.js";
+import { markUserGesture } from "../global/user-gesture.js";
 
 /**
  * Mixin for "input learn" on a controls panel — bind any controller (MIDI,
@@ -258,6 +259,7 @@ export const InputLearnMixin = {
     if (!n || detail?.value == null) return false;
     const idx = Math.min(n - 1, Math.floor(Math.max(0, Math.min(1, detail.value)) * n));
     if (el.selectedIndex !== idx) {
+      markUserGesture(el); // hardware / MIDI edit: let the value HUD + undo see it (automation is ignored)
       el.selectedIndex = idx;
       el.dispatchEvent(new Event("change", { bubbles: true }));
     }
@@ -283,6 +285,7 @@ export const InputLearnMixin = {
   },
 
   _setControlValueFromInput(control, param, value) {
+    markUserGesture(control); // hardware / MIDI edit: let the value HUD + undo see it (automation is ignored)
     control.value = value;
     const eventName = control.tagName.toLowerCase() === "wam-slider" ? "slider-input" : "knob-input";
     control.dispatchEvent(

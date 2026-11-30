@@ -25,7 +25,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 - [references/audio-routing.md](references/audio-routing.md): buses, sidechain
 - [references/performance-stream.md](references/performance-stream.md): wire contract for external visualizers
 - [references/visualizer.md](references/visualizer.md): visualizer system
-- [references/launch-control-xl.md](references/launch-control-xl.md), [references/launchpad-mini-mk3.md](references/launchpad-mini-mk3.md): hardware maps
+- [references/launch-control-xl.md](references/launch-control-xl.md), [references/launchpad-mini-mk3.md](references/launchpad-mini-mk3.md), [references/launchkey-mini-mk3.md](references/launchkey-mini-mk3.md): hardware maps
 - [references/loop-player.md](references/loop-player.md): loop player behavior
 
 ## Testing

@@ -9,6 +9,7 @@
 import { describePattern, generatePattern } from "../../global/pattern-gen.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
+import { markUserGesture } from "../../global/user-gesture.js";
 
 export class Playback {
   /** Update playing indicator on pattern tabs. */
@@ -95,6 +96,7 @@ export class Playback {
       return;
     }
     slider.value = clamped;
+    markUserGesture(slider); // on-screen faders / hardware faders / trim: a person is moving this
     slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "volume", value: clamped } }));
   }
   /** Channel-strip stereo pan, -1..1. */
@@ -111,6 +113,7 @@ export class Playback {
       return;
     }
     slider.value = clamped;
+    markUserGesture(slider);
     slider.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "pan", value: clamped } }));
   }
   get muted() {
@@ -132,6 +135,34 @@ export class Playback {
   }
   toggleSolo() {
     this.setSoloed(!this.soloed);
+  }
+  /**
+   * Audition a specific MIDI pitch (with optional scale snap) through the
+   * instrument's trigger path. Falls back to `_triggerJam()` on non-pitched
+   * instruments like the Loop Player. Returns the played MIDI note number.
+   */
+  playNote(midi, { velocity = 0.85, durationSec = 0.28, snapToScale = false } = {}) {
+    if (this._ctx?.state === "suspended") this._ctx.resume();
+    let targetMidi = Number(midi);
+    if (!Number.isFinite(targetMidi)) targetMidi = 60;
+    const opts = this._seqPanel?.seq?.noteOptions ?? [];
+    if (snapToScale && opts.length > 0) {
+      const midis = opts.map(([, m]) => m);
+      targetMidi = midis.reduce((a, b) => (Math.abs(b - targetMidi) < Math.abs(a - targetMidi) ? b : a), midis[0]);
+    }
+    const when = (this._ctx?.currentTime ?? 0) + 0.005;
+    if (typeof this._instrument?.triggerSequenceStep === "function") {
+      const idx = this._lastPlayedIndex >= 0 ? this._lastPlayedIndex : 0;
+      this._instrument.triggerSequenceStep(
+        idx,
+        { active: true, note: targetMidi, accent: velocity >= 0.9, velocity, ratchet: 1 },
+        when,
+        durationSec,
+      );
+    } else if (typeof this._triggerJam === "function") {
+      this._triggerJam(when, durationSec);
+    }
+    return targetMidi;
   }
   /** Point the headless track at this panel's live pattern data (shared references). */
   _syncTrack() {

@@ -9,6 +9,14 @@
  *   midi-input-change  { inputId, inputName }  bubbles
  *   wam-midi-message   { type, channel, note/controller, velocity/value, binding } on document
  */
+import { isLaunchpadMiniPort } from "../midi/launchpad-mini-mk3.js";
+import { isLaunchkeyMiniPort } from "../midi/launchkey-mini-mk3.js";
+
+/** Ports owned by dedicated `adoptAccess` hardware drivers (never route into generic `wam-midi-message` / LCXL buttons). */
+export function isDedicatedControllerPort(port) {
+  return isLaunchpadMiniPort(port) || isLaunchkeyMiniPort(port);
+}
+
 export function parseMidiMessage(data) {
   if (!data || data.length < 3) return null;
   const [status, data1, data2] = data;
@@ -193,7 +201,9 @@ export default class WamMidiInputPicker extends HTMLElement {
       return;
     }
 
-    const inputs = [...this._access.inputs.values()].filter((input) => input.state !== "disconnected");
+    const inputs = [...this._access.inputs.values()].filter(
+      (input) => input.state !== "disconnected" && !isDedicatedControllerPort(input),
+    );
     for (const input of inputs) {
       const opt = document.createElement("option");
       opt.value = input.id;
@@ -201,9 +211,19 @@ export default class WamMidiInputPicker extends HTMLElement {
       this._select.appendChild(opt);
     }
 
+    // Clear any stale saved selection that points to a dedicated Launchkey/Launchpad port.
+    if (this._pendingValue && !inputs.some((i) => i.id === this._pendingValue)) {
+      const rawPort = this._access.inputs.get(this._pendingValue);
+      if (rawPort && isDedicatedControllerPort(rawPort)) {
+        this._pendingValue = null;
+        this._storeValue(null);
+      }
+    }
+
     const nextValue = this._input?.id ?? this._pendingValue ?? inputs[0]?.id ?? "";
     this._select.value = [...this._select.options].some((opt) => opt.value === nextValue) ? nextValue : "";
     if (this._select.value && this._input?.id !== this._select.value) this._selectInput(this._select.value);
+    else if (!this._select.value && this._input) this._selectInput("");
   }
 
   /** The active MIDIAccess once granted, or null. Lets consumers reuse this
@@ -252,10 +272,12 @@ export default class WamMidiInputPicker extends HTMLElement {
   }
 
   _selectInput(inputId) {
-    this._pendingValue = inputId || null;
+    const candidate = inputId ? (this._access?.inputs.get(inputId) ?? null) : null;
+    const blocked = candidate && isDedicatedControllerPort(candidate);
+    this._pendingValue = blocked ? null : inputId || null;
     this._storeValue(this._pendingValue);
     if (this._input) this._input.onmidimessage = null;
-    this._input = inputId ? (this._access?.inputs.get(inputId) ?? null) : null;
+    this._input = blocked ? null : candidate;
     if (this._input) this._input.onmidimessage = (event) => this._handleMidiMessage(event);
     this.dispatchEvent(
       new CustomEvent("midi-input-change", {

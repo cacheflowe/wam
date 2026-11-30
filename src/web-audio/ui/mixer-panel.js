@@ -4,223 +4,8 @@
  * proportional All-Tracks level trim ("bring all instrument levels up/down together").
  */
 import { Events } from "../global/events.js";
-
-let cssInjected = false;
-function injectMixerCSS() {
-  if (cssInjected || typeof document === "undefined") return;
-  cssInjected = true;
-  const style = document.createElement("style");
-  style.id = "wam-mixer-css";
-  style.textContent = /* css */ `
-    wam-mixer {
-      display: block;
-      background: #12131c;
-      border: 1px solid #26283a;
-      border-radius: 7px;
-      padding: 8px 10px;
-      color: #d8d8ec;
-      font-size: 0.7rem;
-      user-select: none;
-    }
-    .wam-mix-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px 10px;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #222436;
-    }
-    .wam-mix-title {
-      font-weight: 700;
-      color: #fff;
-      letter-spacing: 0.03em;
-    }
-    .wam-mix-trim {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px;
-    }
-    .wam-mix-trim-label {
-      font-size: 0.65rem;
-      color: #9898b8;
-      margin-right: 2px;
-    }
-    .wam-mix-trim-btn {
-      all: unset;
-      box-sizing: border-box;
-      cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid #343852;
-      background: #1c1e2e;
-      color: #d8d8f0;
-      font-size: 0.64rem;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .wam-mix-trim-btn:hover {
-      background: #282c42;
-      border-color: #5b6390;
-      color: #fff;
-    }
-    input.wam-mix-trim-range {
-      width: 78px;
-      height: 16px;
-      margin: 0 2px;
-      padding: 0;
-      cursor: ew-resize;
-    }
-    .wam-mix-strips {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      align-items: stretch;
-    }
-    .wam-mix-strip {
-      flex: 0 0 64px;
-      min-width: 64px;
-      background: #171925;
-      border: 1px solid #26293d;
-      border-top: 3px solid var(--c, #6366f1);
-      border-radius: 5px;
-      padding: 5px 4px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-    .wam-mix-strip[data-focused] {
-      border-color: color-mix(in srgb, var(--c, #6366f1) 55%, #26293d);
-      border-top-color: var(--c, #6366f1);
-      background: #1c1f30;
-    }
-    .wam-mix-strip[data-master] {
-      margin-left: auto;
-      border-top-color: #a5b4fc;
-      background: #191b2b;
-    }
-    .wam-mix-name {
-      width: 100%;
-      text-align: center;
-      font-size: 0.66rem;
-      font-weight: 600;
-      color: #f1f5f9;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      cursor: pointer;
-    }
-    .wam-mix-sub {
-      width: 100%;
-      text-align: center;
-      font-size: 0.55rem;
-      color: #7c84a3;
-      min-height: 0.7rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .wam-mix-fader-track {
-      width: 18px;
-      height: 82px;
-      border-radius: 4px;
-      background: #0d0e16;
-      border: 1px solid #30344d;
-      position: relative;
-      overflow: hidden;
-      cursor: ns-resize;
-      touch-action: none;
-    }
-    .wam-mix-fader-track:hover { border-color: #5d6591; }
-    .wam-mix-fader-fill {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: var(--c, #6366f1);
-      opacity: 0.82;
-      pointer-events: none;
-    }
-    .wam-mix-strip[data-muted] .wam-mix-fader-fill {
-      background: #993b44;
-      opacity: 0.45;
-    }
-    .wam-mix-val {
-      font-size: 0.6rem;
-      color: #a3acc9;
-      font-variant-numeric: tabular-nums;
-    }
-    .wam-mix-pan-track {
-      width: 52px;
-      height: 10px;
-      border-radius: 3px;
-      background: #0d0e16;
-      border: 1px solid #2d3147;
-      position: relative;
-      cursor: ew-resize;
-      touch-action: none;
-    }
-    .wam-mix-pan-center {
-      position: absolute;
-      top: 1px;
-      bottom: 1px;
-      left: 50%;
-      width: 1px;
-      background: #3a3f5c;
-      pointer-events: none;
-    }
-    .wam-mix-pan-thumb {
-      position: absolute;
-      top: 1px;
-      bottom: 1px;
-      width: 6px;
-      margin-left: -3px;
-      border-radius: 2px;
-      background: var(--c, #6366f1);
-      pointer-events: none;
-    }
-    .wam-mix-btns {
-      display: flex;
-      gap: 3px;
-      width: 100%;
-      justify-content: center;
-    }
-    .wam-mix-ms {
-      all: unset;
-      box-sizing: border-box;
-      cursor: pointer;
-      min-width: 22px;
-      height: 17px;
-      text-align: center;
-      font-size: 0.58rem;
-      font-weight: 700;
-      border-radius: 3px;
-      border: 1px solid #32364f;
-      background: #131521;
-      color: #8f96b8;
-    }
-    .wam-mix-ms[data-muted] {
-      background: #6b1d26;
-      border-color: #d14352;
-      color: #fff;
-    }
-    .wam-mix-ms[data-soloed] {
-      background: #856404;
-      border-color: #eab308;
-      color: #fff;
-    }
-    .wam-mix-empty {
-      padding: 8px 4px;
-      color: #7c84a3;
-      font-style: italic;
-    }
-  `;
-  document.head.appendChild(style);
-}
+import { injectMixerCSS } from "./mixer-css.js";
+import { PressGuard } from "./press-guard.js";
 
 /** Scale an array of Controls channel volumes proportionally (`0..1` clamped). */
 export function scaleTrackVolumes(controlsList, factor) {
@@ -241,6 +26,7 @@ export class WamMixer extends HTMLElement {
     this._transport = null;
     this._raf = null;
     this._dragging = false;
+    this._guard = new PressGuard(this, () => this.requestRender());
     this._onAnyChange = () => this.requestRender();
   }
 
@@ -259,10 +45,12 @@ export class WamMixer extends HTMLElement {
     for (const ev of [Events.CONTROLS_CHANGE, Events.SOLO_CHANGE, Events.INSTRUMENT_FOCUS_CHANGE]) {
       document.addEventListener(ev, this._onAnyChange);
     }
+    this._guard.connect();
     this.render();
   }
 
   disconnectedCallback() {
+    this._guard.disconnect();
     for (const ev of [Events.CONTROLS_CHANGE, Events.SOLO_CHANGE, Events.INSTRUMENT_FOCUS_CHANGE]) {
       document.removeEventListener(ev, this._onAnyChange);
     }
@@ -275,7 +63,7 @@ export class WamMixer extends HTMLElement {
   }
 
   requestRender() {
-    if (this._dragging || this._raf != null) return;
+    if (this._dragging || this._raf != null || this._guard.shouldDefer()) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this._raf = raf(() => {
       this._raf = null;
@@ -535,22 +323,55 @@ export class WamMixer extends HTMLElement {
 
   _wireVerticalDrag(el, onVal) {
     el.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      this._dragging = true;
       const rect = el.getBoundingClientRect();
       const apply = (clientY) => {
         const h = Math.max(1, rect.height);
         onVal(Math.max(0, Math.min(1, 1 - (clientY - rect.top) / h)));
       };
-      apply(e.clientY);
-      const onMove = (ev) => apply(ev.clientY);
-      const onUp = () => {
+
+      const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
+      let mode = isTouch ? "pending" : "drag"; // touch waits for directional intent so horizontal swipe scrolls smoothly
+      const startX = e.clientX;
+      const startY = e.clientY;
+      if (mode === "drag") {
+        e.preventDefault();
+        this._dragging = true;
+        apply(e.clientY);
+      }
+
+      const cleanup = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
-        this._dragging = false;
-        this.render();
       };
+
+      const onMove = (ev) => {
+        if (mode === "pending") {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (Math.hypot(dx, dy) < 6) return;
+          if (Math.abs(dx) > Math.abs(dy)) {
+            mode = "abort";
+            cleanup();
+            return;
+          }
+          mode = "drag";
+          this._dragging = true;
+        }
+        if (mode === "drag") {
+          ev.preventDefault?.();
+          apply(ev.clientY);
+        }
+      };
+
+      const onUp = () => {
+        cleanup();
+        if (mode === "drag") {
+          this._dragging = false;
+          this.render();
+        }
+      };
+
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);

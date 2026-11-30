@@ -3,7 +3,7 @@
 import "./level-meter.js";
 import { gainFaderState } from "../global/channel.js";
 import "./knob.js";
-import "./param-display.js";
+import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
 export { injectControlsCSS } from "./controls-css.js";
 
 // Set to false to start all channel strips expanded by default.

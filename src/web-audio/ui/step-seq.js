@@ -131,6 +131,7 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._noteOptions = noteOptions;
     if (stepClass) this._stepClass = stepClass;
     this._initialized = true;
+    this._lastSnapshot = this._steps.map((s) => ({ ...s }));
     this._render(noteOptions);
   }
 
@@ -353,10 +354,13 @@ export default class WebAudioStepSeq extends HTMLElement {
   }
 
   _dispatch(stepIndex) {
+    // `before` = the step as of the previous edit/load, so undo can restore it.
+    const before = this._lastSnapshot?.[stepIndex] ?? null;
+    if (this._lastSnapshot && this._steps[stepIndex]) this._lastSnapshot[stepIndex] = { ...this._steps[stepIndex] };
     this.dispatchEvent(
       new CustomEvent("step-change", {
         bubbles: true,
-        detail: { index: stepIndex, step: { ...this._steps[stepIndex] } },
+        detail: { index: stepIndex, step: { ...this._steps[stepIndex] }, before },
       }),
     );
   }
@@ -397,6 +401,7 @@ export default class WebAudioStepSeq extends HTMLElement {
     } else {
       this._steps.forEach((_step, i) => this._syncStepCell(i));
     }
+    this._lastSnapshot = this._steps.map((s) => ({ ...s }));
   }
 
   /**

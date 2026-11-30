@@ -78,3 +78,7 @@ Presses: velocity/value > 0; releases: 0. The parser accepts note or CC for any 
 7. Reload or close the tab: the device returns to Live mode.
 
 If nothing lights, check the MIDI monitor for the port names and compare with `pickLaunchpadPort()`.
+
+## Future: Dual Launchpad (8 Tracks × 16 Steps)
+
+Right now a single Launchpad splits each instrument's 16 steps across 2 grid rows (`STEPS_PER_ROW = 8`), yielding `WINDOW_SIZE = 4` visible tracks at a time. With a second Launchpad Mini MK3 connected side-by-side (`16 × 8` pads total), each instrument's 16 steps fit on a single row (`8` tracks visible at once across both devices). `LaunchkeyController` already consumes `{ offset, size, tracks }` from the active window provider, so expanding `WINDOW_SIZE` / `size` to `8` for dual-Launchpad setups will automatically track all 8 visible tracks in Launchkey `JAM` mode.

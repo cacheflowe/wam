@@ -66,6 +66,11 @@ export default class WebAudioKnob extends HTMLElement {
   }
 
   attributeChangedCallback(name, _old, val) {
+    // Remember the value before the latest change so undo / the value HUD can show where a gesture started.
+    if (name === "value") {
+      const prev = parseFloat(_old);
+      if (Number.isFinite(prev)) this.prevValue = prev;
+    }
     if (!this._built) return;
     if (name === "value") {
       const num = parseFloat(val);
@@ -341,12 +346,18 @@ export default class WebAudioKnob extends HTMLElement {
 
   // ---- Display formatting ----
 
+  /** Display text for a value, formatted exactly like the knob's own readout (used by the value HUD). */
+  formatValue(v) {
+    const step = parseFloat(this.getAttribute("step") || "0.01");
+    if (!Number.isFinite(v)) return "";
+    if (step < 0.01) return v.toFixed(3);
+    if (step < 1) return v.toFixed(2);
+    return String(Math.round(v));
+  }
+
   _setDisplayValue(v) {
     if (!this._valEl) return;
-    const step = parseFloat(this.getAttribute("step") || "0.01");
-    if (step < 0.01) this._valEl.textContent = v.toFixed(3);
-    else if (step < 1) this._valEl.textContent = v.toFixed(2);
-    else this._valEl.textContent = Math.round(v);
+    this._valEl.textContent = this.formatValue(v);
   }
 
   // ---- CSS (injected once) ----

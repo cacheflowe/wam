@@ -90,19 +90,19 @@ Design constraints to resolve:
 - [x] Shows the pattern currently edited & playing per track (option A).
 - [x] Toggle between `🎛 Rack`, `▦ Tracker`, and `◫ Split` in the playground; all reflect the same data.
 
-### Step 2 — Editing
+### Step 2 — Editing Fluency & MIDI Recording
 - [x] Cursor + keyboard nav; QWERTY piano note entry (`Z–M` / `Q–U`) with octave selection; `[`/`]` scale pitch transpose; `A` accent, `R` ratchet, `P` probability, `Enter` toggle, `Del` clear; edit step jump (`+0/+1/+2/+4`).
-- [ ] Block selection, copy/paste, transpose selection, interpolate values across a selection.
-- [x] Edits go through the same `SequencerPanel` / `WebAudioStepSeq.updateStep()` APIs the grid uses (no private reach-ins); grid and tracker stay in sync.
-- [ ] Record mode: play notes from keyboard/MIDI input into the cursor column while playing.
+- [x] Block selection (`Shift+Arrows`), Copy/Paste (`Ctrl/Cmd+C`/`V`), Transpose selection (`Alt+↑↓`), and 40-step Undo/Redo (`Ctrl/Cmd+Z`/`Y`).
+- [x] Record mode (`● Rec` + Launchkey Mini MK3): live MIDI note playing + step/real-time note entry into the cursor column or active playhead step (`Events.MIDI_NOTE`).
+- [x] Edits go through `SequencerPanel` / `WebAudioStepSeq.updateStep()` APIs (no private reach-ins); grid and tracker stay in sync.
+- [ ] Value interpolation across a selection (linear ramps for probability/velocity/locks) and expandable multi-column chord view (Poly/Pad).
 
-### Step 3 — Tracker engine features (song format version bump)
+### Step 3 — Expressive Tracker Engine & Song Performance (song format v2)
 - [ ] Variable pattern length (e.g. 16/32/64) per pattern; remove the `STEPS = 16` assumption from engine and UI.
-- [ ] Per-step note length and note-off; the scheduler can scan ahead in the column so "sustain until next event" becomes a duration (stays compatible with [fire-and-forget voices](../../DESIGN.md#4-fire-and-forget-voices)).
-- [ ] Note delay and note cut (sub-step `time` offsets).
-- [ ] Per-step slide on mono instruments.
-- [ ] Per-step parameter locks (envelope part 1).
-- [ ] Multiple note columns for chord instruments.
+- [ ] Per-step note length and explicit note-off (`===`); column lookahead so "sustain until next event" stays compatible with [fire-and-forget voices](../../DESIGN.md#4-fire-and-forget-voices).
+- [ ] Note delay (`DLY`), note cut (`CUT`), per-step mono slide (`SLD`), and per-step FX parameter locks on any `PARAMS` control (e.g. `CUT 75`).
+- [ ] Multiple note columns per track for chord instruments (`chordSize`).
+- [ ] Live-performance Tracker tools: bar-quantized Pattern/Row Jump, **Follow Playhead** lock toggle (edit future bars while current loops), and instant **Clone & Branch** while performing.
 
 ### Step 4 — Song mode
 - [ ] Order list / pattern matrix (per the pattern-ownership decision).

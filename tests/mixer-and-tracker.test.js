@@ -88,6 +88,21 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     // Set pan via public Controls API
     c1.setPan(-0.5);
     expect(c1.pan).toBeCloseTo(-0.5, 2);
+
+    // Directional touch guard on fader track: horizontal swipe must NOT change volume
+    const volBefore = c1.volume;
+    const faderTrack = mixer.querySelector('.wam-mix-strip[data-slot="0"] .wam-mix-fader-track');
+    faderTrack.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 26 });
+    faderTrack.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 50, clientY: 50 }), { pointerType: "touch" }));
+    window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { bubbles: true, clientX: 70, clientY: 51 }), { pointerType: "touch" }));
+    window.dispatchEvent(Object.assign(new MouseEvent("pointerup", { bubbles: true }), { pointerType: "touch" }));
+    expect(c1.volume).toBeCloseTo(volBefore, 2);
+
+    // Vertical touch drag beyond threshold adjusts volume smoothly
+    faderTrack.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 50, clientY: 50 }), { pointerType: "touch" }));
+    window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { bubbles: true, clientX: 51, clientY: 10 }), { pointerType: "touch" }));
+    window.dispatchEvent(Object.assign(new MouseEvent("pointerup", { bubbles: true }), { pointerType: "touch" }));
+    expect(c1.volume).toBeCloseTo(0.9, 2);
   });
 
   it("edits steps, notes, accents, ratchets, and patterns in <wam-tracker> synced with step-seq", () => {
@@ -136,6 +151,31 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     const patB = tracker.querySelector('.wam-trk-colhead[data-col="0"] [data-pattern="B"]');
     patB.click();
     expect(acidCtrl.editedPattern).toBe("B");
+
+    // Block selection (Shift+ArrowDown), transpose (Alt+ArrowUp), Copy/Paste (Ctrl+C / Ctrl+V), and Undo (Ctrl+Z)
+    acidCtrl.selectPattern("A");
+    tracker.render();
+    const g2 = tracker.querySelector(".wam-trk-grid");
+    tracker.setCursor(0, 1);
+    g2.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }));
+    expect(tracker.querySelector('.wam-trk-cell[data-col="0"][data-row="1"]').hasAttribute("data-selected")).toBe(true);
+    expect(tracker.querySelector('.wam-trk-cell[data-col="0"][data-row="2"]').hasAttribute("data-selected")).toBe(true);
+
+    const beforeNote = acidCtrl.sequencer.steps[1].note;
+    g2.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true }));
+    expect(acidCtrl.sequencer.steps[1].note).not.toBe(beforeNote);
+
+    // Undo restores transposed note
+    g2.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    expect(acidCtrl.sequencer.steps[1].note).toBe(beforeNote);
+
+    // Copy selected 2-row block (rows 1..2) and paste at row 6
+    g2.dispatchEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true }));
+    tracker.setCursor(0, 6);
+    g2.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true }));
+    expect(acidCtrl.sequencer.steps[6].active).toBe(true);
+    expect(acidCtrl.sequencer.steps[7].active).toBe(true);
+    expect(acidCtrl.sequencer.steps[7].ratchet).toBe(2);
   });
 
   it("toggles Rack / Tracker / Split and Mixer in <playground-app>", () => {

@@ -1,5 +1,21 @@
 # Learnings — Web Component Controls
 
+## Dedicated USB MIDI controllers triggering LCXL buttons / Play-Stop on Windows (`LKMK3 MIDI`)
+
+**Symptom** — Pressing piano keys on a Novation Launchkey Mini [MK3] on Windows unexpectedly toggled transport Play/Stop, toggled sequencer steps, or muted/launched patterns instead of only setting sequencer/tracker notes.
+
+**Root cause** — On Windows, Novation's class-compliant USB descriptors name the Launchkey Mini MK3 ports **`LKMK3 MIDI`** and **`MIDIIN2 (LKMK3 MIDI)`** (abbreviated, unlike macOS `"Launchkey Mini MK3"`). Because `isLaunchkeyMiniPort` missed `LKMK3`, `LaunchkeyController` ignored the device while `<wam-midi-input-picker>` auto-selected `LKMK3 MIDI` as `inputs[0]` (and persisted its port id in `localStorage`), broadcasting every key press into `wam-midi-message` → `MidiInputSource` where notes collided with LCXL channel buttons (`41–44, 57–60, 73–76, 89–92`) and side commands (`105 = PLAY_STOP`). Also `.onmidimessage =` clobbers other listeners on the same `MIDIInput`.
+
+**Fix** — Match abbreviated Windows USB descriptors (`LKMK3`, `LPMiniMK3`, `[MK3]`) in the device map, exclude dedicated `adoptAccess` controller ports (`isDedicatedControllerPort`) from `<wam-midi-input-picker>` (clearing any stale saved id), attach drivers via `addEventListener("midimessage", ...)` + `port.open()`, and never pass Note On/Off messages from the keyboard port into the DAW pad parser.
+
+## Taps need several tries on a phone (views that rebuild their DOM while a finger is down)
+
+**Symptom** — On mobile, buttons in the Mixer / Tracker sometimes needed 2–4 taps to register while the song was playing.
+
+**Root cause** — `<wam-mixer>` and `<wam-tracker>` call `replaceChildren()` on every `controls-change` / `step-change` / `solo-change` (and the Tracker also on `wam-launchkey-state`, which the Launchkey driver emits on every step). A `click` only fires if the *same* element receives pointerdown **and** pointerup; if a re-render swaps the button out while the finger is down (≈80–150 ms), the click is silently dropped. Lots of renders per second ⇒ most taps lose.
+
+**Fix** — Don't rebuild under a pressed pointer. `ui/press-guard.js` (`PressGuard`) tracks pointerdown inside the host and window pointerup/cancel; `requestRender()` returns early via `guard.shouldDefer()` and the deferred render runs on release (after the click). Also: only re-render the Tracker when the Launchkey's Rec / Scale values actually *changed*. For new views, prefer updating nodes in place (like `<wam-sequencer-overview>`, `<wam-hardware-map>`) and act on `pointerdown` for tap targets.
+
 ## Toggle registered twice flips state twice per click (FM Unison)
 
 **Symptom** — The FM synth's Unison button appeared dead: clicking it never left `instrument.unison` true, no matter how many times you clicked.

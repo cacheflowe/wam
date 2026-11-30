@@ -17,8 +17,10 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
 | `WamMidiMonitor` | `<wam-midi-monitor>` | `midi-monitor.js` | Live debug view of normalized `wam-control-input` events |
 | `InstrumentSourcePicker` | `<wam-instrument-source-picker>` | `instrument-source-picker.js` | Instrument-bus dropdown for FX modulator/carrier/trigger routing; emits `source-change` |
-| `WamMixer` | `<wam-mixer>` | `mixer-panel.js` | Multi-track mixer (draggable vertical faders, pan bars, mute/solo, Master strip, proportional All-Tracks level trim) |
-| `WamTracker` | `<wam-tracker>` | `tracker-view.js` | Interactive vertical Tracker pattern editor (`00..15` rows, QWERTY piano entry, scale pitch/accent/ratchet/prob shortcuts, live playheads) |
+| `WamMixer` | `<wam-mixer>` | `mixer-panel.js` | Multi-track mixer (draggable vertical faders with touch-scroll intent guard, pan bars, mute/solo, Master strip, proportional All-Tracks level trim) |
+| `WamTracker` | `<wam-tracker>` | `tracker-view.js` | Interactive vertical Tracker pattern editor (`00..15` rows, QWERTY piano + MIDI recording, block selection, copy/paste, transpose, undo/redo, live playheads) |
+| `WebAudioLaunchkeyMap` | `<wam-launchkey-map>` | `launchkey-map.js` | On-screen mirror of Novation Launchkey Mini MK3 (8 global knobs, 16 Jam/Steps/Global pads, 25 playable mini-keys); stacked below LCXL & Launchpad |
+| `WamValueHud` | `<wam-value-hud>` | `value-hud.js` | Top-of-screen popup: live value of whatever knob / fader / step is changing (from screen, LCXL, Launchkey, Launchpad), the value it **started** at ("was …") with ↺ Reset, plus ↶ / ↷ undo-redo and Ctrl/Cmd+Z |
 | `*Controls` | various | per-instrument files | UI panel for each instrument; wraps instrument + analyser + FxUnit + waveform |
 
 ### `WebAudioControlsBase` layout
@@ -398,6 +400,17 @@ _restoreParam(key, val) {
 ```
 
 The second pattern skips the channel strip, so `volume` lands on the instrument's own gain instead of the `Channel`.
+
+## Value HUD & Undo
+
+`<wam-value-hud>` (top of screen) and the undo stack are driven by two small headless modules:
+
+- `global/undo-history.js` — `undoHistory` (`push` / `undo` / `redo` / `canUndo`, 150 entries). Entries are `{ label, undo, redo, valid? }`; `suspended` is true while one is applied so recorders ignore the events it causes. Emits `Events.UNDO_CHANGE`.
+- `global/undo-recorder.js` — `startUndoRecording()` listens for `knob-input` / `slider-input` (any `<wam-knob>` / `<wam-slider>`, whoever moved it: mouse, touch, LCXL, Launchkey) and `step-change` (any `<wam-step-seq>` edit: grid, Tracker, Launchpad, Launchkey, live record). Runs of changes to one target < 700 ms apart coalesce into **one** undo step that starts at the first value. `recordValueChange({ key, label, before, after, format, apply })` covers non-element values (Launchkey Master / Energy / Drift / Swing). Every change also emits `Events.VALUE_HUD` `{ key, label, display, startDisplay, reset }`.
+- Knobs / sliders keep `prevValue` (value before the latest change) and `formatValue(v)`; `<wam-step-seq>` puts the step's previous contents in `step-change` `detail.before`.
+- `apply()` callbacks go through the normal event path, so autosave, hardware LEDs and other views stay in sync. The HUD's ↺ Reset is just `apply(startValue)` and is therefore undoable too.
+- Shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z / Ctrl+Y (ignored in text fields and the Tracker grid, which keeps its own history). ↶ ↷ chips live in the right-column toggle bar; ↶ is in the mobile footer.
+- Not undoable (yet): whole-pattern replacement (Rand / pattern switch / song load), mute/solo, instrument add/remove.
 
 ## Related Docs
 

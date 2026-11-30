@@ -20,10 +20,15 @@ import { startSyncBridge } from "../site/sync-bridge.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
+import "../web-audio/ui/launchkey-map.js";
+import "../web-audio/ui/value-hud.js";
+import { startUndoRecording } from "../web-audio/global/undo-recorder.js";
+import { undoHistory } from "../web-audio/global/undo-history.js";
 import "../web-audio/ui/mixer-panel.js";
 import "../web-audio/ui/tracker-view.js";
 import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
+import { launchkeyController } from "../web-audio/midi/launchkey-controller.js";
 import {
   bindingFor,
   COMMANDS,
@@ -183,7 +188,29 @@ export default class PlaygroundApp extends HTMLElement {
     // (mirrored on screen by <wam-sequencer-overview>).
     launchpadSequencer.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
     launchpadSequencer.start();
+    // Launchkey Mini MK3: 25 keys -> live/step notes, 8 knobs -> global bus, 16 DAW pads -> Jam (default, tracks Launchpad window) / Steps / Global.
+    launchkeyController.setContext({
+      instruments: () => this._slotEntries().map((e) => e.ctrl),
+      transport: () => this._transportEl,
+      conductor: () => this._conductor,
+      getFocused: () => this._slotEntries().find((e) => e.ctrl?.focused)?.ctrl ?? this._slotEntries()[0]?.ctrl ?? null,
+      getWindow: () => ({
+        offset: launchpadSequencer.offset,
+        size: launchpadSequencer.windowSize,
+        tracks: launchpadSequencer.instruments,
+      }),
+      onCycleView: () => {
+        const order = ["rack", "tracker", "split"];
+        const next = order[(order.indexOf(this._viewMode) + 1) % order.length];
+        this.setViewMode(next);
+      },
+    });
+    launchkeyController.start();
 
+    // Value HUD (live value + start value + reset + undo/redo) and the undo recorder behind it.
+    this._stopUndoRecording = startUndoRecording(document);
+    this._valueHud = document.createElement("wam-value-hud");
+    document.body.appendChild(this._valueHud);
     // Make sure raw MIDI and keyboard are translated into normalized
     // control-input/command events even before learn mode is engaged, then
     // register the default command bindings (transport + instrument nav) for
@@ -340,13 +367,19 @@ export default class PlaygroundApp extends HTMLElement {
     this.removeEventListener("controls-change", this._onControlsChange);
     document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
     document.removeEventListener(Events.COMMAND, this._onCommand);
+    this._syncFooterState?.();
     performanceSurface.stop();
     this._stopSyncBridge?.();
     sequencerHardware.stop();
     launchpadSequencer.stop();
+    launchkeyController.stop();
+    this._stopUndoRecording?.();
+    this._valueHud?.remove();
+    this._teardownUndoUi?.();
     autoMap.stop();
     focusManager.stop();
     this._teardownHardwareMap?.();
+    this._teardownLaunchkeyUi?.();
     this._unmountPlayFab?.();
   }
 
@@ -509,6 +542,13 @@ export default class PlaygroundApp extends HTMLElement {
         padding: 0 6px; margin: 0; width: auto; border-radius: 3px; cursor: pointer;
         background: transparent; border: 1px solid #343454; color: #9a9ab8;
       }
+      @media (pointer: coarse), (max-width: 640px) {
+        .wam-footer-bar { height: 42px; padding: 0 6px; gap: 6px; }
+        .wam-footer-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: .78rem; }
+        .wam-dock-sheet { bottom: 42px; }
+        .wam-dock-close { height: 28px; min-height: 28px; padding: 0 10px; }
+        .wam-view-chip { height: 32px; min-height: 32px; padding: 0 11px; font-size: .76rem; }
+      }
       /* Evolve & recover panels */
       .wam-evolve-panel {
         display: flex; flex-direction: column; gap: .8rem; font-size: .82rem; color: #c8c8e0;
@@ -649,6 +689,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._midiPicker.addEventListener(Events.MIDI_ACCESS_READY, (e) => {
       ledFeedback.adoptAccess(e.detail.access);
       launchpadSequencer.adoptAccess(e.detail.access);
+      launchkeyController.adoptAccess(e.detail.access);
     });
     // Publish device selection to the shared store (device follows the app, not
     // a song — not part of arrangement state).
@@ -666,6 +707,42 @@ export default class PlaygroundApp extends HTMLElement {
     autoMapToggle.addEventListener("change", () => autoMap.setEnabled(autoMapToggle.checked));
     autoMapLabel.append(autoMapToggle, "Auto-map knobs to focused instrument");
     this._midiPanelEl.appendChild(autoMapLabel);
+
+    // Launchkey Mini MK3 status + Note Entry toggles (shared knobs + 25 keys)
+    const lkBox = document.createElement("div");
+    lkBox.className = "wam-midi-opt";
+    lkBox.style.cssText = "display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px 8px;border:1px solid #26293d;border-radius:5px;background:#131522;";
+    const lkStatus = document.createElement("small");
+    lkStatus.className = "wam-lk-status";
+    const lkRecLbl = document.createElement("label");
+    lkRecLbl.className = "wam-midi-opt";
+    const lkRecChk = document.createElement("input");
+    lkRecChk.type = "checkbox";
+    lkRecChk.checked = launchkeyController.recordArmed;
+    lkRecChk.addEventListener("change", () => launchkeyController.setRecordArmed(lkRecChk.checked));
+    lkRecLbl.append(lkRecChk, "Launchkey Rec Arm (write played notes while playing)");
+
+    const lkSnapLbl = document.createElement("label");
+    lkSnapLbl.className = "wam-midi-opt";
+    const lkSnapChk = document.createElement("input");
+    lkSnapChk.type = "checkbox";
+    lkSnapChk.checked = launchkeyController.scaleSnap;
+    lkSnapChk.addEventListener("change", () => launchkeyController.setScaleSnap(lkSnapChk.checked));
+    lkSnapLbl.append(lkSnapChk, "Launchkey Scale Snap (quantize keys to Transport scale)");
+
+    const syncLkUi = () => {
+      const st = launchkeyController.state;
+      lkStatus.textContent = st.connected
+        ? `Launchkey Mini MK3: connected${st.dawOutName ? " (DAW + Keys)" : " (Keys)"}`
+        : "Launchkey Mini MK3: not detected (connect via USB & open MIDI picker)";
+      lkRecChk.checked = st.recordArmed;
+      lkSnapChk.checked = st.scaleSnap;
+    };
+    document.addEventListener(Events.LAUNCHKEY_STATE, syncLkUi);
+    syncLkUi();
+    this._teardownLaunchkeyUi = () => document.removeEventListener(Events.LAUNCHKEY_STATE, syncLkUi);
+    lkBox.append(lkStatus, lkRecLbl, lkSnapLbl);
+    this._midiPanelEl.appendChild(lkBox);
 
     // Right column (wide screens, always open): transport + launchers on top,
     // then the LCXL map (per the placement setting), then the sequencer
@@ -688,11 +765,14 @@ export default class PlaygroundApp extends HTMLElement {
     // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
     this._seqOverview.driver = launchpadSequencer;
+    // Launchkey Mini MK3 map: mirrors the 8 global knobs, 16 Jam/Steps/Global pads, and 25 mini-keys below Launchpad.
+    this._launchkeyMap = document.createElement("wam-launchkey-map");
+    this._launchkeyMap.controller = launchkeyController;
     // Fixed right-hand column on wide screens (styles in hardware-map.js).
     this._hwColumn = document.createElement("div");
     this._hwColumn.className = "wam-hw-column";
 
-    // Column toggle bar so desktop users can collapse the LCXL map to give the sequencer grid full height.
+    // Column toggle bar so desktop users can collapse hardware maps to give the sequencer grid full height.
     const colToggleBar = document.createElement("div");
     colToggleBar.className = "wam-col-toggles";
     const colLcxlBtn = document.createElement("button");
@@ -700,7 +780,33 @@ export default class PlaygroundApp extends HTMLElement {
     colLcxlBtn.className = "wam-col-chip";
     colLcxlBtn.textContent = "🎛 LCXL Map";
     colLcxlBtn.title = "Show or hide the Launch Control XL view";
-    colToggleBar.appendChild(colLcxlBtn);
+    const colLkBtn = document.createElement("button");
+    colLkBtn.type = "button";
+    colLkBtn.className = "wam-col-chip";
+    colLkBtn.textContent = "🎹 Launchkey";
+    colLkBtn.title = "Show or hide the Launchkey Mini MK3 view";
+    colToggleBar.append(colLcxlBtn, colLkBtn);
+
+    // Undo / redo for knobs, faders and sequencer steps (also Ctrl/Cmd+Z, and in the value HUD).
+    const mkUndoBtn = (cls, text, title, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.textContent = text;
+      b.title = title;
+      b.disabled = true;
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        fn();
+      });
+      b.addEventListener("click", (e) => {
+        if (e.detail === 0) fn();
+      });
+      return b;
+    };
+    const colUndoBtn = mkUndoBtn("wam-col-chip", "↶", "Undo last knob / step change (Ctrl/Cmd+Z)", () => undoHistory.undo());
+    const colRedoBtn = mkUndoBtn("wam-col-chip", "↷", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo());
+    colToggleBar.append(colUndoBtn, colRedoBtn);
 
     // Slim bottom footer bar + docked sheet for narrow/mobile screens (and bottom-dock mode):
     // keeps LCXL and Seq Grid hidden by default on mobile so instruments get full vertical room.
@@ -738,6 +844,17 @@ export default class PlaygroundApp extends HTMLElement {
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", "▦ Grid", "Show / hide Sequencer & Jam Grid");
     this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", "🎛 LCXL", "Show / hide Launch Control XL");
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
+    this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", "↶", "Undo last knob / step change", () => undoHistory.undo());
+    this._footerBar.appendChild(this._footerUndoBtn);
+
+    const syncUndoUi = () => {
+      colUndoBtn.disabled = !undoHistory.canUndo;
+      colRedoBtn.disabled = !undoHistory.canRedo;
+      this._footerUndoBtn.disabled = !undoHistory.canUndo;
+    };
+    document.addEventListener(Events.UNDO_CHANGE, syncUndoUi);
+    this._teardownUndoUi = () => document.removeEventListener(Events.UNDO_CHANGE, syncUndoUi);
+    syncUndoUi();
 
     const placeLabel = document.createElement("label");
     placeLabel.className = "wam-midi-opt";
@@ -751,11 +868,14 @@ export default class PlaygroundApp extends HTMLElement {
     const placeKey = "wam_hardware_map_place";
     let place = "auto";
     let colLcxlOpen = true;
+    let colLkOpen = true;
     let activeDock = null; // null | "grid" | "lcxl" — hidden by default on mobile!
     try {
       place = localStorage.getItem(placeKey) ?? (localStorage.getItem("wam_hardware_map_docked") === "1" ? "bottom" : "auto");
       const savedCol = localStorage.getItem("wam_col_lcxl_open");
       if (savedCol === "0") colLcxlOpen = false;
+      const savedLkCol = localStorage.getItem("wam_col_lk_open");
+      if (savedLkCol === "0") colLkOpen = false;
     } catch {}
     placeSelect.value = place;
     const narrow = window.matchMedia?.("(max-width: 1100px)");
@@ -778,6 +898,7 @@ export default class PlaygroundApp extends HTMLElement {
       this._footerGridBtn.toggleAttribute("data-active", activeDock === "grid");
       this._footerLcxlBtn.toggleAttribute("data-active", activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
+      colLkBtn.toggleAttribute("data-active", colLkOpen);
     };
 
     const applyPlace = () => {
@@ -786,6 +907,7 @@ export default class PlaygroundApp extends HTMLElement {
       if (mapWhere === "column" && !wide) mapWhere = "bottom";
       const map = this._hardwareMap;
       const overview = this._seqOverview;
+      const lkMap = this._launchkeyMap;
       const column = this._hwColumn;
       const topBar = this._topBar;
       const showFooter = !wide || mapWhere === "bottom";
@@ -793,17 +915,15 @@ export default class PlaygroundApp extends HTMLElement {
       map.removeAttribute("docked");
       if (wide && mapWhere === "column") map.setAttribute("layout", "column");
       else map.removeAttribute("layout");
+      colLcxlBtn.hidden = mapWhere !== "column";
 
       if (wide) {
-        const colItems = [topBar];
-        if (mapWhere === "column") {
-          colItems.push(colToggleBar);
-          if (colLcxlOpen) colItems.push(map);
-          else if (map.parentNode === column) map.remove();
-        } else if (colToggleBar.parentNode === column) {
-          colToggleBar.remove();
-        }
+        const colItems = [topBar, colToggleBar];
+        if (mapWhere === "column" && colLcxlOpen) colItems.push(map);
+        else if (map.parentNode === column) map.remove();
         colItems.push(overview);
+        if (colLkOpen) colItems.push(lkMap);
+        else if (lkMap.parentNode === column) lkMap.remove();
         arrange(column, colItems);
         if (column.parentNode !== document.body) document.body.appendChild(column);
         if (activeDock === "grid") activeDock = null;
@@ -851,6 +971,10 @@ export default class PlaygroundApp extends HTMLElement {
         const after = map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (after.nextSibling !== overview) this._midiPanelEl.insertBefore(overview, after.nextSibling);
       }
+      if (!wide || !colLkOpen) {
+        const lkAfter = overview.parentNode === this._midiPanelEl ? overview : map.parentNode === this._midiPanelEl ? map : placeLabel;
+        if (lkAfter.nextSibling !== lkMap) this._midiPanelEl.insertBefore(lkMap, lkAfter.nextSibling);
+      }
       document.body.classList.toggle("wam-hw-column-open", wide);
       this._syncFooterState();
     };
@@ -886,6 +1010,11 @@ export default class PlaygroundApp extends HTMLElement {
     colLcxlBtn.addEventListener("click", () => {
       colLcxlOpen = !colLcxlOpen;
       try { localStorage.setItem("wam_col_lcxl_open", colLcxlOpen ? "1" : "0"); } catch {}
+      applyPlace();
+    });
+    colLkBtn.addEventListener("click", () => {
+      colLkOpen = !colLkOpen;
+      try { localStorage.setItem("wam_col_lk_open", colLkOpen ? "1" : "0"); } catch {}
       applyPlace();
     });
     this._transportEl.addEventListener("transport-play", this._syncFooterState);
@@ -1336,6 +1465,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
+    launchkeyController.requestRefresh();
     this._mixerEl?.requestRender?.();
     this._trackerEl?.requestRender?.();
     this._syncFooterState?.();
@@ -1376,6 +1506,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
+    launchkeyController.requestRefresh();
     this._mixerEl?.requestRender?.();
     this._trackerEl?.requestRender?.();
     this._syncFooterState?.();

@@ -29,9 +29,8 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | Goal | Priority | Notes |
 |---|---|---|
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
-| **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Custom `trackName` + interactive `<wam-tracker>` v1 (`Rack / Tracker / Split` toggle, QWERTY piano & step editing) shipped; next up: variable pattern lengths & parameter envelopes ([active/tracker-mode.md](active/tracker-mode.md)) |
-| **MIDI keyboard note input** | Medium | Play the focused instrument from MIDI note-on. Today MIDI notes are used as learn/command bindings (`input/midi-source.js`), not as playable notes [UNVERIFIED that no note-play path exists elsewhere] |
-| **MIDI clock sync** | Medium | Follow incoming 24 ppq clock |
+| **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)) |
+| **MIDI clock sync** | Medium | Follow incoming 24 ppq clock (note input & step recording shipped via `launchkey-controller.js` + `Playback.playNote()`) |
 | **Ad hoc audio loading** | Medium | Drop/select a file onto the sampler (the looper has `loadByFile`; the sampler doesn't) |
 | **Preset import/export files** | Low | Download the user-preset collection as `.json`, drag-drop to import (static-site mode). Dev mode already writes `src/web-audio/presets/*.json` and `src/data/songs/*.json` |
 | **Auto-normalization / gain staging** | Medium | Proportional All-Tracks level trim + `<wam-mixer>` shipped; remaining: offline RMS auto-trim after randomize |

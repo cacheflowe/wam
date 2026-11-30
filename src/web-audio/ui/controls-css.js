@@ -390,11 +390,18 @@ export function injectControlsCSS() {
       flex: 0 0 20px; width: 20px; height: 19px; min-height: 19px; padding: 0; margin: 0; text-align: center;
     }
     [data-no-sequencer] .wam-strip-nav-group .wam-toggle-btn:nth-child(2) { display: none; }
-    @media (max-width: 640px) {
+    @media (pointer: coarse), (max-width: 640px) {
+      .wam-channel-strip[data-instrument-strip] { min-height: 34px; padding: 3px 8px; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 64px; width: auto; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { min-width: 24px; height: 24px; min-height: 24px; font-size: 0.75rem; opacity: 0.7; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { display: none; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 auto; min-width: 0; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 52px; width: 52px; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 60px; width: 60px; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn { height: 26px; min-height: 26px; font-size: 0.72rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-mute-btn,
+      .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-solo-btn { height: 26px; min-height: 26px; min-width: 42px; font-size: 0.7rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn { height: 26px; min-height: 26px; padding: 0 8px; font-size: 0.7rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn { width: 26px; flex: 0 0 26px; height: 26px; min-height: 26px; font-size: 0.78rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: none; }
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob[param="pan"],
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { display: none; }

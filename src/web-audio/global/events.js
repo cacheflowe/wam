@@ -38,10 +38,16 @@ export const Events = Object.freeze({
   AUTOMAP_CHANGE: "wam-automap-change",
   HARDWARE_STATE: "wam-hardware-state",
   LAUNCHPAD_STATE: "wam-launchpad-state",
+  LAUNCHKEY_STATE: "wam-launchkey-state",
   LCXL_CONNECTION: "wam-lcxl-connection",
   MIDI_MESSAGE: "wam-midi-message",
+  MIDI_NOTE: "wam-midi-note",
   MIDI_ACCESS_READY: "midi-access-ready",
   MIDI_INPUT_CHANGE: "midi-input-change",
+
+  // Value HUD (live value + start value + reset) and undo/redo history
+  VALUE_HUD: "wam-value-hud",
+  UNDO_CHANGE: "wam-undo-change",
 
   // App / UI widgets
   DRAWER_TOGGLE: "drawer-toggle",

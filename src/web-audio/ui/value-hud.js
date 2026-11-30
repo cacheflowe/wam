@@ -1,0 +1,210 @@
+/**
+ * `<wam-value-hud>` — the little popup at the top of the screen.
+ *
+ * Shows whatever is being changed right now (any knob / fader / sequencer step, from the screen, an LCXL, a
+ * Launchkey or a Launchpad): its name, the LIVE value, the value it STARTED at ("was …") and a ↺ Reset button
+ * that jumps back to it. ↶ / ↷ undo and redo the last change; Ctrl/Cmd+Z (Shift+Z / Y to redo) works anywhere
+ * except text fields and the Tracker grid (which has its own history).
+ *
+ * Fed by `Events.VALUE_HUD` (see global/undo-recorder.js) and `Events.UNDO_CHANGE` (global/undo-history.js).
+ * Updates its nodes in place and acts on pointerdown, so a re-render never swallows a tap.
+ */
+import { Events } from "../global/events.js";
+import { undoHistory } from "../global/undo-history.js";
+import { startUndoRecording } from "../global/undo-recorder.js";
+
+const HIDE_MS = 3000;
+
+const CSS = /* css */ `
+  wam-value-hud {
+    position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+    z-index: 2000; display: block; pointer-events: none; max-width: calc(100vw - 16px);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  wam-value-hud[hidden] { display: none; }
+  .wam-vh-card {
+    pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    background: rgba(24, 24, 40, 0.96); color: #fff; border: 1px solid #4a4a7a; border-radius: 10px;
+    padding: 6px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 0.8rem;
+  }
+  .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
+  .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
+  .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
+  .wam-vh-btn {
+    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
+    min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
+    background: #2a2a44; border: 1px solid #44446a; color: #fff; font-size: 0.85rem;
+  }
+  .wam-vh-btn:hover { border-color: #88a; }
+  .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
+  .wam-vh-btn[hidden] { display: none; }
+  @media (pointer: coarse), (max-width: 640px) { .wam-vh-btn { min-width: 44px; min-height: 40px; line-height: 40px; } }
+`;
+
+let cssInjected = false;
+
+const isTextTarget = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"], .wam-trk-grid');
+
+export class WamValueHud extends HTMLElement {
+  constructor() {
+    super();
+    this._built = false;
+    this._timer = null;
+    this._session = null; // { key, startDisplay, reset }
+    this._hover = false;
+    this._onHud = (e) => this.show(e.detail);
+    this._onUndo = (e) => this._onUndoChange(e.detail);
+    this._onKey = (e) => this._handleKey(e);
+  }
+
+  connectedCallback() {
+    if (!cssInjected) {
+      cssInjected = true;
+      const style = document.createElement("style");
+      style.textContent = CSS;
+      document.head.appendChild(style);
+    }
+    this._build();
+    this.hidden = true;
+    document.addEventListener(Events.VALUE_HUD, this._onHud);
+    document.addEventListener(Events.UNDO_CHANGE, this._onUndo);
+    document.addEventListener("keydown", this._onKey);
+    this._syncButtons();
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener(Events.VALUE_HUD, this._onHud);
+    document.removeEventListener(Events.UNDO_CHANGE, this._onUndo);
+    document.removeEventListener("keydown", this._onKey);
+    clearTimeout(this._timer);
+  }
+
+  _build() {
+    if (this._built) return;
+    this._built = true;
+    const card = document.createElement("div");
+    card.className = "wam-vh-card";
+    card.setAttribute("role", "status");
+    this._labelEl = Object.assign(document.createElement("span"), { className: "wam-vh-label" });
+    this._valueEl = Object.assign(document.createElement("span"), { className: "wam-vh-value" });
+    this._wasEl = Object.assign(document.createElement("span"), { className: "wam-vh-was" });
+    this._resetBtn = this._btn("↺ Reset", "Jump back to the value it started at", () => this._session?.reset?.());
+    this._undoBtn = this._btn("↶", "Undo (Ctrl/Cmd+Z)", () => undoHistory.undo());
+    this._redoBtn = this._btn("↷", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo());
+    this._noteEl = Object.assign(document.createElement("span"), { className: "wam-vh-note" });
+    this._noteEl.hidden = true;
+    card.append(this._labelEl, this._valueEl, this._wasEl, this._resetBtn, this._undoBtn, this._redoBtn, this._noteEl);
+    card.addEventListener("pointerenter", () => (this._hover = true));
+    card.addEventListener("pointerleave", () => {
+      this._hover = false;
+      this._armHide();
+    });
+    this.appendChild(card);
+  }
+
+  _btn(text, title, fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "wam-vh-btn";
+    b.textContent = text;
+    b.title = title;
+    // pointerdown (not click): taps register even if the page repaints while the finger is down.
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      fn();
+      this._armHide();
+    });
+    b.addEventListener("click", (e) => {
+      if (e.detail === 0) fn(); // keyboard activation
+    });
+    return b;
+  }
+
+  /** Show a live value. `detail`: { key, label, display, startDisplay, reset }. */
+  show(detail) {
+    if (!detail || !this._built) return;
+    // The first change in a burst defines the "was" value + reset target; later ones keep it while the HUD is up.
+    if (!this._session || this._session.key !== detail.key || this.hidden) {
+      this._session = { key: detail.key, startDisplay: detail.startDisplay, reset: detail.reset };
+    }
+    const s = this._session;
+    this._labelEl.textContent = detail.label ?? "";
+    this._valueEl.textContent = detail.display ?? "";
+    const changed = s.startDisplay != null && s.startDisplay !== detail.display;
+    this._wasEl.textContent = changed ? `was ${s.startDisplay}` : "";
+    this._wasEl.hidden = !changed;
+    this._resetBtn.hidden = !changed;
+    this._noteEl.hidden = true;
+    this._reveal();
+  }
+
+  _onUndoChange(d) {
+    this._syncButtons(d);
+    if (!d?.action || !this._built) return;
+    this._session = null;
+    this._labelEl.textContent = d.action === "undo" ? "↶ Undid" : "↷ Redid";
+    this._valueEl.textContent = d.label ?? "";
+    this._wasEl.hidden = true;
+    this._resetBtn.hidden = true;
+    this._noteEl.hidden = true;
+    this._reveal();
+  }
+
+  _syncButtons(d = null) {
+    if (!this._built) return;
+    this._undoBtn.disabled = !(d ? d.canUndo : undoHistory.canUndo);
+    this._redoBtn.disabled = !(d ? d.canRedo : undoHistory.canRedo);
+  }
+
+  _reveal() {
+    this.hidden = false;
+    this._syncButtons();
+    this._armHide();
+  }
+
+  _armHide() {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => {
+      if (this._hover) return this._armHide();
+      this.hidden = true;
+      this._session = null;
+    }, HIDE_MS);
+  }
+
+  _handleKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTextTarget(e.target)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z") {
+      e.preventDefault();
+      if (e.shiftKey) undoHistory.redo();
+      else undoHistory.undo();
+    } else if (k === "y") {
+      e.preventDefault();
+      undoHistory.redo();
+    }
+  }
+
+  /**
+   * Mount the singleton HUD and start the undo / gesture recorders. Importing this module (directly or via
+   * knob.js / slider.js / controls-factory.js) is enough; safe to call again.
+   */
+  static ensure() {
+    startUndoRecording(document);
+    if (!WamValueHud.#instance?.isConnected) {
+      WamValueHud.#instance = document.createElement("wam-value-hud");
+      document.body.appendChild(WamValueHud.#instance);
+    }
+    return WamValueHud.#instance;
+  }
+
+  static #instance = null;
+}
+
+customElements.define("wam-value-hud", WamValueHud);
+
+// Auto-mount on import (deferred until the DOM is ready), like the readout overlay this replaced.
+if (document.body) WamValueHud.ensure();
+else document.addEventListener("DOMContentLoaded", () => WamValueHud.ensure());
+
+export default WamValueHud;

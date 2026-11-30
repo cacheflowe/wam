@@ -62,6 +62,15 @@ Raw `wam-midi-message` still broadcasts, so device-specific listeners (LED templ
   - It diffs LEDs per frame. The app calls `setInstrumentsProvider()`, `start()`, `adoptAccess()` and `requestRefresh()` on add/remove.
 - **On-screen mirror:** `<wam-sequencer-overview>` (`el.driver = launchpadSequencer`) repaints via `driver.subscribe(fn)` and works with no device.
 
+## Launchkey Mini MK3
+
+- **Map:** `midi/launchkey-mini-mk3.js`. `isLaunchkeyMiniPort()` (including Windows `LKMK3 MIDI` / `MIDIIN2 (LKMK3 MIDI)` / `[MK3]`), `pickLaunchkeyPorts()`, `dawModeMessage()`, `parseLaunchkeyDawMessage()`, `parseLaunchkeyMidiMessage()`, `padLedMessage()`. `<wam-midi-input-picker>` filters out dedicated Launchkey and Launchpad ports (`isDedicatedControllerPort`) so their notes never leak into `wam-midi-message` / LCXL button & transport commands.
+- **Driver:** `midi/launchkey-controller.js` (`launchkeyController`).
+  - **25 keys**: strictly change notes in a sequencer or tracker (never trigger transport, LCXL buttons, or idle live jams) — holding/latching a step pad in `STEPS` mode sets that step's `{ active: true, note }`, `recordArmed` while playing writes into `activeStep` in any view (`recordedLiveStep: true`), and visible `<wam-tracker>` writes directly at the cursor row without requiring grid DOM focus.
+  - **8 knobs**: bound to global/shared controls (Master Vol/Filter/Delay/Rev/Chorus, Evolve Energy/Drift, Focused Track Swing), keeping LCXL's 24 knobs purely for the focused instrument.
+  - **16 DAW pads** (`Scene Launch` cycles `LK_MODES`: `JAM` → `STEPS` → `GLOBAL`): `JAM` (default) follows Launchpad's active instrument window; `STEPS` edits the focused instrument's 16 steps (tap toggles, hold + key sets pitch); `GLOBAL` exposes transport/evolve/preset/pattern/mute/solo triggers. Diffed palette LED writes per frame via `adoptAccess`.
+- **On-screen mirror:** `<wam-launchkey-map>` (`ui/launchkey-map.js`, `el.controller = launchkeyController`) mounts in `.wam-hw-column` below LCXL (`<wam-hardware-map>`) and Launchpad (`<wam-sequencer-overview>`) and works without hardware connected.
+
 ## Rules (break these and hardware fails in ways that are hard to see)
 
 - **One MIDIAccess per page.** `<wam-midi-input-picker sysex>` requests it. Everything else gets it from the picker's `midi-access-ready` event → `adoptAccess(access)` (see `playground.js`). Never call `navigator.requestMIDIAccess` again.
@@ -88,7 +97,7 @@ Raw `wam-midi-message` still broadcasts, so device-specific listeners (LED templ
 
 ## Related
 
-- [docs/references/launch-control-xl.md](docs/references/launch-control-xl.md), [docs/references/launchpad-mini-mk3.md](docs/references/launchpad-mini-mk3.md)
+- [docs/references/launch-control-xl.md](docs/references/launch-control-xl.md), [docs/references/launchpad-mini-mk3.md](docs/references/launchpad-mini-mk3.md), [docs/references/launchkey-mini-mk3.md](docs/references/launchkey-mini-mk3.md)
 - [docs/testing/midi-input-and-led-testing.md](docs/testing/midi-input-and-led-testing.md), [docs/testing/lcxl-performance-walkthrough.md](docs/testing/lcxl-performance-walkthrough.md)
 - [docs/RELIABILITY.md](docs/RELIABILITY.md) (MIDI wedge), [docs/FRONTEND.md](docs/FRONTEND.md) (input layer, right column)
 - Param `role` / `priority` and choice params: [.ai/skills/wam-controls-and-params.md](.ai/skills/wam-controls-and-params.md)
