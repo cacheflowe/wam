@@ -2,9 +2,10 @@ import basicSsl from "@vitejs/plugin-basic-ssl";
 import wamPresetStore from "./vite-plugins/wam-preset-store.js";
 import wamSampleLibrary from "./vite-plugins/wam-sample-library.js";
 import wamSongStore from "./vite-plugins/wam-song-store.js";
+import wamSongSamples from "./vite-plugins/wam-song-samples.js";
 
 export default {
-  plugins: [basicSsl(), wamPresetStore(), wamSongStore(), wamSampleLibrary()],
+  plugins: [basicSsl(), wamPresetStore(), wamSongStore(), wamSampleLibrary(), wamSongSamples()],
   server: {
     host: true,
     port: "8005",

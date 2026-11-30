@@ -6,7 +6,7 @@ import "../web-audio/ui/visualizer.js";
 // Import all instrument modules (registers custom elements as a side-effect)
 import "../web-audio/ui/transport.js";
 
-import { tryGlobKeys, tryGlobModules, resolveSamples, resolveSongs } from "../web-audio/global/sample-utils.js";
+import { tryGlobModules, buildFallbackSamples, resolveSongs } from "../web-audio/global/sample-utils.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import "../web-audio/ui/arrangement-library.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
@@ -56,8 +56,6 @@ const sampleSongById = (id) => SAMPLE_SONGS.find((s) => songId(s.name) === id) ?
 
 const samplesConfig = {
   breaks: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/09-breaks/*.wav")),
-    servedAt: "_assets/samples/09-breaks/",
     fallbackDir: "audio/samples/breaks/",
     fallbackFiles: [
       "funky-drummer-loop-8.wav",
@@ -67,26 +65,18 @@ const samplesConfig = {
     ],
   },
   percloops: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/10-perc-loops/*.wav")),
-    servedAt: "_assets/samples/10-perc-loops/",
     fallbackDir: "audio/samples/perc-loops/",
     fallbackFiles: ["FX_Loops_058_loop_4_.wav", "FX_Loops_068_loop_4_.wav"],
   },
   kicks: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/01-kick/*.wav")),
-    servedAt: "_assets/samples/01-kick/",
     fallbackDir: "audio/samples/kicks/",
     fallbackFiles: ["B.DRUM_14.wav", "B.DRUM_17.wav", "B.DRUM_23.wav", "B.DRUM_27.wav"],
   },
   snares: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/02-snare/*.wav")),
-    servedAt: "_assets/samples/02-snare/",
     fallbackDir: "audio/samples/snares/",
     fallbackFiles: ["CLAP_5.wav", "SNARE_5.wav", "SNARE_7.wav", "SNARE_14.wav"],
   },
   hits: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/04-perc/*.wav")),
-    servedAt: "_assets/samples/04-perc/",
     fallbackDir: "audio/samples/hits/",
     fallbackFiles: [
       "AMINDDR11.wav",
@@ -99,36 +89,23 @@ const samplesConfig = {
     ],
   },
   vocals: {
-    glob: tryGlobKeys(() => import.meta.glob("/_assets/samples/11-vocals/*.wav")),
-    servedAt: "_assets/samples/11-vocals/",
     fallbackDir: "audio/samples/vocals/",
     fallbackFiles: ["eek-a-mouse-loop-8.wav"],
   },
 };
 
-const LOOP_FILES_BREAKS = resolveSamples(samplesConfig.breaks);
-const LOOP_FILES_PERCL = resolveSamples(samplesConfig.percloops);
-const SAMPLE_FILES_KICKS = resolveSamples(samplesConfig.kicks);
-const SAMPLE_FILES_SNARES = resolveSamples(samplesConfig.snares);
-const SAMPLE_FILES_HITS = resolveSamples(samplesConfig.hits);
-const LOOP_FILES_VOCALS = resolveSamples(samplesConfig.vocals);
-/**
- * Instrument types for this app: the library registry
- * (web-audio/instruments/registry.js) + this app's sample folders.
- * Each entry: { id, label, color, make(ctx), tag, bindOpts(bpm), step|null }.
- */
 const SAMPLE_SETS = {
-  breaks: LOOP_FILES_BREAKS,
-  percloops: LOOP_FILES_PERCL,
-  kicks: SAMPLE_FILES_KICKS,
-  snares: SAMPLE_FILES_SNARES,
-  hits: SAMPLE_FILES_HITS,
-  vocals: LOOP_FILES_VOCALS,
+  breaks: buildFallbackSamples(samplesConfig.breaks.fallbackDir, samplesConfig.breaks.fallbackFiles),
+  percloops: buildFallbackSamples(samplesConfig.percloops.fallbackDir, samplesConfig.percloops.fallbackFiles),
+  kicks: buildFallbackSamples(samplesConfig.kicks.fallbackDir, samplesConfig.kicks.fallbackFiles),
+  snares: buildFallbackSamples(samplesConfig.snares.fallbackDir, samplesConfig.snares.fallbackFiles),
+  hits: buildFallbackSamples(samplesConfig.hits.fallbackDir, samplesConfig.hits.fallbackFiles),
+  vocals: buildFallbackSamples(samplesConfig.vocals.fallbackDir, samplesConfig.vocals.fallbackFiles),
 };
 const FALLBACK_SAMPLER_CATEGORIES = [
-  { id: "01-kick", label: "Kick", melodic: false, files: SAMPLE_FILES_KICKS },
-  { id: "02-snare", label: "Snare", melodic: false, files: SAMPLE_FILES_SNARES },
-  { id: "04-perc", label: "Perc", melodic: false, files: SAMPLE_FILES_HITS },
+  { id: "01-kick", label: "Kick", melodic: false, files: SAMPLE_SETS.kicks },
+  { id: "02-snare", label: "Snare", melodic: false, files: SAMPLE_SETS.snares },
+  { id: "04-perc", label: "Perc", melodic: false, files: SAMPLE_SETS.hits },
 ];
 let activeSamplerCategories = FALLBACK_SAMPLER_CATEGORIES;
 
@@ -1530,23 +1507,44 @@ export default class PlaygroundApp extends HTMLElement {
     this._autosave?.schedule();
   }
 
-  /** Fetch dev sample library manifest (`/__wam/samples`) and upgrade active samplers. */
+  /** Fetch dev sample manifests (`/__wam/samples` & `/__wam/local-samples`) and upgrade active samplers/loopers. */
   async _loadSamplerLibrary() {
     if (typeof fetch !== "function") return;
     try {
       const res = await fetch("/__wam/samples", { headers: { Accept: "application/json" } });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data?.available && Array.isArray(data.categories) && data.categories.length > 0) {
-        activeSamplerCategories = data.categories;
-        for (const entry of [...this._instruments, ...this._pendingInstruments]) {
-          if (typeof entry.ctrl.setSampleCategories === "function") {
-            entry.ctrl.setSampleCategories(activeSamplerCategories, entry.def.sampleCategory ?? null);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.available && Array.isArray(data.categories) && data.categories.length > 0) {
+          activeSamplerCategories = data.categories;
+          for (const entry of [...this._instruments, ...this._pendingInstruments]) {
+            if (typeof entry.ctrl.setSampleCategories === "function") {
+              entry.ctrl.setSampleCategories(activeSamplerCategories, entry.def.sampleCategory ?? null);
+            }
           }
         }
       }
     } catch {
       // Static build or test environment without dev server — keep fallback categories.
+    }
+
+    try {
+      const localRes = await fetch("/__wam/local-samples", { headers: { Accept: "application/json" } });
+      if (localRes.ok) {
+        const localData = await localRes.json();
+        if (localData?.available && localData.sets) {
+          for (const [key, files] of Object.entries(localData.sets)) {
+            if (Array.isArray(files) && files.length > 0) SAMPLE_SETS[key] = files;
+          }
+          for (const entry of [...this._instruments, ...this._pendingInstruments]) {
+            const setKey = entry.def.samples;
+            if (setKey && localData.sets[setKey]?.length && typeof entry.ctrl.setSampleFiles === "function") {
+              entry.ctrl.setSampleFiles(SAMPLE_SETS[setKey]);
+            }
+          }
+        }
+      }
+    } catch {
+      // Static build or test environment — keep committed fallback sets.
     }
   }
 

@@ -4,7 +4,7 @@ import "../ui/waveform.js";
 import "../fx/pitch-shift.js";
 import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 
@@ -641,8 +641,44 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   /** Programmatically select a loop file by filename. */
   selectFile(filename) {
     if (this._fileSelect) {
+      this._ensureFileOption(filename);
       this._fileSelect.value = filename;
       this._loadFile({ resetSpeed: true });
+    }
+  }
+
+  /** Replace available loop file dropdown options (e.g. when `/__wam/local-samples` loads). */
+  setSampleFiles(files) {
+    if (!this._fileSelect || !Array.isArray(files)) return;
+    const prev = this._fileSelect.value;
+    this._fileSelect.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "— None —";
+    this._fileSelect.appendChild(noneOpt);
+    for (const { label, file } of files) {
+      const opt = document.createElement("option");
+      opt.value = file;
+      opt.textContent = label;
+      this._fileSelect.appendChild(opt);
+    }
+    if (prev) {
+      const prevBase = decodeURIComponent(prev.split("/").pop() || "");
+      const exact = files.find((f) => f.file === prev);
+      const byBase = !exact && prevBase ? files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === prevBase) : null;
+      const target = exact?.file ?? byBase?.file ?? prev;
+      this._ensureFileOption(target);
+      this._fileSelect.value = target;
+    }
+  }
+
+  _ensureFileOption(file) {
+    if (!this._fileSelect || !file) return;
+    if (![...this._fileSelect.options].some((o) => o.value === file)) {
+      const opt = document.createElement("option");
+      opt.value = file;
+      opt.textContent = sampleLabelFromFile(decodeURIComponent(file.split("/").pop() || file));
+      this._fileSelect.appendChild(opt);
     }
   }
 
@@ -696,6 +732,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       this._restoreParam("returnSteps", obj.returnSteps);
     }
     if (obj.file && this._fileSelect) {
+      this._ensureFileOption(obj.file);
       this._fileSelect.value = obj.file;
       this._loadFile({ resetSpeed: false });
     } else if (this._speedMode === AUTO_SPEED_VALUE) {

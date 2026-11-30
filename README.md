@@ -15,7 +15,7 @@ npm test              # Vitest, single run
 | Script | What it does |
 |---|---|
 | `npm run dev` | Dev server: HTTPS, port 8005, `host: true` (reachable on the LAN for phone testing), COOP/COEP headers, dev-only preset-store (`/__wam/presets`) and song-store (`/__wam/songs`) endpoints |
-| `npm run build` | Production bundle → `dist/` |
+| `npm run build` | Production bundle → `dist/` (bundles only local samples referenced by `src/data/songs/*.json` via `vite-plugins/wam-song-samples.js`) |
 | `npm run preview` | Serve `dist/` locally. The COOP/COEP headers are set only under `server` in `vite.config.js`, not `preview`, so worklet features may not behave as in dev |
 | `npm test` / `npm run test:watch` / `npm run test:coverage` | Vitest: run once / watch / with coverage |
 | `npm run update-libs` | Upgrade all deps to latest (npm-check-updates + install); run `npm audit` after |

@@ -1,5 +1,5 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
@@ -236,6 +236,19 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       return this.ensureSampleLoaded(key);
     }
     return Promise.resolve(null);
+  }
+
+  /** Register an external/bundled sample URL (`audio/song-samples/...`) and select it for lazy decode. */
+  registerExternalSample(url, label = null) {
+    if (!url) return Promise.resolve(null);
+    const cleanLabel = label || sampleLabelFromFile(decodeURIComponent(url.split("/").pop() || url));
+    if (!this._catalog.has(url)) {
+      this._catalog.set(url, { url, label: cleanLabel });
+    }
+    if (!this._sampleKeys.includes(url)) {
+      this._sampleKeys.push(url);
+    }
+    return this.selectSample(url);
   }
 
   /** Step backward (-1) or forward (+1) through the current sample list. */
@@ -798,6 +811,17 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     obj.chordSize = this._chordSize;
   }
 
+  _ensureSelectOption(select, value, label) {
+    if (!select || !value) return;
+    if (![...select.options].some((o) => o.value === value)) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label || sampleLabelFromFile(decodeURIComponent(value.split("/").pop() || value));
+      select.appendChild(opt);
+    }
+    select.value = value;
+  }
+
   _restoreExtra(obj) {
     if (obj.category || obj.file) {
       this._pendingRestore = { category: obj.category ?? null, file: obj.file ?? null };
@@ -806,15 +830,20 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     if (cats.length > 0 && (obj.category || obj.file)) {
       const match = this._findMatchingSample(cats, obj.category, obj.file);
       const targetCat = match?.categoryId ?? (cats.some((c) => c.id === obj.category) ? obj.category : null);
-      if (targetCat) {
-        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: match?.file ?? null });
-      } else if (match?.file && this._fileSelect) {
-        this._fileSelect.value = match.file;
-        this._instrument?.selectSample(match.file);
+      if (targetCat && match?.file) {
+        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: match.file });
+      } else if (obj.file) {
+        if (targetCat) this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: null });
+        const label = sampleLabelFromFile(decodeURIComponent(obj.file.split("/").pop() || obj.file));
+        this._ensureSelectOption(this._fileSelect, obj.file, label);
+        this._instrument?.registerExternalSample(obj.file, label);
+      } else if (targetCat) {
+        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: null });
       }
-    } else if (obj.file && this._fileSelect) {
-      this._fileSelect.value = obj.file;
-      this._instrument?.selectSample(obj.file);
+    } else if (obj.file) {
+      const label = sampleLabelFromFile(decodeURIComponent(obj.file.split("/").pop() || obj.file));
+      this._ensureSelectOption(this._fileSelect, obj.file, label);
+      this._instrument?.registerExternalSample(obj.file, label);
     }
     if (obj.melodicMode != null) {
       this._setMelodicState(obj.melodicMode);

@@ -14,8 +14,17 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 
 const ROUTE = "/__wam/samples";
+const LOCAL_ROUTE = "/__wam/local-samples";
 const AUDIO_EXT_RE = /\.(wav|mp3|ogg|flac)$/i;
 const MELODIC_DIR_RE = /(?:^|[-_])(bass|keys|lead|chord|pad|synth|melod|pluck|arp)/i;
+const LOCAL_SET_DIRS = {
+  breaks: "09-breaks",
+  percloops: "10-perc-loops",
+  kicks: "01-kick",
+  snares: "02-snare",
+  hits: "04-perc",
+  vocals: "11-vocals",
+};
 
 function isSafeSegment(seg) {
   return (
@@ -108,10 +117,65 @@ export async function scanSampleCategories(rootDir) {
   return { available: categories.length > 0, categories };
 }
 
+/**
+ * Scan `<samples2Dir>` AND `<projectRoot>/_assets/samples/` subfolders into `{ available, sets }`
+ * so Loop Players (`breaks`, `percloops`, `vocals`) and legacy sample sets include `samples2/`
+ * alongside `_assets/samples/`, deduplicating identical filenames per set.
+ */
+export async function scanLocalSampleSets(projectRoot, samples2Dir = null) {
+  const localBase = path.resolve(projectRoot, "_assets", "samples");
+  const s2Base = samples2Dir ? path.resolve(samples2Dir) : null;
+  const sets = {};
+  let available = false;
+
+  async function listAudio(dirPath) {
+    try {
+      const entries = await fsp.readdir(dirPath, { withFileTypes: true });
+      return entries
+        .filter((e) => e.isFile() && AUDIO_EXT_RE.test(e.name) && isSafeSegment(e.name) && !e.name.startsWith("."))
+        .map((e) => e.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    } catch {
+      return [];
+    }
+  }
+
+  for (const [key, subDir] of Object.entries(LOCAL_SET_DIRS)) {
+    const seen = new Set();
+    const merged = [];
+
+    if (s2Base) {
+      for (const name of await listAudio(path.join(s2Base, subDir))) {
+        seen.add(name.toLowerCase());
+        merged.push({
+          label: sampleLabelFromFilename(name),
+          file: `${ROUTE}/${encodeURIComponent(subDir)}/${encodeURIComponent(name)}`,
+        });
+      }
+    }
+
+    for (const name of await listAudio(path.join(localBase, subDir))) {
+      if (seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      merged.push({
+        label: sampleLabelFromFilename(name),
+        file: `_assets/samples/${subDir}/${name}`,
+      });
+    }
+
+    if (merged.length > 0) {
+      available = true;
+      sets[key] = merged;
+    }
+  }
+  return { available, sets };
+}
+
 export default function wamSampleLibrary({
   dir = process.env.WAM_SAMPLES_DIR || "D:/workspace/interphase/data/audio/samples2",
 } = {}) {
   const rootDir = path.resolve(dir);
+  let projectRoot = process.cwd();
 
   function sendJson(res, status, body) {
     res.statusCode = status;
@@ -124,10 +188,21 @@ export default function wamSampleLibrary({
     name: "wam-sample-library",
     apply: "serve",
 
+    configResolved(config) {
+      projectRoot = config.root;
+    },
+
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) return next();
         const cleanUrl = req.url.split("?")[0];
+        if (cleanUrl === LOCAL_ROUTE || cleanUrl === `${LOCAL_ROUTE}/`) {
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            return sendJson(res, 405, { error: "method not allowed" });
+          }
+          const manifest = await scanLocalSampleSets(projectRoot, rootDir);
+          return sendJson(res, 200, manifest);
+        }
         if (cleanUrl !== ROUTE && !cleanUrl.startsWith(`${ROUTE}/`)) return next();
 
         if (req.method !== "GET" && req.method !== "HEAD") {
@@ -140,18 +215,17 @@ export default function wamSampleLibrary({
           return sendJson(res, 200, manifest);
         }
 
-        // Audio file request: GET /__wam/samples/<category>/<file>
+        // Audio file request: GET /__wam/samples/<category>/<...file>
         const rest = cleanUrl.slice(ROUTE.length + 1);
-        const parts = rest.split("/");
-        if (parts.length !== 2) return sendJson(res, 400, { error: "bad sample path" });
+        const parts = rest.split("/").map((s) => decodeURIComponent(s ?? ""));
+        if (parts.length < 2) return sendJson(res, 400, { error: "bad sample path" });
 
-        const category = decodeURIComponent(parts[0] ?? "");
-        const filename = decodeURIComponent(parts[1] ?? "");
-        if (!isSafeSegment(category) || !isSafeSegment(filename) || !AUDIO_EXT_RE.test(filename)) {
+        const filename = parts.at(-1) ?? "";
+        if (parts.some((s) => !isSafeSegment(s)) || !AUDIO_EXT_RE.test(filename)) {
           return sendJson(res, 400, { error: "invalid sample path" });
         }
 
-        const resolved = path.resolve(rootDir, category, filename);
+        const resolved = path.resolve(rootDir, ...parts);
         const expectedPrefix = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
         if (!resolved.startsWith(expectedPrefix)) {
           return sendJson(res, 403, { error: "forbidden" });
