@@ -51,7 +51,7 @@
   "instruments": [
     {
       "id": "acid",
-      "instanceId": 0,
+      "instanceId": 7,
       "state": {
         "params": {
           "volume": 0.22,
@@ -116,7 +116,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -661,7 +664,7 @@
     },
     {
       "id": "kick",
-      "instanceId": 1,
+      "instanceId": 8,
       "state": {
         "params": {
           "volume": 0.26,
@@ -718,7 +721,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -1135,7 +1141,7 @@
     },
     {
       "id": "snare",
-      "instanceId": 2,
+      "instanceId": 9,
       "state": {
         "params": {
           "volume": 0.48,
@@ -1195,7 +1201,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -1611,7 +1620,7 @@
     },
     {
       "id": "hihat",
-      "instanceId": 3,
+      "instanceId": 10,
       "state": {
         "params": {
           "volume": 0.25,
@@ -1667,7 +1676,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -2147,7 +2159,7 @@
     },
     {
       "id": "mono",
-      "instanceId": 4,
+      "instanceId": 11,
       "state": {
         "params": {
           "volume": 0.22,
@@ -2222,7 +2234,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -2816,13 +2831,13 @@
     },
     {
       "id": "loop-breaks",
-      "instanceId": 5,
+      "instanceId": 12,
       "state": {
         "params": {
           "volume": 0.35000000000000003,
           "randomChance": 0.06,
           "reverseChance": 0,
-          "gainBoost": 4,
+          "gainBoost": 2.27,
           "subdivision": 4,
           "returnSteps": 1
         },
@@ -2867,9 +2882,9 @@
         "midiParamBindings": {},
         "speedMultiplier": 1,
         "sections": {
-          "ctrl": false,
-          "fx": false,
-          "seq": false
+          "ctrl": true,
+          "fx": true,
+          "seq": true
         },
         "file": "_assets/samples/09-breaks/0032-break-FUNKYDRUM_loop_8_.wav",
         "speedMode": "auto",
@@ -2882,7 +2897,7 @@
     },
     {
       "id": "sampler",
-      "instanceId": 6,
+      "instanceId": 13,
       "state": {
         "params": {
           "volume": 0.5,
@@ -2941,7 +2956,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -3409,7 +3427,7 @@
     },
     {
       "id": "poly",
-      "instanceId": 7,
+      "instanceId": 14,
       "state": {
         "params": {
           "volume": 0.22,
@@ -3499,7 +3517,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -3980,7 +4001,7 @@
     },
     {
       "id": "sampler",
-      "instanceId": 8,
+      "instanceId": 15,
       "state": {
         "params": {
           "volume": 0.25,
@@ -4036,7 +4057,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -4520,7 +4544,7 @@
     },
     {
       "id": "poly",
-      "instanceId": 9,
+      "instanceId": 16,
       "state": {
         "params": {
           "volume": 0.25,
@@ -4536,7 +4560,7 @@
           "unisonDetune": 18,
           "stereoWidth": 0.75,
           "filterFreq": 2800,
-          "filterQ": 3,
+          "filterQ": 0.699999988079071,
           "drive": 0.2,
           "filterEnvAmt": 1.2,
           "filterKeytrack": 0.4,
@@ -4610,7 +4634,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -5091,7 +5118,7 @@
     },
     {
       "id": "poly",
-      "instanceId": 10,
+      "instanceId": 17,
       "state": {
         "params": {
           "volume": 0.25,
@@ -5107,7 +5134,7 @@
           "unisonDetune": 0,
           "stereoWidth": 0,
           "filterFreq": 229,
-          "filterQ": 14,
+          "filterQ": 0.699999988079071,
           "drive": 0.35,
           "filterEnvAmt": 3.2,
           "filterKeytrack": 0.3,
@@ -5181,7 +5208,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,

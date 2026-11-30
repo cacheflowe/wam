@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "songName": null,
+  "songName": "Acidance",
   "transport": {
     "bpm": 127,
     "masterVolume": 1,
@@ -51,16 +51,19 @@
   "instruments": [
     {
       "id": "kick",
-      "instanceId": 6,
+      "instanceId": 38,
       "state": {
         "params": {
-          "volume": 0.25,
+          "volume": 0.39,
           "startFreq": 200,
           "endFreq": 50,
           "sweepTime": 0.05,
+          "punch": 0,
           "decay": 0.42,
+          "body": 0,
           "click": 0.7,
-          "drive": 0.2
+          "drive": 0.2,
+          "tone": 16000
         },
         "fx": {
           "reverbWet": 0,
@@ -105,7 +108,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -521,10 +527,10 @@
     },
     {
       "id": "snare",
-      "instanceId": 7,
+      "instanceId": 39,
       "state": {
         "params": {
-          "volume": 0.28,
+          "volume": 0.62,
           "toneFreq": 179,
           "toneSweep": 61,
           "toneDecay": 0.12,
@@ -532,9 +538,11 @@
           "noiseDecay": 0.27,
           "noiseSweep": 0.57,
           "noiseMix": 0.46,
+          "snap": 0,
           "buzz": 0.28,
-          "clapMode": true,
-          "toneWave": "square"
+          "drive": 0,
+          "toneWave": "square",
+          "clapMode": true
         },
         "fx": {
           "reverbWet": 0.30000001192092896,
@@ -579,7 +587,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -995,16 +1006,18 @@
     },
     {
       "id": "hihat",
-      "instanceId": 8,
+      "instanceId": 40,
       "state": {
         "params": {
-          "volume": 0.16,
+          "volume": 0.36,
           "tone": 266,
           "metalMix": 0.55,
           "filterFreq": 6411,
           "filterQ": 0.699999988079071,
+          "attack": 0,
           "decay": 0.1,
-          "openDecay": 0.33
+          "openDecay": 0.33,
+          "drive": 0
         },
         "fx": {
           "reverbWet": 0.3400000035762787,
@@ -1049,7 +1062,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -1529,10 +1545,10 @@
     },
     {
       "id": "poly",
-      "instanceId": 9,
+      "instanceId": 41,
       "state": {
         "params": {
-          "volume": 0.28,
+          "volume": 0.65,
           "oscASemi": 0,
           "oscADetune": 0,
           "oscALevel": 0.58,
@@ -1543,8 +1559,10 @@
           "noiseLevel": 0,
           "unisonVoices": 1,
           "unisonDetune": 0,
+          "stereoWidth": 0,
           "filterFreq": 491,
-          "filterQ": 8.8,
+          "filterQ": 0.699999988079071,
+          "drive": 0,
           "filterEnvAmt": 3,
           "filterKeytrack": 0.31,
           "filterAttack": 0.108,
@@ -1557,6 +1575,8 @@
           "release": 0.2,
           "gate": 1,
           "glide": 0.03,
+          "pitchEnvAmt": 0,
+          "pitchEnvDecay": 0.04,
           "lfo1Rate": 5,
           "lfo1Depth": 0,
           "lfo2Rate": 0.5,
@@ -1567,12 +1587,13 @@
           "oscAType": "square",
           "oscBType": "sine",
           "filterType": "lowpass",
+          "filterSlope": 12,
+          "lfo1Sync": 0,
           "lfo1Shape": "sine",
           "lfo1Dest": "filter",
-          "lfo1Sync": 0,
+          "lfo2Sync": 0,
           "lfo2Shape": "sine",
-          "lfo2Dest": "pitch",
-          "lfo2Sync": 0
+          "lfo2Dest": "pitch"
         },
         "fx": {
           "reverbWet": 0.3400000035762787,
@@ -1603,7 +1624,7 @@
           "compSync": 0,
           "compReleaseBeats": 3,
           "compThreshold": 0.1,
-          "compSourceId": 6
+          "compSourceId": null
         },
         "muted": true,
         "soloed": false,
@@ -1617,7 +1638,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -2098,10 +2122,10 @@
     },
     {
       "id": "acid",
-      "instanceId": 10,
+      "instanceId": 42,
       "state": {
         "params": {
-          "volume": 0.16,
+          "volume": 0.32,
           "cutoff": 1051,
           "resonance": 16,
           "envMod": 0.7,
@@ -2163,7 +2187,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -2708,14 +2735,16 @@
     },
     {
       "id": "bass808",
-      "instanceId": 11,
+      "instanceId": 43,
       "state": {
         "params": {
-          "volume": 0.25,
+          "volume": 0.41,
           "tone": 2000,
           "decay": 3,
+          "punch": 0,
           "pitchSweepSemitones": 12,
           "pitchDecay": 0.2,
+          "glide": 0,
           "distortion": 0,
           "click": 0.2,
           "subOscMix": 0.5,
@@ -2765,7 +2794,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -3245,16 +3277,19 @@
     },
     {
       "id": "kick",
-      "instanceId": 12,
+      "instanceId": 44,
       "state": {
         "params": {
           "volume": 0.09,
           "startFreq": 110,
           "endFreq": 171,
           "sweepTime": 0.46,
+          "punch": 0,
           "decay": 0.43,
+          "body": 0,
           "click": 0.02,
-          "drive": 0.6
+          "drive": 0.6,
+          "tone": 16000
         },
         "fx": {
           "reverbWet": 0,
@@ -3299,7 +3334,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -3715,13 +3753,15 @@
     },
     {
       "id": "loop-perc",
-      "instanceId": 13,
+      "instanceId": 45,
       "state": {
         "params": {
           "volume": 0.09,
-          "gainBoost": 1,
           "randomChance": 0,
-          "reverseChance": 0
+          "reverseChance": 0,
+          "gainBoost": 1,
+          "subdivision": 4,
+          "returnSteps": 1
         },
         "fx": {
           "reverbWet": 0,
@@ -3770,8 +3810,6 @@
         },
         "file": "_assets/samples/10-perc-loops/0013-VFX1_FX_Loops_058_100BPM_loop_4_.wav",
         "speedMode": "auto",
-        "subdivision": 4,
-        "returnSteps": 1,
         "ts": {
           "pitchShift": 0,
           "stretchRatio": 1,
@@ -3781,13 +3819,14 @@
     },
     {
       "id": "mono",
-      "instanceId": 14,
+      "instanceId": 46,
       "state": {
         "params": {
-          "volume": 0.08,
+          "volume": 0.1,
           "detune": 0,
           "unisonVoices": 6,
           "unisonDetune": 18,
+          "stereoWidth": 0,
           "subGain": 0.12,
           "portamento": 0.07,
           "attack": 0.028,
@@ -3796,7 +3835,8 @@
           "release": 0.7000000000000001,
           "gate": 0.45000000000000007,
           "filterFreq": 334,
-          "filterQ": 5,
+          "filterQ": 0.699999988079071,
+          "drive": 0,
           "filterEnvAmt": -1.5,
           "filterAttack": 0.054,
           "filterDecay": 0.65,
@@ -3840,7 +3880,7 @@
           "compSync": 0,
           "compReleaseBeats": 3,
           "compThreshold": 0.1,
-          "compSourceId": 6
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
@@ -3854,7 +3894,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
@@ -4448,10 +4491,10 @@
     },
     {
       "id": "poly",
-      "instanceId": 15,
+      "instanceId": 47,
       "state": {
         "params": {
-          "volume": 0.24,
+          "volume": 0.59,
           "oscASemi": 0,
           "oscADetune": -7,
           "oscALevel": 0.46,
@@ -4462,8 +4505,10 @@
           "noiseLevel": 0.02,
           "unisonVoices": 2,
           "unisonDetune": 2,
+          "stereoWidth": 0,
           "filterFreq": 607,
           "filterQ": 0.699999988079071,
+          "drive": 0,
           "filterEnvAmt": 1.3,
           "filterKeytrack": 0,
           "filterAttack": 0.324,
@@ -4476,6 +4521,8 @@
           "release": 1.41,
           "gate": 1,
           "glide": 0.05,
+          "pitchEnvAmt": 0,
+          "pitchEnvDecay": 0.04,
           "lfo1Rate": 7.81,
           "lfo1Depth": 0.07,
           "lfo2Rate": 3.88,
@@ -4486,12 +4533,13 @@
           "oscAType": "square",
           "oscBType": "sawtooth",
           "filterType": "bandpass",
+          "filterSlope": 12,
+          "lfo1Sync": 0.5,
           "lfo1Shape": "sine",
           "lfo1Dest": "pitch",
-          "lfo1Sync": 0.5,
+          "lfo2Sync": 0,
           "lfo2Shape": "sine",
-          "lfo2Dest": "pitch",
-          "lfo2Sync": 0
+          "lfo2Dest": "pitch"
         },
         "fx": {
           "reverbWet": 0.2199999988079071,
@@ -4533,7 +4581,10 @@
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,

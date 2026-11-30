@@ -4,9 +4,11 @@
   "transport": {
     "bpm": 148,
     "masterVolume": 1,
+    "limiter": true,
     "muted": false,
     "root": 29,
     "scale": "Phrygian",
+    "midiParamBindings": {},
     "fx": {
       "reverbWet": 0,
       "reverbDecay": 2.5,
@@ -29,162 +31,569 @@
       "chorusSpread": 1,
       "chorusShape": 0,
       "filterSweep": 0,
-      "filterQ": 0.699999988079071
+      "filterQ": 0.699999988079071,
+      "compAmount": 0.7,
+      "compAttack": 10,
+      "compRelease": 200,
+      "compSync": 0,
+      "compReleaseBeats": 3,
+      "compThreshold": 0.1,
+      "compSourceId": null
     },
     "fxVisible": false
+  },
+  "evolve": {
+    "energy": 0.5039370078740157,
+    "drift": 0,
+    "auto": false,
+    "phrase": 4
   },
   "instruments": [
     {
       "id": "bass808",
-      "instanceId": 6,
+      "instanceId": 59,
       "state": {
         "params": {
           "volume": 0.4099999964237213,
+          "tone": 2000,
           "decay": 2.7800000000000002,
+          "punch": 0,
           "pitchSweepSemitones": 12,
           "pitchDecay": 0.27,
+          "glide": 0,
           "distortion": 0.03,
           "click": 0.2,
           "subOscMix": 0.58,
-          "tone": 2000,
           "octaveOffset": 0,
           "octaveJumpProb": 0
+        },
+        "fx": {
+          "reverbWet": 0,
+          "reverbDecay": 2.5,
+          "reverbPreDelay": 0,
+          "reverbHpFreq": 80,
+          "reverbLpFreq": 8000,
+          "reverbDamping": 0.5,
+          "reverbWidth": 1,
+          "delayInterval": 0.75,
+          "delayFeedback": 0.3499999940395355,
+          "delayMix": 0,
+          "delayFilterSweep": 0,
+          "delayModulation": 0,
+          "chorusVoices": 3,
+          "chorusRate": 0.8,
+          "chorusDepth": 0.5,
+          "chorusDelay": 10,
+          "chorusFeedback": 0,
+          "chorusWet": 0,
+          "chorusSpread": 1,
+          "chorusShape": 0,
+          "filterSweep": 0,
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": true,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ]
       }
     },
     {
       "id": "snare",
-      "instanceId": 7,
+      "instanceId": 60,
       "state": {
         "params": {
+          "volume": 0.5,
           "toneFreq": 164,
           "toneSweep": 115,
           "toneDecay": 0.2,
@@ -192,10 +601,11 @@
           "noiseDecay": 0.35000000000000003,
           "noiseSweep": 0.6,
           "noiseMix": 0.47000000000000003,
+          "snap": 0,
           "buzz": 0.74,
-          "volume": 0.5,
-          "clapMode": true,
-          "toneWave": "sine"
+          "drive": 0,
+          "toneWave": "sine",
+          "clapMode": true
         },
         "fx": {
           "reverbWet": 0.33000001311302185,
@@ -219,134 +629,455 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 0.05,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 0.05,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ]
       }
     },
     {
       "id": "hihat",
-      "instanceId": 8,
+      "instanceId": 61,
       "state": {
         "params": {
+          "volume": 0.23999999463558197,
           "tone": 220,
           "metalMix": 0.72,
           "filterFreq": 3444,
           "filterQ": 0.699999988079071,
+          "attack": 0,
           "decay": 0.18000000000000002,
           "openDecay": 0.66,
-          "volume": 0.23999999463558197
+          "drive": 0
         },
         "fx": {
           "reverbWet": 0.10999999940395355,
@@ -370,148 +1101,518 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              }
+            ]
           },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off",
+                "open": false
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ]
       }
     },
     {
       "id": "mono",
-      "instanceId": 9,
+      "instanceId": 62,
       "state": {
         "params": {
+          "volume": 0.2800000011920929,
+          "detune": 34,
+          "unisonVoices": 5,
+          "unisonDetune": 24,
+          "stereoWidth": 0,
+          "subGain": 0.62,
+          "portamento": 0.36,
           "attack": 1.093,
           "decay": 0.5,
           "sustain": 0.8,
           "release": 1.5,
+          "gate": 1,
           "filterFreq": 172,
           "filterQ": 0.699999988079071,
+          "drive": 0,
           "filterEnvAmt": 1,
           "filterAttack": 0.427,
           "filterDecay": 0.5,
           "filterSustain": 0.3,
           "filterRelease": 1.26,
-          "detune": 34,
-          "unisonVoices": 5,
-          "unisonDetune": 24,
-          "subGain": 0.62,
-          "portamento": 0.36,
           "lfoRate": 2.2399999999999998,
           "lfoDepth": 0.37,
           "octaveOffset": 0,
           "octaveJumpProb": 0.13,
-          "volume": 0.2800000011920929,
           "oscType": "square",
           "filterType": "lowpass",
           "lfoShape": "square",
@@ -539,22 +1640,503 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 30,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 37,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 49,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 46,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 63,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 24,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 56,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 72,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 49,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 27,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 36,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 24,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 70,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 51,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 39,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
         "steps": [
           {
             "active": true,
@@ -673,9 +2255,10 @@
     },
     {
       "id": "snare",
-      "instanceId": 10,
+      "instanceId": 63,
       "state": {
         "params": {
+          "volume": 0.3400000035762787,
           "toneFreq": 200,
           "toneSweep": 80,
           "toneDecay": 0.08,
@@ -683,10 +2266,11 @@
           "noiseDecay": 0.15,
           "noiseSweep": 0,
           "noiseMix": 0.6,
+          "snap": 0,
           "buzz": 0.2,
-          "volume": 0.3400000035762787,
-          "clapMode": false,
-          "toneWave": "sine"
+          "drive": 0,
+          "toneWave": "sine",
+          "clapMode": false
         },
         "fx": {
           "reverbWet": 0.36000001430511475,
@@ -710,134 +2294,456 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ]
       }
     },
     {
       "id": "kick",
-      "instanceId": 11,
+      "instanceId": 64,
       "state": {
         "params": {
+          "volume": 0.23000000417232513,
           "startFreq": 180,
           "endFreq": 40,
           "sweepTime": 0.06,
+          "punch": 0,
           "decay": 0.35,
+          "body": 0,
           "click": 0.4,
           "drive": 0.8,
-          "volume": 0.23000000417232513
+          "tone": 16000
         },
         "fx": {
           "reverbWet": 0,
@@ -861,155 +2767,477 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0,
+        "jamBinding": null,
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ]
       }
     },
     {
       "id": "mono",
-      "instanceId": 12,
+      "instanceId": 65,
       "state": {
         "params": {
-          "attack": 0.08700000000000001,
-          "decay": 0.31,
-          "sustain": 0.06,
-          "release": 0.42000000000000004,
-          "filterFreq": 583,
-          "filterQ": 0.699999988079071,
+          "volume": 0.23,
+          "detune": 0,
+          "unisonVoices": 2,
+          "unisonDetune": 6,
+          "stereoWidth": 0.35,
+          "subGain": 0.35,
+          "portamento": 0,
+          "attack": 0.001,
+          "decay": 0.14,
+          "sustain": 0.08,
+          "release": 0.68,
+          "gate": 1.4000000000000001,
+          "filterFreq": 1400,
+          "filterQ": 5.5,
+          "drive": 0.24,
           "filterEnvAmt": 3,
           "filterAttack": 0.001,
-          "filterDecay": 0.09999999999999999,
-          "filterSustain": 0.09,
-          "filterRelease": 1.19,
-          "detune": -15,
-          "unisonVoices": 1,
-          "unisonDetune": 0,
-          "subGain": 0,
-          "portamento": 0.03,
-          "lfoRate": 3.06,
-          "lfoDepth": 0.53,
+          "filterDecay": 0.09,
+          "filterSustain": 0,
+          "filterRelease": 0.2,
+          "lfoRate": 2,
+          "lfoDepth": 0,
           "octaveOffset": 0,
-          "octaveJumpProb": 0,
-          "volume": 0.27000001072883606,
+          "octaveJumpProb": 0.2,
           "oscType": "square",
           "filterType": "lowpass",
           "lfoShape": "sine",
           "lfoDest": "filter"
         },
         "fx": {
-          "reverbWet": 0.4000000059604645,
+          "reverbWet": 0.30000001192092896,
           "reverbDecay": 2.5,
           "reverbPreDelay": 0,
           "reverbHpFreq": 336,
@@ -1017,9 +3245,9 @@
           "reverbDamping": 0.5,
           "reverbWidth": 1,
           "delayInterval": 1.25,
-          "delayFeedback": 0.3700000047683716,
-          "delayMix": 0.17000000178813934,
-          "delayFilterSweep": 0.29800000000000004,
+          "delayFeedback": 0.5099999904632568,
+          "delayMix": 0.1599999964237213,
+          "delayFilterSweep": 0.43100000000000005,
           "delayModulation": 0.44000001313785714,
           "chorusVoices": 3,
           "chorusRate": 0.8,
@@ -1030,22 +3258,506 @@
           "chorusSpread": 1,
           "chorusShape": 0,
           "filterSweep": 0,
-          "filterQ": 0.699999988079071
+          "filterQ": 0.699999988079071,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": 0.25999999046325684,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "7"
+        },
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
-          "ctrl": false,
-          "seq": false,
-          "fx": false
+          "ctrl": true,
+          "fx": true,
+          "seq": true
         },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 24,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 25,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 32,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 39,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 56,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 58,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 36,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 39,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 51,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "note": 42,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 46,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "note": 60,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 41,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
         "steps": [
           {
             "active": false,
@@ -1164,24 +3876,36 @@
     },
     {
       "id": "fm",
-      "instanceId": 13,
+      "instanceId": 66,
       "state": {
         "params": {
           "volume": 0.8600000143051147,
-          "octaveOffset": 0,
-          "octaveJumpProb": 0.25,
           "carrierRatio": 1,
           "modRatio": 4,
           "modIndex": 3,
+          "feedback": 8,
+          "subLevel": 0,
+          "modAttack": 0.003,
           "modDecay": 0.74,
+          "modSustain": 0.14,
+          "modRelease": 0.4,
+          "unisonSpread": 8,
           "attack": 0.002,
           "decay": 0.4,
           "sustain": 0,
           "release": 0.2,
+          "gate": 1,
           "filterFreq": 2940,
           "filterQ": 4.300000190734863,
+          "drive": 0,
           "detune": 12,
           "lfoDepth": 2220,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0.25,
+          "voicing": "classic",
+          "carrierWaveform": "sine",
+          "modWaveform": "sine",
+          "unison": true,
           "lfoInterval": 0.5,
           "lfoShape": "triangle"
         },
@@ -1207,135 +3931,505 @@
           "chorusSpread": 0.4,
           "chorusShape": 0,
           "filterSweep": 0.393,
-          "filterQ": 4.300000190734863
+          "filterQ": 4.300000190734863,
+          "compAmount": 0.7,
+          "compAttack": 10,
+          "compRelease": 200,
+          "compSync": 0,
+          "compReleaseBeats": 3,
+          "compThreshold": 0.1,
+          "compSourceId": null
         },
         "muted": false,
         "soloed": false,
         "pan": -0.38999998569488525,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "n"
+        },
+        "midiParamBindings": {},
         "speedMultiplier": 1,
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
-          "rotationIntervalBars": 1
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
         },
         "sections": {
           "ctrl": false,
-          "seq": false,
-          "fx": false
+          "fx": false,
+          "seq": false
         },
-        "steps": [
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "note": 30,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": true,
+                "note": 29,
+                "probability": 0.46,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "note": 30,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": true,
-            "note": 29,
-            "probability": 0.46,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
-          },
-          {
-            "active": false,
-            "note": 29,
-            "probability": 1,
-            "ratchet": 1,
-            "conditions": "off"
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              },
+              {
+                "active": false,
+                "note": 29,
+                "probability": 1,
+                "ratchet": 1,
+                "conditions": "off"
+              }
+            ]
           }
+        },
+        "chain": [
+          0
         ],
         "chordSize": 3
       }
