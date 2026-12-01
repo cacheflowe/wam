@@ -207,10 +207,8 @@ export default class PlaygroundApp extends HTMLElement {
     });
     launchkeyController.start();
 
-    // Value HUD (live value + start value + reset + undo/redo) and the undo recorder behind it.
+    // Undo recorder; the value HUD singleton auto-mounts on module import.
     this._stopUndoRecording = startUndoRecording(document);
-    this._valueHud = document.createElement("wam-value-hud");
-    document.body.appendChild(this._valueHud);
     // Make sure raw MIDI and keyboard are translated into normalized
     // control-input/command events even before learn mode is engaged, then
     // register the default command bindings (transport + instrument nav) for
@@ -374,7 +372,6 @@ export default class PlaygroundApp extends HTMLElement {
     launchpadSequencer.stop();
     launchkeyController.stop();
     this._stopUndoRecording?.();
-    this._valueHud?.remove();
     this._teardownUndoUi?.();
     autoMap.stop();
     focusManager.stop();
