@@ -9,6 +9,7 @@ import { Events } from "../src/web-audio/global/events.js";
 import { UndoHistory, undoHistory } from "../src/web-audio/global/undo-history.js";
 import { flushGestures, recordValueChange, startUndoRecording } from "../src/web-audio/global/undo-recorder.js";
 import { LaunchkeyController } from "../src/web-audio/midi/launchkey-controller.js";
+import { markUserGesture } from "../src/web-audio/global/user-gesture.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,8 +25,9 @@ function mkKnob(value = 0.2) {
   return knob;
 }
 
-/** What a hardware controller does: set the value, then announce it. */
+/** What a hardware controller does: mark the gesture, set the value, then announce it. */
 function moveLikeHardware(knob, v) {
+  markUserGesture(knob);
   knob.value = v;
   knob.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "cutoff", value: v } }));
 }

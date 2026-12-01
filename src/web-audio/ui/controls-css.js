@@ -373,7 +373,7 @@ export function injectControlsCSS() {
       background: #111; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
       padding: 1px 4px; font-size: 0.62rem; white-space: nowrap; z-index: 30; pointer-events: none;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: row; gap: 3px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: column; gap: 2px; align-items: center; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-ctrl label,
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-ctrl label { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-mute-btn,

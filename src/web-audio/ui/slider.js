@@ -245,6 +245,9 @@ export default class WebAudioSlider extends HTMLElement {
         gap: 4px;
         min-width: 80px;
         font-family: monospace;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
       }
       .wam-top {
         display: flex;
@@ -272,6 +275,7 @@ export default class WebAudioSlider extends HTMLElement {
         height: 22px;
         box-sizing: border-box;
         accent-color: var(--slider-accent, #0f0);
+        touch-action: none;
       }
     `;
     document.head.appendChild(s);

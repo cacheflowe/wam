@@ -128,8 +128,9 @@ small {
 
 .wam-chain-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
-  align-items: flex-end;
+  align-items: center;
   flex: 1;
   min-width: 0;
 }
@@ -249,8 +250,12 @@ small {
     font-size: 0.78rem;
   }
   .wam-chain-remove {
-    min-width: 18px;
-    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 6px;
     opacity: 0.85;
   }
 }

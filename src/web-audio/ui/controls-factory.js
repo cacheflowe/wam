@@ -4,6 +4,7 @@ import "./level-meter.js";
 import { gainFaderState } from "../global/channel.js";
 import "./knob.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
+import { undoHistory } from "../global/undo-history.js";
 export { injectControlsCSS } from "./controls-css.js";
 
 // Set to false to start all channel strips expanded by default.
@@ -300,16 +301,43 @@ export function createChannelStrip(
     syncMuteButton();
   };
 
-  muteBtn?.addEventListener("click", () => {
-    setMuted(!fader.muted);
+  const applyMute = (v) => {
+    setMuted(v);
     parentEl.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
-  });
+  };
 
-  soloBtn?.addEventListener("click", () => {
-    soloed = !soloed;
+  const applySolo = (v) => {
+    soloed = !!v;
     syncSoloButton();
     parentEl.dispatchEvent(new CustomEvent("solo-change", { bubbles: true, detail: { soloed } }));
     parentEl.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
+  };
+
+  const muteLabel = title ? `${title} · Mute` : "Mute";
+  const soloLabel = title ? `${title} · Solo` : "Solo";
+
+  muteBtn?.addEventListener("click", () => {
+    const before = !!fader.muted;
+    if (undoHistory.suspended) { applyMute(!before); return; }
+    applyMute(!before);
+    undoHistory.push({
+      label: muteLabel,
+      undo: () => applyMute(before),
+      redo: () => applyMute(!before),
+      valid: () => true,
+    });
+  });
+
+  soloBtn?.addEventListener("click", () => {
+    const before = soloed;
+    if (undoHistory.suspended) { applySolo(!before); return; }
+    applySolo(!before);
+    undoHistory.push({
+      label: soloLabel,
+      undo: () => applySolo(before),
+      redo: () => applySolo(!before),
+      valid: () => true,
+    });
   });
 
   return {
