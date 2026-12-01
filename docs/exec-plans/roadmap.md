@@ -18,8 +18,12 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 
 | Goal | Priority | Notes |
 |---|---|---|
+| **MIDI UI normalization & Launchkey 2-mode redesign** | High | MIDI panel UI normalization shipped; remaining: Launchkey `Jam` / `Steps` + live 25-key play ([active/midi-ui-and-launchkey.md](active/midi-ui-and-launchkey.md)) |
+| **Global Toast/Undo bus & Sequencer controls cleanup** | High | Capture-phase universal HUD/Undo + `Humanize` knobs + selected-pattern-only `Rand`/`Evolve` ([active/undo-and-sequencer-ui.md](active/undo-and-sequencer-ui.md)) |
+| **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | Medium | 5 self-contained `FxChain` + `<wam-fx-unit>` packets ([active/new-effects-batch.md](active/new-effects-batch.md)) |
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
 | **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)) |
+| **Revisit global / automated Evolve (`Conductor`)** | Low | Re-evaluate mental model, UI visibility, and how automatic `Energy` / `Drift` variations behave across multi-pattern chains |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock (note input & step recording shipped via `launchkey-controller.js` + `Playback.playNote()`) |
 | **Ad hoc audio loading** | Medium | Drop/select a file onto the sampler (the looper has `loadByFile`; the sampler doesn't) |
 | **Preset import/export files** | Low | Download the user-preset collection as `.json`, drag-drop to import (static-site mode). Dev mode already writes `src/web-audio/presets/*.json` and `src/data/songs/*.json` |
@@ -51,7 +55,7 @@ Start with swing and jitter. Add params through `static PARAMS` (group `seq`) so
 
 ### New effects
 
-Parametric EQ (3–4 band, first in the FX chain), phaser, tremolo, ping-pong mode for the delay, wah (LFO + envelope follower).
+Scoped into 5 packets in [active/new-effects-batch.md](active/new-effects-batch.md): 3-band Parametric EQ (first in the FX chain), Ping-Pong mode for Delay, Stereo Phaser, BPM-synced Tremolo/Auto-Pan, and Auto-Wah (audio-rate envelope follower + LFO).
 
 ### Possible future instruments
 
