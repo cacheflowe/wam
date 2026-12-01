@@ -137,6 +137,8 @@ export class SequencerPanel {
     const canEvolve = !!(this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE);
     if (canEvolve) {
       const evolveWrap = createCtrl("Evolve", { tooltip: "Evolve / Keep / Return the playing pattern." });
+      const evolveRow = document.createElement("div");
+      evolveRow.className = "wam-evolve-row";
       const evolveBtn = this._makeActionBtn();
       evolveBtn.textContent = "✨";
       evolveBtn.title = "Evolve the playing pattern";
@@ -149,7 +151,8 @@ export class SequencerPanel {
       homeBtn.textContent = "⌂";
       homeBtn.title = "Return home — snap back to the original pattern";
       homeBtn.addEventListener("click", () => this._host.returnHome?.());
-      evolveWrap.append(evolveBtn, keepBtn, homeBtn);
+      evolveRow.append(evolveBtn, keepBtn, homeBtn);
+      evolveWrap.appendChild(evolveRow);
       seqCtrl.appendChild(evolveWrap);
       this.evolveBtn = evolveBtn;
       this.keepBtn = keepBtn;

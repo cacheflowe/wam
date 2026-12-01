@@ -115,6 +115,7 @@ export function injectControlsCSS() {
     .wam-preset-actions .wam-action-btn { padding: 0 7px; }
     .wam-mutate-row .wam-select { min-width: 58px; }
     .wam-wave-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .wam-evolve-row { display: flex; gap: 3px; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach

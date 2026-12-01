@@ -243,7 +243,8 @@ small {
   .wam-pattern-tab,
   .wam-chain-pill,
   .wam-chain-add-btn,
-  .wam-pattern-ops .wam-action-btn {
+  .wam-pattern-ops .wam-action-btn,
+  .wam-evolve-row .wam-action-btn {
     min-height: 30px;
     min-width: 30px;
     padding: 0 8px;
