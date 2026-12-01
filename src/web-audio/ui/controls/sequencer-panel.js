@@ -36,6 +36,10 @@ export class SequencerPanel {
     this.compactBtn = null;
     this._seqSectionEl = null;
     this._miniPlayheadPattern = null;
+    this.evolveBtn = null;
+    this.keepBtn = null;
+    this.homeBtn = null;
+    this._evolveChangeHandler = null;
   }
 
   /** Pattern names this panel currently holds (empty when unmounted). */
@@ -125,6 +129,40 @@ export class SequencerPanel {
     seqCtrl.appendChild(compactWrap);
     this.compactBtn = compactBtn;
 
+    // Evolve / Keep / Return — performance actions over the playing pattern.
+    if (this._evolveChangeHandler) {
+      this._host.removeEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
+      this._evolveChangeHandler = null;
+    }
+    const canEvolve = !!(this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE);
+    if (canEvolve) {
+      const evolveWrap = createCtrl("Evolve", { tooltip: "Evolve / Keep / Return the playing pattern." });
+      const evolveBtn = this._makeActionBtn();
+      evolveBtn.textContent = "✨";
+      evolveBtn.title = "Evolve the playing pattern";
+      evolveBtn.addEventListener("click", () => this._host.evolveNow?.(0.5));
+      const keepBtn = this._makeActionBtn();
+      keepBtn.textContent = "✓";
+      keepBtn.title = "Keep — adopt the current pattern as the new home";
+      keepBtn.addEventListener("click", () => this._host.keepVariation?.());
+      const homeBtn = this._makeActionBtn();
+      homeBtn.textContent = "⌂";
+      homeBtn.title = "Return home — snap back to the original pattern";
+      homeBtn.addEventListener("click", () => this._host.returnHome?.());
+      evolveWrap.append(evolveBtn, keepBtn, homeBtn);
+      seqCtrl.appendChild(evolveWrap);
+      this.evolveBtn = evolveBtn;
+      this.keepBtn = keepBtn;
+      this.homeBtn = homeBtn;
+      this._evolveChangeHandler = () => this._refreshEvolveButtons();
+      this._host.addEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
+      this._refreshEvolveButtons();
+    } else {
+      this.evolveBtn = null;
+      this.keepBtn = null;
+      this.homeBtn = null;
+    }
+
     this._seqSectionEl = el;
     seqControls?.appendChild(el);
     return { el, controls: seqCtrl };
@@ -170,6 +208,7 @@ export class SequencerPanel {
         this._host._emitChange();
       }
     });
+    this._refreshEvolveButtons();
     return this.seq;
   }
 
@@ -256,6 +295,15 @@ export class SequencerPanel {
     const btn = document.createElement("button");
     btn.className = "wam-action-btn";
     return btn;
+  }
+
+  /** Sync Evolve/Keep/Return button disabled state from the evolver. */
+  _refreshEvolveButtons() {
+    if (!this.evolveBtn) return;
+    const ev = this._host?.evolver;
+    this.evolveBtn.disabled = !ev;
+    this.keepBtn.disabled = !ev?.variation;
+    this.homeBtn.disabled = !ev || (!ev.variation && !ev.isAway());
   }
 
   _stylePatternTab(tab, isActive, isPlaying) {
