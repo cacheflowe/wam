@@ -10,6 +10,7 @@ export const StoreKeys = {
   MIDI_INPUT_ID: "midi.inputId",
   TRANSPORT_BPM: "transport.bpm",
   TRANSPORT_PLAYING: "transport.playing",
+  TRANSPORT_VOLUME: "transport.volume",
   SONG_NAME: "song.name",
   DRAWER_OPEN_ID: "drawer.openId",
   FOCUS_INSTRUMENT_ID: "focus.instrumentId",

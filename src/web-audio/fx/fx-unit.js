@@ -360,6 +360,18 @@ export default class WebAudioFxUnit extends HTMLElement {
     this._sidechainPicker = document.createElement("wam-instrument-source-picker");
     srcWrap.appendChild(this._sidechainPicker);
     scCtrl.appendChild(srcWrap);
+    // Live gain-reduction meter
+    const grWrap = createCtrl("Reduction", {
+      wide: true,
+      tooltip: "Live gain reduction — how much this channel is currently ducking.",
+    });
+    this._grMeter = document.createElement("div");
+    this._grMeter.className = "wam-gr-meter";
+    this._grFill = document.createElement("div");
+    this._grFill.className = "wam-gr-fill";
+    this._grMeter.appendChild(this._grFill);
+    grWrap.appendChild(this._grMeter);
+    scCtrl.appendChild(grWrap);
     scCtrl.appendChild(
       this._addSlider("compAmount", "Amount", 0, 1, 0.01, options.compAmount ?? 0.7, {
         tooltip: "How much the volume ducks. 0 = no effect, 1 = full duck to silence.",
@@ -392,19 +404,6 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Source level at which ducking begins. Lower = ducks on quieter hits.",
       }),
     );
-
-    // Live gain-reduction meter
-    const grWrap = createCtrl("Reduction", {
-      wide: true,
-      tooltip: "Live gain reduction — how much this channel is currently ducking.",
-    });
-    this._grMeter = document.createElement("div");
-    this._grMeter.className = "wam-gr-meter";
-    this._grFill = document.createElement("div");
-    this._grFill.className = "wam-gr-fill";
-    this._grMeter.appendChild(this._grFill);
-    grWrap.appendChild(this._grMeter);
-    scCtrl.appendChild(grWrap);
 
     this.appendChild(scEl);
 

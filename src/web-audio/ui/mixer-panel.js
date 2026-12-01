@@ -72,6 +72,7 @@ export class WamMixer extends HTMLElement {
   }
 
   render() {
+    const savedScroll = this.querySelector(".wam-mix-strips")?.scrollLeft ?? 0;
     const controls = this._getInstruments();
     this.replaceChildren();
 
@@ -164,6 +165,7 @@ export class WamMixer extends HTMLElement {
     }
 
     this.appendChild(row);
+    this.querySelector(".wam-mix-strips").scrollLeft = savedScroll;
   }
 
   _buildTrackStrip(ctrl, idx) {
