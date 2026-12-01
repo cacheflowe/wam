@@ -39,7 +39,17 @@ const CSS = /* css */ `
   playground-app .wam-vh-btn:hover { border-color: #88a; }
   playground-app .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
   playground-app .wam-vh-btn[hidden] { display: none; }
-  @media (pointer: coarse), (max-width: 640px) { playground-app .wam-vh-btn { min-width: 44px; min-height: 40px; line-height: 40px; } }
+  @media (pointer: coarse), (max-width: 640px) {
+    playground-app .wam-vh-card { flex-wrap: nowrap; gap: 5px; padding: 5px 8px; max-width: calc(100vw - 8px); overflow: hidden; }
+    playground-app .wam-vh-label { max-width: 30vw; font-size: 0.7rem; }
+    playground-app .wam-vh-value { font-size: 0.95rem; }
+    playground-app .wam-vh-was { font-size: 0.7rem; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    playground-app .wam-vh-btn { min-width: 40px; min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 0.8rem; }
+    playground-app .wam-vh-note { width: 100%; font-size: 0.68rem; }
+  }
+  @media (max-width: 420px) {
+    playground-app .wam-vh-was { display: none; }
+  }
 `;
 
 let cssInjected = false;
