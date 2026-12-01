@@ -435,6 +435,7 @@ export class WebAudioControlsBase extends HTMLElement {
    */
   _registerSelect(param, el, { parse } = {}) {
     this._selects[param] = { el, parse };
+    el.dataset.wamParam = param; // undo-recorder skips these: KNOB_INPUT already records them
     el.addEventListener("change", () => {
       const raw = el.value;
       const value = parse ? parse(raw) : raw;

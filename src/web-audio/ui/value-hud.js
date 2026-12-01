@@ -134,7 +134,7 @@ export class WamValueHud extends HTMLElement {
     const changed = s.startDisplay != null && s.startDisplay !== detail.display;
     this._wasEl.textContent = changed ? `was ${s.startDisplay}` : "";
     this._wasEl.hidden = !changed;
-    this._resetBtn.hidden = !changed;
+    this._resetBtn.hidden = !(changed && typeof s.reset === "function");
     this._noteEl.hidden = true;
     this._reveal();
   }

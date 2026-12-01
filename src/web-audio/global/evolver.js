@@ -145,30 +145,30 @@ export class TrackEvolver {
     this.a.onChange?.("restore", { name });
   }
 
-  /** Adopt what's playing as the new home ("I like that one"). */
-  keep(reason = "keep") {
-    const name = this.variation?.name ?? this.a.playing();
-    const steps = clone(this.a.get(name));
-    this.variation = null;
-    this._setHome(name, steps, reason);
+  /** Adopt a pattern's current steps as its new home ("I like that one"). */
+  keep({ name = null, reason = "keep" } = {}) {
+    const target = name ?? this.variation?.name ?? this.a.playing();
+    const steps = clone(this.a.get(target));
+    if (this.variation?.name === target) this.variation = null;
+    this._setHome(target, steps, reason);
   }
 
-  /** Snap home back to the original. */
-  returnHome() {
-    const name = this.variation?.name ?? this.a.playing();
-    this.variation = null;
-    this._setHome(name, clone(this.original(name)), "return");
-    this.a.set(name, clone(this._home[name]));
+  /** Snap a pattern back to its original (song) steps. */
+  returnHome({ name = null } = {}) {
+    const target = name ?? this.variation?.name ?? this.a.playing();
+    if (this.variation?.name === target) this.variation = null;
+    this._setHome(target, clone(this.original(target)), "return");
+    this.a.set(target, clone(this._home[target]));
   }
 
   /**
    * Permanent evolution step (Interphase evolvePattern): every 4th call a big
    * change (fresh pattern for the role), otherwise a small one.
    */
-  evolve({ energy = 0.5, tick } = {}) {
-    const name = this.variation?.name ?? this.a.playing(tick);
-    if (this.variation) this.restore();
-    const home = this.home(name);
+  evolve({ name = null, energy = 0.5, tick } = {}) {
+    const target = name ?? this.variation?.name ?? this.a.playing(tick);
+    if (this.variation?.name === target) this.restore();
+    const home = this.home(target);
     let steps;
     let op;
     if (this._evolveCount++ % 4 === 3 && this.a.regenerate) {
@@ -181,8 +181,8 @@ export class TrackEvolver {
       op = v.name;
     }
     if (!countActive(steps.map((s) => s.active))) steps = clone(home);
-    this._setHome(name, steps, `evolve: ${op}`);
-    this.a.set(name, clone(steps));
+    this._setHome(target, steps, `evolve: ${op}`);
+    this.a.set(target, clone(steps));
     return op;
   }
 
@@ -197,6 +197,16 @@ export class TrackEvolver {
     return true;
   }
 
+  /**
+   * Set a pattern's home from code (undo/redo restore). Skips the internal history push —
+   * the global undoHistory is the record.
+   */
+  setHome(name, steps) {
+    if (!steps) return;
+    this._home[name] = clone(steps);
+    this.a.onChange?.("home", { name, reason: "restore" });
+  }
+
   _setHome(name, steps, reason) {
     const prev = this.home(name);
     if (same(prev, steps)) return;
@@ -208,7 +218,7 @@ export class TrackEvolver {
 
   /** A user edited the pattern: during a variation that means "keep this". */
   userEdited(name) {
-    if (this.variation?.name === name) this.keep("edit");
+    if (this.variation?.name === name) this.keep({ name, reason: "edit" });
     else if (this._home[name]) this._home[name] = clone(this.a.get(name));
   }
 
@@ -278,7 +288,7 @@ export class Conductor extends EventTarget {
       if (tr.variation && bar >= tr.variation.until) {
         if (this.auto && this.rng() < this.drift) {
           this._note(bar, tr, `kept ${tr.variation.op}`);
-          tr.keep("drift");
+          tr.keep({ reason: "drift" });
         } else tr.restore();
       }
     }

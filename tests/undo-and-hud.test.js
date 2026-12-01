@@ -4,7 +4,7 @@ import "../src/web-audio/ui/knob.js";
 import "../src/web-audio/ui/value-hud.js";
 import "../src/web-audio/ui/mixer-panel.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
-import { Conductor } from "../src/web-audio/global/evolver.js";
+import { Conductor, TrackEvolver } from "../src/web-audio/global/evolver.js";
 import { Events } from "../src/web-audio/global/events.js";
 import { UndoHistory, undoHistory } from "../src/web-audio/global/undo-history.js";
 import { flushGestures, recordValueChange, startUndoRecording } from "../src/web-audio/global/undo-recorder.js";
@@ -189,5 +189,94 @@ describe("press guard (taps must not be lost to re-renders)", () => {
     await sleep(40);
     expect(head.isConnected).toBe(false); // deferred render ran after release
     expect(mixer.querySelector(".wam-mix-head")).toBeTruthy();
+  });
+});
+
+describe("evolve / undo wiring", () => {
+  const clone = (s) => JSON.parse(JSON.stringify(s));
+
+  function mkCtrl() {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Bass", color: "#0f0" });
+    // deterministic evolver (bypasses the lazy default, seeding rng)
+    const ev = new TrackEvolver(ctrl._evolveAdapter(), { rng: () => 0.42 });
+    ctrl.__evolver = ev;
+    return { ctrl, ev };
+  }
+
+  beforeEach(() => { undoHistory.clear(); });
+  afterEach(() => { undoHistory.clear(); document.body.innerHTML = ""; });
+
+  it("evolveNow records an undoable entry: undo restores steps and home, redo re-applies", () => {
+    const { ctrl, ev } = mkCtrl();
+    const beforeSteps = clone(ctrl._seqPanel.patterns.A.steps);
+    const beforeHome = clone(ev.home("A"));
+
+    const op = ctrl.evolveNow(0.5);
+    expect(op).toBeTruthy();
+
+    const afterSteps = clone(ctrl._seqPanel.patterns.A.steps);
+    const afterHome = clone(ev.home("A"));
+    expect(afterSteps).not.toEqual(beforeSteps);
+    expect(afterHome).not.toEqual(beforeHome);
+    expect(afterSteps).toEqual(afterHome); // no variation: home === steps
+
+    undoHistory.undo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(beforeSteps);
+    expect(clone(ev.home("A"))).toEqual(beforeHome);
+
+    undoHistory.redo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(afterSteps);
+    expect(clone(ev.home("A"))).toEqual(afterHome);
+  });
+
+  it("keepVariation adopts the variation as home: undo restores pre-keep state", () => {
+    const { ctrl, ev } = mkCtrl();
+    const op = ev.vary({ energy: 0.5 });
+    expect(op).toBeTruthy();
+    expect(ev.variation?.name).toBe("A");
+
+    const beforeKeep = {
+      steps: clone(ctrl._seqPanel.patterns.A.steps),
+      home: clone(ev.home("A")),
+    };
+    expect(beforeKeep.steps).not.toEqual(beforeKeep.home); // temporary variation
+
+    ctrl.keepVariation();
+    expect(ev.variation).toBeNull();
+    expect(clone(ev.home("A"))).toEqual(beforeKeep.steps); // home = temporary steps
+
+    undoHistory.undo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(beforeKeep.steps);
+    expect(clone(ev.home("A"))).toEqual(beforeKeep.home); // original home back
+    expect(ev.variation?.name).toBe("A"); // variation restored
+
+    undoHistory.redo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(beforeKeep.steps);
+    expect(clone(ev.home("A"))).toEqual(beforeKeep.steps);
+    expect(ev.variation).toBeNull();
+  });
+
+  it("returnHome snaps home back to the song steps: undo restores the evolved home", () => {
+    const { ctrl, ev } = mkCtrl();
+    const originalSteps = clone(ctrl._seqPanel.patterns.A.steps);
+
+    ctrl.evolveNow(0.5);
+    const evolvedSteps = clone(ctrl._seqPanel.patterns.A.steps);
+    expect(evolvedSteps).not.toEqual(originalSteps);
+    const evolvedHome = clone(ev.home("A"));
+
+    ctrl.returnHome();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(originalSteps);
+    expect(clone(ev.home("A"))).toEqual(originalSteps);
+
+    undoHistory.undo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(evolvedSteps);
+    expect(clone(ev.home("A"))).toEqual(evolvedHome);
+
+    undoHistory.redo();
+    expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(originalSteps);
   });
 });

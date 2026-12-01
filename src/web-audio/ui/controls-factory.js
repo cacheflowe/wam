@@ -4,7 +4,7 @@ import "./level-meter.js";
 import { gainFaderState } from "../global/channel.js";
 import "./knob.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
-import { undoHistory } from "../global/undo-history.js";
+import { recordAction } from "../global/undo-recorder.js";
 export { injectControlsCSS } from "./controls-css.js";
 
 // Set to false to start all channel strips expanded by default.
@@ -318,25 +318,29 @@ export function createChannelStrip(
 
   muteBtn?.addEventListener("click", () => {
     const before = !!fader.muted;
-    if (undoHistory.suspended) { applyMute(!before); return; }
     applyMute(!before);
-    undoHistory.push({
+    const nowMuted = !before;
+    recordAction({
       label: muteLabel,
+      display: nowMuted ? "Muted" : "On",
+      beforeDisplay: nowMuted ? "On" : "Muted",
       undo: () => applyMute(before),
       redo: () => applyMute(!before),
-      valid: () => true,
+      valid: () => parentEl.isConnected,
     });
   });
 
   soloBtn?.addEventListener("click", () => {
     const before = soloed;
-    if (undoHistory.suspended) { applySolo(!before); return; }
     applySolo(!before);
-    undoHistory.push({
+    const nowSoloed = !before;
+    recordAction({
       label: soloLabel,
+      display: nowSoloed ? "Solo" : "On",
+      beforeDisplay: nowSoloed ? "On" : "Solo",
       undo: () => applySolo(before),
       redo: () => applySolo(!before),
-      valid: () => true,
+      valid: () => parentEl.isConnected,
     });
   });
 

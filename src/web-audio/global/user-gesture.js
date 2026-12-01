@@ -9,25 +9,32 @@
  * A control counts as user-driven while:
  *   - a pointer is HELD on it (knob / slider drag, touch)        → until pointerup / pointercancel
  *   - it is being wheel-scrolled, double-clicked, clicked or keyed → the next event only (150 ms window)
- *   - it is a <select> the user has focused (choice params)        → until it loses focus
+ *   - it is a <select> or number/range <input> the user has focused (choice params) → until it loses focus
  *   - hardware / MIDI / learned bindings drive it                  → `markUserGesture(el)` right before the
  *                                                                    value is applied (next event only)
  *
  * Everything else (LFO frames, restores, presets) is automation and is ignored.
  */
 const BRIEF_MS = 150;
-const CONTROL_SELECTOR = "wam-knob, wam-slider, select, button";
+const CONTROL_SELECTOR = "wam-knob, wam-slider, select, input[type='number'], input[type='range'], button";
+
+/** Tracked value controls: selects and number/range inputs (snapshot + engaged tracking). */
+function isValueInput(el) {
+  if (!el) return false;
+  if (el.tagName === "SELECT") return true;
+  return el.tagName === "INPUT" && (el.type === "number" || el.type === "range");
+}
 
 const held = new Map(); // control → { snap }
 const brief = new Map(); // control → { until, snap }
-const engaged = new Map(); // <select> → { snap }
+const engaged = new Map(); // tracked value input (select / number / range) → { snap }
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 /** Remember a control's value before a change (selects / toggles; knobs and sliders track their own `prevValue`). */
 function snapshotOf(el) {
   if (!el) return null;
-  if (el.tagName === "SELECT") return el.value;
+  if (isValueInput(el)) return el.value;
   return null;
 }
 
@@ -76,10 +83,10 @@ export function startUserGestureTracking(target = document) {
     if (c) brief.set(c, { until: now() + BRIEF_MS, snap: snapshotOf(c) });
   };
   const onFocusIn = (e) => {
-    if (e.target?.tagName === "SELECT") engaged.set(e.target, { snap: e.target.value });
+    if (isValueInput(e.target)) engaged.set(e.target, { snap: e.target.value });
   };
   const onFocusOut = (e) => engaged.delete(e.target);
-  // A <select> keeps `engaged` after a change, so its next change still has the right "before".
+  // A focused value input keeps `engaged` after a change, so its next change still has the right "before".
   const onChange = (e) => {
     if (engaged.has(e.target)) engaged.set(e.target, { snap: e.target.value });
   };

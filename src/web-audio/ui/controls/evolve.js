@@ -9,6 +9,9 @@
 import { TrackEvolver } from "../../global/evolver.js";
 import { generatePattern, notePool } from "../../global/pattern-gen.js";
 import { Events } from "../../global/events.js";
+import { recordAction } from "../../global/undo-recorder.js";
+
+const snapshotEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export class EvolveControls {
   // ---- Evolve (global/evolver.js) ----
@@ -51,16 +54,66 @@ export class EvolveControls {
   _writePatternSteps(name, steps) {
     this._seqPanel.writePatternSteps(name, steps);
   }
+  /** Snapshot of a pattern's steps plus its evolver state (home / temporary variation). */
+  _evolveSnapshot(name) {
+    const ev = this.evolver;
+    return {
+      steps: (this._seqPanel.patterns?.[name]?.steps ?? []).map((s) => ({ ...s })),
+      home: ev ? ev.home(name).map((s) => ({ ...s })) : null,
+      variation: ev?.variation?.name === name ? { ...ev.variation } : null,
+    };
+  }
+  /** Restore an `_evolveSnapshot` state (called by undo / redo). */
+  _restoreEvolveState(name, state) {
+    const ev = this.evolver;
+    if (!ev) return;
+    if (state.variation) ev.variation = { ...state.variation };
+    else if (ev.variation?.name === name) ev.variation = null;
+    this._writePatternSteps(name, state.steps);
+    ev.setHome(name, state.home);
+  }
+  /** Record a evolve-family action with the global undo history. No-op when nothing changed. */
+  _recordEvolveAction(name, before, after, label, display) {
+    if (snapshotEqual(before, after)) return;
+    recordAction({
+      label,
+      display,
+      beforeDisplay: null,
+      undo: () => this._restoreEvolveState(name, before),
+      redo: () => this._restoreEvolveState(name, after),
+      valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name]),
+    });
+  }
   /** Performance API: one permanent evolution step of the playing pattern. */
   evolveNow(energy = 0.5) {
-    return this.evolver?.evolve({ energy });
+    const ev = this.evolver;
+    if (!ev) return null;
+    const name = ev.variation?.name ?? ev.a.playing();
+    const before = this._evolveSnapshot(name);
+    const op = ev.evolve({ energy });
+    if (op == null) return null;
+    const after = this._evolveSnapshot(name);
+    this._recordEvolveAction(name, before, after, `Evolve: ${op}`, `Evolved: ${op}`);
+    return op;
   }
   /** Performance API: adopt the playing variation as the new home. */
   keepVariation() {
-    this.evolver?.keep();
+    const ev = this.evolver;
+    if (!ev) return;
+    const name = ev.variation?.name ?? ev.a.playing();
+    const before = this._evolveSnapshot(name);
+    ev.keep();
+    const after = this._evolveSnapshot(name);
+    this._recordEvolveAction(name, before, after, "Keep", "Kept");
   }
   /** Performance API: snap the pattern home back to the original. */
   returnHome() {
-    this.evolver?.returnHome();
+    const ev = this.evolver;
+    if (!ev) return;
+    const name = ev.variation?.name ?? ev.a.playing();
+    const before = this._evolveSnapshot(name);
+    ev.returnHome();
+    const after = this._evolveSnapshot(name);
+    this._recordEvolveAction(name, before, after, "Return home", "Returned home");
   }
 }

@@ -57,6 +57,32 @@ export function flushGestures() {
 undoHistory.onBeforeApply(flushGestures);
 
 /**
+ * Record a named, non-control action (preset change, sound rand, mutate, track evolve…). Flushing open
+ * gestures first keeps the entry ordered behind any in-flight knob/slider burst. Shows the HUD with an
+ * optional Reset (Ctrl+Z / Ctrl+Shift+Z also work).
+ *
+ * @param {object} o
+ * @param {string} o.label            shown in HUD / undo notices (e.g. "Preset")
+ * @param {string} o.display          current value text for the HUD (e.g. the preset name)
+ * @param {?string} [o.beforeDisplay] value text before the action (optional → no Reset button)
+ * @param {() => void} o.undo         revert the action
+ * @param {() => void} o.redo         re-apply the action
+ * @param {(action: "undo"|"redo") => boolean} [o.valid]  false → skip the entry
+ */
+export function recordAction({ label, display, beforeDisplay = null, undo, redo, valid = null }) {
+  if (undoHistory.suspended || !undo || !redo) return;
+  flushGestures();
+  undoHistory.push({ label, undo, redo, valid });
+  hud({
+    key: `action:${nextId++}`,
+    label,
+    display,
+    startDisplay: beforeDisplay,
+    reset: beforeDisplay != null ? () => undoHistory.undo() : null,
+  });
+}
+
+/**
  * Record that `key` changed from `before` to `after` (already applied). Repeated calls for the same `key`
  * within IDLE_MS coalesce into one undo entry that starts at the FIRST `before`.
  *
@@ -98,7 +124,11 @@ export function recordValueChange({ key, label, before, after, format = String, 
 
 function trackTitle(el) {
   let n = el;
-  while (n && !("trackTitle" in n)) n = n.parentElement;
+  while (n && !("trackTitle" in n)) {
+    if (n.tagName === "WAM-TRANSPORT") return "Master";
+    if (n.tagName === "WAM-MIXER") return "Mixer";
+    n = n.parentElement;
+  }
   return n?.trackTitle ?? null;
 }
 
@@ -194,6 +224,47 @@ function onValueInput(e) {
   else if (el.tagName === "SELECT") recordSelect(e, el, gesture);
   else if (el.tagName === "BUTTON") recordToggle(e, el);
 }
+/**
+ * Record raw (unregistered) native <select> / <input type="number"> changes — Transport Key/Scale,
+ * Sequencer Speed, Loop Player mode/root, Density, Rotate, Rot.Bars, etc. Registered selects (with a
+ * data-wam-param attribute) are skipped: their KNOB_INPUT already records them. Runs in the capture phase
+ * so stopPropagation() in the app's own change handlers cannot hide them.
+ */
+function onNativeChange(e) {
+  if (undoHistory.suspended) return;
+  const el = e.target;
+  if (!el?.tagName) return;
+  if (el.hasAttribute("data-no-undo")) return;
+  if (el.hasAttribute("data-wam-param")) return; // registered select — knob-input already records it
+  if (el.closest(".wam-trk-bar, .wam-curator")) return;
+  const cls = el.classList;
+  if (cls && ["wass-note", "wass-ratchet", "wass-cond", "wass-prob"].some((c) => cls.contains(c))) return; // step-seq internal inputs — step-change already records them
+  if (el.tagName !== "SELECT" && !(el.tagName === "INPUT" && el.type === "number")) return;
+  const gesture = consumeUserGesture(el);
+  if (!gesture) return;
+  const before = gesture.snap;
+  const after = el.value;
+  const param = el.getAttribute("title") ?? "";
+  const title = trackTitle(el);
+  const name = controlName(el, param);
+  const text = (v) => {
+    if (el.tagName === "SELECT") return [...el.options].find((o) => o.value === String(v))?.textContent?.trim() ?? String(v);
+    return String(v);
+  };
+  recordValueChange({
+    key: el,
+    target: el,
+    label: title ? `${title} · ${name}` : name,
+    before,
+    after,
+    format: text,
+    valid: () => el.isConnected,
+    apply: (v) => {
+      el.value = String(v);
+      el.dispatchEvent(new Event("change", { bubbles: true })); // the control's own change handler applies it
+    },
+  });
+}
 
 // ---- Step sequencer ----
 
@@ -239,13 +310,15 @@ let stopFn = null;
 export function startUndoRecording(target = document) {
   if (stopFn) return stopFn;
   const stopGestures = startUserGestureTracking(target);
-  target.addEventListener(Events.KNOB_INPUT, onValueInput);
-  target.addEventListener(Events.SLIDER_INPUT, onValueInput);
-  target.addEventListener(Events.STEP_CHANGE, onStepChange);
+  target.addEventListener(Events.KNOB_INPUT, onValueInput, true);
+  target.addEventListener(Events.SLIDER_INPUT, onValueInput, true);
+  target.addEventListener(Events.STEP_CHANGE, onStepChange, true);
+  target.addEventListener("change", onNativeChange, true);
   stopFn = () => {
-    target.removeEventListener(Events.KNOB_INPUT, onValueInput);
-    target.removeEventListener(Events.SLIDER_INPUT, onValueInput);
-    target.removeEventListener(Events.STEP_CHANGE, onStepChange);
+    target.removeEventListener(Events.KNOB_INPUT, onValueInput, true);
+    target.removeEventListener(Events.SLIDER_INPUT, onValueInput, true);
+    target.removeEventListener(Events.STEP_CHANGE, onStepChange, true);
+    target.removeEventListener("change", onNativeChange, true);
     stopGestures();
     flushGestures();
     stopFn = null;
