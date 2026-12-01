@@ -18,7 +18,6 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 
 - `user-select: none` on sliders (knobs already have it)
 - Activate the new instrument and hide its panel after creating it
-- Don't show the value preview on automated values (e.g. acid filter LFO)
 - Compact sequencer steps toggle for mobile
 - Pattern controls wrap on narrow screens; pattern buttons usable on touch (remove is currently right-click)
 - Mute/solo stack on mobile
