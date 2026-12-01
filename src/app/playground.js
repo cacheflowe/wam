@@ -385,6 +385,11 @@ export default class PlaygroundApp extends HTMLElement {
   _addCSS() {
     const style = document.createElement("style");
     style.textContent = /* css */ `
+      playground-app {
+        display: flex; flex-direction: row; height: 100vh; overflow: hidden;
+        background: #0d0d14; color: #cfcff0;
+        font-family: "IBM Plex Mono", monospace; font-size: 0.9rem; line-height: 1.4rem;
+      }
       body {
         background: #0d0d14;
         color: #cfcff0;
@@ -392,25 +397,21 @@ export default class PlaygroundApp extends HTMLElement {
         font-size: 0.9rem;
         line-height: 1.4rem;
       }
-      main {
-        margin: 0 auto;
-        padding: 1.25rem 1.5rem 2rem;
+      playground-app main {
+        position: relative; z-index: 1;
+        flex: 1 1 auto; min-width: 0; overflow-y: auto;
+        margin: 0; padding: 1.25rem 1.5rem 2rem;
       }
-      body.wam-footer-open {
+      playground-app.wam-footer-open {
         --wam-footer-offset: 34px;
       }
-      body.wam-footer-open main {
+      playground-app.wam-footer-open main {
         padding-bottom: 3.25rem;
       }
-
       @media (max-width: 600px) {
-        main {
+        playground-app main {
           padding: 0.5rem 0.5rem 3.25rem;
         }
-      }
-      /* Room for the hardware-map column (see the MIDI drawer placement setting). */
-      body.wam-hw-column-open main {
-        margin-right: var(--wam-hw-column-width, 540px);
       }
       /* Drawer launchers (top bar). */
       .wam-topbar {
@@ -499,8 +500,8 @@ export default class PlaygroundApp extends HTMLElement {
         background: rgba(13, 13, 22, 0.97); border-top: 1px solid #282840;
         backdrop-filter: blur(6px);
       }
-      body.wam-hw-column-open .wam-footer-bar,
-      body.wam-hw-column-open .wam-dock-sheet {
+      playground-app.wam-hw-column-open .wam-footer-bar,
+      playground-app.wam-hw-column-open .wam-dock-sheet {
         right: var(--wam-hw-column-width, 540px);
       }
       .wam-footer-btn {
@@ -765,7 +766,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Launchkey Mini MK3 map: mirrors the 8 global knobs, 16 Jam/Steps/Global pads, and 25 mini-keys below Launchpad.
     this._launchkeyMap = document.createElement("wam-launchkey-map");
     this._launchkeyMap.controller = launchkeyController;
-    // Fixed right-hand column on wide screens (styles in hardware-map.js).
+    // Right-hand column on wide screens (styles in hardware-map.js).
     this._hwColumn = document.createElement("div");
     this._hwColumn.className = "wam-hw-column";
 
@@ -922,7 +923,7 @@ export default class PlaygroundApp extends HTMLElement {
         if (colLkOpen) colItems.push(lkMap);
         else if (lkMap.parentNode === column) lkMap.remove();
         arrange(column, colItems);
-        if (column.parentNode !== document.body) document.body.appendChild(column);
+        if (column.parentNode !== this) this.appendChild(column);
         if (activeDock === "grid") activeDock = null;
       } else {
         column.remove();
@@ -933,10 +934,10 @@ export default class PlaygroundApp extends HTMLElement {
       this._transportEl.toggleAttribute("compact", wide);
       this._footerGridBtn.hidden = wide;
 
-      if (this._footerBar.parentNode !== document.body) document.body.appendChild(this._footerBar);
-      if (this._dockSheet.parentNode !== document.body) document.body.appendChild(this._dockSheet);
+      if (this._footerBar.parentNode !== this) this.appendChild(this._footerBar);
+      if (this._dockSheet.parentNode !== this) this.appendChild(this._dockSheet);
       this._footerBar.hidden = !showFooter;
-      document.body.classList.toggle("wam-footer-open", showFooter);
+      this.classList.toggle("wam-footer-open", showFooter);
 
       if (showFooter && activeDock === "lcxl") {
         dockTitle.textContent = "Launch Control XL";
@@ -972,7 +973,7 @@ export default class PlaygroundApp extends HTMLElement {
         const lkAfter = overview.parentNode === this._midiPanelEl ? overview : map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (lkAfter.nextSibling !== lkMap) this._midiPanelEl.insertBefore(lkMap, lkAfter.nextSibling);
       }
-      document.body.classList.toggle("wam-hw-column-open", wide);
+      this.classList.toggle("wam-hw-column-open", wide);
       this._syncFooterState();
     };
 
@@ -1029,8 +1030,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap = () => {
       document.removeEventListener("wam-lcxl-connection", applyPlace);
       narrow?.removeEventListener?.("change", applyPlace);
-      document.body.classList.remove("wam-hw-column-open", "wam-footer-open");
-      if (this._hardwareMap.parentNode === document.body) this._hardwareMap.remove();
+      this.classList.remove("wam-hw-column-open", "wam-footer-open");
+      if (this._hardwareMap.parentNode === this) this._hardwareMap.remove();
       this._footerBar?.remove();
       this._dockSheet?.remove();
       this._hwColumn.remove();
@@ -1120,7 +1121,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Visualizer element — fixed in the background, outside normal layout flow.
     this._vizEl = document.createElement("wam-visualizer");
     this._vizEl.setAttribute("mode", "none");
-    document.body.appendChild(this._vizEl);
+    this.appendChild(this._vizEl);
 
     for (const def of INSTRUMENT_TYPES) {
       if (def.hidden) continue;
