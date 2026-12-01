@@ -102,6 +102,12 @@ export async function shareLink({ url, title }) {
 }
 
 let cssInjected = false;
+
+/** Host for playground-scoped overlays: the app element when present, else body. */
+function playgroundHost() {
+  return document.querySelector("playground-app") ?? document.body;
+}
+
 function injectCSS() {
   if (cssInjected) return;
   cssInjected = true;
@@ -123,14 +129,14 @@ function injectCSS() {
     .wam-play-overlay .wam-big-play:active { transform: scale(.95); }
     .wam-play-overlay .wam-big-play[disabled] { opacity: .4; cursor: progress; }
     .wam-play-overlay .wam-overlay-skip { all: unset; cursor: pointer; opacity: .55; font-size: .8rem; text-decoration: underline; }
-    .wam-play-fab {
+    playground-app .wam-play-fab {
       all: unset; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60;
       width: 64px; height: 64px; border-radius: 50%; display: none; place-items: center;
       background: #6366f1; color: #fff; font-size: 26px; box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: pointer;
     }
-    .wam-play-fab[data-playing] { background: #e0435a; }
-    @media (max-width: 760px) { .wam-play-fab { display: grid; } }
-    .wam-toast {
+    playground-app .wam-play-fab[data-playing] { background: #e0435a; }
+    @media (max-width: 760px) { playground-app .wam-play-fab { display: grid; } }
+    playground-app .wam-toast {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2100;
       background: #222238; color: #fff; border: 1px solid #4a4a7a; border-radius: 8px;
       padding: .5rem .9rem; font-size: .85rem; box-shadow: 0 6px 24px rgba(0,0,0,.4);
@@ -146,7 +152,7 @@ export function toast(text, ms = 2200) {
   el.className = "wam-toast";
   el.setAttribute("role", "status");
   el.textContent = text;
-  document.body.appendChild(el);
+  playgroundHost().appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
 
@@ -208,7 +214,7 @@ export function mountPlayFab(transport, beforePlay) {
   transport.addEventListener("transport-play", sync);
   transport.addEventListener("transport-stop", sync);
   sync();
-  document.body.appendChild(fab);
+  playgroundHost().appendChild(fab);
   return () => {
     transport.removeEventListener("transport-play", sync);
     transport.removeEventListener("transport-stop", sync);

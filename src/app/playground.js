@@ -21,7 +21,7 @@ import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
 import "../web-audio/ui/launchkey-map.js";
-import "../web-audio/ui/value-hud.js";
+import WamValueHud from "../web-audio/ui/value-hud.js";
 import { startUndoRecording } from "../web-audio/global/undo-recorder.js";
 import { undoHistory } from "../web-audio/global/undo-history.js";
 import "../web-audio/ui/mixer-panel.js";
@@ -171,6 +171,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._addCSS();
     this._buildUI();
+    WamValueHud.ensure();
     this._loadInitialState();
     this._loadSamplerLibrary();
 
@@ -502,7 +503,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
       playground-app.wam-hw-column-open .wam-footer-bar,
       playground-app.wam-hw-column-open .wam-dock-sheet {
-        right: var(--wam-hw-column-width, 540px);
+        right: var(--wam-hw-column-width, 440px);
       }
       .wam-footer-btn {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;

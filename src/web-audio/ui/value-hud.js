@@ -16,30 +16,30 @@ import { startUndoRecording } from "../global/undo-recorder.js";
 const HIDE_MS = 3000;
 
 const CSS = /* css */ `
-  wam-value-hud {
+  playground-app wam-value-hud {
     position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
     z-index: 2000; display: block; pointer-events: none; max-width: calc(100vw - 16px);
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  wam-value-hud[hidden] { display: none; }
-  .wam-vh-card {
+  playground-app wam-value-hud[hidden] { display: none; }
+  playground-app .wam-vh-card {
     pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
     background: rgba(24, 24, 40, 0.96); color: #fff; border: 1px solid #4a4a7a; border-radius: 10px;
     padding: 6px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 0.8rem;
   }
-  .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
-  .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
-  .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
-  .wam-vh-btn {
+  playground-app .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  playground-app .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
+  playground-app .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
+  playground-app .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
+  playground-app .wam-vh-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
     background: #2a2a44; border: 1px solid #44446a; color: #fff; font-size: 0.85rem;
   }
-  .wam-vh-btn:hover { border-color: #88a; }
-  .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
-  .wam-vh-btn[hidden] { display: none; }
-  @media (pointer: coarse), (max-width: 640px) { .wam-vh-btn { min-width: 44px; min-height: 40px; line-height: 40px; } }
+  playground-app .wam-vh-btn:hover { border-color: #88a; }
+  playground-app .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
+  playground-app .wam-vh-btn[hidden] { display: none; }
+  @media (pointer: coarse), (max-width: 640px) { playground-app .wam-vh-btn { min-width: 44px; min-height: 40px; line-height: 40px; } }
 `;
 
 let cssInjected = false;
@@ -191,10 +191,11 @@ export class WamValueHud extends HTMLElement {
    */
   static ensure() {
     startUndoRecording(document);
+    const host = document.querySelector("playground-app") ?? document.body;
     if (!WamValueHud.#instance?.isConnected) {
       WamValueHud.#instance = document.createElement("wam-value-hud");
-      document.body.appendChild(WamValueHud.#instance);
     }
+    if (WamValueHud.#instance.parentElement !== host) host.appendChild(WamValueHud.#instance);
     return WamValueHud.#instance;
   }
 

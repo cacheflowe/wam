@@ -41,12 +41,12 @@ const CSS = /* css */ `
   }
   wam-hardware-map[docked] .wam-hw-wrap { max-width: 820px; margin: 0 auto; }
   /* Docked under the main area, not under the right column. */
-  playground-app.wam-hw-column-open wam-hardware-map[docked] { right: var(--wam-hw-column-width, 540px); }
+  playground-app.wam-hw-column-open wam-hardware-map[docked] { right: var(--wam-hw-column-width, 440px); }
   /* Right-hand column (.wam-hw-column, created by the app): transport, the map
      and the sequencer overview stack inside it. */
   .wam-hw-column {
     position: relative; z-index: 1; flex: 0 0 auto; height: 100%; box-sizing: border-box;
-    width: var(--wam-hw-column-width, 540px);
+    width: var(--wam-hw-column-width, 440px);
     background: rgba(13, 13, 20, 0.98); border-left: 1px solid #2a2a3a;
     /* overflow-x hidden: invisible Pico tooltip boxes near the right edge
        (centered on their label) would otherwise add a horizontal scrollbar. */
