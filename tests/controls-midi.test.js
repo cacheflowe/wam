@@ -164,6 +164,41 @@ describe("WamMidiInputPicker MIDI parsing", () => {
 
     picker.remove();
   });
+
+  it("auto-connects Launch Control XL when saved ID is stale, while honoring explicit MIDI Off", async () => {
+    const other = { id: "other-1", name: "Generic USB MIDI", state: "connected", onmidimessage: null };
+    const lcxl = { id: "lcxl-new", name: "Launch Control XL", state: "connected", onmidimessage: null };
+    localStorage.setItem(WamMidiInputPicker.STORAGE_KEY, "stale-old-id");
+    navigator.requestMIDIAccess = () =>
+      Promise.resolve({
+        inputs: new Map([
+          [other.id, other],
+          [lcxl.id, lcxl],
+        ]),
+        onstatechange: null,
+      });
+
+    const picker = new WamMidiInputPicker();
+    document.body.appendChild(picker);
+    await Promise.resolve();
+    await picker._requestPromise;
+
+    expect(picker.value).toBe("lcxl-new");
+    expect(lcxl.onmidimessage).toBeTypeOf("function");
+
+    const select = picker.querySelector("select");
+    select.value = "";
+    select.dispatchEvent(new Event("change"));
+    expect(picker.value).toBeNull();
+    expect(lcxl.onmidimessage).toBeNull();
+    expect(localStorage.getItem(WamMidiInputPicker.STORAGE_KEY)).toBe("off");
+
+    // Re-rendering options (e.g. onstatechange) keeps MIDI Off instead of auto-reconnecting
+    picker._renderOptions();
+    expect(picker.value).toBeNull();
+
+    picker.remove();
+  });
 });
 
 // A normalized control-input detail (what adapters emit). MIDI CC 127 → value 1.

@@ -137,7 +137,7 @@ export default class WamMidiInputPicker extends HTMLElement {
     this._requested = false;
     this._pendingValue = this._pendingValue ?? this._loadStoredValue();
     this._render();
-    if (this._pendingValue) this._requestAccessSoon();
+    if (this._pendingValue && this._pendingValue !== "off") this._requestAccessSoon();
   }
 
   disconnectedCallback() {
@@ -155,7 +155,7 @@ export default class WamMidiInputPicker extends HTMLElement {
     this._select.title = "Select a MIDI input for jam learn.";
     this._select.addEventListener("pointerdown", () => this._requestAccess());
     this._select.addEventListener("focus", () => this._requestAccess());
-    this._select.addEventListener("change", () => this._selectInput(this._select.value));
+    this._select.addEventListener("change", () => this._selectInput(this._select.value, { explicit: true }));
     row.appendChild(this._select);
     this._activityEl = document.createElement("span");
     this._activityEl.className = "wam-midi-activity";
@@ -190,14 +190,14 @@ export default class WamMidiInputPicker extends HTMLElement {
     }
 
     if (!this._access) {
-      if (this._pendingValue) {
+      if (this._pendingValue && this._pendingValue !== "off") {
         const saved = document.createElement("option");
         saved.value = this._pendingValue;
         saved.textContent = `Saved: ${this._pendingValue}`;
         this._select.appendChild(saved);
       }
       this._select.value = "";
-      if (this._pendingValue) this._select.value = this._pendingValue;
+      if (this._pendingValue && this._pendingValue !== "off") this._select.value = this._pendingValue;
       return;
     }
 
@@ -212,7 +212,7 @@ export default class WamMidiInputPicker extends HTMLElement {
     }
 
     // Clear any stale saved selection that points to a dedicated Launchkey/Launchpad port.
-    if (this._pendingValue && !inputs.some((i) => i.id === this._pendingValue)) {
+    if (this._pendingValue && this._pendingValue !== "off" && !inputs.some((i) => i.id === this._pendingValue)) {
       const rawPort = this._access.inputs.get(this._pendingValue);
       if (rawPort && isDedicatedControllerPort(rawPort)) {
         this._pendingValue = null;
@@ -220,7 +220,13 @@ export default class WamMidiInputPicker extends HTMLElement {
       }
     }
 
-    const nextValue = this._input?.id ?? this._pendingValue ?? inputs[0]?.id ?? "";
+    let nextValue = "";
+    if (this._pendingValue !== "off") {
+      const activeId = this._input?.id && inputs.some((i) => i.id === this._input.id) ? this._input.id : null;
+      const pendingId = this._pendingValue && inputs.some((i) => i.id === this._pendingValue) ? this._pendingValue : null;
+      const fallbackId = inputs.find((i) => /Launch Control XL/i.test(i.name ?? ""))?.id ?? inputs[0]?.id ?? "";
+      nextValue = activeId ?? pendingId ?? fallbackId;
+    }
     this._select.value = [...this._select.options].some((opt) => opt.value === nextValue) ? nextValue : "";
     if (this._select.value && this._input?.id !== this._select.value) this._selectInput(this._select.value);
     else if (!this._select.value && this._input) this._selectInput("");
@@ -271,10 +277,16 @@ export default class WamMidiInputPicker extends HTMLElement {
     });
   }
 
-  _selectInput(inputId) {
+  _selectInput(inputId, { explicit = false } = {}) {
     const candidate = inputId ? (this._access?.inputs.get(inputId) ?? null) : null;
     const blocked = candidate && isDedicatedControllerPort(candidate);
-    this._pendingValue = blocked ? null : inputId || null;
+    if (blocked) {
+      this._pendingValue = null;
+    } else if (inputId) {
+      this._pendingValue = inputId;
+    } else {
+      this._pendingValue = explicit ? "off" : null;
+    }
     this._storeValue(this._pendingValue);
     if (this._input) this._input.onmidimessage = null;
     this._input = blocked ? null : candidate;
@@ -324,7 +336,7 @@ export default class WamMidiInputPicker extends HTMLElement {
   }
 
   get value() {
-    return this._input?.id ?? this._pendingValue ?? null;
+    return this._input?.id ?? (this._pendingValue === "off" ? null : this._pendingValue) ?? null;
   }
 
   set value(inputId) {
