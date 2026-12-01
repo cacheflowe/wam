@@ -127,6 +127,7 @@ export class WamSequencerOverview extends HTMLElement {
     this._built = true;
     this.innerHTML = `
       <div class="wam-midi-head">
+        <span class="wam-midi-head-title">Launchpad Mini MK3</span>
         <button class="wam-so-nav" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
         <button class="wam-so-nav" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
         <span class="wam-so-tabs">
