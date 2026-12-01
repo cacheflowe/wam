@@ -424,9 +424,8 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
     controls.appendChild(octEl);
 
     // ---- Sequencer ----
-    const onRandomize = () => this.randomize();
-    this._buildSequencerSection({ onRandomize });
-    this._createSequencer(expanded, color, onRandomize);
+    this._buildSequencerSection({ onRandomize: () => this.randomize() });
+    this._createSequencer(expanded, color);
   }
 
   // ---- Subclass hooks ----
