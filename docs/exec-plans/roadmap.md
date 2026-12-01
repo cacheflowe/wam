@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-11-27
+Last reviewed: 2026-12-01
 
 ## Vision
 
@@ -13,15 +13,6 @@ A library of browser instruments that are:
 The playground (`#playground-app`) is the primary product and test bed. Active, scoped work lives in [active/](active/); known shortcuts are listed in [tech-debt-tracker.md](tech-debt-tracker.md).
 
 **Completed work** (knobs, channel-strip section toggles, JSON presets + dev preset store, multi-pattern sequencer, Evolve, Loop Player, Poly synth, sidechain compressor, recorder, MIDI learn, LCXL mapping, song library + share links, sync) is recorded in git history, not here.
-
-## Small UI TODOs
-
-- `user-select: none` on sliders (knobs already have it)
-- Activate the new instrument and hide its panel after creating it
-- Compact sequencer steps toggle for mobile
-- Pattern controls wrap on narrow screens; pattern buttons usable on touch (remove is currently right-click)
-- Mute/solo stack on mobile
-- Undo for non-sound edits (sound-design undo/redo exists in `global/sound-design.js`)
 
 ## Backlog
 
