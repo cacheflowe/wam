@@ -1,20 +1,15 @@
+import { MIDI_HEAD_CSS } from "./midi-head.js";
 /**
- * Injected CSS for `<wam-launchkey-map>` — kept separate so `launchkey-map.js`
- * stays small and focused on state sync and pointer interaction.
+ * Injected CSS for `<wam-launchkey-map>`. Kept separate so `launchkey-map.js`
+ * stays small and focused on state sync and pointer interaction. Also injects
+ * the shared `.wam-midi-head` styles from `midi-head.js` (the shared header
+ * for all three MIDI hardware controls).
  */
 const LAUNCHKEY_MAP_CSS = /* css */ `
   wam-launchkey-map {
     display: block; font-size: 0.68rem; line-height: 1.25; color: #c8c8e0;
     margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .wam-lk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 4px; }
-  .wam-lk-title { font-weight: 600; color: #fff; }
-  .wam-lk-badge {
-    font-size: 0.6rem; padding: 1px 6px; border-radius: 8px;
-    background: #1d1d28; border: 1px solid #323244; color: #9a9ab8;
-  }
-  .wam-lk-badge[data-on] { color: #7d7; border-color: #2f6c3d; background: #142a1b; }
-
   .wam-lk-modes { display: inline-flex; margin-left: auto; }
   .wam-lk-chip {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
@@ -129,6 +124,6 @@ export function injectLaunchkeyMapCSS() {
   if (cssInjected) return;
   cssInjected = true;
   const style = document.createElement("style");
-  style.textContent = LAUNCHKEY_MAP_CSS;
+  style.textContent = MIDI_HEAD_CSS + LAUNCHKEY_MAP_CSS;
   document.head.appendChild(style);
 }

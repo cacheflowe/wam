@@ -29,6 +29,8 @@ import { MODES } from "../midi/performance-surface.js";
 import { COMMANDS, CONTROLS } from "../midi/launch-control-xl.js";
 import { dispatchCommand } from "../input/input-bindings.js";
 import { Events } from "../global/events.js";
+import { ledFeedback } from "../midi/led-feedback.js";
+import { MIDI_HEAD_CSS } from "./midi-head.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id));
 
@@ -53,8 +55,6 @@ const CSS = /* css */ `
     padding: 10px 10px 16px; overflow-y: auto; overflow-x: hidden;
   }
 
-  .wam-hw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }
-  .wam-hw-title { font-weight: 600; color: #fff; }
   .wam-hw-mode { padding: 0 6px; border-radius: 8px; background: #e6c229; color: #111; }
 
   /* The device body: 8 channel strips + the side column. */
@@ -145,16 +145,24 @@ export class WamHardwareMap extends HTMLElement {
     this.surface = null;
     this._state = null;
     this._onState = (e) => this.render(e.detail);
+    this._connected = !!ledFeedback.connected;
+    this._onConnection = (e) => {
+      const connected = !!e.detail?.connected;
+      if (connected === this._connected) return;
+      this._connected = connected;
+      this.render(this.surface?.state ?? this._state ?? null);
+    };
   }
 
   connectedCallback() {
     if (!cssInjected) {
       const style = document.createElement("style");
-      style.textContent = CSS;
+      style.textContent = MIDI_HEAD_CSS + CSS;
       document.head.appendChild(style);
       cssInjected = true;
     }
     document.addEventListener("wam-hardware-state", this._onState);
+    document.addEventListener(Events.LCXL_CONNECTION, this._onConnection);
     if (!this._listening) {
       // pointerdown, not click: the map re-renders as the playhead moves, which
       // can swap the element between press and release and swallow a click.
@@ -167,6 +175,7 @@ export class WamHardwareMap extends HTMLElement {
 
   disconnectedCallback() {
     document.removeEventListener("wam-hardware-state", this._onState);
+    document.removeEventListener(Events.LCXL_CONNECTION, this._onConnection);
   }
 
   _handlePress(e) {
@@ -234,7 +243,7 @@ export class WamHardwareMap extends HTMLElement {
   }
 
   render(state) {
-    const key = state ? JSON.stringify(state) : "";
+    const key = state ? JSON.stringify(state) + "|" + (this._connected ? 1 : 0) : String(this._connected);
     if (key === this._lastKey) return; // nothing visible changed
     this._lastKey = key;
     this._state = state;
@@ -245,9 +254,10 @@ export class WamHardwareMap extends HTMLElement {
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const modeName = { [MODES.STEPS]: "Steps", [MODES.MIXER]: "Mixer", [MODES.PERFORM]: "Perform" }[state.mode] ?? state.mode;
 
-    const head = `<span class="wam-hw-title">Launch Control XL</span>
+    const head = `<span class="wam-midi-head-title">Launch Control XL</span>
       <span class="wam-hw-mode">${modeName}</span>
-      <span>Knobs → <b>${esc(state.focusedTitle ?? "no instrument focused")}</b>${state.pageCount > 1 ? ` · page ${state.page + 1}/${state.pageCount}` : ""}</span>`;
+      <span>Knobs → <b>${esc(state.focusedTitle ?? "no instrument focused")}</b>${state.pageCount > 1 ? ` · page ${state.page + 1}/${state.pageCount}` : ""}</span>
+      <span class="wam-midi-status" style="margin-left:auto"${this._connected ? " data-on" : ""}>${esc(this._connected ? "Connected *" : "Not connected")}</span>`;
 
     const knob = (id) => {
       const a = state.knobs[id];
@@ -308,7 +318,7 @@ export class WamHardwareMap extends HTMLElement {
       : "";
 
     const accent = cssColor(state.focusedColor);
-    this.innerHTML = `<div class="wam-hw-wrap" ${accent ? `style="--wam-hw-accent:${accent}"` : ""}><div class="wam-hw-head">${head}</div><div class="wam-hw-device">${device}</div>${evolve}</div>`;
+    this.innerHTML = `<div class="wam-hw-wrap" ${accent ? `style="--wam-hw-accent:${accent}"` : ""}><div class="wam-midi-head">${head}</div><div class="wam-hw-device">${device}</div>${evolve}</div>`;
   }
 
   /** Approximate the device LED for a channel button (display only). */

@@ -11,6 +11,7 @@
 import { LK_KNOBS, LK_MODES, midiToNoteLabel, launchkeyController } from "../midi/launchkey-controller.js";
 import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
+import { setMidiStatus } from "./midi-head.js";
 
 const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
 const BLACK_KEYS = [
@@ -66,15 +67,14 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this.innerHTML = "";
 
     const head = document.createElement("div");
-    head.className = "wam-lk-head";
+    head.className = "wam-midi-head";
 
     const title = document.createElement("span");
-    title.className = "wam-lk-title";
+    title.className = "wam-midi-head-title";
     title.textContent = "Launchkey Mini MK3";
 
-    this._badgeEl = document.createElement("span");
-    this._badgeEl.className = "wam-lk-badge";
-    this._badgeEl.textContent = "Virtual";
+    this._statusEl = document.createElement("span");
+    this._statusEl.className = "wam-midi-status";
 
     const modes = document.createElement("div");
     modes.className = "wam-lk-modes";
@@ -107,7 +107,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._snapBtn.textContent = "Scale";
     this._snapBtn.addEventListener("click", () => this._controller?.toggleScaleSnap());
 
-    head.append(title, this._badgeEl, modes, this._recBtn, this._snapBtn);
+    head.append(title, this._statusEl, modes, this._recBtn, this._snapBtn);
 
     const sub = document.createElement("div");
     sub.className = "wam-lk-sub";
@@ -305,8 +305,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._lastKey = key;
     this._state = state;
 
-    this._badgeEl.toggleAttribute("data-on", !!state.connected);
-    this._badgeEl.textContent = state.connected ? "Connected ●" : "Virtual";
+    setMidiStatus(this._statusEl, !!state.connected, "Connected ●", "Virtual");
 
     for (const b of this._modeBtns) {
       b.toggleAttribute("data-active", b.dataset.lkMode === state.mode);

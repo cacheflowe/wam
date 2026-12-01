@@ -17,12 +17,10 @@
  * Usage: el.driver = launchpadSequencer;
  */
 import { MODES } from "../midi/launchpad-sequencer.js";
+import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
 
 const CSS = /* css */ `
   wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: #c8c8e0; margin-top: 12px; }
-  .wam-so-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-  .wam-so-status { margin-left: auto; opacity: .6; }
-  .wam-so-status[data-on] { opacity: 1; color: #7d7; }
   .wam-so-nav, .wam-so-tab { background: #1d1d28; border: 1px solid #333345; color: #c8c8e0; border-radius: 3px;
     padding: 0 6px; font: inherit; line-height: 1.4; cursor: pointer; margin: 0; width: auto; touch-action: manipulation; }
   .wam-so-nav:disabled { opacity: .3; cursor: default; }
@@ -105,7 +103,7 @@ export class WamSequencerOverview extends HTMLElement {
   connectedCallback() {
     if (!cssInjected) {
       const style = document.createElement("style");
-      style.textContent = CSS;
+      style.textContent = MIDI_HEAD_CSS + CSS;
       document.head.appendChild(style);
       cssInjected = true;
     }
@@ -128,18 +126,18 @@ export class WamSequencerOverview extends HTMLElement {
   _build() {
     this._built = true;
     this.innerHTML = `
-      <div class="wam-so-head">
+      <div class="wam-midi-head">
         <button class="wam-so-nav" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
         <button class="wam-so-nav" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
         <span class="wam-so-tabs">
           <button class="wam-so-tab" data-mode="${MODES.STEPS}" title="Step sequences">Steps</button>
           <button class="wam-so-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
         </span>
-        <span class="wam-so-status"></span>
+        <span class="wam-midi-status" style="margin-left:auto"></span>
       </div>
       <div class="wam-so-body"></div>`;
     this._body = this.querySelector(".wam-so-body");
-    this._status = this.querySelector(".wam-so-status");
+    this._status = this.querySelector(".wam-midi-status");
     this._up = this.querySelector('[data-nav="-1"]');
     this._down = this.querySelector('[data-nav="1"]');
     this._tabs = [...this.querySelectorAll(".wam-so-tab")];
@@ -285,8 +283,7 @@ export class WamSequencerOverview extends HTMLElement {
     }
     const last = Math.min(seqList.length, offset + size) - 1;
 
-    this._status.textContent = connected ? "Launchpad ●" : "Launchpad not connected";
-    this._status.toggleAttribute("data-on", connected);
+    setMidiStatus(this._status, connected, "Launchpad ●", "Launchpad not connected");
     this._up.disabled = offset <= 0;
     this._down.disabled = offset + size >= seqList.length;
     for (const t of this._tabs) t.toggleAttribute("data-on", t.dataset.mode === mode);
