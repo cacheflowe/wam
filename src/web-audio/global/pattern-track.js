@@ -96,7 +96,8 @@ export class PatternTrack {
     this.chain = data.chain ?? [0];
     this.params = data.params ?? {};
     this.speed = data.speed ?? 1;
-    this.rng = Math.random;
+    // Read Math.random at call time so spies (tests) and runtime patching apply.
+    this.rng = () => Math.random();
     this._queued = null; // pattern index waiting for the next cycle start
     this._nextTick = 0;
   }
