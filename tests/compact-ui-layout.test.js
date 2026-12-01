@@ -182,4 +182,52 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     app.remove();
   });
+
+  it("renders normalized header, mode tabs, status pill, info sub-bar, and frame across all three MIDI UIs", () => {
+    window.matchMedia = vi.fn((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    const col = document.body.querySelector(".wam-hw-column");
+    const lcxl = app._hardwareMap;
+    const lp = col.querySelector("wam-sequencer-overview");
+    const lk = col.querySelector("wam-launchkey-map");
+    if (!lcxl.isConnected) col.insertBefore(lcxl, lp);
+
+    for (const panel of [lcxl, lp, lk]) {
+      // Row 1: strictly Title + Status pill
+      const head = panel.querySelector(".wam-midi-head");
+      expect(head).toBeTruthy();
+      expect([...head.children].map((el) => el.className)).toEqual(["wam-midi-head-title", "wam-midi-status"]);
+      expect(head.querySelector(".wam-midi-status").textContent).toBe("Virtual");
+
+      // Row 2: Mode toggle tabs first, then global/device state & nav chips
+      const toolbar = panel.querySelector(".wam-midi-toolbar");
+      expect(toolbar).toBeTruthy();
+      expect(toolbar.firstElementChild.classList.contains("wam-midi-tabs")).toBe(true);
+      expect(toolbar.querySelector(".wam-midi-tabs > .wam-midi-tab")).toBeTruthy();
+      expect(toolbar.querySelector(".wam-midi-actions .wam-midi-chip")).toBeTruthy();
+
+      // Row 3: Mode/focus info summary
+      expect(panel.querySelector(".wam-midi-sub > .wam-midi-info")).toBeTruthy();
+
+      // Row 4: Hardware chassis frame
+      expect(panel.querySelector(".wam-midi-frame")).toBeTruthy();
+    }
+
+    // Clicking LCXL's normalized header mode tabs switches modes through the command pipeline
+    const mixerTab = lcxl.querySelector('[data-lcxl-mode="mixer"]');
+    expect(mixerTab).toBeTruthy();
+    mixerTab.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    expect(lcxl.querySelector('[data-lcxl-mode="mixer"]').hasAttribute("data-active")).toBe(true);
+    expect(lcxl.querySelector(".wam-midi-info").textContent).toContain("Mixer");
+
+    app.remove();
+  });
 });

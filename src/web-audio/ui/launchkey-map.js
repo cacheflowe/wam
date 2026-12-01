@@ -2,11 +2,10 @@
  * `<wam-launchkey-map>` — On-screen mirror of the Novation Launchkey Mini [MK3]
  * (midi/launchkey-controller.js), mounted below the LCXL and Launchpad maps.
  *
- * Works with or without hardware connected:
- *   - 8 draggable global knobs (Master Vol, Filter, Delay, Reverb, Chorus, Energy, Drift, Swing)
- *   - 16 interactive RGB pads (Jam default following Launchpad's active window / Steps sequence editor / Global perform)
- *   - Side transport & navigation buttons (◀/▶ Track, Mode cycle, ▶ Play, ● Rec, Mute)
- *   - Playable 25-key 2-octave mini-keyboard (supports hold-step-pad + click-key or Shift/right-click latch pitch entry)
+ * Shares the normalized MIDI panel anatomy from `ui/midi-head.js`:
+ *   Row 1 (`.wam-midi-head`): Title + segmented mode tabs + `● Connected` / `Virtual` pill
+ *   Row 2 (`.wam-midi-sub`):  Active mode/target info + `● Rec`, `Scale`, and `Oct −/+` chips
+ *   Row 3 (`.wam-midi-frame`): 8 global knobs, 16 RGB pads, side buttons, and 25 mini-keys
  */
 import { LK_KNOBS, LK_MODES, midiToNoteLabel, launchkeyController } from "../midi/launchkey-controller.js";
 import { Events } from "../global/events.js";
@@ -26,6 +25,8 @@ const BLACK_KEYS = [
   [20, 12],
   [22, 13],
 ];
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 export class WebAudioLaunchkeyMap extends HTMLElement {
   constructor() {
@@ -66,6 +67,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._built = true;
     this.innerHTML = "";
 
+    // Row 1: Title (left) + Connection Status (right)
     const head = document.createElement("div");
     head.className = "wam-midi-head";
 
@@ -76,16 +78,23 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._statusEl = document.createElement("span");
     this._statusEl.className = "wam-midi-status";
 
+    head.append(title, this._statusEl);
+
+    // Row 2: Mode Toggle Tabs first, then Global/Device State & Octave Chips
+    const toolbar = document.createElement("div");
+    toolbar.className = "wam-midi-toolbar";
+
     const modes = document.createElement("div");
-    modes.className = "wam-lk-modes";
-    this._modeBtns = [
+    modes.className = "wam-midi-tabs";
+    const modeEntries = [
       [LK_MODES.JAM, "Jam"],
       [LK_MODES.STEPS, "Steps"],
-      [LK_MODES.GLOBAL, "Global"],
-    ].map(([m, lbl]) => {
+      ...(LK_MODES.GLOBAL ? [[LK_MODES.GLOBAL, "Global"]] : []),
+    ];
+    this._modeBtns = modeEntries.map(([m, lbl]) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "wam-lk-chip";
+      b.className = "wam-midi-tab";
       b.dataset.lkMode = m;
       b.textContent = lbl;
       b.addEventListener("click", () => this._controller?.setPadMode(m));
@@ -93,58 +102,73 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       return b;
     });
 
+    const actions = document.createElement("span");
+    actions.className = "wam-midi-actions";
+
     this._recBtn = document.createElement("button");
     this._recBtn.type = "button";
-    this._recBtn.className = "wam-lk-chip wam-lk-chip-pill";
+    this._recBtn.className = "wam-midi-chip";
+    this._recBtn.dataset.tone = "rec";
     this._recBtn.setAttribute("data-rec", "");
     this._recBtn.textContent = "● Rec";
+    this._recBtn.title = "Arm / disarm live MIDI step recording";
     this._recBtn.addEventListener("click", () => this._controller?.toggleRecordArm());
 
     this._snapBtn = document.createElement("button");
     this._snapBtn.type = "button";
-    this._snapBtn.className = "wam-lk-chip wam-lk-chip-pill";
+    this._snapBtn.className = "wam-midi-chip";
+    this._snapBtn.dataset.tone = "snap";
     this._snapBtn.setAttribute("data-snap", "");
     this._snapBtn.textContent = "Scale";
+    this._snapBtn.title = "Snap incoming MIDI pitches to the song scale";
     this._snapBtn.addEventListener("click", () => this._controller?.toggleScaleSnap());
 
-    head.append(title, this._statusEl, modes, this._recBtn, this._snapBtn);
-
-    const sub = document.createElement("div");
-    sub.className = "wam-lk-sub";
-    this._hintEl = document.createElement("span");
     const octWrap = document.createElement("span");
-    octWrap.className = "wam-lk-oct";
+    octWrap.className = "wam-midi-group";
     const octDown = document.createElement("button");
     octDown.type = "button";
-    octDown.className = "wam-lk-chip wam-lk-oct-btn";
+    octDown.className = "wam-midi-chip";
     octDown.textContent = "Oct −";
+    octDown.title = "Shift mini-keyboard down one octave";
     octDown.addEventListener("click", () => this._controller?.shiftOctave(-1));
     this._octLbl = document.createElement("span");
+    this._octLbl.className = "wam-midi-readout";
     const octUp = document.createElement("button");
     octUp.type = "button";
-    octUp.className = "wam-lk-chip wam-lk-oct-btn";
+    octUp.className = "wam-midi-chip";
     octUp.textContent = "Oct +";
+    octUp.title = "Shift mini-keyboard up one octave";
     octUp.addEventListener("click", () => this._controller?.shiftOctave(1));
     octWrap.append(octDown, this._octLbl, octUp);
-    sub.append(this._hintEl, octWrap);
 
+    actions.append(this._recBtn, this._snapBtn, octWrap);
+    toolbar.append(modes, actions);
+
+    // Row 3: Mode/Focus Info Area
+    const sub = document.createElement("div");
+    sub.className = "wam-midi-sub";
+    this._hintEl = document.createElement("span");
+    this._hintEl.className = "wam-midi-info";
+    sub.appendChild(this._hintEl);
+
+    // Row 3: Hardware Chassis Frame
     const device = document.createElement("div");
-    device.className = "wam-lk-device";
+    device.className = "wam-lk-device wam-midi-frame";
     const grid = document.createElement("div");
-    grid.className = "wam-lk-grid";
+    grid.className = "wam-lk-grid wam-midi-8x-grid";
 
-    // Row 1: 8 global knobs + side Track ◀/▶ + Mode
+    // Row 1 inside chassis: 8 global knobs + side Track ◀/▶ + Mode
     this._knobEls = LK_KNOBS.map((k, idx) => {
       const wrap = document.createElement("div");
-      wrap.className = "wam-lk-knob";
+      wrap.className = "wam-midi-knob";
       wrap.dataset.lkKnob = String(idx);
       const dial = document.createElement("i");
-      dial.className = "wam-lk-dial";
+      dial.className = "wam-midi-dial";
       const lbl = document.createElement("span");
-      lbl.className = "wam-lk-klabel";
+      lbl.className = "wam-midi-klabel";
       lbl.textContent = k.label;
       const val = document.createElement("span");
-      val.className = "wam-lk-kval";
+      val.className = "wam-midi-kval";
       wrap.append(dial, lbl, val);
       this._wireKnobDrag(wrap, idx);
       grid.appendChild(wrap);
@@ -152,14 +176,14 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     });
 
     const sideTop = document.createElement("div");
-    sideTop.className = "wam-lk-side";
+    sideTop.className = "wam-midi-side";
     const trackPair = document.createElement("div");
-    trackPair.className = "wam-lk-pair";
+    trackPair.className = "wam-midi-pair";
     trackPair.append(
       this._mkSideBtn("trackPrev", "◀", "Previous instrument"),
       this._mkSideBtn("trackNext", "▶", "Next instrument"),
     );
-    this._modeSideBtn = this._mkSideBtn("sceneLaunch", "Mode", "Cycle pad mode (Jam / Steps / Global)");
+    this._modeSideBtn = this._mkSideBtn("sceneLaunch", "Mode", "Cycle pad mode");
     sideTop.append(trackPair, this._modeSideBtn);
     grid.appendChild(sideTop);
 
@@ -182,7 +206,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
         this._padEls.push({ pad, plabel, psub });
       }
       const sideRow = document.createElement("div");
-      sideRow.className = "wam-lk-side";
+      sideRow.className = "wam-midi-side";
       if (row === 0) {
         this._playBtn = this._mkSideBtn("play", "▶", "Play / Stop");
         this._muteSideBtn = this._mkSideBtn("stopSoloMute", "Mute", "Mute / Unmute focused instrument");
@@ -225,7 +249,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     }
 
     device.append(grid, keys);
-    this.append(head, sub, device);
+    this.append(head, toolbar, sub, device);
   }
 
   _mkSideBtn(id, label, title) {
@@ -305,7 +329,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._lastKey = key;
     this._state = state;
 
-    setMidiStatus(this._statusEl, !!state.connected, "Connected ●", "Virtual");
+    setMidiStatus(this._statusEl, !!state.connected);
 
     for (const b of this._modeBtns) {
       b.toggleAttribute("data-active", b.dataset.lkMode === state.mode);
@@ -314,15 +338,20 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._snapBtn.toggleAttribute("data-active", !!state.scaleSnap);
     this._octLbl.textContent = `${midiToNoteLabel(state.baseMidi)}–${midiToNoteLabel(state.baseMidi + 24)}`;
 
+    const target = esc(state.focusedTitle ?? "no instrument");
     if (state.mode === LK_MODES.JAM) {
-      const from = state.windowOffset + 1;
-      const to = state.windowOffset + state.windowSize;
-      this._hintEl.textContent = `Jam pads · Launchpad window tracks ${from}–${to}`;
+      if (!state.trackCount) {
+        this._hintEl.textContent = "Jam · Add an instrument to jam";
+      } else {
+        const from = state.windowOffset + 1;
+        const to = Math.min(state.trackCount, state.windowOffset + 16);
+        const total = state.trackCount > 16 ? ` of ${state.trackCount}` : "";
+        this._hintEl.innerHTML = `Jam · Tracks <b>${from}–${to}</b>${total} · Tap focuses + jams`;
+      }
     } else if (state.mode === LK_MODES.STEPS) {
-      const target = state.focusedTitle ?? "no instrument";
-      this._hintEl.textContent = `Steps (${target}) · Tap toggle · Hold or right-click pad + key sets pitch`;
+      this._hintEl.innerHTML = `Steps · <b>${target}</b> · Hold/right-click + key = pitch`;
     } else {
-      this._hintEl.textContent = `Global perform · ${state.focusedTitle ?? "Shared controls"}`;
+      this._hintEl.innerHTML = `Global · <b>${target}</b>`;
     }
 
     state.knobs.forEach((k, i) => {

@@ -1,61 +1,24 @@
 import { MIDI_HEAD_CSS } from "./midi-head.js";
 /**
  * Injected CSS for `<wam-launchkey-map>`. Kept separate so `launchkey-map.js`
- * stays small and focused on state sync and pointer interaction. Also injects
- * the shared `.wam-midi-head` styles from `midi-head.js` (the shared header
- * for all three MIDI hardware controls).
+ * stays small and focused on state sync and pointer interaction. Shares header,
+ * tabs, chips, info sub-bar, chassis frame, 8+side grid, and mini-dials from
+ * `ui/midi-head.js`.
  */
 const LAUNCHKEY_MAP_CSS = /* css */ `
   wam-launchkey-map {
-    display: block; font-size: 0.68rem; line-height: 1.25; color: #c8c8e0;
-    margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    --wam-midi-dial: #38bdf8;
   }
-  .wam-lk-modes { display: inline-flex; margin-left: auto; }
-  .wam-lk-chip {
-    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    font: inherit; font-size: 0.6rem; font-weight: 600; padding: 2px 6px;
-    border: 1px solid #333345; background: #1d1d28; color: #b8b8d0;
-  }
-  .wam-lk-modes .wam-lk-chip:first-child { border-radius: 3px 0 0 3px; }
-  .wam-lk-modes .wam-lk-chip:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
-  .wam-lk-modes .wam-lk-chip:not(:first-child):not(:last-child) { border-left: 0; }
-  .wam-lk-chip[data-active] { background: #38bdf8; border-color: #38bdf8; color: #111; }
-  .wam-lk-chip-pill { border-radius: 3px; }
-  .wam-lk-chip-pill[data-rec][data-active] { background: #ef4444; border-color: #ef4444; color: #fff; }
-  .wam-lk-chip-pill[data-snap][data-active] { background: #22c55e; border-color: #22c55e; color: #111; }
-
-  .wam-lk-sub {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    font-size: 0.61rem; color: #9a9ab8; margin-bottom: 5px; flex-wrap: wrap;
-  }
-  .wam-lk-oct { display: inline-flex; align-items: center; gap: 3px; }
-  .wam-lk-oct-btn { padding: 1px 6px; border-radius: 3px; }
 
   .wam-lk-device {
     display: flex; flex-direction: column; gap: 6px;
-    background: #15151d; border: 1px solid #2a2a3a; border-radius: 8px; padding: 7px 6px;
   }
-  .wam-lk-grid {
-    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)) 52px; gap: 4px 3px; align-items: center;
-  }
-
-  .wam-lk-knob {
-    display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
-    text-align: center; cursor: ns-resize; touch-action: none;
-  }
-  .wam-lk-dial {
-    width: 24px; height: 24px; border-radius: 50%; position: relative;
-    background: conic-gradient(from 225deg, #38bdf8 calc(var(--v, 0) * 270deg), #34343f 0 270deg, transparent 0);
-  }
-  .wam-lk-dial::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #1d1d27; }
-  .wam-lk-klabel, .wam-lk-kval { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wam-lk-klabel { font-size: 0.58rem; color: #b8b8d0; }
-  .wam-lk-kval { font-size: 0.56rem; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
   .wam-lk-pad {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-height: 34px; padding: 2px 3px; border-radius: 4px;
-    border: 1px solid #333342; background: #1d1d27; color: #c8c8e0;
+    border: 1px solid #333344; background: #1d1d27; color: #c8c8e0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; position: relative; overflow: hidden; transition: background 60ms, border-color 60ms;
   }
@@ -78,12 +41,10 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-plabel { font-size: 0.56rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wam-lk-psub { font-size: 0.53rem; opacity: 0.85; line-height: 1; }
 
-  .wam-lk-side { display: flex; flex-direction: column; gap: 3px; justify-content: center; }
-  .wam-lk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
   .wam-lk-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    min-height: 22px; padding: 1px 3px; border-radius: 4px;
-    border: 1px solid #333342; background: #1d1d27; color: #c8c8e0;
+    min-height: 24px; padding: 1px 3px; border-radius: 4px;
+    border: 1px solid #333344; background: #1d1d27; color: #c8c8e0;
     display: flex; align-items: center; justify-content: center; text-align: center;
     font-size: 0.56rem; font-weight: 600;
   }
@@ -111,10 +72,8 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-bkey[data-pressed] { background: #38bdf8; border-color: #fff; }
 
   @media (max-width: 640px) {
-    .wam-lk-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 44px; }
     .wam-lk-pad { min-height: 36px; }
     .wam-lk-keys { height: 54px; }
-    .wam-lk-chip { padding: 4px 7px; }
   }
 `;
 

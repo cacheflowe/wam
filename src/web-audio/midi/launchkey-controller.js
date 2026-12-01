@@ -241,10 +241,22 @@ export class LaunchkeyController {
     const wTracks = Array.isArray(w.tracks) ? w.tracks.filter(Boolean) : all;
     const rawOff = Math.max(0, Number(w.offset) || 0);
     const size = Math.max(1, Number(w.size) || 4);
-    const firstWinTrack = wTracks[rawOff] ?? null;
-    const anchorIdx = firstWinTrack ? all.indexOf(firstWinTrack) : rawOff;
-    const offset = Math.max(0, anchorIdx >= 0 ? anchorIdx : 0);
-    const winSet = new Set(wTracks.slice(rawOff, rawOff + size));
+    const winSlice = wTracks.slice(rawOff, rawOff + size);
+    const winSet = new Set(winSlice);
+
+    // Keep pads 1–16 pinned to instruments 1–16 until we have >16 instruments
+    // AND focus or the Launchpad window moves past the 16th instrument.
+    let offset = 0;
+    if (all.length > 16) {
+      const focused = this._focusedCtrl();
+      const focusIdx = focused ? all.indexOf(focused) : -1;
+      const lastWinTrack = winSlice.at(-1) ?? null;
+      const winEndIdx = lastWinTrack ? all.indexOf(lastWinTrack) : rawOff + size - 1;
+      const reachIdx = Math.max(focusIdx, winEndIdx);
+      if (reachIdx >= 16) {
+        offset = Math.min(all.length - 16, reachIdx - 15);
+      }
+    }
     return { all, offset, size, winSet };
   }
 

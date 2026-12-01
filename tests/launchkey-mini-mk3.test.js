@@ -104,15 +104,35 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     driver.start();
     driver.adoptAccess(access);
 
-    // Default mode is JAM, following Launchpad's window offset
+    // Default mode is JAM: pads 1–16 stay pinned at offset 0 while <= 16 tracks exist
     expect(driver.mode).toBe(LK_MODES.JAM);
     expect(driver.state.pads[0].label).toBe("Kick");
     expect(driver.state.pads[0].inWindow).toBe(true);
     expect(driver.state.pads[1].label).toBe("Acid");
 
     windowOffset = 1;
+    expect(driver.state.pads[0].label).toBe("Kick"); // does NOT shift when <= 16 instruments
+    expect(driver.state.pads[0].inWindow).toBe(false);
+    expect(driver.state.pads[1].label).toBe("Acid");
+    expect(driver.state.pads[1].inWindow).toBe(true);
+
+    // Once > 16 instruments exist AND focus/window passes the 16th (index >= 16), pads shift to reveal 17+
+    const extraTracks = Array.from({ length: 16 }, (_, i) => ({ trackTitle: `Extra${i + 3}`, color: "#999" }));
+    tracks.push(...extraTracks); // 18 tracks total (indices 0..17)
+    windowOffset = 4; // Launchpad window at 4..7 (still <= 16th) -> still offset 0!
+    expect(driver.state.windowOffset).toBe(0);
+    expect(driver.state.pads[0].label).toBe("Kick");
+    expect(driver.state.pads[15].label).toBe("Extra16");
+
+    focused = tracks[16]; // 17th instrument (index 16) -> shifts by 1 (pads show tracks 2..17)
+    expect(driver.state.windowOffset).toBe(1);
     expect(driver.state.pads[0].label).toBe("Acid");
-    expect(driver.state.pads[0].inWindow).toBe(true);
+    expect(driver.state.pads[15].label).toBe("Extra17");
+
+    // Restore 2-track fixture for remaining assertions
+    tracks.length = 2;
+    focused = ctrl;
+    windowOffset = 0;
 
     // Hardware Record button arms recording -> syncs to Tracker
     dawIn.onmidimessage({ data: [0xbf, DAW_BUTTONS.RECORD, 127] });

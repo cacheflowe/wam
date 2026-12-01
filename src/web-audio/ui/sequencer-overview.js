@@ -2,17 +2,10 @@
  * <wam-sequencer-overview> — mirrors the Launchpad Mini MK3
  * (midi/launchpad-sequencer.js) on screen, and works without one.
  *
- * Steps mode: every instrument's 16 steps, one row each; the 4 rows shown on
- * the Launchpad are outlined. Click a cell to toggle the step, the name to
- * focus, M to mute (hold M to solo while held), ▲▼ to scroll the window.
- *
- *   ▲ ▼  [Steps|Jam]  Launchpad ●
- *   ┌──────────────────────────────┐
- *   │ ■ kick  ■□□□■□□□ ■□□□■□□□  M │
- *   …
- *
- * Jam mode: a pad per instrument (tap = jam hit; touch-friendly). Pads flash
- * when the instrument plays; the 16 on the Launchpad page are outlined.
+ * Shares the normalized MIDI panel anatomy from `ui/midi-head.js`:
+ *   Row 1 (`.wam-midi-head`): Title + `[Steps | Jam]` tabs + `● Connected` / `Virtual` pill
+ *   Row 2 (`.wam-midi-sub`):  Mode & Launchpad window summary + `▲` / `▼` scroll chips
+ *   Row 3 (`.wam-midi-frame`): Multi-track step rows or Jam pad grid
  *
  * Usage: el.driver = launchpadSequencer;
  */
@@ -20,16 +13,8 @@ import { MODES } from "../midi/launchpad-sequencer.js";
 import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
 
 const CSS = /* css */ `
-  wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: #c8c8e0; margin-top: 12px; }
-  .wam-so-nav, .wam-so-tab { background: #1d1d28; border: 1px solid #333345; color: #c8c8e0; border-radius: 3px;
-    padding: 0 6px; font: inherit; line-height: 1.4; cursor: pointer; margin: 0; width: auto; touch-action: manipulation; }
-  .wam-so-nav:disabled { opacity: .3; cursor: default; }
-  .wam-so-tabs { display: inline-flex; }
-  .wam-so-tab { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-  .wam-so-tab:first-child { border-radius: 3px 0 0 3px; }
-  .wam-so-tab:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
-  .wam-so-tab[data-on] { background: #c9952a; border-color: #c9952a; color: #111; }
-  .wam-so-empty { opacity: .6; }
+  wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: #c8c8e0; }
+  .wam-so-empty { opacity: .6; padding: 2px 4px; }
 
   /* Steps */
   .wam-so-row { display: grid; grid-template-columns: 92px 1fr 22px; align-items: center; gap: 6px;
@@ -63,17 +48,17 @@ const CSS = /* css */ `
 
   /* Jam */
   .wam-so-jam { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .wam-so-pad { aspect-ratio: 1.6; border-radius: 5px; cursor: pointer; display: flex; align-items: flex-end;
+  .wam-so-pad { aspect-ratio: 1.6; border-radius: 4px; cursor: pointer; display: flex; align-items: flex-end;
     padding: 3px 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-    color: #fff; font-size: .62rem; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
-    background: color-mix(in srgb, var(--c) 28%, #15151e); transition: background 60ms;
+    color: #fff; font-size: .62rem; border: 1px solid color-mix(in srgb, var(--c) 60%, #333344);
+    background: color-mix(in srgb, var(--c) 28%, #1d1d27); transition: background 60ms, border-color 60ms;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .wam-so-pad:hover { border-color: #778; }
   .wam-so-pad[data-flash] { background: var(--c); color: #111; transition: none; }
   .wam-so-pad[data-focused] { border-color: #fff; }
   .wam-so-pad[data-silenced] { opacity: .35; }
   .wam-so-pad[data-off-page] { filter: saturate(.5); opacity: .55; }
   .wam-so-pad[data-off-page][data-silenced] { opacity: .2; }
-  .wam-so-hint { opacity: .55; margin-top: 4px; }
 `;
 
 let cssInjected = false;
@@ -128,20 +113,30 @@ export class WamSequencerOverview extends HTMLElement {
     this.innerHTML = `
       <div class="wam-midi-head">
         <span class="wam-midi-head-title">Launchpad Mini MK3</span>
-        <button class="wam-so-nav" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
-        <button class="wam-so-nav" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
-        <span class="wam-so-tabs">
-          <button class="wam-so-tab" data-mode="${MODES.STEPS}" title="Step sequences">Steps</button>
-          <button class="wam-so-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
-        </span>
-        <span class="wam-midi-status" style="margin-left:auto"></span>
+        <span class="wam-midi-status"></span>
       </div>
-      <div class="wam-so-body"></div>`;
+      <div class="wam-midi-toolbar">
+        <span class="wam-midi-tabs">
+          <button type="button" class="wam-midi-tab" data-mode="${MODES.STEPS}" title="Step sequences">Steps</button>
+          <button type="button" class="wam-midi-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
+        </span>
+        <span class="wam-midi-actions">
+          <span class="wam-midi-group">
+            <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
+            <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
+          </span>
+        </span>
+      </div>
+      <div class="wam-midi-sub">
+        <span class="wam-midi-info"></span>
+      </div>
+      <div class="wam-so-body wam-midi-frame"></div>`;
     this._body = this.querySelector(".wam-so-body");
     this._status = this.querySelector(".wam-midi-status");
+    this._info = this.querySelector(".wam-midi-info");
     this._up = this.querySelector('[data-nav="-1"]');
     this._down = this.querySelector('[data-nav="1"]');
-    this._tabs = [...this.querySelectorAll(".wam-so-tab")];
+    this._tabs = [...this.querySelectorAll("[data-mode]")];
     // pointerdown, not click: fires on touch contact (jam pads must feel instant)
     // and survives the frequent playhead repaints.
     this.addEventListener("pointerdown", (e) => this._handlePress(e));
@@ -155,7 +150,10 @@ export class WamSequencerOverview extends HTMLElement {
     const d = this._driver;
     if (!d || e.button > 0) return;
     const nav = e.target.closest("[data-nav]");
-    if (nav) return d.scroll(Number(nav.dataset.nav));
+    if (nav) {
+      if (!nav.disabled) d.scroll(Number(nav.dataset.nav));
+      return;
+    }
     const tab = e.target.closest("[data-mode]");
     if (tab) return d.setMode(tab.dataset.mode);
     const pad = e.target.closest(".wam-so-pad");
@@ -267,10 +265,7 @@ export class WamSequencerOverview extends HTMLElement {
       grid.appendChild(pad);
       return { ctrl, seqIdx, pad };
     });
-    const hint = document.createElement("div");
-    hint.className = "wam-so-hint";
-    hint.textContent = "Tap to play. Plays immediately while stopped, on the next step while playing.";
-    this._body.append(grid, hint);
+    this._body.appendChild(grid);
   }
 
   render() {
@@ -284,10 +279,24 @@ export class WamSequencerOverview extends HTMLElement {
     }
     const last = Math.min(seqList.length, offset + size) - 1;
 
-    setMidiStatus(this._status, connected, "Launchpad ●", "Launchpad not connected");
+    setMidiStatus(this._status, connected);
     this._up.disabled = offset <= 0;
     this._down.disabled = offset + size >= seqList.length;
-    for (const t of this._tabs) t.toggleAttribute("data-on", t.dataset.mode === mode);
+    for (const t of this._tabs) {
+      const active = t.dataset.mode === mode;
+      t.toggleAttribute("data-active", active);
+      t.toggleAttribute("data-on", active);
+    }
+
+    if (this._info) {
+      if (mode === MODES.JAM) {
+        this._info.textContent = "Jam pads · Tap to trigger (instant stopped, next step playing)";
+      } else if (seqList.length > 0) {
+        this._info.innerHTML = `Steps · Window <b>${offset + 1}–${Math.max(offset + 1, last + 1)}</b> of ${seqList.length} · Hold M = solo`;
+      } else {
+        this._info.textContent = "Steps · Click a track name to focus";
+      }
+    }
 
     const anySoloed = list.some((c) => c.soloed);
     for (const r of this._rows) {
