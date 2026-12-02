@@ -38,6 +38,8 @@ export class SequencerPanel {
     this.randBtn = null;
     this.compactBtn = null;
     this._seqSectionEl = null;
+    this._humanizeSectionEl = null;
+    this._generateSectionEl = null;
     this._miniPlayheadPattern = null;
     this.evolveBtn = null;
     this.keepBtn = null;
@@ -61,9 +63,28 @@ export class SequencerPanel {
     return Object.entries(this.patternTabs).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? "A";
   }
 
-  /** Build the Sequencer section (Speed, Density, Rotate, Rot.Bars, optional Rand, Compact). */
+  /** Build the Sequencer section (Speed, Density, Rotate, Rot.Bars, Compact header toggle, Humanize, Generate). */
   buildSection(seqControls, { onRandomize = null } = {}) {
     const { el, controls: seqCtrl } = createSection("Sequencer");
+
+    const titleEl = el.querySelector(".wam-title");
+    titleEl.textContent = "";
+    titleEl.classList.add("wam-title-row");
+    const titleText = document.createElement("span");
+    titleText.textContent = "Sequencer";
+    const compactBtn = document.createElement("button");
+    compactBtn.type = "button";
+    compactBtn.textContent = "Compact";
+    compactBtn.className = "wam-toggle-btn wam-title-toggle";
+    compactBtn.title = "Hide per-step note/probability/ratchet controls — fits more steps per row on small screens.";
+    compactBtn.addEventListener("click", () => {
+      if (!this.seq) return;
+      this.seq.compact = !this.seq.compact;
+      compactBtn.toggleAttribute("data-active", this.seq.compact);
+      this._host._emitChange();
+    });
+    titleEl.append(titleText, compactBtn);
+    this.compactBtn = compactBtn;
 
     const speedWrap = createCtrl("Speed", { tooltip: "Playback rate multiplier for this instrument." });
     this.speedSelect = document.createElement("select");
@@ -102,6 +123,7 @@ export class SequencerPanel {
     addNum("Density", "Play this pattern every N bars. 1 = every bar.", 1, 16, 1, "playEvery", "densityInput");
     addNum("Rotate", "Shift pattern left by N steps each rotation interval.", 0, 15, 0, "rotationOffset", "rotateInput");
     addNum("Rot.Bars", "Apply rotation every N bars.", 1, 16, 1, "rotationIntervalBars", "rotateIntervalInput");
+
     // --- Humanize knobs (Swing / Jitter / Vel±) ---
     const { el: humanizeEl, controls: humanizeCtrls } = createSection("Humanize");
     const humanizeSpec = [
@@ -110,7 +132,6 @@ export class SequencerPanel {
       ["seqVelVar", "velVar", "Vel±", "Humanize hit velocity by ±0–20%.", 0, 20, 1, "velVarKnob"],
     ];
     for (const [param, paramKey, label, tooltip, min, max, step, refKey] of humanizeSpec) {
-      const wrap = createCtrl(label, { tooltip });
       const knob = document.createElement("wam-knob");
       knob.setAttribute("param", param);
       knob.setAttribute("label", label);
@@ -119,6 +140,7 @@ export class SequencerPanel {
       knob.setAttribute("step", String(step));
       knob.setAttribute("default", "0");
       knob.setAttribute("value", "0");
+      knob.setAttribute("data-tooltip", tooltip);
       const onKnob = (e) => {
         const v = Math.round(e?.detail?.value ?? parseFloat(knob.getAttribute("value") || "0"));
         this.setHumanizeParam(paramKey, v);
@@ -126,28 +148,13 @@ export class SequencerPanel {
       };
       knob.addEventListener("knob-input", onKnob);
       knob.addEventListener("input", onKnob);
-      wrap.appendChild(knob);
-      humanizeCtrls.appendChild(wrap);
+      humanizeCtrls.appendChild(knob);
       (this._humanizeKnobs ??= {})[paramKey] = knob;
       this[refKey] = knob;
       this[refKey.replace(/Knob$/, "Input")] = knob;
     }
+    this._humanizeSectionEl = humanizeEl;
     seqControls?.appendChild(humanizeEl);
-    const compactWrap = createCtrl("Compact", {
-      tooltip: "Hide per-step note/probability/ratchet controls — fits more steps per row on small screens.",
-    });
-    const compactBtn = document.createElement("button");
-    compactBtn.textContent = "Compact";
-    compactBtn.className = "wam-toggle-btn";
-    compactBtn.addEventListener("click", () => {
-      if (!this.seq) return;
-      this.seq.compact = !this.seq.compact;
-      compactBtn.toggleAttribute("data-active", this.seq.compact);
-      this._host._emitChange();
-    });
-    compactWrap.appendChild(compactBtn);
-    seqCtrl.appendChild(compactWrap);
-    this.compactBtn = compactBtn;
 
     // --- Generate section — Rand / Evolve / Keep / Return / Undo ---
     if (this._evolveChangeHandler) {
@@ -161,33 +168,40 @@ export class SequencerPanel {
     const canEvolve = !!(this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE);
     if (onRandomize || canEvolve) {
       const { el: genEl, controls: genCtrls } = createSection("Generate");
-      const genRow = document.createElement("div");
-      genRow.className = "wam-evolve-row";
       if (onRandomize) {
+        const randWrap = createCtrl("Rand", { tooltip: "Randomize the currently selected pattern tab." });
         const randBtn = document.createElement("button");
         randBtn.textContent = "⚄";
         randBtn.className = "wam-action-btn";
         randBtn.title = "Randomize the step pattern";
         this.randBtn = randBtn;
         randBtn.addEventListener("click", onRandomize);
-        genRow.appendChild(randBtn);
+        randWrap.appendChild(randBtn);
+        genCtrls.appendChild(randWrap);
       } else {
         this.randBtn = null;
       }
       if (canEvolve) {
+        const evolveWrap = createCtrl("Evolve", {
+          tooltip: "✨ Mutate selected pattern  ·  ✓ Keep variation  ·  ⌂ Return to original",
+        });
+        const genRow = document.createElement("div");
+        genRow.className = "wam-evolve-row";
         const evolveBtn = this._makeActionBtn();
         evolveBtn.textContent = "✨";
-        evolveBtn.title = "Evolve the playing pattern";
+        evolveBtn.title = "Evolve the selected pattern";
         evolveBtn.addEventListener("click", () => this._host.evolveNow?.(0.5));
         const keepBtn = this._makeActionBtn();
         keepBtn.textContent = "✓";
-        keepBtn.title = "Keep — adopt the current pattern as the new home";
+        keepBtn.title = "Keep — adopt the current variation as the new home";
         keepBtn.addEventListener("click", () => this._host.keepVariation?.());
         const homeBtn = this._makeActionBtn();
         homeBtn.textContent = "⌂";
         homeBtn.title = "Return home — snap back to the original pattern";
         homeBtn.addEventListener("click", () => this._host.returnHome?.());
         genRow.append(evolveBtn, keepBtn, homeBtn);
+        evolveWrap.appendChild(genRow);
+        genCtrls.appendChild(evolveWrap);
         this.evolveBtn = evolveBtn;
         this.keepBtn = keepBtn;
         this.homeBtn = homeBtn;
@@ -199,6 +213,7 @@ export class SequencerPanel {
         this.keepBtn = null;
         this.homeBtn = null;
       }
+      const undoWrap = createCtrl("Undo", { tooltip: "Undo last edit (Ctrl/Cmd+Z)" });
       const undoBtn = this._makeActionBtn();
       undoBtn.textContent = "↶";
       undoBtn.title = "Undo last edit (Ctrl/Cmd+Z)";
@@ -206,13 +221,14 @@ export class SequencerPanel {
       undoBtn.addEventListener("click", () => {
         undoHistory.undo();
       });
-      genRow.appendChild(undoBtn);
+      undoWrap.appendChild(undoBtn);
+      genCtrls.appendChild(undoWrap);
       this.seqUndoBtn = undoBtn;
       this._undoChangeHandler = () => {
         if (this.seqUndoBtn) this.seqUndoBtn.disabled = !undoHistory.canUndo;
       };
       document.addEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
-      genCtrls.appendChild(genRow);
+      this._generateSectionEl = genEl;
       seqControls?.appendChild(genEl);
     } else {
       this.randBtn = null;
@@ -220,6 +236,7 @@ export class SequencerPanel {
       this.keepBtn = null;
       this.homeBtn = null;
       this.seqUndoBtn = null;
+      this._generateSectionEl = null;
     }
 
     this._seqSectionEl = el;
@@ -270,13 +287,17 @@ export class SequencerPanel {
   _buildPatternSelector(container, color) {
     const patternRow = document.createElement("div");
     patternRow.className = "wam-pattern-row";
-    if (this._seqSectionEl && this._seqSectionEl.parentNode === container) {
-      patternRow.appendChild(this._seqSectionEl);
+    for (const sec of [this._seqSectionEl, this._humanizeSectionEl, this._generateSectionEl]) {
+      if (sec && sec.parentNode === container) patternRow.appendChild(sec);
     }
 
-    // --- Pattern tabs ---
-    const { el: tabsEl, controls: tabsGroup } = createSection("Patterns");
-    tabsEl.querySelector(".wam-title").setAttribute("data-tooltip", "A/B/C/D — click to switch editing context");
+    // --- Unified Patterns & Chain system ---
+    const { el: patSystemEl, controls: patSystemCtrls } = createSection("Patterns & Chain");
+    patSystemEl.classList.add("wam-patterns-system");
+
+    const patternsWrap = createCtrl("Patterns", {
+      tooltip: "A/B/C/D — click to edit. Dot shows which pattern is currently playing.",
+    });
     const tabs = document.createElement("div");
     tabs.className = "wam-pattern-tabs";
     this.patternTabs = {};
@@ -308,29 +329,45 @@ export class SequencerPanel {
       this.miniStripDots[name] = dots;
       tabs.appendChild(col);
     }
-    tabsGroup.appendChild(tabs);
-    patternRow.appendChild(tabsEl);
+    patternsWrap.appendChild(tabs);
+    patSystemCtrls.appendChild(patternsWrap);
 
-    // --- Chain bar ---
-    const { el: chainEl, controls: chainGroup } = createSection("Chain");
-    chainEl
-      .querySelector(".wam-title")
-      .setAttribute("data-tooltip", "Playback order — click pill to cycle, right-click to remove");
+    const chainWrap = createCtrl("Chain", {
+      tooltip: "Bar playback order — click pill to cycle A–D, × or right-click to remove, + to append.",
+    });
+    chainWrap.classList.add("wam-subgroup-sep");
     this.chainBarEl = document.createElement("div");
     this.chainBarEl.className = "wam-chain-bar";
     this.chainPills = [];
     this.updateChainBar(color);
-    chainGroup.appendChild(this.chainBarEl);
-    patternRow.appendChild(chainEl);
+    chainWrap.appendChild(this.chainBarEl);
+    patSystemCtrls.appendChild(chainWrap);
 
-    // --- Ops ---
-    const { el: opsEl, controls: opsGroup } = createSection("Actions");
-    opsEl.querySelector(".wam-title").setAttribute("data-tooltip", "⧉ copy to others  ✕ clear  ⇧ dup chain  ↺ reset");
-    const opsCol = document.createElement("div");
-    opsCol.className = "wam-pattern-ops";
+    const patOpsWrap = createCtrl("Pattern", {
+      tooltip: "◉ Copy active pattern to B–D  ·  ✕ Clear active pattern",
+    });
+    patOpsWrap.classList.add("wam-subgroup-sep");
+    const patOpsCol = document.createElement("div");
+    patOpsCol.className = "wam-pattern-ops";
     for (const [text, title, fn] of [
       ["\u25c9", "Copy to others", () => this.copyActivePattern()],
       ["\u2715", "Clear pattern", () => this.clearActivePattern()],
+    ]) {
+      const btn = this._makeActionBtn();
+      btn.textContent = text;
+      btn.title = title;
+      btn.addEventListener("click", fn);
+      patOpsCol.appendChild(btn);
+    }
+    patOpsWrap.appendChild(patOpsCol);
+    patSystemCtrls.appendChild(patOpsWrap);
+
+    const chainOpsWrap = createCtrl("Chain Ops", {
+      tooltip: "⇧ Duplicate chain length  ·  ↺ Reset chain to single pattern A",
+    });
+    const chainOpsCol = document.createElement("div");
+    chainOpsCol.className = "wam-pattern-ops";
+    for (const [text, title, fn] of [
       ["\u21e7", "Duplicate chain", () => this.duplicateChain()],
       ["↺", "Reset to single pattern", () => this.resetChain()],
     ]) {
@@ -338,10 +375,12 @@ export class SequencerPanel {
       btn.textContent = text;
       btn.title = title;
       btn.addEventListener("click", fn);
-      opsCol.appendChild(btn);
+      chainOpsCol.appendChild(btn);
     }
-    opsGroup.appendChild(opsCol);
-    patternRow.appendChild(opsEl);
+    chainOpsWrap.appendChild(chainOpsCol);
+    patSystemCtrls.appendChild(chainOpsWrap);
+
+    patternRow.appendChild(patSystemEl);
 
     container.insertBefore(patternRow, this.seq);
   }

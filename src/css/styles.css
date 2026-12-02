@@ -111,6 +111,22 @@ small {
   flex: 0 1 auto;
 }
 
+.wam-patterns-system > .wam-section-controls {
+  gap: 6px 8px;
+}
+
+.wam-subgroup-sep {
+  padding-left: 7px;
+  border-left: 1px solid #262634;
+}
+
+@media (max-width: 520px) {
+  .wam-subgroup-sep {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
 .wam-pattern-tabs {
   display: flex;
   gap: 4px;
