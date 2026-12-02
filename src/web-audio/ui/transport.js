@@ -29,45 +29,69 @@ function injectTransportCSS() {
       flex: 0 1 280px;
     }
 
-    /* ---- compact: the right-column layout (two short rows) ----
-       row 1: [Play] [meter + waveform] [BPM ——o——]  (Play moved first)
+    /* ---- Master transport deck: compact two-row layout on all viewports ----
+       row 1: [Play] [meter + waveform] [BPM ——o——]
        row 2: [Key][Scale]  [vol knob] [Limit] [FX]          */
-    wam-transport[compact] .wam-channel-strip {
-      position: static; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px;
-      border-bottom: none; align-items: center;
+    wam-transport.wam-panel {
+      background: #12121e;
+      border: 1px solid #2c2c44;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+    wam-transport .wam-channel-strip {
+      position: static; flex-wrap: wrap; gap: 5px 7px; padding: 5px 8px;
+      border-bottom: none; background: transparent; align-items: center;
     }
     /* Line break between the rows: a full-width flex item ordered between them. */
-    wam-transport[compact] .wam-channel-strip::before { content: ""; order: 1; flex: 0 0 100%; height: 0; }
-    wam-transport[compact] .wam-strip-name-group { display: none; }
-    wam-transport[compact] .wam-strip-jam-group { order: -1; }
-    wam-transport[compact] .wam-strip-viz-group { order: 0; flex: 1 1 80px; min-width: 60px; max-width: none; }
-    wam-transport[compact] .wam-strip-viz-group wam-waveform { flex: 1; height: 24px; }
-    wam-transport[compact] .wam-strip-bpm-group { order: 0; flex: 1.6 1 150px; min-width: 120px; }
-    wam-transport[compact] .wam-strip-scale-group,
-    wam-transport[compact] .wam-strip-mix-group,
-    wam-transport[compact] .wam-strip-nav-group { order: 2; min-width: 0; gap: 6px; }
-    wam-transport[compact] .wam-strip-mix-group { flex: 0 0 auto; margin-left: auto; align-items: center; }
-    wam-transport[compact] .wam-strip-nav-group { margin-left: 0; }
-    wam-transport[compact] .wam-play-btn { padding: 3px 10px; margin: 0; }
+    wam-transport .wam-channel-strip::before { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+    wam-transport .wam-strip-name-group { display: none; }
+    wam-transport .wam-strip-jam-group { order: -1; }
+    wam-transport .wam-strip-viz-group {
+      order: 0; flex: 1 1 70px; min-width: 56px; max-width: 140px;
+      background: #0a0a12; border: 1px solid #222236; border-radius: 4px; padding: 1px 4px;
+    }
+    wam-transport .wam-strip-viz-group wam-waveform { flex: 1; height: 18px; }
+    wam-transport .wam-strip-bpm-group { order: 0; flex: 1.5 1 130px; min-width: 112px; }
+    wam-transport .wam-strip-scale-group,
+    wam-transport .wam-strip-mix-group,
+    wam-transport .wam-strip-nav-group { order: 2; min-width: 0; gap: 5px; }
+    wam-transport .wam-strip-mix-group { flex: 0 0 auto; margin-left: auto; align-items: center; }
+    wam-transport .wam-strip-nav-group { margin-left: 0; align-items: center; }
+    wam-transport .wam-play-btn {
+      height: 24px; min-height: 24px; padding: 0 10px; margin: 0;
+      font-weight: 600; border-radius: 4px;
+    }
+    wam-transport .wam-play-btn.wam-playing {
+      background: #193824; border-color: #3cb54f; color: #8ef5a2;
+    }
     /* Labeled controls: label inline before the control. */
-    wam-transport[compact] .wam-ctrl { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
-    wam-transport[compact] .wam-ctrl > label { margin: 0; font-size: 0.6rem; line-height: 1; }
-    wam-transport[compact] .wam-strip-nav-group .wam-ctrl > label { display: none; }
-    wam-transport[compact] .wam-select { margin: 0; height: 22px; padding-top: 0; padding-bottom: 0; }
-    wam-transport[compact] .wam-strip-scale-group .wam-select { max-width: 130px; }
+    wam-transport .wam-ctrl { display: flex; flex-direction: row; align-items: center; gap: 3px; min-width: 0; }
+    wam-transport .wam-ctrl > label { margin: 0; font-size: 0.58rem; color: #7a7a9a; line-height: 1; }
+    wam-transport .wam-strip-nav-group .wam-ctrl > label { display: none; }
+    wam-transport .wam-select {
+      margin: 0; height: 21px; min-height: 21px; padding: 0 4px; font-size: 0.72rem;
+      background: #181828; border-color: #33334c; color: #d8d8f0;
+    }
+    wam-transport .wam-strip-scale-group .wam-select { max-width: 120px; }
     /* BPM slider: label + value left of the range. */
-    wam-transport[compact] wam-slider { flex: 1; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
-    wam-transport[compact] wam-slider .wam-top { flex: none; gap: 4px; }
-    wam-transport[compact] wam-slider .wam-range { flex: 1; min-width: 0; margin: 0; }
+    wam-transport wam-slider { flex: 1; flex-direction: row; align-items: center; gap: 6px; min-width: 0; }
+    wam-transport wam-slider .wam-top { flex: none; gap: 3px; }
+    wam-transport wam-slider .wam-label { font-size: 0.62rem; white-space: nowrap; }
+    wam-transport wam-slider .wam-range { flex: 1; min-width: 0; height: 16px; margin: 0; }
     /* Volume knob: small dial with label + value beside it. */
-    wam-transport[compact] wam-knob {
+    wam-transport wam-knob {
       display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
       column-gap: 4px; align-items: center; min-width: 0;
     }
-    wam-transport[compact] wam-knob .wam-knob-svg { grid-column: 1; grid-row: 1 / 3; width: 28px; height: 28px; }
-    wam-transport[compact] wam-knob .wam-knob-label { grid-column: 2; grid-row: 1; text-align: left; line-height: 1; margin: 0; }
-    wam-transport[compact] wam-knob .wam-knob-value { grid-column: 2; grid-row: 2; text-align: left; line-height: 1; }
-    wam-transport[compact] .wam-toggle-btn { margin: 0; }
+    wam-transport wam-knob .wam-knob-svg { grid-column: 1; grid-row: 1 / 3; width: 22px; height: 22px; }
+    wam-transport wam-knob .wam-knob-label { grid-column: 2; grid-row: 1; text-align: left; line-height: 1; margin: 0; font-size: 0.56rem; }
+    wam-transport wam-knob .wam-knob-value {
+      grid-column: 2; grid-row: 2; text-align: left; line-height: 1; font-size: 0.62rem; font-variant-numeric: tabular-nums;
+    }
+    wam-transport .wam-toggle-btn {
+      margin: 0; height: 21px; min-height: 21px; padding: 0 7px; font-size: 0.68rem; border-radius: 4px;
+    }
+    wam-transport .wam-section-fx { border-top: 1px solid #24243a; }
   `;
   document.head.appendChild(style);
 }
