@@ -102,6 +102,21 @@ export function injectMixerCSS() {
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .wam-mix-fader-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 4px;
+    }
+    .wam-mix-fader-row wam-level-meter {
+      height: 82px;
+    }
+    .wam-mix-fader-row wam-level-meter canvas {
+      width: 7px;
+      height: 100%;
+      border: 1px solid #26293d;
+      box-sizing: border-box;
+    }
     .wam-mix-fader-track {
       width: 18px;
       height: 82px;
@@ -176,6 +191,8 @@ export function injectMixerCSS() {
     @media (pointer: coarse), (max-width: 640px) {
       .wam-mix-strip { flex: 0 0 76px; min-width: 76px; padding: 7px 5px; gap: 5px; }
       .wam-mix-fader-track { width: 26px; height: 96px; }
+      .wam-mix-fader-row wam-level-meter { height: 96px; }
+      .wam-mix-fader-row wam-level-meter canvas { width: 8px; }
       .wam-mix-pan-track { width: 60px; height: 18px; }
       .wam-mix-pan-thumb { width: 8px; margin-left: -4px; }
       .wam-mix-ms { min-width: 28px; height: 28px; font-size: 0.68rem; }

@@ -1422,6 +1422,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._mainMixerSlot.replaceChildren(this._mixerEl);
         this._mixerEl.render();
       }
+      this._mixerEl?.setActive?.(this._mixerOpen);
     }
 
     if (this._mainTrackerSlot) {

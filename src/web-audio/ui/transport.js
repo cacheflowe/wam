@@ -195,6 +195,7 @@ export class WebAudioTransportControls extends HTMLElement {
       pan: false,
       noCollapse: true,
       showMuteSolo: false,
+      showMeter: true,
     });
     this._muteHandle = {
       isMuted: strip.isMuted,
@@ -374,6 +375,7 @@ export class WebAudioTransportControls extends HTMLElement {
     const meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 256;
     this._limiter.connect(meterAnalyser);
+    this._meterAnalyser = meterAnalyser;
     this._meter?.setAnalyser(meterAnalyser);
 
     waveform.init(analyser, color);
@@ -393,6 +395,11 @@ export class WebAudioTransportControls extends HTMLElement {
   /** Master analyser node (post-FX, pre-destination). */
   get masterAnalyser() {
     return this._out;
+  }
+
+  /** Post-limiter AnalyserNode for Master VU meters (transport & mixer). */
+  get meterAnalyser() {
+    return this._meterAnalyser ?? null;
   }
 
   /** Slot element where apps can append a share/export button. */

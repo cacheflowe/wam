@@ -15,34 +15,79 @@ export default class WebAudioLevelMeter extends HTMLElement {
     this._buffer = null;
     this._rafId = null;
     this._canvas = null;
+    this._ctx2d = null;
+    this._grad = null;
+    this._gradHeight = 0;
+    this._width = 10;
+    this._height = 36;
+    this._manual = false;
+    this._paused = false;
     this._peak = 0;
     this._peakHold = 0;
   }
 
   connectedCallback() {
     WebAudioLevelMeter.#injectCSS();
+    const attrW = parseInt(this.getAttribute("width") ?? "", 10);
+    const attrH = parseInt(this.getAttribute("height") ?? "", 10);
+    if (Number.isFinite(attrW) && attrW > 0) this._width = attrW;
+    if (Number.isFinite(attrH) && attrH > 0) this._height = attrH;
     if (!this._canvas) {
       this._canvas = document.createElement("canvas");
-      this._canvas.width = 10;
-      this._canvas.height = 36;
+      this._canvas.width = this._width;
+      this._canvas.height = this._height;
+      this._ctx2d = this._canvas.getContext("2d");
       this.appendChild(this._canvas);
     }
-    if (this._analyser) this._start();
+    if (this._analyser && !this._manual && !this._paused) this._start();
   }
 
   disconnectedCallback() {
     this._stop();
   }
 
-  setAnalyser(analyser) {
+  setSize(width, height) {
+    if (Number.isFinite(width) && width > 0) this._width = width;
+    if (Number.isFinite(height) && height > 0) this._height = height;
+    if (this._canvas) {
+      this._canvas.width = this._width;
+      this._canvas.height = this._height;
+    }
+    this._grad = null;
+    this._gradHeight = 0;
+  }
+
+  setAnalyser(analyser, { manual = false } = {}) {
     this._analyser = analyser;
-    this._buffer = new Float32Array(analyser.fftSize);
-    if (this.isConnected) this._start();
+    this._buffer = analyser ? new Float32Array(analyser.fftSize) : null;
+    this._manual = !!manual;
+    if (!analyser || this._manual || this._paused) {
+      this._stop();
+    } else if (this.isConnected) {
+      this._start();
+    }
+  }
+
+  setPaused(paused) {
+    this._paused = !!paused;
+    if (this._paused) {
+      this._stop();
+    } else if (!this._manual && this.isConnected && this._analyser) {
+      this._start();
+    }
+  }
+
+  draw() {
+    this._draw();
   }
 
   _start() {
-    if (this._rafId) return;
+    if (this._rafId || this._manual || this._paused) return;
     const tick = () => {
+      if (this._manual || this._paused) {
+        this._rafId = null;
+        return;
+      }
       this._rafId = requestAnimationFrame(tick);
       this._draw();
     };
@@ -50,7 +95,7 @@ export default class WebAudioLevelMeter extends HTMLElement {
   }
 
   _stop() {
-    cancelAnimationFrame(this._rafId);
+    if (this._rafId != null) cancelAnimationFrame(this._rafId);
     this._rafId = null;
   }
 
@@ -72,7 +117,8 @@ export default class WebAudioLevelMeter extends HTMLElement {
       this._peak = Math.max(0, this._peak - 0.008);
     }
 
-    const ctx = this._canvas.getContext("2d");
+    const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
+    if (!ctx) return;
     const w = this._canvas.width;
     const h = this._canvas.height;
 
@@ -81,12 +127,20 @@ export default class WebAudioLevelMeter extends HTMLElement {
 
     const barH = Math.round(level * h);
     if (barH > 0) {
-      const grad = ctx.createLinearGradient(0, h, 0, 0);
-      grad.addColorStop(0, "#0f0");
-      grad.addColorStop(0.65, "#cf0");
-      grad.addColorStop(0.85, "#f80");
-      grad.addColorStop(1, "#f00");
-      ctx.fillStyle = grad;
+      if (!this._grad || this._gradHeight !== h) {
+        const grad = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(0, h, 0, 0) : null;
+        if (grad && typeof grad.addColorStop === "function") {
+          grad.addColorStop(0, "#0f0");
+          grad.addColorStop(0.65, "#cf0");
+          grad.addColorStop(0.85, "#f80");
+          grad.addColorStop(1, "#f00");
+          this._grad = grad;
+        } else {
+          this._grad = "#0f0";
+        }
+        this._gradHeight = h;
+      }
+      ctx.fillStyle = this._grad;
       ctx.fillRect(0, h - barH, w, barH);
     }
 

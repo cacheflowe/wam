@@ -513,8 +513,13 @@ export class WebAudioControlsBase extends HTMLElement {
     meterAnalyser.fftSize = 256;
     ch.post.connect(meterAnalyser);
     this._meterAnalyser = meterAnalyser;
-    strip.meter.setAnalyser(meterAnalyser);
+    strip.meter?.setAnalyser(meterAnalyser);
     waveform.init(analyser, color, { fixed: true });
+  }
+
+  /** AnalyserNode tapping post-fader track output for mixer level meters & analysis bus. */
+  get meterAnalyser() {
+    return this._meterAnalyser ?? null;
   }
 
   /** Post-FX, pre-volume tap point. Connect bus sends here so muting doesn't kill the tap. */

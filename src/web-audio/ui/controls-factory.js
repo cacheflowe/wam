@@ -76,7 +76,8 @@ export function enumStack(...controls) {
  * @param {function} [opts.getOutGain] Legacy: a getter for a single gain node (wrapped in gainFaderState)
  * @param {number}   [opts.initialVol=1]
  * @param {number}   [opts.initialPan=0]
- * @param {boolean}  [opts.pan=true]   Set false to omit the pan slider (e.g. master bus)
+ * @param {boolean}  [opts.pan=true]        Set false to omit the pan slider (e.g. master bus)
+ * @param {boolean}  [opts.showMeter=false]  Set true to mount a VU level meter beside the waveform (e.g. master transport)
  * @returns {{ volSlider, panSlider, meter, isMuted, setMuted }}
  */
 export function createChannelStrip(
@@ -90,6 +91,7 @@ export function createChannelStrip(
     pan = true,
     noCollapse = false,
     showMuteSolo = true,
+    showMeter = false,
     onRemove = null,
     onRename = null,
   },
@@ -212,11 +214,11 @@ export function createChannelStrip(
   }
   strip.appendChild(nameGroup);
 
-  // Group 2: Visualizers — meter here; waveform added later by bind()
+  // Group 2: Visualizers — optional meter (master transport) + waveform added later by bind()
   const vizGroup = document.createElement("div");
   vizGroup.className = "wam-strip-viz-group";
-  const meter = document.createElement("wam-level-meter");
-  vizGroup.appendChild(meter);
+  const meter = showMeter ? document.createElement("wam-level-meter") : null;
+  if (meter) vizGroup.appendChild(meter);
   strip.appendChild(vizGroup);
 
   // Group 3: Jam/trigger buttons — filled by _buildStripActions in bind()

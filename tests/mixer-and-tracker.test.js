@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import "../src/web-audio/ui/hardware-map.js";
 import "../src/web-audio/ui/mixer-panel.js";
@@ -196,5 +196,69 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
 
     app.toggleMixer(true);
     expect(app._mainMixerSlot.hidden).toBe(false);
+    expect(app._mixerEl._meterRaf).not.toBeNull();
+    expect(app._transportEl._meter._paused).toBe(true);
+
+    app.toggleMixer(false);
+    expect(app._mainMixerSlot.hidden).toBe(true);
+    expect(app._mixerEl._meterRaf).toBeNull();
+    expect(app._transportEl._meter._paused).toBe(false);
+  });
+
+  it("moves track level meters to <wam-mixer> with a single shared loop, pooling, and gradient caching", () => {
+    const ctx = new AudioContext();
+    const acidCtrl = document.createElement("wam-synth-acid-controls");
+    const kickCtrl = document.createElement("wam-perc-kick-controls");
+    const transport = document.createElement("wam-transport");
+    document.body.append(transport, acidCtrl, kickCtrl);
+    transport.init(ctx);
+    acidCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
+    kickCtrl.bind(new WebAudioPercKick(ctx), ctx, { title: "Kick", color: "#f55" });
+
+    // Instrument channel strips omit <wam-level-meter> while keeping _meterAnalyser; Transport keeps Master meter
+    expect(acidCtrl.querySelector("wam-level-meter")).toBeNull();
+    expect(kickCtrl.querySelector("wam-level-meter")).toBeNull();
+    expect(acidCtrl.meterAnalyser).toBeTruthy();
+    expect(transport.querySelector("wam-level-meter")).toBe(transport._meter);
+    expect(transport._meter._rafId).not.toBeNull();
+
+    const mixer = document.createElement("wam-mixer");
+    mixer.setInstrumentsProvider(() => [acidCtrl, kickCtrl]);
+    mixer.setTransport(transport);
+    document.body.appendChild(mixer);
+
+    const meters = [...mixer.querySelectorAll("wam-level-meter")];
+    expect(meters).toHaveLength(3); // 2 track meters + Master meter
+    expect(meters.every((m) => m._rafId === null)).toBe(true); // manual mode — no per-meter rAF
+    expect(mixer._meterRaf).not.toBeNull(); // driven by one shared mixer loop
+    expect(transport._meter._paused).toBe(true); // Transport Master meter pauses while Mixer is active
+
+    // Re-rendering pools and reuses the exact same meter elements (preserving peak-hold state)
+    meters[0]._peak = 0.72;
+    mixer.render();
+    const metersAfter = [...mixer.querySelectorAll("wam-level-meter")];
+    expect(metersAfter[0]).toBe(meters[0]);
+    expect(metersAfter[0]._peak).toBeCloseTo(0.72, 2);
+
+    // Deactivating mixer stops the shared loop and resumes Transport's standalone meter
+    mixer.setActive(false);
+    expect(mixer._meterRaf).toBeNull();
+    expect(transport._meter._paused).toBe(false);
+
+    // Cached vertical gradient allocates at most once per canvas height across multiple draws
+    const meter = metersAfter[0];
+    meter._analyser.getFloatTimeDomainData = (buf) => buf.fill(0.5);
+    const fakeGrad = { addColorStop: vi.fn() };
+    const createGradSpy = vi.fn(() => fakeGrad);
+    meter._ctx2d = {
+      fillStyle: "",
+      fillRect: vi.fn(),
+      createLinearGradient: createGradSpy,
+    };
+    meter.draw();
+    meter.draw();
+    meter.draw();
+    expect(createGradSpy).toHaveBeenCalledTimes(1);
+    expect(fakeGrad.addColorStop).toHaveBeenCalledTimes(4);
   });
 });

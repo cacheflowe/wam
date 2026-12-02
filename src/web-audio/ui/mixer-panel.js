@@ -7,6 +7,7 @@ import { Events } from "../global/events.js";
 import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
 import { attachRangeFineDrag, startTrackDrag } from "./drag-control.js";
+import "./level-meter.js";
 
 /** Scale an array of Controls channel volumes proportionally (`0..1` clamped). */
 export function scaleTrackVolumes(controlsList, factor) {
@@ -27,6 +28,10 @@ export class WamMixer extends HTMLElement {
     this._transport = null;
     this._raf = null;
     this._dragging = false;
+    this._active = true;
+    this._meterRaf = null;
+    this._activeMeters = [];
+    this._meterPool = new WeakMap();
     this._guard = new PressGuard(this, () => this.requestRender());
     this._onAnyChange = () => this.requestRender();
   }
@@ -37,8 +42,16 @@ export class WamMixer extends HTMLElement {
   }
 
   setTransport(transportEl) {
+    if (this._transport && this._transport !== transportEl) {
+      this._transport._meter?.setPaused?.(false);
+    }
     this._transport = transportEl;
     this.requestRender();
+  }
+
+  setActive(active) {
+    this._active = !!active;
+    this._syncMeterLoop();
   }
 
   connectedCallback() {
@@ -51,6 +64,8 @@ export class WamMixer extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._stopMeterLoop();
+    this._transport?._meter?.setPaused?.(false);
     this._guard.disconnect();
     for (const ev of [Events.CONTROLS_CHANGE, Events.SOLO_CHANGE, Events.INSTRUMENT_FOCUS_CHANGE]) {
       document.removeEventListener(ev, this._onAnyChange);
@@ -150,6 +165,7 @@ export class WamMixer extends HTMLElement {
     const row = document.createElement("div");
     row.className = "wam-mix-strips";
     this._stripRefs = [];
+    this._activeMeters = [];
 
     if (!controls.length) {
       const empty = document.createElement("div");
@@ -168,6 +184,63 @@ export class WamMixer extends HTMLElement {
 
     this.appendChild(row);
     this.querySelector(".wam-mix-strips").scrollLeft = savedScroll;
+    this._syncMeterLoop();
+  }
+
+  _getOrCreateMeter(analyser) {
+    if (!analyser) return null;
+    let meter = this._meterPool.get(analyser);
+    if (!meter) {
+      meter = document.createElement("wam-level-meter");
+      meter.setSize(8, 82);
+      meter.setAnalyser(analyser, { manual: true });
+      this._meterPool.set(analyser, meter);
+    } else {
+      meter.setAnalyser(analyser, { manual: true });
+    }
+    this._activeMeters.push(meter);
+    return meter;
+  }
+
+  _isMeterLoopActive() {
+    return (
+      this.isConnected &&
+      this._active &&
+      !this.closest("[hidden]") &&
+      this._activeMeters.length > 0
+    );
+  }
+
+  _stopMeterLoop() {
+    if (this._meterRaf != null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(this._meterRaf);
+    }
+    this._meterRaf = null;
+  }
+
+  _syncMeterLoop() {
+    const shouldRun = this._isMeterLoopActive();
+    const transportAnalyser = this._transport?.meterAnalyser ?? this._transport?._meterAnalyser ?? null;
+    const hasMasterMeter = !!transportAnalyser && this._activeMeters.some((m) => m._analyser === transportAnalyser);
+    this._transport?._meter?.setPaused?.(shouldRun && hasMasterMeter);
+
+    if (!shouldRun) {
+      this._stopMeterLoop();
+      return;
+    }
+    if (this._meterRaf != null || typeof requestAnimationFrame !== "function") return;
+    const tick = () => {
+      if (!this._isMeterLoopActive()) {
+        this._meterRaf = null;
+        this._transport?._meter?.setPaused?.(false);
+        return;
+      }
+      for (const meter of this._activeMeters) {
+        meter.draw();
+      }
+      this._meterRaf = requestAnimationFrame(tick);
+    };
+    this._meterRaf = requestAnimationFrame(tick);
   }
 
   _buildTrackStrip(ctrl, idx) {
@@ -196,6 +269,12 @@ export class WamMixer extends HTMLElement {
     const fillEl = document.createElement("div");
     fillEl.className = "wam-mix-fader-fill";
     trackEl.appendChild(fillEl);
+
+    const faderRow = document.createElement("div");
+    faderRow.className = "wam-mix-fader-row";
+    faderRow.appendChild(trackEl);
+    const meterEl = this._getOrCreateMeter(ctrl.meterAnalyser ?? ctrl._meterAnalyser);
+    if (meterEl) faderRow.appendChild(meterEl);
 
     const valEl = document.createElement("div");
     valEl.className = "wam-mix-val";
@@ -268,7 +347,7 @@ export class WamMixer extends HTMLElement {
     });
 
     btns.append(mBtn, sBtn);
-    strip.append(nameEl, subEl, trackEl, valEl, panTrack, btns);
+    strip.append(nameEl, subEl, faderRow, valEl, panTrack, btns);
     return strip;
   }
 
@@ -292,6 +371,12 @@ export class WamMixer extends HTMLElement {
     const fillEl = document.createElement("div");
     fillEl.className = "wam-mix-fader-fill";
     trackEl.appendChild(fillEl);
+
+    const faderRow = document.createElement("div");
+    faderRow.className = "wam-mix-fader-row";
+    faderRow.appendChild(trackEl);
+    const masterMeterEl = this._getOrCreateMeter(transport.meterAnalyser ?? transport._meterAnalyser);
+    if (masterMeterEl) faderRow.appendChild(masterMeterEl);
 
     const valEl = document.createElement("div");
     valEl.className = "wam-mix-val";
@@ -329,7 +414,7 @@ export class WamMixer extends HTMLElement {
     });
     btns.appendChild(mBtn);
 
-    strip.append(nameEl, subEl, trackEl, valEl, btns);
+    strip.append(nameEl, subEl, faderRow, valEl, btns);
     return strip;
   }
 
