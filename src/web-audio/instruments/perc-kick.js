@@ -29,6 +29,9 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
    * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
+    { param: "bodyMode", label: "Mode", type: "enum", options: ["sine", "triangle", "fm", "fold"], legacyDefault: "sine",
+      group: "pitch", role: "wave", priority: 2, rand: { weights: [4, 2, 2, 1] },
+      tooltip: "Body waveform / synthesis character: sine, triangle, FM knock, or wavefolder." },
     { param: "startFreq", label: "Start", min: 50, max: 500, step: 1,
       group: "pitch", role: "pitchAmt", priority: 1, rand: { min: 110, max: 260 },
       tooltip: "Body sweep starting frequency in Hz." },
@@ -50,9 +53,15 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     { param: "click", label: "Click", min: 0, max: 1, step: 0.01,
       group: "body", role: "click", priority: 2, rand: { min: 0.05, max: 0.6 },
       tooltip: "Beater transient click amount for top-end attack." },
+    { param: "clickTone", label: "ClickHz", min: 800, max: 9000, step: 10, scale: "log", legacyDefault: 2400,
+      group: "body", role: "tone", priority: 3, rand: { min: 1100, max: 6500 },
+      tooltip: "Beater click bandpass frequency (low = woody thud, high = 909 plastic snap)." },
     { param: "drive", label: "Drive", min: 0, max: 1, step: 0.01,
       group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.45, bias: 1.8 },
       tooltip: "Analog-style tanh saturation for harmonic weight and grit." },
+    { param: "scoop", label: "Scoop", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "filter", role: "body", priority: 3, rand: { min: 0, max: 0.65 },
+      tooltip: "Mid-scoop cut around 300 Hz for modern club kick clarity." },
     { param: "tone", label: "Tone", min: 300, max: 16000, step: 10, scale: "log", legacyDefault: 16000,
       group: "filter", role: "cutoff", priority: 2, rand: { min: 1800, max: 14000 },
       tooltip: "Post-drive lowpass filter cutoff to tame fizz or sculpt dark kicks." },
@@ -67,8 +76,11 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this.bodyMode = "sine";
     this.punch = 0.45;
     this.body = 0.35;
+    this.clickTone = 2400;
+    this._scoop = 0;
     this._tone = 12000;
 
     // Pre-bake reusable noise buffers (modern shaped beater + flat white noise for legacy click)
@@ -83,27 +95,39 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       nd[i] = w * Math.pow(1 - i / noiseLen, 1.8);
     }
 
-    // Drive waveshaper + optional post-drive tone lowpass
+    // Pre-bake asymmetric wavefolder curve for "fold" body mode
+    this._foldCurve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const x = (i / 255) * 2 - 1;
+      this._foldCurve[i] = Math.sin((x + 0.1 * x * x) * 3.2);
+    }
+
+    // Drive waveshaper + optional post-drive tone lowpass + optional club mid-scoop EQ
     this._driveNode = ctx.createWaveShaper();
     this._toneFilter = ctx.createBiquadFilter();
     this._toneFilter.type = "lowpass";
     this._toneFilter.frequency.value = this._tone;
     this._toneFilter.Q.value = 0.6;
-    this._toneFilter.connect(this._out);
+    this._scoopFilter = ctx.createBiquadFilter();
+    this._scoopFilter.type = "peaking";
+    this._scoopFilter.frequency.value = 300;
+    this._scoopFilter.Q.value = 1.4;
+    this._scoopFilter.gain.value = 0;
+    this._scoopFilter.connect(this._out);
     this._syncRouting();
     this._updateDriveCurve(0);
     this.applyPreset(preset);
   }
 
   _syncRouting() {
-    if (!this._driveNode || !this._toneFilter) return;
+    if (!this._driveNode || !this._toneFilter || !this._scoopFilter) return;
     this._driveNode.disconnect();
-    // Bypass _toneFilter completely at max tone (16kHz legacy default)
-    if ((this._tone ?? 16000) >= 15990) {
-      this._driveNode.connect(this._out);
-    } else {
-      this._driveNode.connect(this._toneFilter);
-    }
+    this._toneFilter.disconnect();
+    const useScoop = (this._scoop ?? 0) > 0.01;
+    const useTone = (this._tone ?? 16000) < 15990;
+    const postTone = useScoop ? this._scoopFilter : this._out;
+    this._toneFilter.connect(postTone);
+    this._driveNode.connect(useTone ? this._toneFilter : postTone);
   }
 
   _updateDriveCurve(amount) {
@@ -135,6 +159,15 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     return this._tone ?? 12000;
   }
 
+  set scoop(v) {
+    this._scoop = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this._scoopFilter) this._scoopFilter.gain.value = -this._scoop * 9;
+    this._syncRouting();
+  }
+  get scoop() {
+    return this._scoop ?? 0;
+  }
+
   /**
    * @param {number} [velocity]  0–1
    * @param {number} [atTime]    AudioContext time
@@ -143,14 +176,17 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     const ctx = this.ctx;
     const t = atTime > 0 ? atTime : ctx.currentTime;
     const useToneFilter = (this._tone ?? 16000) < 15990;
-    const cleanOut = useToneFilter ? this._toneFilter : this._out;
+    const useScoop = (this._scoop ?? 0) > 0.01;
+    const postTone = useScoop ? this._scoopFilter : this._out;
+    const cleanOut = useToneFilter ? this._toneFilter : postTone;
     const dest = this._drive > 0 ? this._driveNode : cleanOut;
 
     const punchAmt = this.punch ?? 0;
     const bodyAmt = this.body ?? 0;
+    const mode = this.bodyMode || "sine";
 
-    // Exact v1 voice path when punch & body are 0 (existing songs sound identical)
-    if (punchAmt <= 0.001 && bodyAmt <= 0.001) {
+    // Exact v1 voice path when upgraded params are at their legacy defaults
+    if (punchAmt <= 0.001 && bodyAmt <= 0.001 && mode === "sine" && !useScoop) {
       const osc = ctx.createOscillator();
       const amp = ctx.createGain();
       osc.type = "sine";
@@ -200,7 +236,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     // ---- 1. Fundamental Body (2-stage pitch contour + sustain hold) ----
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
-    osc.type = "sine";
+    osc.type = mode === "triangle" ? "triangle" : "sine";
 
     if (punchAmt > 0.01 && startF >= endF) {
       const snapPeak = Math.min(1400, startF * (1 + punchAmt * 2.4));
@@ -210,6 +246,20 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     } else {
       osc.frequency.setValueAtTime(startF, t);
       osc.frequency.exponentialRampToValueAtTime(endF, t + this.sweepTime);
+    }
+
+    if (mode === "fm") {
+      const fmOsc = ctx.createOscillator();
+      fmOsc.type = "sine";
+      fmOsc.frequency.setValueAtTime(startF * 2.2, t);
+      fmOsc.frequency.exponentialRampToValueAtTime(Math.max(20, endF * 2.2), t + 0.025);
+      const fmGain = ctx.createGain();
+      fmGain.gain.setValueAtTime(startF * 1.4, t);
+      fmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
+      fmOsc.connect(fmGain);
+      fmGain.connect(osc.frequency);
+      fmOsc.start(t);
+      fmOsc.stop(t + 0.03);
     }
 
     // Tiny 1.5ms anti-click attack, hold stage for chest/sub weight, then exponential decay
@@ -222,7 +272,14 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     amp.gain.exponentialRampToValueAtTime(0.0008, t + this.decay);
 
     osc.connect(amp);
-    amp.connect(dest);
+    if (mode === "fold") {
+      const fold = ctx.createWaveShaper();
+      fold.curve = this._foldCurve;
+      amp.connect(fold);
+      fold.connect(dest);
+    } else {
+      amp.connect(dest);
+    }
     osc.start(t);
     osc.stop(t + this.decay + 0.04);
 
@@ -250,7 +307,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
 
       const clickBpf = ctx.createBiquadFilter();
       clickBpf.type = "bandpass";
-      clickBpf.frequency.value = 2600;
+      clickBpf.frequency.value = this.clickTone ?? 2400;
       clickBpf.Q.value = 1.1;
 
       const clickAmp = ctx.createGain();
@@ -317,6 +374,7 @@ export class WebAudioPercKickControls extends WebAudioControlsBase {
     const color = options.color || this._defaultColor();
 
     const { el: pitchEl, controls: pitchSec } = createSection("Pitch & Punch");
+    pitchSec.appendChild(mkSlider("bodyMode"));
     pitchSec.appendChild(mkSlider("startFreq"));
     pitchSec.appendChild(mkSlider("endFreq"));
     pitchSec.appendChild(mkSlider("sweepTime"));
@@ -327,7 +385,9 @@ export class WebAudioPercKickControls extends WebAudioControlsBase {
     bodySec.appendChild(mkSlider("decay"));
     bodySec.appendChild(mkSlider("body"));
     bodySec.appendChild(mkSlider("click"));
+    bodySec.appendChild(mkSlider("clickTone"));
     bodySec.appendChild(mkSlider("drive"));
+    bodySec.appendChild(mkSlider("scoop"));
     bodySec.appendChild(mkSlider("tone"));
     controls.appendChild(bodyEl);
 

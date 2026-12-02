@@ -8,6 +8,7 @@
         "sub"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 135,
         "endFreq": 38,
         "sweepTime": 0.09,
@@ -17,7 +18,9 @@
         "click": 0.12,
         "drive": 0.05,
         "tone": 5500,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -27,6 +30,7 @@
         "bright"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 195,
         "endFreq": 52,
         "sweepTime": 0.045,
@@ -36,7 +40,9 @@
         "click": 0.65,
         "drive": 0.22,
         "tone": 11000,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 3800,
+        "scoop": 0.25
       }
     },
     {
@@ -46,6 +52,7 @@
         "warm"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 155,
         "endFreq": 44,
         "sweepTime": 0.065,
@@ -55,7 +62,9 @@
         "click": 0.32,
         "drive": 0.12,
         "tone": 9000,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -65,6 +74,7 @@
         "bright"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 210,
         "endFreq": 50,
         "sweepTime": 0.04,
@@ -74,7 +84,9 @@
         "click": 0.5,
         "drive": 0.18,
         "tone": 10000,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 3400,
+        "scoop": 0.3
       }
     },
     {
@@ -84,6 +96,7 @@
         "warm"
       ],
       "params": {
+        "bodyMode": "triangle",
         "startFreq": 180,
         "endFreq": 54,
         "sweepTime": 0.035,
@@ -93,7 +106,9 @@
         "click": 0.38,
         "drive": 0.16,
         "tone": 7500,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 2800,
+        "scoop": 0.2
       }
     },
     {
@@ -104,6 +119,7 @@
         "dark"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 128,
         "endFreq": 45,
         "sweepTime": 0.06,
@@ -113,7 +129,9 @@
         "click": 0.15,
         "drive": 0.14,
         "tone": 2800,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 1400,
+        "scoop": 0.15
       }
     },
     {
@@ -124,6 +142,7 @@
         "gritty"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 170,
         "endFreq": 42,
         "sweepTime": 0.055,
@@ -133,7 +152,9 @@
         "click": 0.35,
         "drive": 0.42,
         "tone": 3200,
-        "volume": 0.9
+        "volume": 0.9,
+        "clickTone": 2600,
+        "scoop": 0.35
       }
     },
     {
@@ -143,6 +164,7 @@
         "warm"
       ],
       "params": {
+        "bodyMode": "triangle",
         "startFreq": 165,
         "endFreq": 56,
         "sweepTime": 0.04,
@@ -152,7 +174,9 @@
         "click": 0.28,
         "drive": 0.28,
         "tone": 4800,
-        "volume": 0.92
+        "volume": 0.92,
+        "clickTone": 1900,
+        "scoop": 0.1
       }
     },
     {
@@ -162,6 +186,7 @@
         "sub"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 110,
         "endFreq": 34,
         "sweepTime": 0.13,
@@ -171,7 +196,9 @@
         "click": 0.1,
         "drive": 0.06,
         "tone": 4200,
-        "volume": 0.9
+        "volume": 0.9,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -181,6 +208,7 @@
         "gritty"
       ],
       "params": {
+        "bodyMode": "fm",
         "startFreq": 245,
         "endFreq": 46,
         "sweepTime": 0.04,
@@ -190,7 +218,9 @@
         "click": 0.72,
         "drive": 0.48,
         "tone": 8500,
-        "volume": 0.9
+        "volume": 0.9,
+        "clickTone": 4200,
+        "scoop": 0.35
       }
     },
     {
@@ -200,6 +230,7 @@
         "gritty"
       ],
       "params": {
+        "bodyMode": "fold",
         "startFreq": 185,
         "endFreq": 42,
         "sweepTime": 0.055,
@@ -209,7 +240,9 @@
         "click": 0.4,
         "drive": 0.75,
         "tone": 5200,
-        "volume": 0.85
+        "volume": 0.85,
+        "clickTone": 3100,
+        "scoop": 0.25
       }
     },
     {
@@ -220,6 +253,7 @@
         "bright"
       ],
       "params": {
+        "bodyMode": "fold",
         "startFreq": 280,
         "endFreq": 48,
         "sweepTime": 0.06,
@@ -229,7 +263,9 @@
         "click": 0.7,
         "drive": 0.92,
         "tone": 6800,
-        "volume": 0.82
+        "volume": 0.82,
+        "clickTone": 4600,
+        "scoop": 0.4
       }
     },
     {
@@ -240,6 +276,7 @@
         "dark"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 92,
         "endFreq": 32,
         "sweepTime": 0.14,
@@ -249,7 +286,9 @@
         "click": 0.04,
         "drive": 0.04,
         "tone": 1600,
-        "volume": 0.95
+        "volume": 0.95,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -259,6 +298,7 @@
         "bright"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 320,
         "endFreq": 51,
         "sweepTime": 0.08,
@@ -268,7 +308,9 @@
         "click": 0.6,
         "drive": 0.32,
         "tone": 8800,
-        "volume": 0.92
+        "volume": 0.92,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -279,6 +321,7 @@
         "sub"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 250,
         "endFreq": 34,
         "sweepTime": 0.11,
@@ -288,7 +331,9 @@
         "click": 0.26,
         "drive": 0.5,
         "tone": 4400,
-        "volume": 0.88
+        "volume": 0.88,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -298,6 +343,7 @@
         "fx"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 110,
         "endFreq": 171,
         "sweepTime": 0.36,
@@ -307,7 +353,9 @@
         "click": 0.08,
         "drive": 0.45,
         "tone": 4500,
-        "volume": 0.9
+        "volume": 0.9,
+        "clickTone": 2400,
+        "scoop": 0
       }
     },
     {
@@ -317,6 +365,7 @@
         "sub"
       ],
       "params": {
+        "bodyMode": "sine",
         "startFreq": 124,
         "endFreq": 37,
         "sweepTime": 0.065,
@@ -326,6 +375,99 @@
         "click": 0.09,
         "drive": 0.23,
         "tone": 9810,
+        "volume": 0.95,
+        "clickTone": 2400,
+        "scoop": 0
+      }
+    },
+    {
+      "name": "FM Techno",
+      "tags": [
+        "drum",
+        "bright",
+        "gritty"
+      ],
+      "params": {
+        "bodyMode": "fm",
+        "startFreq": 190,
+        "endFreq": 45,
+        "sweepTime": 0.048,
+        "punch": 0.72,
+        "decay": 0.32,
+        "body": 0.42,
+        "click": 0.35,
+        "clickTone": 3600,
+        "drive": 0.28,
+        "scoop": 0.38,
+        "tone": 7800,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Industrial Fold",
+      "tags": [
+        "drum",
+        "gritty",
+        "dark"
+      ],
+      "params": {
+        "bodyMode": "fold",
+        "startFreq": 220,
+        "endFreq": 44,
+        "sweepTime": 0.055,
+        "punch": 0.68,
+        "decay": 0.38,
+        "body": 0.52,
+        "click": 0.48,
+        "clickTone": 2900,
+        "drive": 0.55,
+        "scoop": 0.42,
+        "tone": 5400,
+        "volume": 0.85
+      }
+    },
+    {
+      "name": "Club Scooped",
+      "tags": [
+        "drum",
+        "sub",
+        "bright"
+      ],
+      "params": {
+        "bodyMode": "sine",
+        "startFreq": 175,
+        "endFreq": 41,
+        "sweepTime": 0.05,
+        "punch": 0.65,
+        "decay": 0.36,
+        "body": 0.48,
+        "click": 0.45,
+        "clickTone": 4400,
+        "drive": 0.18,
+        "scoop": 0.62,
+        "tone": 10500,
+        "volume": 0.95
+      }
+    },
+    {
+      "name": "Warm Triangle",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "bodyMode": "triangle",
+        "startFreq": 145,
+        "endFreq": 48,
+        "sweepTime": 0.055,
+        "punch": 0.38,
+        "decay": 0.28,
+        "body": 0.45,
+        "click": 0.18,
+        "clickTone": 1350,
+        "drive": 0.12,
+        "scoop": 0.1,
+        "tone": 4200,
         "volume": 0.95
       }
     }

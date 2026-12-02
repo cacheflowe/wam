@@ -193,6 +193,69 @@ export const RHYTHMS = {
     hits[0] = true;
     return hits;
   },
+
+  /** Funk / breakbeat syncopated cells. */
+  breakbeat(o, rng) {
+    const CELLS = [
+      [0, 10],
+      [0, 2, 10],
+      [0, 6, 10, 13],
+      [0, 3, 10, 14],
+    ];
+    const variant = o.variant ?? randInt(rng, 0, CELLS.length - 1);
+    o.variant = variant;
+    const set = new Set(CELLS[variant] ?? CELLS[0]);
+    return Array.from({ length: STEPS }, (_, i) => set.has(i));
+  },
+
+  /** UK garage / 2-step syncopation. */
+  twoStep(o, rng) {
+    const CELLS = [
+      [0, 6, 10],
+      [0, 3, 10],
+      [0, 7, 10],
+      [0, 6, 11, 14],
+    ];
+    const variant = o.variant ?? randInt(rng, 0, CELLS.length - 1);
+    o.variant = variant;
+    const set = new Set(CELLS[variant] ?? CELLS[0]);
+    return Array.from({ length: STEPS }, (_, i) => set.has(i));
+  },
+
+  /** Halftime anchor on beat 3 (step 8) with optional pickup. */
+  halftime(o, rng) {
+    const pickup = o.pickup !== undefined ? o.pickup : pick(rng, [-1, 6, 11, 15]);
+    o.pickup = pickup;
+    const hits = Array.from({ length: STEPS }, (_, i) => i === 8);
+    if (pickup >= 0) hits[pickup] = true;
+    return hits;
+  },
+
+  /** Dembow / dancehall snare syncopation. */
+  dembow(o, rng) {
+    const variant = o.variant ?? randInt(rng, 0, 1);
+    o.variant = variant;
+    const set = new Set(variant === 0 ? [3, 6, 11, 14] : [3, 7, 11, 15]);
+    return Array.from({ length: STEPS }, (_, i) => set.has(i));
+  },
+
+  /** Rolling 8th/16th hats with carved gaps for bounce. */
+  rollingHat(o, rng) {
+    const dense = o.dense ?? rng() < 0.55;
+    const gaps = o.gaps ?? (dense ? [pick(rng, [3, 5, 7]), pick(rng, [9, 11, 13])] : [pick(rng, [6, 14])]);
+    Object.assign(o, { dense, gaps });
+    const gapSet = new Set(gaps);
+    return Array.from({ length: STEPS }, (_, i) => (dense ? true : i % 2 === 0) && !gapSet.has(i));
+  },
+
+  /** Polyrhythmic 3-over-4 hat pulse rotated across the bar. */
+  polyHat(o, rng) {
+    const rotation = o.rotation ?? randInt(rng, 0, 2);
+    o.rotation = rotation;
+    const base = [0, 3, 6, 9, 12, 15];
+    const set = new Set(base.map((i) => (i + rotation) % STEPS));
+    return Array.from({ length: STEPS }, (_, i) => set.has(i));
+  },
 };
 
 /** Generate a rhythm by name. @returns {{ hits: boolean[], meta: {rhythm, ...opts} }} */
@@ -298,8 +361,24 @@ export function decorate(steps, d = {}, rng = Math.random) {
     if (d.ghosts && weak && rng() < d.ghosts) s.probability = pick(rng, [0.5, 0.6, 0.7, 0.8]);
     if (d.ratchets && rng() < d.ratchets) s.ratchet = pick(rng, [2, 2, 3, 4]);
     if (d.conditions && i !== 0 && rng() < d.conditions) s.conditions = pick(rng, ["1:2", "2:2", "1:4", "3:4"]);
-    if (d.open && i % 4 === 2 && rng() < d.open) s.open = true;
+    if (d.open && (i % 4 === 2 || i === 14 || i === 15) && rng() < d.open) s.open = true;
   });
+  if (d.ghostAdd && rng() < d.ghostAdd) {
+    const weakEmpty = steps.map((s, i) => (!s.active && i > 0 && STEP_WEIGHTS[i] < 0.5 ? i : -1)).filter((i) => i >= 0);
+    if (weakEmpty.length) {
+      const count = Math.min(weakEmpty.length, randInt(rng, 1, 2));
+      for (let n = 0; n < count; n++) {
+        const idx = weakEmpty.splice(Math.floor(rng() * weakEmpty.length), 1)[0];
+        steps[idx].active = true;
+        steps[idx].probability = pick(rng, [0.45, 0.55, 0.65]);
+      }
+    }
+  }
+  if (d.turnaround && rng() < d.turnaround) {
+    const idx = pick(rng, [14, 15]);
+    steps[idx].active = true;
+    steps[idx].conditions = pick(rng, ["2:2", "4:4"]);
+  }
   return steps;
 }
 
@@ -311,17 +390,38 @@ export function decorate(steps, d = {}, rng = Math.random) {
  */
 export const RECIPES = {
   kick: {
-    rhythms: [[["techno", {}], 4], [["euclid", { minK: 3, maxK: 5, rotation: 0 }], 2], [["broken", {}], 2], [["weighted", { density: 0.35 }], 1], [["interval", { min: 3, max: 8, start: 0 }], 1]],
-    decorators: { ghosts: 0.15, ratchets: 0.03 },
+    rhythms: [
+      [["techno", {}], 2],
+      [["breakbeat", {}], 2],
+      [["twoStep", {}], 2],
+      [["euclid", { minK: 3, maxK: 5 }], 2],
+      [["broken", {}], 1],
+      [["weighted", { density: 0.35 }], 1],
+    ],
+    decorators: { ghosts: 0.15, ratchets: 0.03, conditions: 0.08, ghostAdd: 0.2, turnaround: 0.2 },
     keepFirst: true,
   },
   snare: {
-    rhythms: [[["backbeat", {}], 5], [["euclid", { minK: 2, maxK: 3, rotation: 4 }], 1], [["sine", { maxSteps: 4 }], 1], [["noise", { maxSteps: 4 }], 1]],
-    decorators: { ghosts: 0.35, ratchets: 0.05, conditions: 0.08 },
+    rhythms: [
+      [["backbeat", {}], 3],
+      [["halftime", {}], 2],
+      [["dembow", {}], 2],
+      [["breakbeat", {}], 1],
+      [["euclid", { minK: 2, maxK: 4 }], 1],
+      [["clave", {}], 1],
+    ],
+    decorators: { ghosts: 0.35, ratchets: 0.06, conditions: 0.1, ghostAdd: 0.35, turnaround: 0.25 },
   },
   hat: {
-    rhythms: [[["interval", { min: 1, max: 2, start: 0 }], 3], [["offbeat", {}], 3], [["euclid", { minK: 5, maxK: 11 }], 2], [["random", { weight: 0.5, maxSteps: 12 }], 1], [["sine", { maxSteps: 12, thresh: 0.45 }], 1]],
-    decorators: { ghosts: 0.3, ratchets: 0.08, open: 0.25 },
+    rhythms: [
+      [["rollingHat", {}], 3],
+      [["offbeat", {}], 2],
+      [["polyHat", {}], 2],
+      [["interval", { min: 1, max: 2, start: 0 }], 2],
+      [["euclid", { minK: 5, maxK: 11 }], 2],
+      [["sine", { maxSteps: 12, thresh: 0.45 }], 1],
+    ],
+    decorators: { ghosts: 0.3, ratchets: 0.1, conditions: 0.08, open: 0.25, turnaround: 0.15 },
   },
   bass: {
     rhythms: [[["euclid", { minK: 4, maxK: 7 }], 3], [["weighted", { density: 0.55 }], 2], [["clave", {}], 1], [["sine", {}], 1], [["noise", {}], 1], [["interval", { min: 2, max: 3, start: 0 }], 1]],

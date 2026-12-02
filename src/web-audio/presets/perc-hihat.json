@@ -8,7 +8,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 295,
+        "spread": 0,
         "metalMix": 0.58,
         "filterFreq": 7200,
         "filterQ": 0.7,
@@ -26,7 +28,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "909",
         "tone": 345,
+        "spread": 0.12,
         "metalMix": 0.68,
         "filterFreq": 8800,
         "filterQ": 1,
@@ -44,7 +48,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 335,
+        "spread": 0,
         "metalMix": 0.48,
         "filterFreq": 8200,
         "filterQ": 0.8,
@@ -62,7 +68,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 440,
+        "spread": 0,
         "metalMix": 0.32,
         "filterFreq": 11200,
         "filterQ": 0.9,
@@ -80,7 +88,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 385,
+        "spread": 0,
         "metalMix": 0.44,
         "filterFreq": 9600,
         "filterQ": 0.8,
@@ -98,7 +108,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 410,
+        "spread": 0,
         "metalMix": 0.55,
         "filterFreq": 11800,
         "filterQ": 0.6,
@@ -117,7 +129,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 365,
+        "spread": 0,
         "metalMix": 0.62,
         "filterFreq": 9200,
         "filterQ": 1.3,
@@ -135,7 +149,9 @@
         "dark"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 255,
+        "spread": 0,
         "metalMix": 0.45,
         "filterFreq": 5200,
         "filterQ": 1.1,
@@ -154,7 +170,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "lofi",
         "tone": 235,
+        "spread": 0.15,
         "metalMix": 0.28,
         "filterFreq": 4600,
         "filterQ": 0.9,
@@ -172,7 +190,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 300,
+        "spread": 0,
         "metalMix": 0.08,
         "filterFreq": 6400,
         "filterQ": 0.6,
@@ -190,7 +210,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 320,
+        "spread": 0,
         "metalMix": 0.12,
         "filterFreq": 7600,
         "filterQ": 0.5,
@@ -208,7 +230,9 @@
         "gritty"
       ],
       "params": {
+        "metalBank": "fm",
         "tone": 370,
+        "spread": 0.4,
         "metalMix": 0.88,
         "filterFreq": 9500,
         "filterQ": 1.5,
@@ -226,7 +250,9 @@
         "bright"
       ],
       "params": {
+        "metalBank": "909",
         "tone": 465,
+        "spread": 0.35,
         "metalMix": 0.82,
         "filterFreq": 6800,
         "filterQ": 1.6,
@@ -244,7 +270,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 474,
+        "spread": 0,
         "metalMix": 0.35,
         "filterFreq": 7169,
         "filterQ": 1.1,
@@ -262,7 +290,9 @@
         "warm"
       ],
       "params": {
+        "metalBank": "808",
         "tone": 447,
+        "spread": 0,
         "metalMix": 0.6,
         "filterFreq": 5826,
         "filterQ": 1.4,
@@ -271,6 +301,87 @@
         "openDecay": 0.43,
         "drive": 0.32,
         "volume": 0.92
+      }
+    },
+    {
+      "name": "909 Crisp",
+      "tags": [
+        "drum",
+        "bright"
+      ],
+      "params": {
+        "metalBank": "909",
+        "tone": 365,
+        "spread": 0.18,
+        "metalMix": 0.65,
+        "filterFreq": 9400,
+        "filterQ": 1,
+        "attack": 0.001,
+        "decay": 0.048,
+        "openDecay": 0.34,
+        "drive": 0.22,
+        "volume": 0.94
+      }
+    },
+    {
+      "name": "FM Ride",
+      "tags": [
+        "drum",
+        "bright"
+      ],
+      "params": {
+        "metalBank": "fm",
+        "tone": 420,
+        "spread": 0.32,
+        "metalMix": 0.85,
+        "filterFreq": 6200,
+        "filterQ": 1.4,
+        "attack": 0.001,
+        "decay": 0.14,
+        "openDecay": 0.58,
+        "drive": 0.18,
+        "volume": 0.88
+      }
+    },
+    {
+      "name": "Cowbell Perc",
+      "tags": [
+        "perc",
+        "bright"
+      ],
+      "params": {
+        "metalBank": "bell",
+        "tone": 390,
+        "spread": 0.08,
+        "metalMix": 0.94,
+        "filterFreq": 2600,
+        "filterQ": 1.8,
+        "attack": 0.001,
+        "decay": 0.09,
+        "openDecay": 0.25,
+        "drive": 0.2,
+        "volume": 0.9
+      }
+    },
+    {
+      "name": "12-Bit Crunchy",
+      "tags": [
+        "drum",
+        "gritty",
+        "warm"
+      ],
+      "params": {
+        "metalBank": "lofi",
+        "tone": 290,
+        "spread": 0.2,
+        "metalMix": 0.52,
+        "filterFreq": 5400,
+        "filterQ": 1.1,
+        "attack": 0.002,
+        "decay": 0.058,
+        "openDecay": 0.28,
+        "drive": 0.34,
+        "volume": 0.88
       }
     }
   ]

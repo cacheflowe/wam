@@ -31,6 +31,12 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     { param: "clapMode", label: "Clap", type: "bool",
       group: "body", role: "body", priority: 3, rand: false,
       tooltip: "Clap mode: staggered 909/CP-style formant bursts." },
+    { param: "voiceMode", label: "Mode", type: "enum", options: ["snare", "clap", "rim", "fm"], legacyDefault: "snare",
+      group: "body", role: "body", priority: 2, rand: { weights: [5, 2, 2, 1] },
+      tooltip: "Percussion voice: layered snare, 909 clap, woody rimshot, or FM electro snare." },
+    { param: "noiseType", label: "Noise", type: "enum", options: ["white", "pink", "lofi"], legacyDefault: "white",
+      group: "character", role: "noise", priority: 3, rand: { weights: [4, 2, 2] },
+      tooltip: "Noise texture: crisp white, warm pink, or 12-bit sample-and-hold crunch." },
     { param: "toneFreq", label: "Tone", min: 80, max: 500, step: 1,
       group: "body", role: "pitch", priority: 1, rand: { min: 155, max: 310 },
       tooltip: "Fundamental shell pitch in Hz." },
@@ -40,6 +46,9 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     { param: "toneDecay", label: "T.Decay", min: 0.01, max: 0.35, step: 0.01,
       group: "body", role: "decay", priority: 2, rand: { min: 0.03, max: 0.15 },
       tooltip: "Shell body decay time." },
+    { param: "shellRatio", label: "Overtone", min: 1.15, max: 2.6, step: 0.01, legacyDefault: 1.58,
+      group: "body", role: "detune", priority: 3, rand: { min: 1.25, max: 2.2 },
+      tooltip: "Second shell mode pitch ratio (1.2 = tom body, 1.58 = 909 snare, 2.3 = piccolo)." },
     { param: "noiseFreq", label: "N.Freq", min: 400, max: 8000, step: 1, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 900, max: 3800 },
       tooltip: "Noise filter center/cutoff frequency." },
@@ -72,15 +81,35 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this._voiceMode = "snare";
+    this._clapMode = false;
+    this.noiseType = "white";
+    this.shellRatio = 1.58;
     this.snap = 0.35;
     this._drive = 0.12;
     this._noiseBuffer = this._buildNoiseBuffer();
+    this._pinkBuffer = this._buildPinkNoiseBuffer();
+    this._lofiBuffer = this._buildLofiNoiseBuffer();
 
     this._driveNode = ctx.createWaveShaper();
     this._driveNode.connect(this._out);
     this._updateDriveCurve(this._drive);
 
     this.applyPreset(preset);
+  }
+
+  set voiceMode(v) {
+    this._voiceMode = v || "snare";
+  }
+  get voiceMode() {
+    return this._voiceMode ?? "snare";
+  }
+
+  set clapMode(v) {
+    this._clapMode = !!v;
+  }
+  get clapMode() {
+    return !!this._clapMode;
   }
 
   _updateDriveCurve(amount) {
@@ -113,6 +142,48 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     return buf;
   }
 
+  _buildPinkNoiseBuffer() {
+    const ctx = this.ctx;
+    const length = Math.floor(ctx.sampleRate * 0.7);
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.14));
+      b6 = w * 0.115926;
+    }
+    return buf;
+  }
+
+  _buildLofiNoiseBuffer() {
+    const ctx = this.ctx;
+    const length = Math.floor(ctx.sampleRate * 0.7);
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let held = 0;
+    for (let i = 0; i < length; i++) {
+      if (i % 6 === 0) {
+        const raw = Math.random() * 2 - 1;
+        held = Math.round(raw * 2048) / 2048;
+      }
+      data[i] = held;
+    }
+    return buf;
+  }
+
+  _pickNoiseBuffer() {
+    if (this.noiseType === "pink") return this._pinkBuffer;
+    if (this.noiseType === "lofi") return this._lofiBuffer;
+    return this._noiseBuffer;
+  }
+
   /**
    * @param {number} [velocity]  0–1
    * @param {number} [atTime]    AudioContext time
@@ -122,9 +193,18 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     const t = atTime > 0 ? atTime : ctx.currentTime;
     const snapAmt = this.snap ?? 0;
     const driveAmt = this._drive ?? 0;
+    const mode = this._voiceMode && this._voiceMode !== "snare" ? this._voiceMode : (this._clapMode ? "clap" : "snare");
+    const ratio = this.shellRatio ?? 1.58;
+    const noiseBuf = this._pickNoiseBuffer();
 
-    // Exact v1 snare/clap path when snap & drive are 0 (existing songs sound identical)
-    if (snapAmt <= 0.001 && driveAmt <= 0.001) {
+    // Exact v1 snare/clap path when upgraded params are at their legacy defaults
+    if (
+      snapAmt <= 0.001 &&
+      driveAmt <= 0.001 &&
+      (mode === "snare" || mode === "clap") &&
+      (this.noiseType ?? "white") === "white" &&
+      Math.abs(ratio - 1.58) < 0.001
+    ) {
       const legacyToneGain = 1 - this.noiseMix;
       if (legacyToneGain > 0.01) {
         const osc = ctx.createOscillator();
@@ -176,8 +256,44 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     const toneGain = Math.cos(mix * Math.PI * 0.5);
     const noiseGain = Math.sin(mix * Math.PI * 0.5);
 
-    // ---- 1. Dual-Mode Shell Body (fundamental + 1.58x drum-head overtone) ----
-    if (toneGain > 0.01 && !this.clapMode) {
+    // ---- 0. Woody Rimshot / Sidestick mode ----
+    if (mode === "rim") {
+      const f1 = Math.max(220, this.toneFreq * 1.9);
+      const f2 = Math.min(4800, this.toneFreq * (4.2 * (ratio / 1.58)));
+      for (const [freq, g, dur] of [
+        [f1, 0.85, 0.018],
+        [f2, 0.45, 0.012],
+      ]) {
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        osc.type = this.toneWave || "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        amp.gain.setValueAtTime(velocity * g, t);
+        amp.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        osc.connect(amp);
+        amp.connect(dest);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+      const rimNoise = ctx.createBufferSource();
+      rimNoise.buffer = noiseBuf;
+      const rimBpf = ctx.createBiquadFilter();
+      rimBpf.type = "bandpass";
+      rimBpf.frequency.value = Math.min(5000, Math.max(1400, this.noiseFreq));
+      rimBpf.Q.value = 2.4;
+      const rimAmp = ctx.createGain();
+      rimAmp.gain.setValueAtTime(velocity * Math.max(0.25, noiseGain * 0.75), t);
+      rimAmp.gain.exponentialRampToValueAtTime(0.0008, t + 0.014);
+      rimNoise.connect(rimBpf);
+      rimBpf.connect(rimAmp);
+      rimAmp.connect(dest);
+      rimNoise.start(t);
+      rimNoise.stop(t + 0.025);
+      return this;
+    }
+
+    // ---- 1. Dual-Mode Shell Body (fundamental + tunable overtone / FM) ----
+    if (toneGain > 0.01 && mode !== "clap") {
       const targetFreq = Math.max(30, this.toneFreq);
       const startFreq = targetFreq + (this.toneSweep ?? 0);
 
@@ -193,12 +309,26 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       osc.start(t);
       osc.stop(t + this.toneDecay + 0.04);
 
-      // Second shell mode (~909 dual-bridged-T overtone) for 3D snare body
+      if (mode === "fm") {
+        const fmMod = ctx.createOscillator();
+        const fmGain = ctx.createGain();
+        fmMod.type = "sine";
+        fmMod.frequency.setValueAtTime(targetFreq * ratio * 1.16, t);
+        const fmDur = Math.max(0.015, this.toneDecay * 0.65);
+        fmGain.gain.setValueAtTime(targetFreq * 2.4, t);
+        fmGain.gain.exponentialRampToValueAtTime(0.001, t + fmDur);
+        fmMod.connect(fmGain);
+        fmGain.connect(osc.frequency);
+        fmMod.start(t);
+        fmMod.stop(t + fmDur + 0.02);
+      }
+
+      // Second shell mode (~909 dual-bridged-T overtone, tunable via shellRatio)
       const osc2 = ctx.createOscillator();
       const amp2 = ctx.createGain();
       osc2.type = "triangle";
-      osc2.frequency.setValueAtTime(startFreq * 1.58, t);
-      osc2.frequency.exponentialRampToValueAtTime(targetFreq * 1.58, t + Math.max(0.006, this.toneDecay * 0.35));
+      osc2.frequency.setValueAtTime(startFreq * ratio, t);
+      osc2.frequency.exponentialRampToValueAtTime(targetFreq * ratio, t + Math.max(0.006, this.toneDecay * 0.35));
       const d2 = Math.max(0.01, this.toneDecay * 0.65);
       amp2.gain.setValueAtTime(velocity * toneGain * 0.32, t);
       amp2.gain.exponentialRampToValueAtTime(0.0008, t + d2);
@@ -211,7 +341,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     // ---- 2. Stick / Transient Snap (4ms crisp attack pop) ----
     if (snapAmt > 0.01) {
       const snapNoise = ctx.createBufferSource();
-      snapNoise.buffer = this._noiseBuffer;
+      snapNoise.buffer = noiseBuf;
       const snapBpf = ctx.createBiquadFilter();
       snapBpf.type = "bandpass";
       snapBpf.frequency.value = 2500;
@@ -228,22 +358,22 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
 
     // ---- 3. Noise Snap / 909 Formant Clap ----
     if (noiseGain > 0.01) {
-      if (this.clapMode) {
+      if (mode === "clap") {
         // Classic 4-tap handclap: 3 tight 10ms flam micro-bursts + resonant tail
         const offsets = [0, 0.010, 0.021];
         for (let i = 0; i < offsets.length; i++) {
-          this._fireClapBurst(velocity * noiseGain * 0.75, t + offsets[i], 0.014);
+          this._fireClapBurst(velocity * noiseGain * 0.75, t + offsets[i], 0.014, noiseBuf);
         }
-        this._fireClapBurst(velocity * noiseGain * 0.85, t + 0.031, Math.max(0.06, this.noiseDecay));
+        this._fireClapBurst(velocity * noiseGain * 0.85, t + 0.031, Math.max(0.06, this.noiseDecay), noiseBuf);
       } else {
-        this._fireNoiseBurst(velocity * noiseGain, t, dest);
+        this._fireNoiseBurst(velocity * noiseGain, t, dest, noiseBuf);
       }
     }
 
     // ---- 4. Snare Wire Buzz (resonant mid-high rattle tail) ----
     if (this.buzz > 0.01) {
       const buzzNoise = ctx.createBufferSource();
-      buzzNoise.buffer = this._noiseBuffer;
+      buzzNoise.buffer = noiseBuf;
 
       const buzzFilter = ctx.createBiquadFilter();
       buzzFilter.type = "bandpass";
@@ -290,11 +420,11 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     noise.stop(t + this.noiseDecay + 0.05);
   }
 
-  _fireClapBurst(gain, t, decaySec) {
+  _fireClapBurst(gain, t, decaySec, buffer = this._noiseBuffer) {
     const ctx = this.ctx;
     const dest = this._drive > 0.005 ? this._driveNode : this._out;
     const noise = ctx.createBufferSource();
-    noise.buffer = this._noiseBuffer;
+    noise.buffer = buffer;
 
     // Bandpass around vocal/hand resonance (~1.3–2.4 kHz) for meaty claps instead of thin hiss
     const bpf = ctx.createBiquadFilter();
@@ -313,10 +443,10 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     noise.stop(t + decaySec + 0.02);
   }
 
-  _fireNoiseBurst(gain, t, dest) {
+  _fireNoiseBurst(gain, t, dest, buffer = this._noiseBuffer) {
     const ctx = this.ctx;
     const noise = ctx.createBufferSource();
-    noise.buffer = this._noiseBuffer;
+    noise.buffer = buffer;
 
     const filter = ctx.createBiquadFilter();
     filter.type = "highpass";
@@ -380,15 +510,18 @@ export class WebAudioPercSnareControls extends WebAudioControlsBase {
     const color = options.color || this._defaultColor();
 
     const { el: bodyEl, controls: bodySec } = createSection("Shell Body");
+    bodySec.appendChild(mkSlider("voiceMode"));
     bodySec.appendChild(mkSlider("toneWave"));
     bodySec.appendChild(mkSlider("clapMode"));
     bodySec.appendChild(mkSlider("toneFreq"));
     bodySec.appendChild(mkSlider("toneSweep"));
     bodySec.appendChild(mkSlider("toneDecay"));
+    bodySec.appendChild(mkSlider("shellRatio"));
     bodySec.appendChild(mkSlider("noiseMix"));
     controls.appendChild(bodyEl);
 
     const { el: snapEl, controls: snapSec } = createSection("Snap & Wires");
+    snapSec.appendChild(mkSlider("noiseType"));
     snapSec.appendChild(mkSlider("snap"));
     snapSec.appendChild(mkSlider("noiseFreq"));
     snapSec.appendChild(mkSlider("noiseDecay"));
@@ -419,6 +552,18 @@ export class WebAudioPercSnareControls extends WebAudioControlsBase {
   }
 
   // ---- Serialization ----
+
+  _onSliderInput(param, value) {
+    super._onSliderInput(param, value);
+    if (param === "clapMode" && this._selects?.voiceMode) {
+      const next = value ? "clap" : "snare";
+      this._instrument.voiceMode = next;
+      this._selects.voiceMode.el.value = next;
+    } else if (param === "voiceMode") {
+      this._instrument.clapMode = value === "clap";
+      this._setToggleState?.("clapMode", value === "clap");
+    }
+  }
 
   _extendJSON(obj) {}
 

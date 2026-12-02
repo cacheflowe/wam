@@ -20,7 +20,10 @@
         "snap": 0.3,
         "buzz": 0.12,
         "drive": 0.08,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.48
       }
     },
     {
@@ -42,7 +45,10 @@
         "snap": 0.55,
         "buzz": 0.28,
         "drive": 0.2,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -64,7 +70,10 @@
         "snap": 0.4,
         "buzz": 0.2,
         "drive": 0.15,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -86,7 +95,10 @@
         "snap": 0.65,
         "buzz": 0.08,
         "drive": 0.18,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -108,7 +120,10 @@
         "snap": 0.25,
         "buzz": 0.05,
         "drive": 0.22,
-        "volume": 0.92
+        "volume": 0.92,
+        "voiceMode": "clap",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -130,7 +145,10 @@
         "snap": 0.4,
         "buzz": 0.12,
         "drive": 0.34,
-        "volume": 0.9
+        "volume": 0.9,
+        "voiceMode": "clap",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -153,7 +171,10 @@
         "snap": 0.82,
         "buzz": 0.18,
         "drive": 0.36,
-        "volume": 0.92
+        "volume": 0.92,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -175,7 +196,10 @@
         "snap": 0.78,
         "buzz": 0,
         "drive": 0.24,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "rim",
+        "noiseType": "white",
+        "shellRatio": 1.72
       }
     },
     {
@@ -197,7 +221,10 @@
         "snap": 0.7,
         "buzz": 0,
         "drive": 0.18,
-        "volume": 0.92
+        "volume": 0.92,
+        "voiceMode": "rim",
+        "noiseType": "white",
+        "shellRatio": 1.8
       }
     },
     {
@@ -219,7 +246,10 @@
         "snap": 0.52,
         "buzz": 0.26,
         "drive": 0.28,
-        "volume": 0.92
+        "volume": 0.92,
+        "voiceMode": "snare",
+        "noiseType": "lofi",
+        "shellRatio": 1.62
       }
     },
     {
@@ -241,7 +271,10 @@
         "snap": 0.62,
         "buzz": 0.08,
         "drive": 0.2,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -263,7 +296,10 @@
         "snap": 0.6,
         "buzz": 0.06,
         "drive": 0.26,
-        "volume": 0.92
+        "volume": 0.92,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -286,7 +322,10 @@
         "snap": 0.58,
         "buzz": 0.35,
         "drive": 0.68,
-        "volume": 0.85
+        "volume": 0.85,
+        "voiceMode": "fm",
+        "noiseType": "lofi",
+        "shellRatio": 1.95
       }
     },
     {
@@ -308,7 +347,10 @@
         "snap": 0.1,
         "buzz": 0.42,
         "drive": 0.06,
-        "volume": 0.72
+        "volume": 0.72,
+        "voiceMode": "snare",
+        "noiseType": "pink",
+        "shellRatio": 1.4
       }
     },
     {
@@ -330,7 +372,10 @@
         "snap": 0.6,
         "buzz": 0.12,
         "drive": 0.22,
-        "volume": 0.95
+        "volume": 0.95,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -352,7 +397,10 @@
         "snap": 0.73,
         "buzz": 0.37,
         "drive": 0.23,
-        "volume": 0.9
+        "volume": 0.9,
+        "voiceMode": "clap",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -374,7 +422,10 @@
         "snap": 0.31,
         "buzz": 0.28,
         "drive": 0.22,
-        "volume": 0.9
+        "volume": 0.9,
+        "voiceMode": "clap",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -396,7 +447,10 @@
         "snap": 0.36,
         "buzz": 0.41,
         "drive": 0.15,
-        "volume": 0.72
+        "volume": 0.72,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -418,7 +472,10 @@
         "snap": 0.52,
         "buzz": 0.1,
         "drive": 0.18,
-        "volume": 0.72
+        "volume": 0.72,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
       }
     },
     {
@@ -440,7 +497,112 @@
         "snap": 0.59,
         "buzz": 0.14,
         "drive": 0.31,
-        "volume": 0.72
+        "volume": 0.72,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "shellRatio": 1.58
+      }
+    },
+    {
+      "name": "Rimshot",
+      "tags": [
+        "perc",
+        "bright"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "voiceMode": "rim",
+        "noiseType": "white",
+        "toneFreq": 310,
+        "toneSweep": 90,
+        "toneDecay": 0.03,
+        "shellRatio": 1.85,
+        "noiseFreq": 2900,
+        "noiseDecay": 0.04,
+        "noiseSweep": 0.15,
+        "noiseMix": 0.35,
+        "snap": 0.68,
+        "buzz": 0,
+        "drive": 0.22,
+        "volume": 0.94
+      }
+    },
+    {
+      "name": "12-Bit Crunch",
+      "tags": [
+        "drum",
+        "gritty",
+        "warm"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "voiceMode": "snare",
+        "noiseType": "lofi",
+        "toneFreq": 190,
+        "toneSweep": 85,
+        "toneDecay": 0.08,
+        "shellRatio": 1.45,
+        "noiseFreq": 1600,
+        "noiseDecay": 0.16,
+        "noiseSweep": 0.25,
+        "noiseMix": 0.62,
+        "snap": 0.48,
+        "buzz": 0.22,
+        "drive": 0.32,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "FM Electro",
+      "tags": [
+        "drum",
+        "bright",
+        "gritty"
+      ],
+      "params": {
+        "toneWave": "sine",
+        "clapMode": false,
+        "voiceMode": "fm",
+        "noiseType": "white",
+        "toneFreq": 215,
+        "toneSweep": 135,
+        "toneDecay": 0.09,
+        "shellRatio": 2.08,
+        "noiseFreq": 2400,
+        "noiseDecay": 0.13,
+        "noiseSweep": 0.42,
+        "noiseMix": 0.46,
+        "snap": 0.58,
+        "buzz": 0.12,
+        "drive": 0.24,
+        "volume": 0.92
+      }
+    },
+    {
+      "name": "Piccolo",
+      "tags": [
+        "drum",
+        "bright"
+      ],
+      "params": {
+        "toneWave": "triangle",
+        "clapMode": false,
+        "voiceMode": "snare",
+        "noiseType": "white",
+        "toneFreq": 295,
+        "toneSweep": 110,
+        "toneDecay": 0.05,
+        "shellRatio": 2.32,
+        "noiseFreq": 3100,
+        "noiseDecay": 0.11,
+        "noiseSweep": 0.3,
+        "noiseMix": 0.52,
+        "snap": 0.65,
+        "buzz": 0.18,
+        "drive": 0.16,
+        "volume": 0.94
       }
     }
   ]

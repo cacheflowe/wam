@@ -13,8 +13,13 @@ import { presetMap } from "../global/presets.js";
  * (for crisp ticks through soft shakers), click-free choke, and subtle saturation.
  */
 export default class WebAudioPercHihat extends WebAudioInstrumentBase {
-  // 808/909-inspired inharmonic cymbal ratios
+  // 808/909/bell inharmonic cymbal ratio banks
   static METAL_RATIOS = [1, 1.4471, 1.617, 1.9265, 2.5028, 2.6637];
+  static BANKS = {
+    "808": [1, 1.4471, 1.617, 1.9265, 2.5028, 2.6637],
+    "909": [1, 1.342, 1.618, 2.091, 2.743, 3.317],
+    bell: [1, 1.504, 2.01, 2.99],
+  };
 
   /** Presets live in ../presets/perc-hihat.json (written by the dev preset store). */
   static PRESET_DATA = presetData;
@@ -30,9 +35,15 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
    * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
+    { param: "metalBank", label: "Circuit", type: "enum", options: ["808", "909", "fm", "bell", "lofi"], legacyDefault: "808",
+      group: "body", role: "wave", priority: 2, rand: { weights: [4, 3, 2, 1, 2] },
+      tooltip: "Metallic source: 808 6-osc, 909 bright cymbal, FM ring, bell perc, or 12-bit lo-fi." },
     { param: "tone", label: "Tone", min: 150, max: 700, step: 1,
       group: "body", role: "pitch", priority: 1, rand: { min: 250, max: 480 },
-      tooltip: "Base frequency for the 6 metallic oscillators." },
+      tooltip: "Base frequency for the metallic circuit." },
+    { param: "spread", label: "Spread", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "body", role: "detune", priority: 2, rand: { min: 0, max: 0.8 },
+      tooltip: "Warps metallic oscillator ratios from tight chime to wide trashy wash." },
     { param: "metalMix", label: "Metal", min: 0, max: 1, step: 0.01,
       group: "body", role: "tone", priority: 1, rand: { min: 0.15, max: 0.78 },
       tooltip: "Balance between metallic cymbal bank (1) and air noise (0)." },
@@ -65,9 +76,12 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this.metalBank = "808";
+    this.spread = 0;
     this.attack = 0.001;
     this._drive = 0.15;
     this._noiseBuffer = this._buildNoiseBuffer();
+    this._lofiNoiseBuffer = this._buildLofiNoiseBuffer();
     this._activeVoice = null; // { gain, start, peak, decay }
     this.isOpen = false;
 
@@ -108,6 +122,22 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     return buf;
   }
 
+  _buildLofiNoiseBuffer() {
+    const ctx = this.ctx;
+    const length = Math.floor(ctx.sampleRate * 0.8);
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let held = 0;
+    for (let i = 0; i < length; i++) {
+      if (i % 5 === 0) {
+        const raw = Math.random() * 2 - 1;
+        held = Math.round(raw * 2048) / 2048;
+      }
+      data[i] = held;
+    }
+    return buf;
+  }
+
   /**
    * @param {number} [velocity]  0–1
    * @param {number} [atTime]    AudioContext time
@@ -119,9 +149,11 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     const isOpen = open !== undefined ? open : this.isOpen;
     const rawAtk = this.attack ?? 0;
     const driveAmt = this._drive ?? 0;
+    const bank = this.metalBank || "808";
+    const spreadAmt = this.spread ?? 0;
 
-    // Exact v1 hi-hat path when attack & drive are 0 (existing songs sound identical)
-    if (rawAtk <= 0.0001 && driveAmt <= 0.001) {
+    // Exact v1 hi-hat path when upgraded params are at their legacy defaults
+    if (rawAtk <= 0.0001 && driveAmt <= 0.001 && bank === "808" && spreadAmt <= 0.001) {
       const legacyDecay = isOpen ? this.openDecay : this.decay;
       if (this._activeVoice?.gain) {
         const g = this._activeVoice.gain.gain;
@@ -174,8 +206,10 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
       return this;
     }
 
+    const vel = Math.max(0.05, Math.min(1, velocity));
     const atk = Math.max(0.001, rawAtk);
-    const decay = Math.max(0.01, isOpen ? this.openDecay : this.decay);
+    const baseDecay = Math.max(0.01, isOpen ? this.openDecay : this.decay);
+    const decay = Math.max(0.01, baseDecay * (0.78 + vel * 0.28));
     const dest = driveAmt > 0.005 ? this._driveNode : this._out;
 
     // Click-free choke of any ringing previous hat
@@ -207,32 +241,67 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
 
     const hpf = ctx.createBiquadFilter();
     hpf.type = "highpass";
-    hpf.frequency.value = this.filterFreq;
+    hpf.frequency.value = Math.min(18000, this.filterFreq * (0.78 + vel * 0.32));
     hpf.Q.value = this.filterQ;
     hpf.connect(amp);
 
     const stopAt = t + atk + decay + 0.04;
+    const warpRatio = (r) => (spreadAmt <= 0.001 ? r : 1 + (r - 1) * (0.7 + spreadAmt * 0.8));
 
-    // ---- 1. Metallic 6-oscillator cymbal circuit + bandpass body formant ----
+    // ---- 1. Metallic cymbal circuit + bandpass body formant ----
     if (metalAmt > 0.01) {
       const metalFormant = ctx.createBiquadFilter();
       metalFormant.type = "bandpass";
-      metalFormant.frequency.value = Math.min(11000, Math.max(3400, this.tone * 11));
-      metalFormant.Q.value = 0.85;
+      metalFormant.frequency.value = Math.min(11000, Math.max(2400, this.tone * 11));
+      metalFormant.Q.value = bank === "bell" ? 1.8 : 0.85;
 
       const metalGain = ctx.createGain();
-      // 6 square oscs scaled to ~0.26 each so they sit cleanly with noise without harsh clipping
-      metalGain.gain.value = metalAmt * 0.26;
+      metalGain.gain.value = bank === "lofi" ? metalAmt * 0.9 : metalAmt * 0.26;
       metalFormant.connect(metalGain);
       metalGain.connect(hpf);
 
-      for (const ratio of WebAudioPercHihat.METAL_RATIOS) {
-        const osc = ctx.createOscillator();
-        osc.type = "square";
-        osc.frequency.value = this.tone * ratio;
-        osc.connect(metalFormant);
-        osc.start(t);
-        osc.stop(stopAt);
+      if (bank === "fm") {
+        for (const [carR, modR] of [
+          [2.1, 1.414],
+          [3.4, 2.718],
+        ]) {
+          const car = ctx.createOscillator();
+          const mod = ctx.createOscillator();
+          const modGain = ctx.createGain();
+          car.type = "sine";
+          mod.type = "sine";
+          car.frequency.value = this.tone * warpRatio(carR);
+          mod.frequency.value = this.tone * warpRatio(modR);
+          modGain.gain.value = this.tone * (1.2 + spreadAmt * 1.5);
+          mod.connect(modGain);
+          modGain.connect(car.frequency);
+          car.connect(metalFormant);
+          mod.start(t);
+          car.start(t);
+          mod.stop(stopAt);
+          car.stop(stopAt);
+        }
+      } else if (bank === "lofi") {
+        const lofi = ctx.createBufferSource();
+        lofi.buffer = this._lofiNoiseBuffer;
+        const lofiBpf = ctx.createBiquadFilter();
+        lofiBpf.type = "bandpass";
+        lofiBpf.frequency.value = Math.min(14000, this.tone * 10);
+        lofiBpf.Q.value = 2.2;
+        lofi.connect(lofiBpf);
+        lofiBpf.connect(metalFormant);
+        lofi.start(t);
+        lofi.stop(stopAt);
+      } else {
+        const ratios = WebAudioPercHihat.BANKS[bank] ?? WebAudioPercHihat.BANKS["808"];
+        for (const ratio of ratios) {
+          const osc = ctx.createOscillator();
+          osc.type = "square";
+          osc.frequency.value = this.tone * warpRatio(ratio);
+          osc.connect(metalFormant);
+          osc.start(t);
+          osc.stop(stopAt);
+        }
       }
     }
 
@@ -297,7 +366,9 @@ export class WebAudioPercHihatControls extends WebAudioControlsBase {
     const color = options.color || this._defaultColor();
 
     const { el: toneEl, controls: toneSec } = createSection("Cymbal & Filter");
+    toneSec.appendChild(mkSlider("metalBank"));
     toneSec.appendChild(mkSlider("tone"));
+    toneSec.appendChild(mkSlider("spread"));
     toneSec.appendChild(mkSlider("metalMix"));
     toneSec.appendChild(mkSlider("filterFreq"));
     toneSec.appendChild(mkSlider("filterQ"));

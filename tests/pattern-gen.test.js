@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
-  RHYTHMS, NOTE_SCHEMES, RECIPES, OPS, generateRhythm, generatePattern, describePattern, seededRng, notePool, countActive,
+  RHYTHMS, NOTE_SCHEMES, RECIPES, OPS, decorate, generateRhythm, generatePattern, describePattern, seededRng, notePool, countActive,
 } from "../src/web-audio/global/pattern-gen.js";
 import { INSTRUMENTS } from "../src/web-audio/instruments/registry.js";
 import { mountTrack } from "./helpers/track-harness.js";
@@ -165,5 +165,22 @@ describe("instrument integration", () => {
     expect(s[0].active).toBe(true);
     expect(s.every((x) => "probability" in x && "ratchet" in x && "conditions" in x)).toBe(true);
     expect(t.ctrl._seqRandBtn.title).toMatch(/Last:/);
+  });
+
+  it("curated drum groove archetypes and ghostAdd / turnaround decorators work deterministically", () => {
+    for (const name of ["breakbeat", "twoStep", "halftime", "dembow", "rollingHat", "polyHat"]) {
+      const a = generateRhythm(name, {}, seededRng(11));
+      const b = generateRhythm(name, {}, seededRng(11));
+      expect(a.hits).toHaveLength(16);
+      expect(countActive(a.hits), name).toBeGreaterThanOrEqual(1);
+      expect(a).toEqual(b);
+    }
+    expect(on(generateRhythm("dembow", { variant: 0 }).hits)).toEqual([3, 6, 11, 14]);
+    expect(on(generateRhythm("polyHat", { rotation: 0 }).hits)).toEqual([0, 3, 6, 9, 12, 15]);
+
+    const base = steps([0, 8]);
+    decorate(base, { ghostAdd: 1, turnaround: 1 }, seededRng(7));
+    expect(countActive(base.map((s) => s.active))).toBeGreaterThan(2);
+    expect(base.some((s, i) => (i === 14 || i === 15) && s.active && (s.conditions === "2:2" || s.conditions === "4:4"))).toBe(true);
   });
 });
