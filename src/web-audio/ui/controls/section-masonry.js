@@ -207,10 +207,11 @@ export class SectionMasonry {
     if (!this._container) return [];
     const out = [];
     for (const child of this._container.children) {
-      if (child.classList.contains("wam-section")) out.push(child);
-      else if (child.tagName.toLowerCase() === "wam-fx-unit") {
-        for (const fxChild of child.children) {
-          if (fxChild.classList.contains("wam-section")) out.push(fxChild);
+      if (child.classList.contains("wam-section")) {
+        out.push(child);
+      } else {
+        for (const nested of child.children) {
+          if (nested.classList.contains("wam-section")) out.push(nested);
         }
       }
     }

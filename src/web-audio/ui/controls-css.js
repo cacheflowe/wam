@@ -67,6 +67,7 @@ export function injectControlsCSS() {
     .wam-section-top:not([data-hide-ctrl]):not([data-hide-fx]) > .wam-controls:not([data-masonry]) > wam-fx-unit {
       padding-top: 6px; margin-top: 2px; border-top: 1px solid #23263a;
     }
+    wam-time-stretch-controls { display: contents; }
     .wam-controls .wam-section[data-fx-section] {
       background: rgba(15, 20, 35, 0.3);
       border-color: #2a2a3a;
@@ -127,10 +128,13 @@ export function injectControlsCSS() {
       gap: 3px;
       align-items: stretch;
       align-self: flex-start;
+      flex: 1 1 82px;
+      min-width: 0;
+      max-width: 100%;
     }
     .wam-section-controls .wam-enum-stack > [hidden] { display: none; }
-    .wam-section-controls .wam-enum-stack .wam-ctrl { min-width: 82px; flex: 0 0 auto; }
-    .wam-section-controls .wam-enum-stack .wam-select { width: 100%; }
+    .wam-section-controls .wam-enum-stack .wam-ctrl { min-width: 0; max-width: 100%; flex: 0 0 auto; }
+    .wam-section-controls .wam-enum-stack .wam-select { width: 100%; max-width: 100%; min-width: 0; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach

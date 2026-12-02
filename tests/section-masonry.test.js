@@ -210,4 +210,64 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     );
     expect(sampleSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
   });
+
+  it("includes Loop Player Pitch / Time inside masonry layout without overlapping Loop", () => {
+    const ctx = new AudioContext();
+    const looper = new WebAudioLoopPlayer(ctx, { useTimeStretch: true });
+    const looperCtrl = document.createElement("wam-sample-looper-controls");
+    document.body.appendChild(looperCtrl);
+    looperCtrl.bind(looper, ctx, {
+      color: "#8fa",
+      files: [{ label: "Break", file: "audio/samples/breaks/funky-drummer-loop-8.wav" }],
+    });
+    looperCtrl.setAllPanels(true);
+    looperCtrl.collapsed = false;
+
+    const trackedSections = looperCtrl._masonry._allSections();
+    const titles = trackedSections.map((s) => s.querySelector(".wam-title")?.textContent);
+    expect(titles).toContain("Loop");
+    expect(titles).toContain("Chop");
+    expect(titles).toContain("Mix");
+    expect(titles).toContain("Pitch / Time");
+    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-section")).length).toBe(5);
+
+    const topControls = looperCtrl._topControls;
+    Object.defineProperty(topControls, "clientWidth", { value: 820, configurable: true });
+    for (const sec of trackedSections) {
+      Object.defineProperty(sec, "offsetHeight", {
+        value: sec.querySelector(".wam-title")?.textContent === "Loop" ? 132 : 76,
+        configurable: true,
+      });
+    }
+
+    looperCtrl._masonry.layout();
+
+    const ctrlSecs = trackedSections.filter((s) => !s.hasAttribute("data-fx-section"));
+    const fxSecs = trackedSections.filter((s) => s.hasAttribute("data-fx-section"));
+    const rects = ctrlSecs.map((s) => ({
+      title: s.querySelector(".wam-title")?.textContent,
+      x: parseInt(s.style.left, 10),
+      y: parseInt(s.style.top, 10),
+      w: parseInt(s.style.width, 10),
+      h: s.offsetHeight,
+      pos: s.style.position,
+    }));
+
+    expect(rects.every((r) => r.pos === "absolute" && Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true);
+    // Verify no two Ctrl sections (Loop, Chop, Mix, Pitch / Time) overlap
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        const overlapsX = a.x < b.x + b.w && a.x + a.w > b.x;
+        const overlapsY = a.y < b.y + b.h && a.y + a.h > b.y;
+        expect(overlapsX && overlapsY).toBe(false);
+      }
+    }
+
+    // FX band still starts cleanly below every Ctrl section
+    const maxCtrlBottom = Math.max(...rects.map((r) => r.y + r.h));
+    const minFxTop = Math.min(...fxSecs.map((s) => parseInt(s.style.top, 10)));
+    expect(minFxTop).toBeGreaterThan(maxCtrlBottom);
+  });
 });
