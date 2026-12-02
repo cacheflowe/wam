@@ -1,8 +1,17 @@
 # Plan: Global Toast/Undo Bus & Sequencer Controls Cleanup
 
-Status: Active (ready for packet execution)
+Status: Completed (2026-12-02) — Packets 1-4 landed; commit 593e7d74c6
 Owner: Justin Gitlin
 Created: 2026-12-01
+
+## Status
+
+- **Packet 1 — Global Undo & Toast Bus**: Done (capture-phase listeners, recordAction(), native select/number auto-record, user-gesture selector, value-hud reset guard).
+- **Packet 2 — Bridge Preset / Sound Rand / Mutate**: Done (recordAction in controls-factory / preset-panel).
+- **Packet 3 — Selected-Pattern-Only Randomize/Evolve & Sequencer Controls Cleanup**: Done (commit 593e7d74c6). Humanize/Generate sections, knob aliasing, setPatternSteps, selected-pattern targeting in evolver/EvolveControls, duplicate rand removal, launchkey/serialization knob-path wiring, docs+sync.
+- **Packet 4 — Docs & Skills**: Done (docs/FRONTEND.md, .ai/skills/wam-controls-and-params.md, npm run ai-sync).
+
+Tests passing: sequencer-panel, undo-and-hud, launchkey-mini-mk3, track-name-humanize (25/25).
 
 ## Goal
 

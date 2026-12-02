@@ -19,7 +19,6 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | Goal | Priority | Notes |
 |---|---|---|
 | **MIDI UI normalization & Launchkey 2-mode redesign** | High | MIDI panel UI normalization shipped; remaining: Launchkey `Jam` / `Steps` + live 25-key play ([active/midi-ui-and-launchkey.md](active/midi-ui-and-launchkey.md)) |
-| **Global Toast/Undo bus & Sequencer controls cleanup** | High | Capture-phase universal HUD/Undo + `Humanize` knobs + selected-pattern-only `Rand`/`Evolve` ([active/undo-and-sequencer-ui.md](active/undo-and-sequencer-ui.md)) |
 | **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | Medium | 5 self-contained `FxChain` + `<wam-fx-unit>` packets ([active/new-effects-batch.md](active/new-effects-batch.md)) |
 | **Percussion Synthesis & Groove Variety (Kick, Snare, Hi-Hat)** | Medium | Body/FM/fold/rim/12-bit/909/bell synth modes + presets + drum groove archetypes ([active/perc-synthesis-variety.md](active/perc-synthesis-variety.md)) |
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
