@@ -72,7 +72,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     { param: "distortion", label: "Distortion", min: 0, max: 1, step: 0.01,
       group: "character", role: "drive", priority: 1, rand: { min: 0, max: 0.5 },
       tooltip: "Waveshaper distortion. Adds harmonic grit to the bass." },
-    { param: "portamento", label: "Portamento", min: 0, max: 0.5, step: 0.001,
+    { param: "portamento", label: "Portamento", min: 0, max: 0.5, step: 0.001, scale: "log",
       group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.08 },
       tooltip: "Slide time between notes. 0 = instant pitch change." },
     // ---- Oscillator ----

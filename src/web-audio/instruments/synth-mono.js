@@ -37,7 +37,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
     { param: "subGain", label: "Sub", min: 0, max: 1, step: 0.01,
       group: "osc", role: "level", priority: 2, rand: { min: 0, max: 0.5 },
       tooltip: "Sub-octave oscillator level (mono center)." },
-    { param: "portamento", label: "Glide", min: 0, max: 2, step: 0.01,
+    { param: "portamento", label: "Glide", min: 0, max: 2, step: 0.01, scale: "log",
       group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.15, bias: 2 },
       tooltip: "Portamento glide time in seconds." },
     // ---- Envelope ----

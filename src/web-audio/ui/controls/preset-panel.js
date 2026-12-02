@@ -7,7 +7,7 @@
  */
 import { MUTATE_AMOUNTS, SoundHistory, captureValues, mutateValues, randomizeValues } from "../../global/sound-design.js";
 import { canWritePresets, deletePresetFromRepo, presetParamDefs, presetTags, removePreset, savePresetToRepo, upsertPreset } from "../../global/presets.js";
-import { quantize } from "../../global/param-schema.js";
+import { quantize, scaleFromNormalized } from "../../global/param-schema.js";
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
 import { PresetCurator } from "./preset-curator.js";
@@ -559,9 +559,7 @@ export class PresetPanel {
       const min = parseFloat(def.min);
       const max = parseFloat(def.max);
       const step = parseFloat(def.step) || 0.01;
-      let val = def.scale === "log"
-        ? Math.exp(Math.random() * (Math.log(max) - Math.log(min)) + Math.log(min))
-        : min + Math.random() * (max - min);
+      let val = scaleFromNormalized(Math.random(), min, max, def.scale);
       val = Math.min(max, Math.max(min, Math.round(val / step) * step));
       host._instrument[def.param] = val;
     }

@@ -43,12 +43,31 @@ const MIGRATED = [
 describe("param-schema helpers", () => {
   const lin = { param: "x", min: 0, max: 10, step: 0.5 };
   const log = { param: "f", min: 50, max: 5000, step: 1, scale: "log" };
+  const zeroLog = { param: "g", min: 0, max: 2, step: 0.01, scale: "log" };
 
-  it("normalizes linear and log params round-trip", () => {
+  it("normalizes linear and log params round-trip (including min === 0)", () => {
     expect(toNormalized(lin, 5)).toBe(0.5);
     expect(fromNormalized(lin, 0.5)).toBe(5);
     expect(toNormalized(log, 500)).toBeCloseTo(0.5);
     expect(fromNormalized(log, 0.5)).toBe(500);
+
+    expect(toNormalized(zeroLog, 0)).toBe(0);
+    expect(toNormalized(zeroLog, 2)).toBe(1);
+    const mid = fromNormalized(zeroLog, 0.5);
+    expect(mid).toBeCloseTo(0.25, 2); // ~12.3% of max, well below linear 1.0
+    expect(toNormalized(zeroLog, mid)).toBeCloseTo(0.5, 1);
+  });
+
+  it("enables log scale on all synth portamento / glide params", () => {
+    for (const [Cls, paramName] of [
+      [WebAudioSynthAcid, "portamento"],
+      [WebAudioSynthMono, "portamento"],
+      [WebAudioSynthPoly, "glide"],
+      [WebAudioSynth808, "glide"],
+    ]) {
+      const def = Cls.PARAMS.find((d) => d.param === paramName);
+      expect(def?.scale, `${Cls.name}.${paramName}`).toBe("log");
+    }
   });
 
   it("clamps and quantizes", () => {
@@ -69,14 +88,16 @@ describe("param-schema helpers", () => {
     expect(defs.map((d) => d.param)).toEqual([VOLUME_DEF.param, "x"]);
   });
 
-  it("validateParams flags bad entries", () => {
+  it("validateParams flags bad entries and allows min === 0 with log scale", () => {
     const problems = validateParams([
       { param: "a", min: 1, max: 0 },
       { param: "b", min: 0, max: 1, role: "nope" },
       { param: "c", min: 0, max: 1, rand: { min: -1, max: 1 } },
       { param: "d", type: "enum", options: ["x", "y"], rand: { weights: [1] } },
+      { param: "e", min: -1, max: 1, scale: "log" },
+      { param: "ok", min: 0, max: 2, scale: "log" },
     ]);
-    expect(problems).toHaveLength(4);
+    expect(problems).toHaveLength(5);
   });
 });
 

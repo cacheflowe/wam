@@ -129,7 +129,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     { param: "gate", label: "Gate", min: 0.1, max: 16, step: 0.05, scale: "log",
       group: "amp-env", role: "gate", priority: 2, rand: false,
       tooltip: "Sequenced note length, in steps." },
-    { param: "glide", label: "Glide", min: 0, max: 2, step: 0.01,
+    { param: "glide", label: "Glide", min: 0, max: 2, step: 0.01, scale: "log",
       group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.1, bias: 2 },
       tooltip: "Portamento glide time." },
     { param: "pitchEnvAmt", label: "P.Env", min: -24, max: 24, step: 1, legacyDefault: 0,

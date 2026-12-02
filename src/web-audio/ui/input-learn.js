@@ -2,6 +2,7 @@ import { bindingsEqual, dispatchBindingFeedback } from "../input/input-bindings.
 import { ensureMidiInputSource } from "../input/midi-source.js";
 import { ensureKeyboardInputSource } from "../input/keyboard-source.js";
 import { markUserGesture } from "../global/user-gesture.js";
+import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
 
 /**
  * Mixin for "input learn" on a controls panel — bind any controller (MIDI,
@@ -79,8 +80,7 @@ export function paramPosition(controls, param) {
     const min = parseFloat(el.getAttribute("min") ?? "0");
     const max = parseFloat(el.getAttribute("max") ?? "1");
     if (!Number.isFinite(v) || max === min) return null;
-    const log = el.getAttribute("scale") === "log" && min > 0 && max > 0 && v > 0;
-    const norm = log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min);
+    const norm = scaleToNormalized(v, min, max, el.getAttribute("scale"));
     const display = el._valEl?.textContent || String(Math.round(v * 100) / 100);
     return { value: Math.max(0, Math.min(1, norm)), display };
   }
@@ -274,12 +274,7 @@ export const InputLearnMixin = {
     const max = parseFloat(control.getAttribute("max") ?? "1");
     const step = parseFloat(control.getAttribute("step") ?? "0.01");
     const clamped = Math.max(0, Math.min(1, norm));
-    let value;
-    if (control.getAttribute("scale") === "log" && min > 0 && max > 0) {
-      value = min * Math.pow(max / min, clamped);
-    } else {
-      value = min + clamped * (max - min);
-    }
+    let value = scaleFromNormalized(clamped, min, max, control.getAttribute("scale"));
     if (Number.isFinite(step) && step > 0) value = Math.round(value / step) * step;
     return Math.max(min, Math.min(max, value));
   },

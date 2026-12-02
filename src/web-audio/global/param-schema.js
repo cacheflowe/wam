@@ -95,21 +95,44 @@ export function findParam(params, name) {
   return params.find((d) => d.param === name);
 }
 
+/** Ratio controlling curvature when `scale: "log"` starts at `min === 0` (midpoint ≈ 12.3% of max). */
+export const ZERO_LOG_RATIO = 50;
+
+/** Map a value in [min, max] into normalized 0..1 along `scale` ("linear" | "log", supports min === 0). */
+export function scaleToNormalized(value, min, max, scale) {
+  if (!Number.isFinite(value) || max === min) return 0;
+  const v = Math.min(max, Math.max(min, value));
+  if (scale === "log") {
+    if (min > 0 && max > 0) return Math.log(v / min) / Math.log(max / min);
+    if (min === 0 && max > 0) {
+      const k = max / ZERO_LOG_RATIO;
+      return Math.log(1 + v / k) / Math.log(1 + ZERO_LOG_RATIO);
+    }
+  }
+  return (v - min) / (max - min);
+}
+
+/** Map normalized 0..1 back into [min, max] along `scale` ("linear" | "log", supports min === 0). */
+export function scaleFromNormalized(norm, min, max, scale) {
+  const t = Math.min(1, Math.max(0, Number.isFinite(norm) ? norm : 0));
+  if (scale === "log") {
+    if (min > 0 && max > 0) return min * Math.pow(max / min, t);
+    if (min === 0 && max > 0) {
+      const k = max / ZERO_LOG_RATIO;
+      return k * (Math.pow(1 + ZERO_LOG_RATIO, t) - 1);
+    }
+  }
+  return min + (max - min) * t;
+}
+
 /** Map a value into 0..1 along the param's scale (log-aware). */
 export function toNormalized(def, value) {
-  const { min, max } = def;
-  if (max === min) return 0;
-  const v = Math.min(max, Math.max(min, value));
-  if (def.scale === "log" && min > 0) return Math.log(v / min) / Math.log(max / min);
-  return (v - min) / (max - min);
+  return scaleToNormalized(value, def.min, def.max, def.scale);
 }
 
 /** Map 0..1 back to a value along the param's scale, quantized to `step`. */
 export function fromNormalized(def, n) {
-  const { min, max } = def;
-  const t = Math.min(1, Math.max(0, n));
-  const raw = def.scale === "log" && min > 0 ? min * Math.pow(max / min, t) : min + (max - min) * t;
-  return quantize(def, raw);
+  return quantize(def, scaleFromNormalized(n, def.min, def.max, def.scale));
 }
 
 /** Snap a value to the param's step and clamp to its range. */
@@ -150,7 +173,7 @@ export function validateParams(params, name = "PARAMS") {
     const type = def.type ?? "number";
     if (type === "number") {
       if (!(def.min < def.max)) problems.push(`${where}: min must be < max`);
-      if (def.scale === "log" && !(def.min > 0)) problems.push(`${where}: log scale needs min > 0`);
+      if (def.scale === "log" && !(def.min >= 0)) problems.push(`${where}: log scale needs min >= 0`);
       const r = def.min < def.max ? randRange(def) : null;
       if (r && (r.min < def.min || r.max > def.max || r.min > r.max)) {
         problems.push(`${where}: rand range [${r.min}, ${r.max}] outside [${def.min}, ${def.max}]`);

@@ -45,7 +45,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     { param: "pitchDecay", label: "Pitch Decay", min: 0.01, max: 1, step: 0.01,
       group: "pitch", role: "pitchDecay", priority: 1, rand: { min: 0.025, max: 0.22 },
       tooltip: "How quickly the pitch drop resolves to the target note." },
-    { param: "glide", label: "Glide", min: 0, max: 0.4, step: 0.005, legacyDefault: 0,
+    { param: "glide", label: "Glide", min: 0, max: 0.4, step: 0.005, scale: "log", legacyDefault: 0,
       group: "pitch", role: "glide", priority: 2, rand: { min: 0, max: 0.14, bias: 2.2 },
       tooltip: "Portamento slide time between notes (Drill / UK bass glides)." },
     // ---- Character ----
