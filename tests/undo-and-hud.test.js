@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import "../src/web-audio/ui/knob.js";
 import "../src/web-audio/ui/value-hud.js";
@@ -66,6 +66,7 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     stop = startUndoRecording(document);
   });
   afterEach(() => {
+    vi.useRealTimers();
     flushGestures();
     stop();
     undoHistory.clear();
@@ -134,16 +135,20 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     expect(conductor.energy).toBeCloseTo(0.3, 5);
   });
 
-  it("<wam-value-hud> shows live + 'was' values, resets, and drives undo / redo from its buttons", () => {
+  it("<wam-value-hud> keeps its top undo/redo nub visible, slides open for live + 'was' values, resets, and drives undo / redo", () => {
+    vi.useFakeTimers();
     const hud = document.createElement("wam-value-hud");
     document.body.appendChild(hud);
-    expect(hud.hidden).toBe(true);
+    expect(hud.hidden).toBe(false);
+    expect(hud.hasAttribute("data-active")).toBe(false);
+    expect(hud.querySelector(".wam-vh-nub")).toBeTruthy();
+    expect(hud.querySelectorAll(".wam-vh-nub .wam-vh-btn").length).toBe(2);
 
     let resets = 0;
     document.dispatchEvent(
       new CustomEvent(Events.VALUE_HUD, { detail: { key: "k", label: "Kick · Volume", display: "0.70", startDisplay: "0.25", reset: () => resets++ } }),
     );
-    expect(hud.hidden).toBe(false);
+    expect(hud.hasAttribute("data-active")).toBe(true);
     expect(hud.querySelector(".wam-vh-value").textContent).toBe("0.70");
     expect(hud.querySelector(".wam-vh-was").textContent).toBe("was 0.25");
 
@@ -164,6 +169,11 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     expect(hud.querySelector(".wam-vh-label").textContent).toBe("↶ Undid");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true }));
     expect(knob.value).toBeCloseTo(0.9, 5);
+
+    // Auto-collapses readout drawer after HIDE_MS while keeping the nub visible
+    vi.advanceTimersByTime(3100);
+    expect(hud.hasAttribute("data-active")).toBe(false);
+    expect(hud.hidden).toBe(false);
   });
 });
 
@@ -289,6 +299,7 @@ describe("ranged sliders and selects reach undo + HUD", () => {
     stop = startUndoRecording(document);
   });
   afterEach(() => {
+    vi.useRealTimers();
     flushGestures();
     stop();
     undoHistory.clear();

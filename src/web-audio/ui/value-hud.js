@@ -16,39 +16,69 @@ import { startUndoRecording } from "../global/undo-recorder.js";
 const HIDE_MS = 3000;
 
 const CSS = /* css */ `
-  playground-app wam-value-hud {
-    position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  wam-value-hud {
+    position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%);
     z-index: 2000; display: block; pointer-events: none; max-width: calc(100vw - 16px);
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  playground-app wam-value-hud[hidden] { display: none; }
-  playground-app .wam-vh-card {
+  wam-value-hud[hidden] { display: none; }
+  wam-value-hud .wam-vh-shell {
+    display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  }
+  wam-value-hud .wam-vh-drawer {
+    display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(-6px);
+    transition: grid-template-rows 180ms ease, opacity 160ms ease, transform 180ms ease;
+    pointer-events: none; max-width: 100%;
+  }
+  wam-value-hud[data-active] .wam-vh-drawer {
+    grid-template-rows: 1fr; opacity: 1; transform: translateY(0); pointer-events: auto;
+  }
+  wam-value-hud .wam-vh-drawer-inner {
+    overflow: hidden;
+  }
+  wam-value-hud .wam-vh-card {
     pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    margin-top: 6px;
     background: rgba(24, 24, 40, 0.96); color: #fff; border: 1px solid #4a4a7a; border-radius: 10px;
     padding: 6px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 0.8rem;
   }
-  playground-app .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  playground-app .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
-  playground-app .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
-  playground-app .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
-  playground-app .wam-vh-btn {
+  wam-value-hud .wam-vh-nub {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 3px;
+    background: rgba(20, 20, 34, 0.92); border: 1px solid #3a3a5c; border-top: none;
+    border-radius: 0 0 10px 10px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  }
+  wam-value-hud[data-active] .wam-vh-nub {
+    border-color: #4a4a7a;
+  }
+  wam-value-hud .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  wam-value-hud .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
+  wam-value-hud .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
+  wam-value-hud .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
+  wam-value-hud .wam-vh-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
     background: #2a2a44; border: 1px solid #44446a; color: #fff; font-size: 0.85rem;
   }
-  playground-app .wam-vh-btn:hover { border-color: #88a; }
-  playground-app .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
-  playground-app .wam-vh-btn[hidden] { display: none; }
+  wam-value-hud .wam-vh-btn.wam-vh-nub-btn {
+    min-width: 28px; min-height: 22px; line-height: 22px; padding: 0 6px; font-size: 0.78rem; border-radius: 5px;
+  }
+  wam-value-hud .wam-vh-btn:hover { border-color: #88a; }
+  wam-value-hud .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
+  wam-value-hud .wam-vh-btn[hidden] { display: none; }
   @media (pointer: coarse), (max-width: 640px) {
-    playground-app .wam-vh-card { flex-wrap: nowrap; gap: 5px; padding: 5px 8px; max-width: calc(100vw - 8px); overflow: hidden; }
-    playground-app .wam-vh-label { max-width: 30vw; font-size: 0.7rem; }
-    playground-app .wam-vh-value { font-size: 0.95rem; }
-    playground-app .wam-vh-was { font-size: 0.7rem; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    playground-app .wam-vh-btn { min-width: 40px; min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 0.8rem; }
-    playground-app .wam-vh-note { width: 100%; font-size: 0.68rem; }
+    wam-value-hud .wam-vh-card { flex-wrap: nowrap; gap: 5px; padding: 5px 8px; max-width: calc(100vw - 8px); overflow: hidden; }
+    wam-value-hud .wam-vh-label { max-width: 30vw; font-size: 0.7rem; }
+    wam-value-hud .wam-vh-value { font-size: 0.95rem; }
+    wam-value-hud .wam-vh-was { font-size: 0.7rem; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    wam-value-hud .wam-vh-btn { min-width: 40px; min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 0.8rem; }
+    wam-value-hud .wam-vh-btn.wam-vh-nub-btn { min-width: 34px; min-height: 28px; line-height: 28px; padding: 0 7px; font-size: 0.8rem; }
+    wam-value-hud .wam-vh-note { width: 100%; font-size: 0.68rem; }
   }
   @media (max-width: 420px) {
-    playground-app .wam-vh-was { display: none; }
+    wam-value-hud .wam-vh-was { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    wam-value-hud .wam-vh-drawer { transition: none; }
   }
 `;
 
@@ -76,7 +106,8 @@ export class WamValueHud extends HTMLElement {
       document.head.appendChild(style);
     }
     this._build();
-    this.hidden = true;
+    this.hidden = false;
+    this.removeAttribute("data-active");
     document.addEventListener(Events.VALUE_HUD, this._onHud);
     document.addEventListener(Events.UNDO_CHANGE, this._onUndo);
     document.addEventListener("keydown", this._onKey);
@@ -93,6 +124,14 @@ export class WamValueHud extends HTMLElement {
   _build() {
     if (this._built) return;
     this._built = true;
+    const shell = document.createElement("div");
+    shell.className = "wam-vh-shell";
+
+    const drawer = document.createElement("div");
+    drawer.className = "wam-vh-drawer";
+    const drawerInner = document.createElement("div");
+    drawerInner.className = "wam-vh-drawer-inner";
+
     const card = document.createElement("div");
     card.className = "wam-vh-card";
     card.setAttribute("role", "status");
@@ -100,30 +139,38 @@ export class WamValueHud extends HTMLElement {
     this._valueEl = Object.assign(document.createElement("span"), { className: "wam-vh-value" });
     this._wasEl = Object.assign(document.createElement("span"), { className: "wam-vh-was" });
     this._resetBtn = this._btn("↺ Reset", "Jump back to the value it started at", () => this._session?.reset?.());
-    this._undoBtn = this._btn("↶", "Undo (Ctrl/Cmd+Z)", () => undoHistory.undo());
-    this._redoBtn = this._btn("↷", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo());
     this._noteEl = Object.assign(document.createElement("span"), { className: "wam-vh-note" });
     this._noteEl.hidden = true;
-    card.append(this._labelEl, this._valueEl, this._wasEl, this._resetBtn, this._undoBtn, this._redoBtn, this._noteEl);
-    card.addEventListener("pointerenter", () => (this._hover = true));
-    card.addEventListener("pointerleave", () => {
+    card.append(this._labelEl, this._valueEl, this._wasEl, this._resetBtn, this._noteEl);
+    drawerInner.appendChild(card);
+    drawer.appendChild(drawerInner);
+
+    const nub = document.createElement("div");
+    nub.className = "wam-vh-nub";
+    this._undoBtn = this._btn("↶", "Undo (Ctrl/Cmd+Z)", () => undoHistory.undo(), "wam-vh-nub-btn");
+    this._redoBtn = this._btn("↷", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo(), "wam-vh-nub-btn");
+    nub.append(this._undoBtn, this._redoBtn);
+
+    shell.append(drawer, nub);
+    shell.addEventListener("pointerenter", () => (this._hover = true));
+    shell.addEventListener("pointerleave", () => {
       this._hover = false;
-      this._armHide();
+      if (this.hasAttribute("data-active")) this._armHide();
     });
-    this.appendChild(card);
+    this.appendChild(shell);
   }
 
-  _btn(text, title, fn) {
+  _btn(text, title, fn, extraClass = "") {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "wam-vh-btn";
+    b.className = extraClass ? `wam-vh-btn ${extraClass}` : "wam-vh-btn";
     b.textContent = text;
     b.title = title;
     // pointerdown (not click): taps register even if the page repaints while the finger is down.
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       fn();
-      this._armHide();
+      if (this.hasAttribute("data-active")) this._armHide();
     });
     b.addEventListener("click", (e) => {
       if (e.detail === 0) fn(); // keyboard activation
@@ -134,8 +181,9 @@ export class WamValueHud extends HTMLElement {
   /** Show a live value. `detail`: { key, label, display, startDisplay, reset }. */
   show(detail) {
     if (!detail || !this._built) return;
+    const active = this.hasAttribute("data-active");
     // The first change in a burst defines the "was" value + reset target; later ones keep it while the HUD is up.
-    if (!this._session || this._session.key !== detail.key || this.hidden) {
+    if (!this._session || this._session.key !== detail.key || !active) {
       this._session = { key: detail.key, startDisplay: detail.startDisplay, reset: detail.reset };
     }
     const s = this._session;
@@ -169,6 +217,7 @@ export class WamValueHud extends HTMLElement {
 
   _reveal() {
     this.hidden = false;
+    this.setAttribute("data-active", "");
     this._syncButtons();
     this._armHide();
   }
@@ -177,7 +226,7 @@ export class WamValueHud extends HTMLElement {
     clearTimeout(this._timer);
     this._timer = setTimeout(() => {
       if (this._hover) return this._armHide();
-      this.hidden = true;
+      this.removeAttribute("data-active");
       this._session = null;
     }, HIDE_MS);
   }
