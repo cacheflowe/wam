@@ -544,8 +544,7 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
 
     // ---- Filter ----
     const { el: fEl, controls: fCtrl } = createSection("Filter & Drive");
-    fCtrl.appendChild(mkSlider("filterType", { label: "Type" }));
-    fCtrl.appendChild(mkSlider("filterSlope", { label: "Slope" }));
+    fCtrl.appendChild(enumStack(mkSlider("filterType", { label: "Type" }), mkSlider("filterSlope", { label: "Slope" })));
     fCtrl.appendChild(mkSlider("filterFreq"));
     fCtrl.appendChild(mkSlider("filterQ"));
     fCtrl.appendChild(mkSlider("drive"));
@@ -576,10 +575,15 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
     // ---- LFO 1 & 2 ----
     for (const n of [1, 2]) {
       const { el, controls: lc } = createSection(`LFO ${n}`);
-      lc.appendChild(mkSlider(`lfo${n}Sync`, { label: "Sync" }));
+      lc.appendChild(
+        enumStack(
+          mkSlider(`lfo${n}Sync`, { label: "Sync" }),
+          mkSlider(`lfo${n}Shape`, { label: "Shape" }),
+          mkSlider(`lfo${n}Dest`, { label: "Dest" }),
+        ),
+      );
       lc.appendChild(mkSlider(`lfo${n}Rate`, { label: "Rate" }));
       lc.appendChild(mkSlider(`lfo${n}Depth`, { label: "Depth" }));
-      lc.appendChild(enumStack(mkSlider(`lfo${n}Shape`, { label: "Shape" }), mkSlider(`lfo${n}Dest`, { label: "Dest" })));
       controls.appendChild(el);
     }
 

@@ -88,6 +88,10 @@ export function injectControlsCSS() {
     }
     .wam-section:has(.wam-curate-panel:not([hidden])) { flex: 1 1 100%; }
     .wam-section .wam-title { padding: 0; }
+    .wam-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .wam-title-toggle {
+      height: 17px; min-height: 17px; padding: 0 6px; font-size: 0.62rem; line-height: 1;
+    }
     .wam-title-lockable { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
     .wam-lock-btn {
       all: unset; cursor: pointer; font-size: 0.7rem; line-height: 1;
@@ -99,7 +103,7 @@ export function injectControlsCSS() {
     .wam-section-controls {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: flex-start;
       gap: 4px 6px;
     }
     .wam-section-controls wam-knob { min-width: 38px; gap: 1px; }
@@ -120,10 +124,13 @@ export function injectControlsCSS() {
     .wam-section-controls .wam-enum-stack {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       align-items: stretch;
+      align-self: flex-start;
     }
+    .wam-section-controls .wam-enum-stack > [hidden] { display: none; }
     .wam-section-controls .wam-enum-stack .wam-ctrl { min-width: 82px; flex: 0 0 auto; }
+    .wam-section-controls .wam-enum-stack .wam-select { width: 100%; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach

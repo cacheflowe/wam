@@ -2,7 +2,7 @@ import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/sample-player.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -509,7 +509,6 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     });
     this._categoryWrap.appendChild(this._categorySelect);
     this._categoryWrap.hidden = true;
-    sampleCtrl.appendChild(this._categoryWrap);
 
     // File dropdown + ◀ ▶ stepper
     const fileWrap = createCtrl("Sample", { tooltip: "Select sample file. ◀ ▶ step through the folder." });
@@ -545,7 +544,26 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       this._emitChange();
     });
     fileWrap.appendChild(fileRow);
-    sampleCtrl.appendChild(fileWrap);
+
+    // Chord size (only effective in melodic mode)
+    const chordWrap = createCtrl("Chord", { tooltip: "Number of notes per step trigger (melodic mode)." });
+    this._chordSizeSelect = document.createElement("select");
+    this._chordSizeSelect.className = "wam-select";
+    [1, 2, 3, 4].forEach((n) => {
+      const opt = document.createElement("option");
+      opt.value = n;
+      opt.textContent = n === 1 ? "1 note" : `${n} notes`;
+      if (n === this._chordSize) opt.selected = true;
+      this._chordSizeSelect.appendChild(opt);
+    });
+    this._chordSizeSelect.addEventListener("change", () => {
+      this._chordSize = parseInt(this._chordSizeSelect.value);
+      this._instrument.chordSize = this._chordSize;
+      this._emitChange();
+    });
+    chordWrap.appendChild(this._chordSizeSelect);
+
+    sampleCtrl.appendChild(enumStack(this._categoryWrap, fileWrap, chordWrap));
 
     // Random sample picker + preview trigger
     const randWrap = createCtrl("Actions", { tooltip: "Pick a random sample in this folder or audition the active sample." });
@@ -596,25 +614,6 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     // Sample gain boost (0.25× – 4×) & choke toggle
     sampleCtrl.appendChild(mkSlider("boost"));
     sampleCtrl.appendChild(mkSlider("choke"));
-
-    // Chord size (only effective in melodic mode)
-    const chordWrap = createCtrl("Chord", { tooltip: "Number of notes per step trigger (melodic mode)." });
-    this._chordSizeSelect = document.createElement("select");
-    this._chordSizeSelect.className = "wam-select";
-    [1, 2, 3, 4].forEach((n) => {
-      const opt = document.createElement("option");
-      opt.value = n;
-      opt.textContent = n === 1 ? "1 note" : `${n} notes`;
-      if (n === this._chordSize) opt.selected = true;
-      this._chordSizeSelect.appendChild(opt);
-    });
-    this._chordSizeSelect.addEventListener("change", () => {
-      this._chordSize = parseInt(this._chordSizeSelect.value);
-      this._instrument.chordSize = this._chordSize;
-      this._emitChange();
-    });
-    chordWrap.appendChild(this._chordSizeSelect);
-    sampleCtrl.appendChild(chordWrap);
 
     controls.appendChild(sampleEl);
 

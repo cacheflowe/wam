@@ -1,6 +1,6 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
-import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, enumStack } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/perc-snare.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -510,8 +510,7 @@ export class WebAudioPercSnareControls extends WebAudioControlsBase {
     const color = options.color || this._defaultColor();
 
     const { el: bodyEl, controls: bodySec } = createSection("Shell Body");
-    bodySec.appendChild(mkSlider("voiceMode"));
-    bodySec.appendChild(mkSlider("toneWave"));
+    bodySec.appendChild(enumStack(mkSlider("voiceMode"), mkSlider("toneWave")));
     bodySec.appendChild(mkSlider("clapMode"));
     bodySec.appendChild(mkSlider("toneFreq"));
     bodySec.appendChild(mkSlider("toneSweep"));

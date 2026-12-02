@@ -643,12 +643,10 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
 
     // ---- FM Operators ----
     const { el: fmEl, controls: fmCtrl } = createSection("FM Operators");
-    fmCtrl.appendChild(mkSlider("voicing"));
+    fmCtrl.appendChild(enumStack(mkSlider("voicing"), mkSlider("carrierWaveform"), mkSlider("modWaveform")));
     fmCtrl.appendChild(mkSlider("carrierRatio"));
-    fmCtrl.appendChild(mkSlider("carrierWaveform"));
     fmCtrl.appendChild(mkSlider("modRatio"));
     fmCtrl.appendChild(mkSlider("modIndex"));
-    fmCtrl.appendChild(mkSlider("modWaveform"));
     fmCtrl.appendChild(mkSlider("feedback"));
     fmCtrl.appendChild(mkSlider("subLevel"));
     controls.appendChild(fmEl);

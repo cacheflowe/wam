@@ -25,7 +25,7 @@ import "../ui/slider.js";
 import "../ui/filter-sweep.js";
 import "../ui/instrument-source-picker.js";
 import { FxChain } from "./fx-chain.js";
-import { injectControlsCSS, createSection, createCtrl } from "../ui/controls-factory.js";
+import { injectControlsCSS, createSection, createCtrl, enumStack } from "../ui/controls-factory.js";
 
 export default class WebAudioFxUnit extends HTMLElement {
   static #cssInjected = false;
@@ -354,15 +354,12 @@ export default class WebAudioFxUnit extends HTMLElement {
     // ---- Sidechain compressor ----
     const { el: scEl, controls: scCtrl } = mkFxSection("Sidechain");
     const srcWrap = createCtrl("Source", {
-      wide: true,
       tooltip: "Track whose level ducks this channel. Off until a source is selected — pick a kick for a classic pump.",
     });
     this._sidechainPicker = document.createElement("wam-instrument-source-picker");
     srcWrap.appendChild(this._sidechainPicker);
-    scCtrl.appendChild(srcWrap);
     // Live gain-reduction meter
     const grWrap = createCtrl("Reduction", {
-      wide: true,
       tooltip: "Live gain reduction — how much this channel is currently ducking.",
     });
     this._grMeter = document.createElement("div");
@@ -371,7 +368,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this._grFill.className = "wam-gr-fill";
     this._grMeter.appendChild(this._grFill);
     grWrap.appendChild(this._grMeter);
-    scCtrl.appendChild(grWrap);
+    scCtrl.appendChild(enumStack(srcWrap, grWrap));
     scCtrl.appendChild(
       this._addSlider("compAmount", "Amount", 0, 1, 0.01, options.compAmount ?? 0.7, {
         tooltip: "How much the volume ducks. 0 = no effect, 1 = full duck to silence.",
@@ -453,11 +450,21 @@ export default class WebAudioFxUnit extends HTMLElement {
         grid-column: 1 / -1;
         min-width: 0;
       }
+      wam-fx-unit wam-instrument-source-picker {
+        display: block;
+        width: 100%;
+      }
+      wam-fx-unit wam-instrument-source-picker .wam-select {
+        width: 100%;
+        max-width: 132px;
+      }
       wam-fx-unit .wam-gr-meter {
         position: relative;
         width: 100%;
-        height: 8px;
+        height: 14px;
+        margin-top: 2px;
         background: #222;
+        border: 1px solid #333;
         border-radius: 3px;
         overflow: hidden;
       }

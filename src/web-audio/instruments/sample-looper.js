@@ -5,7 +5,7 @@ import "../fx/pitch-shift.js";
 import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 
 /**
@@ -495,11 +495,10 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 
     // ---- Loop section ----
     const { el: loopEl, controls: loopCtrl } = createSection("Loop");
+    const loopSelects = [];
 
     if (files?.length) {
-      const fileWrap = document.createElement("div");
-      fileWrap.className = "wam-ctrl wam-ctrl-wide";
-      fileWrap.appendChild(Object.assign(document.createElement("label"), { textContent: "Sample" }));
+      const fileWrap = createCtrl("Sample");
       this._fileSelect = document.createElement("select");
       this._fileSelect.className = "wam-select";
       const noneOpt = document.createElement("option");
@@ -517,12 +516,15 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
         this._emitChange();
       });
       fileWrap.appendChild(this._fileSelect);
-      loopCtrl.appendChild(fileWrap);
+      loopSelects.push(fileWrap);
     }
 
-    this._speedSelect = mkSelect("Speed", loopCtrl, {
+    const speedWrap = createCtrl("Speed", {
       tooltip: "Playback speed multiplier. Auto matches the loop to the current BPM.",
     });
+    this._speedSelect = document.createElement("select");
+    this._speedSelect.className = "wam-select";
+    speedWrap.appendChild(this._speedSelect);
     const autoOpt = document.createElement("option");
     autoOpt.value = AUTO_SPEED_VALUE;
     this._speedSelect.appendChild(autoOpt);
@@ -544,7 +546,8 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       this._emitChange();
     });
 
-    loopCtrl.appendChild(mkSlider("subdivision"));
+    loopSelects.push(speedWrap, mkSlider("subdivision"));
+    loopCtrl.appendChild(enumStack(...loopSelects));
 
     controls.appendChild(loopEl);
 

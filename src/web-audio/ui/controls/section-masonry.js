@@ -70,6 +70,8 @@ export function computeSectionSpan(sectionEl, cols) {
       units += 2.2;
     } else if (child.classList.contains("wam-wave-row")) {
       units += 2.5;
+    } else if (child.classList.contains("wam-enum-stack")) {
+      units += 1.7;
     } else if (child.classList.contains("wam-ctrl-wide")) {
       units += 3;
     } else if (child.classList.contains("wam-ctrl")) {

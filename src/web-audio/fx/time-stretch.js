@@ -18,7 +18,7 @@
  */
 
 import "../ui/knob.js";
-import { injectControlsCSS, createSection, createCtrl } from "../ui/controls-factory.js";
+import { injectControlsCSS, createSection, createCtrl, enumStack } from "../ui/controls-factory.js";
 
 export default class WebAudioTimeStretch {
   /**
@@ -272,7 +272,6 @@ export class WebAudioTimeStretchControls extends HTMLElement {
       this._emitChange();
     });
     stretchWrap.appendChild(this._stretchSelect);
-    controls.appendChild(stretchWrap);
 
     // Grain style select (clean vs vintage)
     const styleWrap = createCtrl("Style");
@@ -290,7 +289,7 @@ export class WebAudioTimeStretchControls extends HTMLElement {
       this._emitChange();
     });
     styleWrap.appendChild(this._styleSelect);
-    controls.appendChild(styleWrap);
+    controls.appendChild(enumStack(stretchWrap, styleWrap));
 
     // Knob event delegation
     this.addEventListener("knob-input", (e) => {

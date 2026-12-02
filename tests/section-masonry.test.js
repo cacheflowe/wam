@@ -1,6 +1,10 @@
 import { describe, expect, it, afterEach } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import WebAudioSynthPoly from "../src/web-audio/instruments/synth-poly.js";
+import WebAudioSynthFM from "../src/web-audio/instruments/synth-fm.js";
+import WebAudioPercSnare from "../src/web-audio/instruments/perc-snare.js";
+import WebAudioLoopPlayer from "../src/web-audio/instruments/sample-looper.js";
+import WebAudioSamplePlayer from "../src/web-audio/instruments/sample-player.js";
 import { computeGridCols, computeSectionSpan, packSkyline } from "../src/web-audio/ui/controls/section-masonry.js";
 import { createSection } from "../src/web-audio/ui/controls-factory.js";
 
@@ -89,10 +93,29 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(actionsRow).toBeTruthy();
     expect(actionsRow.parentElement.classList.contains("wam-ctrl")).toBe(true);
 
-    // Sequencer section is merged into .wam-pattern-row alongside Patterns, Chain, and Actions
+    // Sequencer, Humanize, Generate, and unified Patterns & Chain live together in .wam-pattern-row
     const patternRow = ctrl.querySelector(".wam-pattern-row");
     expect(patternRow).toBeTruthy();
     expect(patternRow.querySelectorAll(":scope > .wam-section").length).toBe(4);
+    expect(ctrl._seqControls.querySelectorAll(":scope > .wam-section").length).toBe(0);
+
+    // Compact toggle lives in the Sequencer section header, not inside its controls row
+    const seqSec = patternRow.querySelector(".wam-section");
+    expect(seqSec.querySelector(".wam-title-row .wam-title-toggle")).toBe(ctrl._seqPanel.compactBtn);
+    expect(seqSec.querySelector(".wam-section-controls .wam-toggle-btn")).toBeNull();
+
+    // Humanize knobs render a single label each (no outer .wam-ctrl wrapper)
+    const humanizeSec = [...patternRow.querySelectorAll(":scope > .wam-section")].find(
+      (s) => s.querySelector(".wam-title")?.textContent === "Humanize",
+    );
+    expect(humanizeSec).toBeTruthy();
+    expect(humanizeSec.querySelectorAll(".wam-ctrl").length).toBe(0);
+    expect(humanizeSec.querySelectorAll("wam-knob").length).toBe(3);
+
+    // Patterns, Chain, and Actions are grouped into .wam-patterns-system with inline labels + tooltips
+    const patSystem = patternRow.querySelector(".wam-patterns-system");
+    expect(patSystem).toBeTruthy();
+    expect(patSystem.querySelectorAll(".wam-ctrl > label[data-tooltip]").length).toBe(4);
 
     // Simulate a measured 820px wide container and per-section heights in jsdom
     const topControls = ctrl._topControls;
@@ -130,5 +153,61 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     ctrl._applyTopSectionPart("fx", false);
     ctrl._masonry.layout();
     expect(topControls.hasAttribute("data-fx-divider")).toBe(false);
+  });
+
+  it("stacks multi-dropdown sections and Sidechain Source + Reduction vertically in .wam-enum-stack", () => {
+    const ctx = new AudioContext();
+
+    const polyCtrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(polyCtrl);
+    polyCtrl.bind(new WebAudioSynthPoly(ctx), ctx, { color: "#0cf" });
+    const polySections = [...polyCtrl.querySelectorAll(".wam-section")];
+    const polyFilter = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "Filter & Drive");
+    expect(polyFilter.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(2);
+    const polyLfo1 = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "LFO 1");
+    expect(polyLfo1.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
+    const sidechain = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "Sidechain");
+    const scStack = sidechain.querySelector(".wam-enum-stack");
+    expect(scStack).toBeTruthy();
+    expect(scStack.querySelector("wam-instrument-source-picker")).toBeTruthy();
+    expect(scStack.querySelector(".wam-gr-meter")).toBeTruthy();
+
+    const fmCtrl = document.createElement("wam-synth-fm-controls");
+    document.body.appendChild(fmCtrl);
+    fmCtrl.bind(new WebAudioSynthFM(ctx), ctx, { color: "#0cf" });
+    const fmOps = [...fmCtrl.querySelectorAll(".wam-section")].find(
+      (s) => s.querySelector(".wam-title")?.textContent === "FM Operators",
+    );
+    expect(fmOps.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
+
+    const snareCtrl = document.createElement("wam-perc-snare-controls");
+    document.body.appendChild(snareCtrl);
+    snareCtrl.bind(new WebAudioPercSnare(ctx), ctx, { color: "#f80" });
+    const shellBody = [...snareCtrl.querySelectorAll(".wam-section")].find(
+      (s) => s.querySelector(".wam-title")?.textContent === "Shell Body",
+    );
+    expect(shellBody.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(2);
+
+    const looperCtrl = document.createElement("wam-sample-looper-controls");
+    document.body.appendChild(looperCtrl);
+    looperCtrl.bind(new WebAudioLoopPlayer(ctx), ctx, {
+      color: "#0af",
+      files: [{ label: "Break", file: "audio/samples/breaks/funky-drummer-loop-8.wav" }],
+    });
+    const loopSec = [...looperCtrl.querySelectorAll(".wam-section")].find(
+      (s) => s.querySelector(".wam-title")?.textContent === "Loop",
+    );
+    expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
+
+    const samplerCtrl = document.createElement("wam-sample-player-controls");
+    document.body.appendChild(samplerCtrl);
+    samplerCtrl.bind(new WebAudioSamplePlayer(ctx), ctx, {
+      color: "#0f8",
+      files: [{ label: "Kick", file: "audio/samples/kicks/B.DRUM_14.wav" }],
+    });
+    const sampleSec = [...samplerCtrl.querySelectorAll(".wam-section")].find(
+      (s) => s.querySelector(".wam-title")?.textContent === "Sample",
+    );
+    expect(sampleSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
   });
 });
