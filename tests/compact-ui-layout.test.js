@@ -230,4 +230,54 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     app.remove();
   });
+
+  it("provides Launchpad show/hide toggle without column undo buttons, and switches drawer between inline (wide) and tabbed overlay (narrow)", () => {
+    let isNarrow = false;
+    const listeners = new Set();
+    window.matchMedia = vi.fn((query) => ({
+      get matches() {
+        return query.includes("max-width: 1100px") ? isNarrow : false;
+      },
+      media: query,
+      addEventListener: (_ev, fn) => listeners.add(fn),
+      removeEventListener: (_ev, fn) => listeners.delete(fn),
+    }));
+
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    // Column toggles have LCXL, Launchpad, Launchkey — and no duplicate Undo/Redo buttons
+    const colBar = app.querySelector(".wam-col-toggles");
+    expect(colBar).toBeTruthy();
+    expect(colBar.querySelectorAll(".wam-col-chip").length).toBe(3);
+    const lpBtn = colBar.querySelector('[data-col-toggle="launchpad"]');
+    expect(lpBtn).toBeTruthy();
+    expect(lpBtn.hasAttribute("data-active")).toBe(true);
+    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeTruthy();
+
+    // Toggling Launchpad hides overview from column (moving it into the MIDI panel) and restores it on second click
+    lpBtn.click();
+    expect(lpBtn.hasAttribute("data-active")).toBe(false);
+    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeNull();
+    expect(app._midiPanelEl.contains(app._seqOverview)).toBe(true);
+    lpBtn.click();
+    expect(lpBtn.hasAttribute("data-active")).toBe(true);
+    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeTruthy();
+
+    // Wide mode mounts <wam-drawer inline> inside .wam-topbar right below .wam-topbar-tools
+    const topBar = app.querySelector(".wam-topbar");
+    expect(app._drawer.parentElement).toBe(topBar);
+    expect(app._drawer.hasAttribute("inline")).toBe(true);
+    expect(app._drawer.hasAttribute("tabs")).toBe(false);
+
+    // Narrow mode moves <wam-drawer tabs> back to playground-app overlay
+    isNarrow = true;
+    for (const fn of listeners) fn();
+    expect(app._drawer.parentElement).toBe(app);
+    expect(app._drawer.hasAttribute("inline")).toBe(false);
+    expect(app._drawer.hasAttribute("tabs")).toBe(true);
+    expect(app._drawer.querySelectorAll(".wam-drawer-tab-btn").length).toBeGreaterThanOrEqual(7);
+
+    app.remove();
+  });
 });

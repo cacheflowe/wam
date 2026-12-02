@@ -94,4 +94,37 @@ describe("wam-drawer", () => {
     d.open("ghost");
     expect(d.openId).toBeNull();
   });
+
+  it("supports inline mode, in-drawer tabs, and preserves panels when reparented", () => {
+    const d = makeDrawer();
+    const a = panel("A");
+    const b = panel("B");
+    d.addPanel("a", a, "Panel A", { tabLabel: "Tab A" });
+    d.addPanel("b", b, "Panel B", { tabLabel: "Tab B" });
+    d.setAttribute("tabs", "");
+    d.setAttribute("inline", "");
+
+    d.open("a");
+    const tabA = d.querySelector('[data-drawer-tab="a"]');
+    const tabB = d.querySelector('[data-drawer-tab="b"]');
+    expect(tabA?.textContent).toBe("Tab A");
+    expect(tabA?.hasAttribute("data-active")).toBe(true);
+    expect(tabB?.hasAttribute("data-active")).toBe(false);
+
+    tabB.click();
+    expect(d.openId).toBe("b");
+    expect(tabA?.hasAttribute("data-active")).toBe(false);
+    expect(tabB?.hasAttribute("data-active")).toBe(true);
+
+    // Reparenting keeps registered panels & openId intact
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.appendChild(d);
+    expect(d.openId).toBe("b");
+    d.close();
+    expect(d.openId).toBeNull();
+    expect(tabB?.hasAttribute("data-active")).toBe(false);
+    d.open("a");
+    expect(d.openId).toBe("a");
+  });
 });

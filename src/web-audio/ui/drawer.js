@@ -56,9 +56,35 @@ function injectDrawerCSS() {
       font-size: 1.3rem; line-height: 1; padding: 0 0.3rem;
     }
     wam-drawer .wam-drawer-close:hover { color: #fff; }
+    wam-drawer .wam-drawer-tabs { display: none; }
+    wam-drawer[tabs] .wam-drawer-tabs {
+      display: flex; flex-wrap: wrap; gap: 4px;
+      padding: 0.45rem 0.75rem; border-bottom: 1px solid #222236;
+      background: #10101a; flex: 0 0 auto;
+    }
+    wam-drawer .wam-drawer-tab-btn {
+      background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0;
+      padding: 0.25rem 0.55rem; border-radius: 4px; cursor: pointer;
+      font-size: 0.72rem; line-height: 1.2; margin: 0; width: auto;
+    }
+    wam-drawer .wam-drawer-tab-btn[data-active] {
+      background: #2a2060; border-color: #9b8dff; color: #fff; font-weight: 600;
+    }
     wam-drawer .wam-drawer-body {
       flex: 1 1 auto; overflow: auto; padding: 1rem;
     }
+    wam-drawer[inline]:not([data-open]) { display: none; }
+    wam-drawer[inline][data-open] {
+      position: static; inset: auto; z-index: auto; display: block; margin-top: 6px;
+    }
+    wam-drawer[inline] .wam-drawer-backdrop { display: none; }
+    wam-drawer[inline] .wam-drawer-panel {
+      position: static; width: 100%; height: auto; max-height: 55vh;
+      transform: none; border: 1px solid #30304d; border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    wam-drawer[inline] .wam-drawer-header { padding: 0.45rem 0.7rem; }
+    wam-drawer[inline] .wam-drawer-body { padding: 0.7rem; }
     @media (prefers-reduced-motion: reduce) {
       wam-drawer .wam-drawer-panel, wam-drawer .wam-drawer-backdrop { transition: none; }
     }
@@ -69,8 +95,15 @@ function injectDrawerCSS() {
 export default class WamDrawer extends HTMLElement {
   connectedCallback() {
     injectDrawerCSS();
-    this._openId = null;
-    this._titles = new Map();
+    if (!this._titles) this._titles = new Map();
+    if (!this._tabs) this._tabs = new Map();
+    if (this._openId === undefined) this._openId = null;
+    if (!this._onKey) {
+      this._onKey = (e) => {
+        if (e.key === "Escape" && this.hasAttribute("data-open")) this.close();
+      };
+    }
+    document.addEventListener("keydown", this._onKey);
     if (this._built) return;
     this._built = true;
 
@@ -81,17 +114,15 @@ export default class WamDrawer extends HTMLElement {
           <h2 class="wam-drawer-title"></h2>
           <button class="wam-drawer-close" aria-label="Close">×</button>
         </div>
+        <div class="wam-drawer-tabs"></div>
         <div class="wam-drawer-body"></div>
       </aside>
     `;
     this._titleEl = this.querySelector(".wam-drawer-title");
+    this._tabsEl = this.querySelector(".wam-drawer-tabs");
     this._body = this.querySelector(".wam-drawer-body");
     this.querySelector(".wam-drawer-backdrop").addEventListener("click", () => this.close());
     this.querySelector(".wam-drawer-close").addEventListener("click", () => this.close());
-    this._onKey = (e) => {
-      if (e.key === "Escape" && this.hasAttribute("data-open")) this.close();
-    };
-    document.addEventListener("keydown", this._onKey);
   }
 
   disconnectedCallback() {
@@ -99,11 +130,21 @@ export default class WamDrawer extends HTMLElement {
   }
 
   /** Register a tool panel. Kept mounted; shown/hidden on open/close. */
-  addPanel(id, element, title) {
+  addPanel(id, element, title, { tabLabel = null } = {}) {
     this._titles.set(id, title ?? id);
     element.dataset.drawerPanel = id;
     element.hidden = true;
     this._body.appendChild(element);
+    if (this._tabsEl) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wam-drawer-tab-btn";
+      btn.dataset.drawerTab = id;
+      btn.textContent = tabLabel ?? title ?? id;
+      btn.addEventListener("click", () => this.open(id));
+      this._tabsEl.appendChild(btn);
+      this._tabs.set(id, btn);
+    }
     return this;
   }
 
@@ -117,6 +158,9 @@ export default class WamDrawer extends HTMLElement {
     for (const panel of this._body.children) {
       panel.hidden = panel.dataset.drawerPanel !== id;
     }
+    for (const [tabId, btn] of this._tabs) {
+      btn.toggleAttribute("data-active", tabId === id);
+    }
     this._titleEl.textContent = this._titles.get(id);
     this.setAttribute("data-open", "");
     this._emit(id, true);
@@ -127,6 +171,9 @@ export default class WamDrawer extends HTMLElement {
     const wasOpen = this._openId;
     this.removeAttribute("data-open");
     this._openId = null;
+    for (const btn of this._tabs.values()) {
+      btn.removeAttribute("data-active");
+    }
     this._emit(wasOpen, false);
   }
 
