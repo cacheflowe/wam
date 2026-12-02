@@ -712,6 +712,29 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     }
   }
 
+  /**
+   * Load an embedded `data:audio/...;base64,...` sample (e.g. from drag-and-drop),
+   * register it as the active sample, and survive async manifest population.
+   * @param {string} fileName
+   * @param {string} dataUri
+   * @returns {Promise<boolean>}
+   */
+  async loadEmbeddedSample(fileName, dataUri) {
+    if (typeof dataUri !== "string" || !dataUri.startsWith("data:")) return false;
+    const fileKey = String(fileName || "dropped-sample.wav").trim() || "dropped-sample.wav";
+    const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
+    this._pendingRestore = {
+      category: this._instrument?.activeCategory ?? null,
+      file: fileKey,
+      fileData: dataUri,
+    };
+    this._ensureSelectOption(this._fileSelect, fileKey, label);
+    const loadedKey = await this._instrument?.registerExternalSample(fileKey, label, dataUri);
+    if (!loadedKey) return false;
+    this._emitChange();
+    return true;
+  }
+
   _setMelodicState(enabled) {
     this._melodicMode = !!enabled;
     if (this._instrument) this._instrument.melodicMode = this._melodicMode;

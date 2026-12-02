@@ -6,7 +6,14 @@ import "../web-audio/ui/visualizer.js";
 // Import all instrument modules (registers custom elements as a side-effect)
 import "../web-audio/ui/transport.js";
 
-import { tryGlobModules, buildFallbackSamples, resolveSongs } from "../web-audio/global/sample-utils.js";
+import {
+  tryGlobModules,
+  buildFallbackSamples,
+  resolveSongs,
+  isAudioFile,
+  readFileAsDataUri,
+  sampleLabelFromFile,
+} from "../web-audio/global/sample-utils.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import "../web-audio/ui/arrangement-library.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
@@ -367,6 +374,7 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._teardownAudioFileDrop?.();
     this.removeEventListener("controls-change", this._onControlsChange);
     document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
     document.removeEventListener(Events.COMMAND, this._onCommand);
@@ -575,6 +583,24 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-recover-list { display: flex; flex-direction: column; gap: .35rem; }
       .wam-recover-row { display: flex; gap: .5rem; align-items: center; font-size: .78rem; }
       .wam-recover-load { margin: 0; padding: .15rem .6rem; font-size: .75rem; width: auto; }
+      .wam-drop-overlay {
+        position: fixed; inset: 0; z-index: 1500; pointer-events: none;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(13, 13, 24, 0.78);
+        border: 3px dashed #f8a;
+        box-sizing: border-box;
+        backdrop-filter: blur(3px);
+      }
+      .wam-drop-overlay[hidden] { display: none; }
+      .wam-drop-overlay-card {
+        display: flex; flex-direction: column; align-items: center; gap: .35rem;
+        padding: 1.25rem 2rem; border-radius: 10px;
+        background: rgba(24, 20, 38, 0.96); border: 1px solid #f8a;
+        color: #f8e8ff; text-align: center;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      }
+      .wam-drop-overlay-card strong { font-size: 1rem; color: #f8a; }
+      .wam-drop-overlay-card span { font-size: .78rem; color: #b8b8d8; }
     `;
     this.appendChild(style);
   }
@@ -1247,6 +1273,115 @@ export default class PlaygroundApp extends HTMLElement {
     };
     this.addEventListener(Events.CONTROLS_CHANGE, this._onControlsChange);
     this._transportEl.addEventListener(Events.TRANSPORT_CHANGE, this._onControlsChange);
+    this._wireAudioFileDrop();
+  }
+
+  _wireAudioFileDrop() {
+    this._teardownAudioFileDrop?.();
+    const overlay = document.createElement("div");
+    overlay.className = "wam-drop-overlay";
+    overlay.hidden = true;
+    const card = document.createElement("div");
+    card.className = "wam-drop-overlay-card";
+    const heading = document.createElement("strong");
+    heading.textContent = "Drop audio file to add Sampler";
+    const sub = document.createElement("span");
+    sub.textContent = ".wav, .mp3, .ogg, .flac — embedded as base64 in the active song";
+    card.append(heading, sub);
+    overlay.appendChild(card);
+    this.appendChild(overlay);
+    this._dropOverlay = overlay;
+
+    let dragDepth = 0;
+    const hasFiles = (dt) => Array.from(dt?.types || []).includes("Files");
+    const hideOverlay = () => {
+      dragDepth = 0;
+      overlay.hidden = true;
+    };
+
+    const onDragEnter = (e) => {
+      if (!hasFiles(e.dataTransfer)) return;
+      dragDepth += 1;
+      overlay.hidden = false;
+    };
+    const onDragOver = (e) => {
+      if (!hasFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const onDragLeave = (e) => {
+      if (!hasFiles(e.dataTransfer)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) overlay.hidden = true;
+    };
+    const onDrop = (e) => {
+      if (!hasFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      hideOverlay();
+      const files = Array.from(e.dataTransfer?.files || []);
+      const audioFiles = files.filter(isAudioFile);
+      if (audioFiles.length === 0) {
+        if (files.length > 0 && e.target?.tagName !== "INPUT") {
+          toast("Drop an audio file (.wav, .mp3, .ogg, .flac) to add a Sampler");
+        }
+        return;
+      }
+      this._importDroppedAudioFiles(audioFiles);
+    };
+
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("dragend", hideOverlay);
+
+    this._teardownAudioFileDrop = () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragend", hideOverlay);
+      overlay.remove();
+      this._dropOverlay = null;
+      this._teardownAudioFileDrop = null;
+    };
+  }
+
+  async _importDroppedAudioFiles(files) {
+    const MAX_DROP_BYTES = 15 * 1024 * 1024;
+    const samplerDef = INSTRUMENT_TYPES.find((d) => d.id === "sampler");
+    if (!samplerDef) return;
+
+    for (const file of files) {
+      if (file.size > MAX_DROP_BYTES) {
+        toast(`"${file.name}" exceeds 15 MB — use a shorter sample`);
+        continue;
+      }
+      let dataUri;
+      try {
+        dataUri = await readFileAsDataUri(file);
+      } catch (err) {
+        console.warn("[playground] Failed to read dropped file:", err);
+        toast(`Couldn't read "${file.name}"`);
+        continue;
+      }
+
+      const entry = this._addInstrument(samplerDef, true);
+      const ok = await entry.ctrl.loadEmbeddedSample(file.name, dataUri);
+      if (!ok) {
+        this._removeInstrument(entry, entry.row);
+        toast(`Couldn't decode "${file.name}"`);
+        continue;
+      }
+
+      const label = sampleLabelFromFile(file.name);
+      entry.ctrl.setTrackName?.(label);
+      this._syncBusLabels();
+      this._mixerEl?.requestRender?.();
+      this._trackerEl?.requestRender?.();
+      this._autosave?.save?.();
+      toast(`Added Sampler: ${label}`);
+    }
   }
 
   /** Switch main workspace between `"rack"`, `"tracker"`, and `"split"`. */

@@ -15,7 +15,52 @@
  *   const reversed = buildReverseBuffer(ctx, buffer);
  */
 
-const AUDIO_EXT_RE = /\.(wav|mp3|ogg|flac)$/i;
+const AUDIO_EXT_RE = /\.(wav|mp3|ogg|flac|m4a|aac|webm|aiff?)$/i;
+const AUDIO_MIME_BY_EXT = {
+  wav: "audio/wav",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  webm: "audio/webm",
+  aif: "audio/aiff",
+  aiff: "audio/aiff",
+};
+
+/**
+ * True when a File/Blob looks like a supported audio file (by MIME or extension).
+ * @param {File | { name?: string, type?: string } | null | undefined} file
+ * @returns {boolean}
+ */
+export function isAudioFile(file) {
+  if (!file) return false;
+  if (typeof file.type === "string" && file.type.toLowerCase().startsWith("audio/")) return true;
+  return AUDIO_EXT_RE.test(String(file.name ?? ""));
+}
+
+/**
+ * Read a File/Blob as a base64 `data:audio/...;base64,...` URI, normalizing
+ * generic/missing MIME prefixes from the file extension when needed.
+ * @param {Blob & { name?: string }} file
+ * @returns {Promise<string>}
+ */
+export function readFileAsDataUri(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      let uri = String(reader.result ?? "");
+      const extMatch = /\.([a-z0-9]+)$/i.exec(String(file?.name ?? ""));
+      const mappedMime = extMatch ? AUDIO_MIME_BY_EXT[extMatch[1].toLowerCase()] : null;
+      if (mappedMime) {
+        uri = uri.replace(/^data:(?:application\/octet-stream)?;/i, `data:${mappedMime};`);
+      }
+      resolve(uri);
+    };
+    reader.onerror = () => reject(reader.error || new Error(`Failed to read "${file?.name || "audio file"}"`));
+    reader.readAsDataURL(file);
+  });
+}
 
 /**
  * Build a human-friendly label from an audio filename.
