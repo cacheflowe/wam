@@ -289,7 +289,7 @@ export class LaunchkeyController {
     const driftVal = clamp01(conductor?.drift, 0);
     const swingNum = Math.max(
       0,
-      Math.min(75, Number(focused?._seqPanel?.seq?.patternParams?.swing ?? focused?._seqPanel?.swingInput?.value ?? 0) || 0),
+      Math.min(75, Number(focused?._seqPanel?.seq?.patternParams?.swing ?? focused?._seqPanel?.swingKnob?.value ?? 0) || 0),
     );
 
     const vals = [
@@ -867,7 +867,7 @@ export class LaunchkeyController {
         if (focused?._seqPanel?.seq) {
           const swing = Math.round(val * 75);
           focused._seqPanel.seq.setPatternParams({ swing });
-          if (focused._seqPanel.swingInput) focused._seqPanel.swingInput.value = String(swing);
+          if (focused._seqPanel.swingKnob) focused._seqPanel.swingKnob.value = swing;
           focused._emitChange?.();
         }
         break;

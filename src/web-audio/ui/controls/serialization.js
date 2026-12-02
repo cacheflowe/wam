@@ -117,12 +117,12 @@ export class SerializationControls {
         this._seqPanel.rotateInput.value = obj.patternParams.rotationOffset;
       if (this._seqPanel.rotateIntervalInput && obj.patternParams.rotationIntervalBars != null)
         this._seqPanel.rotateIntervalInput.value = obj.patternParams.rotationIntervalBars;
-      if (this._seqPanel.swingInput && obj.patternParams.swing != null)
-        this._seqPanel.swingInput.value = obj.patternParams.swing;
-      if (this._seqPanel.jitterInput && obj.patternParams.jitter != null)
-        this._seqPanel.jitterInput.value = obj.patternParams.jitter;
-      if (this._seqPanel.velVarInput && obj.patternParams.velVar != null)
-        this._seqPanel.velVarInput.value = obj.patternParams.velVar;
+      if (this._seqPanel.swingKnob && obj.patternParams.swing != null)
+        this._seqPanel.swingKnob.value = obj.patternParams.swing;
+      if (this._seqPanel.jitterKnob && obj.patternParams.jitter != null)
+        this._seqPanel.jitterKnob.value = obj.patternParams.jitter;
+      if (this._seqPanel.velVarKnob && obj.patternParams.velVar != null)
+        this._seqPanel.velVarKnob.value = obj.patternParams.velVar;
     }
     if (obj.sections) {
       // Backward compat: old saves only had a combined 'ctrl' flag (Ctrl+FX

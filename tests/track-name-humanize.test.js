@@ -99,12 +99,13 @@ describe("Custom trackName & per-track Humanization (swing, jitter, velVar)", ()
     document.body.appendChild(ctrl);
     ctrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
 
-    ctrl._seqPanel.swingInput.value = "33";
-    ctrl._seqPanel.swingInput.dispatchEvent(new Event("change"));
-    ctrl._seqPanel.jitterInput.value = "8";
-    ctrl._seqPanel.jitterInput.dispatchEvent(new Event("change"));
-    ctrl._seqPanel.velVarInput.value = "15";
-    ctrl._seqPanel.velVarInput.dispatchEvent(new Event("change"));
+    const setKnob = (knob, v) => {
+      knob.value = v;
+      knob.dispatchEvent(new CustomEvent("knob-input", { detail: { value: v } }));
+    };
+    setKnob(ctrl._seqPanel.swingInput, 33);
+    setKnob(ctrl._seqPanel.jitterInput, 8);
+    setKnob(ctrl._seqPanel.velVarInput, 15);
 
     const saved = ctrl.toJSON();
     expect(saved.patternParams).toMatchObject({ swing: 33, jitter: 8, velVar: 15 });
@@ -113,8 +114,8 @@ describe("Custom trackName & per-track Humanization (swing, jitter, velVar)", ()
     document.body.appendChild(ctrl2);
     ctrl2.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
     ctrl2.fromJSON(saved);
-    expect(ctrl2._seqPanel.swingInput.value).toBe("33");
-    expect(ctrl2._seqPanel.jitterInput.value).toBe("8");
-    expect(ctrl2._seqPanel.velVarInput.value).toBe("15");
+    expect(ctrl2._seqPanel.swingInput.value).toBe(33);
+    expect(ctrl2._seqPanel.jitterInput.value).toBe(8);
+    expect(ctrl2._seqPanel.velVarInput.value).toBe(15);
   });
 });

@@ -145,7 +145,7 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     dawIn.onmidimessage({ data: [0xbf, 26, 127] });
     expect(conductor.energy).toBe(1);
     dawIn.onmidimessage({ data: [0xbf, 28, 127] });
-    expect(ctrl._seqPanel.swingInput.value).toBe("75");
+    expect(ctrl._seqPanel.swingInput.value).toBe(75);
 
     // Live MIDI key while record-armed writes Tracker row & advances cursor
     tracker.setCursor(1, 4);

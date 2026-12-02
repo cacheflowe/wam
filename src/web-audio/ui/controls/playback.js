@@ -10,6 +10,7 @@ import { describePattern, generatePattern } from "../../global/pattern-gen.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
 import { markUserGesture } from "../../global/user-gesture.js";
+import { recordAction } from "../../global/undo-recorder.js";
 
 export class Playback {
   /** Update playing indicator on pattern tabs. */
@@ -74,10 +75,30 @@ export class Playback {
       ...opts,
     });
     this._lastPatternMeta = meta;
-    const evolver = this.__evolver;
+    const name = this._editedPatternName();
+    if (this._seqPanel?.patterns && name && this._seqPanel.patterns[name]) {
+      const before = this._evolveSnapshot(name);
+      this._writePatternSteps(name, steps);
+      const evolver = this.evolver;
+      evolver?.userEdited(name);
+      const after = this._evolveSnapshot(name);
+      if (this._seqPanel?.randBtn) this._seqPanel.randBtn.title = `New pattern. Last: ${describePattern(meta)}`;
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        recordAction({
+          label: "Randomize",
+          display: "Randomized",
+          undo: () => this._restoreEvolveState(name, before),
+          redo: () => this._restoreEvolveState(name, after),
+          valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name]),
+        });
+      }
+      this.dispatchEvent(new CustomEvent(Events.PATTERN_GENERATED, { bubbles: true, detail: { meta } }));
+      this._emitChange();
+      return meta;
+    }
     if (this._seqRandBtn) this._seqRandBtn.title = `New pattern. Last: ${describePattern(meta)}`;
     this._instrument.steps = steps;
-    evolver?.userEdited(this._editedPatternName());
+    this.evolver?.userEdited(name);
     this.dispatchEvent(new CustomEvent(Events.PATTERN_GENERATED, { bubbles: true, detail: { meta } }));
     this._emitChange();
     return meta;

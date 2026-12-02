@@ -85,12 +85,13 @@ export class EvolveControls {
     });
   }
   /** Performance API: one permanent evolution step of the playing pattern. */
-  evolveNow(energy = 0.5) {
+ evolveNow(energy = 0.5) {
     const ev = this.evolver;
     if (!ev) return null;
-    const name = ev.variation?.name ?? ev.a.playing();
+    const name = this._editedPatternName();
+    if (!name) return null;
     const before = this._evolveSnapshot(name);
-    const op = ev.evolve({ energy });
+    const op = ev.evolve({ name, energy });
     if (op == null) return null;
     const after = this._evolveSnapshot(name);
     this._recordEvolveAction(name, before, after, `Evolve: ${op}`, `Evolved: ${op}`);
@@ -100,9 +101,10 @@ export class EvolveControls {
   keepVariation() {
     const ev = this.evolver;
     if (!ev) return;
-    const name = ev.variation?.name ?? ev.a.playing();
+    const name = this._editedPatternName();
+    if (!name) return;
     const before = this._evolveSnapshot(name);
-    ev.keep();
+    ev.keep({ name });
     const after = this._evolveSnapshot(name);
     this._recordEvolveAction(name, before, after, "Keep", "Kept");
   }
@@ -110,9 +112,10 @@ export class EvolveControls {
   returnHome() {
     const ev = this.evolver;
     if (!ev) return;
-    const name = ev.variation?.name ?? ev.a.playing();
+    const name = this._editedPatternName();
+    if (!name) return;
     const before = this._evolveSnapshot(name);
-    ev.returnHome();
+    ev.returnHome({ name });
     const after = this._evolveSnapshot(name);
     this._recordEvolveAction(name, before, after, "Return home", "Returned home");
   }

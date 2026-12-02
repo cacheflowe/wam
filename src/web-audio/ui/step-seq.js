@@ -108,7 +108,6 @@ export default class WebAudioStepSeq extends HTMLElement {
     ratchet = false,
     conditions = false,
     patternControls = false,
-    onRandomize = null,
     color,
     stepClass,
   } = {}) {
@@ -126,7 +125,6 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._hasRatchet = ratchet;
     this._hasConditions = conditions;
     this._patternControls = patternControls;
-    this._onRandomize = onRandomize;
     if (color) this.style.setProperty("--seq-color", color);
     this._noteOptions = noteOptions;
     if (stepClass) this._stepClass = stepClass;
@@ -332,24 +330,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       rotationDiv.appendChild(rotationBars);
       controlsDiv.appendChild(rotationDiv);
 
-      if (this._onRandomize) {
-        const randBtn = document.createElement("button");
-        randBtn.textContent = "⚄ Rand";
-        randBtn.className = "wass-rand-btn";
-        randBtn.addEventListener("click", () => this._onRandomize());
-        controlsDiv.appendChild(randBtn);
-      }
-
       this.appendChild(controlsDiv);
-    } else if (this._onRandomize) {
-      const randRow = document.createElement("div");
-      randRow.className = "wass-rand-row";
-      const randBtn = document.createElement("button");
-      randBtn.textContent = "⚄ Rand";
-      randBtn.className = "wass-rand-btn";
-      randBtn.addEventListener("click", () => this._onRandomize());
-      randRow.appendChild(randBtn);
-      this.appendChild(randRow);
     }
   }
 

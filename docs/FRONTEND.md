@@ -30,7 +30,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | File | Feature |
 |---|---|
 | `controls/param-controls.js` | schema-driven knob/select/toggle builders + public hardware/inspection API |
-| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, pattern tabs A–D, mini strips, chain bar, sequencer section) |
+| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, pattern tabs A–D, mini strips, chain bar, Humanize section (Swing/Jitter/Vel± knobs), Generate section (⚄ Rand / Evolve / v Keep / ⌂ Return / ↶ Undo), sequencer section) |
 | `controls/sequencer-ui.js` | thin prototype facade delegating to `this._seqPanel` |
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
@@ -406,11 +406,11 @@ The second pattern skips the channel strip, so `volume` lands on the instrument'
 `<wam-value-hud>` (top of screen) and the undo stack are driven by two small headless modules:
 
 - `global/undo-history.js` — `undoHistory` (`push` / `undo` / `redo` / `canUndo`, 150 entries). Entries are `{ label, undo, redo, valid? }`; `suspended` is true while one is applied so recorders ignore the events it causes. Emits `Events.UNDO_CHANGE`.
-- `global/undo-recorder.js` — `startUndoRecording()` listens for `knob-input` / `slider-input` (any `<wam-knob>` / `<wam-slider>`, whoever moved it: mouse, touch, LCXL, Launchkey) and `step-change` (any `<wam-step-seq>` edit: grid, Tracker, Launchpad, Launchkey, live record). Runs of changes to one target < 700 ms apart coalesce into **one** undo step that starts at the first value. `recordValueChange({ key, label, before, after, format, apply })` covers non-element values (Launchkey Master / Energy / Drift / Swing). Every change also emits `Events.VALUE_HUD` `{ key, label, display, startDisplay, reset }`.
+- `global/undo-recorder.js` — `startUndoRecording()` listens in the capture phase for `knob-input` / `slider-input` (any `<wam-knob>` / `<wam-slider>`, whoever moved it: mouse, touch, LCXL, Launchkey), `step-change` (any `<wam-step-seq>` edit: grid, Tracker, Launchpad, Launchkey, live record), and native `change` on unregistered `<select>` / `<input type="number">` (capture phase so `stopPropagation()` in app handlers cannot hide them). Runs of changes to one target < 700 ms apart coalesce into **one** undo step that starts at the first value. `recordValueChange({ key, label, before, after, format, apply })` covers non-element values (Launchkey Master / Energy / Drift / Swing). `recordAction({ label, display, beforeDisplay?, undo, redo, valid? })` records a discrete action (Preset load, Sound/Pattern Rand / Mutate, Evolve / Keep / Return / Clear / Copy, Chain edits, Mute/Solo) with one undo step. Every change also emits `Events.VALUE_HUD` `{ key, label, display, startDisplay, reset }`. Elements with `data-no-undo` opt out; registered controls (with a `data-wam-param` attribute) are skipped in favor of the knob/slider path.
 - Knobs / sliders keep `prevValue` (value before the latest change) and `formatValue(v)`; `<wam-step-seq>` puts the step's previous contents in `step-change` `detail.before`.
 - `apply()` callbacks go through the normal event path, so autosave, hardware LEDs and other views stay in sync. The HUD's ↺ Reset is just `apply(startValue)` and is therefore undoable too.
 - Shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z / Ctrl+Y (ignored in text fields and the Tracker grid, which keeps its own history). ↶ ↷ chips live in the right-column toggle bar; ↶ is in the mobile footer.
-- Not undoable (yet): whole-pattern replacement (Rand / pattern switch / song load), mute/solo, instrument add/remove.
+- Not undoable (yet): whole-song load, instrument add/remove.
 
 ## Related Docs
 

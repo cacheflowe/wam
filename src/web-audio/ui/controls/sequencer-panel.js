@@ -9,6 +9,8 @@
  */
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
+import { undoHistory } from "../../global/undo-history.js";
+import { recordAction, recordValueChange } from "../../global/undo-recorder.js";
 
 const PATTERN_NAMES = ["A", "B", "C", "D"];
 
@@ -29,9 +31,10 @@ export class SequencerPanel {
     this.densityInput = null;
     this.rotateInput = null;
     this.rotateIntervalInput = null;
-    this.swingInput = null;
-    this.jitterInput = null;
-    this.velVarInput = null;
+    this.swingKnob = null;
+    this.jitterKnob = null;
+    this.velVarKnob = null;
+    this.seqUndoBtn = null;
     this.randBtn = null;
     this.compactBtn = null;
     this._seqSectionEl = null;
@@ -39,6 +42,7 @@ export class SequencerPanel {
     this.evolveBtn = null;
     this.keepBtn = null;
     this.homeBtn = null;
+    this._undoChangeHandler = null;
     this._evolveChangeHandler = null;
   }
 
@@ -98,21 +102,37 @@ export class SequencerPanel {
     addNum("Density", "Play this pattern every N bars. 1 = every bar.", 1, 16, 1, "playEvery", "densityInput");
     addNum("Rotate", "Shift pattern left by N steps each rotation interval.", 0, 15, 0, "rotationOffset", "rotateInput");
     addNum("Rot.Bars", "Apply rotation every N bars.", 1, 16, 1, "rotationIntervalBars", "rotateIntervalInput");
-    addNum("Swing%", "Delay off-beat 16th steps by 0–75% of a step (33 = triplet shuffle).", 0, 75, 0, "swing", "swingInput");
-    addNum("Jitter", "Humanize timing by ±0–20 ms per hit.", 0, 20, 0, "jitter", "jitterInput");
-    addNum("Vel±%", "Humanize hit velocity by ±0–20%.", 0, 20, 0, "velVar", "velVarInput");
-
-    if (onRandomize) {
-      const randWrap = createCtrl("Rand", { tooltip: "Randomize the step pattern." });
-      const randBtn = document.createElement("button");
-      randBtn.textContent = "⚄";
-      randBtn.className = "wam-action-btn";
-      this.randBtn = randBtn;
-      randBtn.addEventListener("click", onRandomize);
-      randWrap.appendChild(randBtn);
-      seqCtrl.appendChild(randWrap);
+    // --- Humanize knobs (Swing / Jitter / Vel±) ---
+    const { el: humanizeEl, controls: humanizeCtrls } = createSection("Humanize");
+    const humanizeSpec = [
+      ["seqSwing", "swing", "Swing", "Delay off-beat 16th steps by 0–75% of a step (33 = triplet shuffle).", 0, 75, 1, "swingKnob"],
+      ["seqJitter", "jitter", "Jitter", "Humanize timing by ±0–20 ms per hit.", 0, 20, 1, "jitterKnob"],
+      ["seqVelVar", "velVar", "Vel±", "Humanize hit velocity by ±0–20%.", 0, 20, 1, "velVarKnob"],
+    ];
+    for (const [param, paramKey, label, tooltip, min, max, step, refKey] of humanizeSpec) {
+      const wrap = createCtrl(label, { tooltip });
+      const knob = document.createElement("wam-knob");
+      knob.setAttribute("param", param);
+      knob.setAttribute("label", label);
+      knob.setAttribute("min", String(min));
+      knob.setAttribute("max", String(max));
+      knob.setAttribute("step", String(step));
+      knob.setAttribute("default", "0");
+      knob.setAttribute("value", "0");
+      const onKnob = (e) => {
+        const v = Math.round(e?.detail?.value ?? parseFloat(knob.getAttribute("value") || "0"));
+        this.setHumanizeParam(paramKey, v);
+        this._host._emitChange();
+      };
+      knob.addEventListener("knob-input", onKnob);
+      knob.addEventListener("input", onKnob);
+      wrap.appendChild(knob);
+      humanizeCtrls.appendChild(wrap);
+      (this._humanizeKnobs ??= {})[paramKey] = knob;
+      this[refKey] = knob;
+      this[refKey.replace(/Knob$/, "Input")] = knob;
     }
-
+    seqControls?.appendChild(humanizeEl);
     const compactWrap = createCtrl("Compact", {
       tooltip: "Hide per-step note/probability/ratchet controls — fits more steps per row on small screens.",
     });
@@ -129,41 +149,77 @@ export class SequencerPanel {
     seqCtrl.appendChild(compactWrap);
     this.compactBtn = compactBtn;
 
-    // Evolve / Keep / Return — performance actions over the playing pattern.
+    // --- Generate section — Rand / Evolve / Keep / Return / Undo ---
     if (this._evolveChangeHandler) {
       this._host.removeEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
       this._evolveChangeHandler = null;
     }
+    if (this._undoChangeHandler) {
+      document.removeEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
+      this._undoChangeHandler = null;
+    }
     const canEvolve = !!(this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE);
-    if (canEvolve) {
-      const evolveWrap = createCtrl("Evolve", { tooltip: "Evolve / Keep / Return the playing pattern." });
-      const evolveRow = document.createElement("div");
-      evolveRow.className = "wam-evolve-row";
-      const evolveBtn = this._makeActionBtn();
-      evolveBtn.textContent = "✨";
-      evolveBtn.title = "Evolve the playing pattern";
-      evolveBtn.addEventListener("click", () => this._host.evolveNow?.(0.5));
-      const keepBtn = this._makeActionBtn();
-      keepBtn.textContent = "✓";
-      keepBtn.title = "Keep — adopt the current pattern as the new home";
-      keepBtn.addEventListener("click", () => this._host.keepVariation?.());
-      const homeBtn = this._makeActionBtn();
-      homeBtn.textContent = "⌂";
-      homeBtn.title = "Return home — snap back to the original pattern";
-      homeBtn.addEventListener("click", () => this._host.returnHome?.());
-      evolveRow.append(evolveBtn, keepBtn, homeBtn);
-      evolveWrap.appendChild(evolveRow);
-      seqCtrl.appendChild(evolveWrap);
-      this.evolveBtn = evolveBtn;
-      this.keepBtn = keepBtn;
-      this.homeBtn = homeBtn;
-      this._evolveChangeHandler = () => this._refreshEvolveButtons();
-      this._host.addEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
-      this._refreshEvolveButtons();
+    if (onRandomize || canEvolve) {
+      const { el: genEl, controls: genCtrls } = createSection("Generate");
+      const genRow = document.createElement("div");
+      genRow.className = "wam-evolve-row";
+      if (onRandomize) {
+        const randBtn = document.createElement("button");
+        randBtn.textContent = "⚄";
+        randBtn.className = "wam-action-btn";
+        randBtn.title = "Randomize the step pattern";
+        this.randBtn = randBtn;
+        randBtn.addEventListener("click", onRandomize);
+        genRow.appendChild(randBtn);
+      } else {
+        this.randBtn = null;
+      }
+      if (canEvolve) {
+        const evolveBtn = this._makeActionBtn();
+        evolveBtn.textContent = "✨";
+        evolveBtn.title = "Evolve the playing pattern";
+        evolveBtn.addEventListener("click", () => this._host.evolveNow?.(0.5));
+        const keepBtn = this._makeActionBtn();
+        keepBtn.textContent = "✓";
+        keepBtn.title = "Keep — adopt the current pattern as the new home";
+        keepBtn.addEventListener("click", () => this._host.keepVariation?.());
+        const homeBtn = this._makeActionBtn();
+        homeBtn.textContent = "⌂";
+        homeBtn.title = "Return home — snap back to the original pattern";
+        homeBtn.addEventListener("click", () => this._host.returnHome?.());
+        genRow.append(evolveBtn, keepBtn, homeBtn);
+        this.evolveBtn = evolveBtn;
+        this.keepBtn = keepBtn;
+        this.homeBtn = homeBtn;
+        this._evolveChangeHandler = () => this._refreshEvolveButtons();
+        this._host.addEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
+        this._refreshEvolveButtons();
+      } else {
+        this.evolveBtn = null;
+        this.keepBtn = null;
+        this.homeBtn = null;
+      }
+      const undoBtn = this._makeActionBtn();
+      undoBtn.textContent = "↶";
+      undoBtn.title = "Undo last edit (Ctrl/Cmd+Z)";
+      undoBtn.disabled = !undoHistory.canUndo;
+      undoBtn.addEventListener("click", () => {
+        undoHistory.undo();
+      });
+      genRow.appendChild(undoBtn);
+      this.seqUndoBtn = undoBtn;
+      this._undoChangeHandler = () => {
+        if (this.seqUndoBtn) this.seqUndoBtn.disabled = !undoHistory.canUndo;
+      };
+      document.addEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
+      genCtrls.appendChild(genRow);
+      seqControls?.appendChild(genEl);
     } else {
+      this.randBtn = null;
       this.evolveBtn = null;
       this.keepBtn = null;
       this.homeBtn = null;
+      this.seqUndoBtn = null;
     }
 
     this._seqSectionEl = el;
@@ -180,7 +236,7 @@ export class SequencerPanel {
       instrument.steps = baseOpts.steps ?? [];
     }
     const instrumentSteps = instrument.steps.map((s) => ({ ...s }));
-    this.seq.init({ ...baseOpts, steps: instrumentSteps, onRandomize });
+    this.seq.init({ ...baseOpts, steps: instrumentSteps });
     // Compact display is a real-time layout preference, not serialized song data.
     this.seq.compact = true;
     this.compactBtn?.toggleAttribute("data-active", true);
@@ -205,11 +261,7 @@ export class SequencerPanel {
       this._host._emitChange();
     });
     this.seq.addEventListener(Events.PATTERN_CHANGE, () => {
-      const activeName = this.editedPatternName();
-      if (activeName) {
-        this.playingPattern = activeName;
-        this._host._emitChange();
-      }
+      this._host._emitChange();
     });
     this._refreshEvolveButtons();
     return this.seq;
@@ -305,8 +357,9 @@ export class SequencerPanel {
     if (!this.evolveBtn) return;
     const ev = this._host?.evolver;
     this.evolveBtn.disabled = !ev;
-    this.keepBtn.disabled = !ev?.variation;
-    this.homeBtn.disabled = !ev || (!ev.variation && !ev.isAway());
+    this.keepBtn.disabled = !ev?.variation || ev.variation.name !== this.editedPatternName();
+    const ed = this.editedPatternName();
+    this.homeBtn.disabled = !ev || !ed || (!ev.variation && !ev.isAway(ed));
   }
 
   _stylePatternTab(tab, isActive, isPlaying) {
@@ -450,6 +503,7 @@ export class SequencerPanel {
       this.seq.steps = this.patterns[name].steps;
       this._host._instrument.steps = this.patterns[name].steps.map((s) => ({ ...s }));
     }
+    this._refreshEvolveButtons();
   }
 
   syncPatternEdit() {
@@ -473,6 +527,31 @@ export class SequencerPanel {
     }
     this.patterns[name].steps = copy.map((s) => ({ ...s }));
     this.refreshMiniStrip(name);
+  }
+
+  /** Set a Humanize knob value (swing/jitter/velVar) and sync the knob DOM. */
+  setHumanizeParam(paramKey, value) {
+    const before = this.seq?.patternParams?.[paramKey] ?? 0;
+    this.seq?.setPatternParams({ [paramKey]: value });
+    const knob = (this._humanizeKnobs ?? {})[paramKey];
+    if (knob) knob.value = value;
+    const after = this.seq?.patternParams?.[paramKey] ?? value;
+    if (before === after) return;
+    const label = paramKey === "velVar" ? "Vel±" : paramKey.charAt(0).toUpperCase() + paramKey.slice(1);
+    recordValueChange({
+      key: `seq:${paramKey}`,
+      label,
+      before,
+      after,
+      apply: (n) => this.setHumanizeParam(paramKey, n),
+      same: (a, b) => a === b,
+    });
+  }
+
+  /** Set a pattern's steps from an undo/redo record and keep grid + strip + instrument in sync. */
+  setPatternSteps(name, steps) {
+    this.writePatternSteps(name, steps);
+    if (this.editedPatternName() === name) this.seq.steps = steps.map((s) => ({ ...s }));
   }
 
   /** Paint or erase a live trail step without triggering autosave (used by BlipFX). */

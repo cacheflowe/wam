@@ -303,10 +303,14 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   _wireControlInput() {
+    const seqParamMap = { seqSwing: "swing", seqJitter: "jitter", seqVelVar: "velVar" };
     const handleInput = (e) => {
       if (!this._instrument) return;
       const { param, value } = e.detail;
-      if (param === "volume") {
+      if (seqParamMap[param]) {
+        e.stopPropagation();
+        this._seqPanel?.setHumanizeParam(seqParamMap[param], value);
+      } else if (param === "volume") {
         this._channel.volume = value;
         e.stopPropagation();
       } else if (param === "pan") {
@@ -410,7 +414,13 @@ export class WebAudioControlsBase extends HTMLElement {
       const param = control.getAttribute("param");
       if (param) fx[param] = control;
     }
-    return { ...this._sliders, ...fx };
+    const humanizeKnobs = this._seqPanel?._humanizeKnobs ?? {};
+    const humanizeParamKeys = { swing: "seqSwing", jitter: "seqJitter", velVar: "seqVelVar" };
+    const humanize = {};
+    for (const [key, knob] of Object.entries(humanizeKnobs)) {
+      humanize[humanizeParamKeys[key] ?? key] = knob;
+    }
+    return { ...this._sliders, ...fx, ...humanize };
   }
 
   /** Handle a non-pan slider value change. Default: set on instrument. */
