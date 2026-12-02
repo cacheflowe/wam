@@ -10,6 +10,7 @@ import { UndoHistory, undoHistory } from "../src/web-audio/global/undo-history.j
 import { flushGestures, recordValueChange, startUndoRecording } from "../src/web-audio/global/undo-recorder.js";
 import { LaunchkeyController } from "../src/web-audio/midi/launchkey-controller.js";
 import { markUserGesture } from "../src/web-audio/global/user-gesture.js";
+import "../src/web-audio/ui/transport.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -280,3 +281,100 @@ describe("evolve / undo wiring", () => {
     expect(clone(ctrl._seqPanel.patterns.A.steps)).toEqual(originalSteps);
   });
 });
+
+describe("ranged sliders and selects reach undo + HUD", () => {
+  let stop;
+  beforeEach(() => {
+    undoHistory.clear();
+    stop = startUndoRecording(document);
+  });
+  afterEach(() => {
+    flushGestures();
+    stop();
+    undoHistory.clear();
+    document.body.innerHTML = "";
+  });
+
+  it("records a transport BPM slider gesture: HUD shows live value, undo restores the previous one", () => {
+    const ctx = new AudioContext();
+    const transport = document.createElement("wam-transport");
+    document.body.appendChild(transport);
+    transport.init(ctx, { bpm: 128, color: "#fff" });
+    const slider = transport._bpmSlider;
+    expect(Number(slider.value)).toBe(128);
+
+    const huds = [];
+    document.addEventListener(Events.VALUE_HUD, (e) => huds.push(e.detail));
+
+    markUserGesture(slider);
+    slider.value = 160;
+    slider.dispatchEvent(new CustomEvent("slider-input", { bubbles: true, detail: { param: "bpm", value: 160 } }));
+
+    const last = huds.at(-1);
+    expect(last.label).toBe("Master · BPM");
+    expect(last.display).toBe("160");
+    expect(transport.bpm).toBe(160);
+
+    flushGestures();
+    expect(undoHistory.canUndo).toBe(true);
+    undoHistory.undo();
+    expect(Number(slider.value)).toBe(128);
+    expect(transport.bpm).toBe(128);
+    undoHistory.redo();
+    expect(Number(slider.value)).toBe(160);
+    expect(transport.bpm).toBe(160);
+  });
+
+  it("records a transport Key select gesture: undo/redo restore the root", () => {
+    const ctx = new AudioContext();
+    const transport = document.createElement("wam-transport");
+    document.body.appendChild(transport);
+    transport.init(ctx, { bpm: 128, color: "#fff" });
+    const select = transport._rootSelect;
+    expect(select.value).toBe("29"); // default root (A)
+
+    const huds = [];
+    document.addEventListener(Events.VALUE_HUD, (e) => huds.push(e.detail));
+
+    markUserGesture(select);
+    select.value = "24"; // -> C
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const last = huds.at(-1);
+    expect(last.label).toBe("Master · Key");
+    expect(last.display).toBe("C");
+
+    flushGestures();
+    expect(undoHistory.canUndo).toBe(true);
+    undoHistory.undo();
+    expect(select.value).toBe("29");
+    undoHistory.redo();
+    expect(select.value).toBe("24");
+  });
+
+  it("records the transport Scale select gesture and undoes it", () => {
+    const ctx = new AudioContext();
+    const transport = document.createElement("wam-transport");
+    document.body.appendChild(transport);
+    transport.init(ctx, { bpm: 128, color: "#fff" });
+    const select = transport._scaleSelect;
+    const original = select.value;
+    const other = [...select.options].find((o) => o.value !== original).value;
+
+    const huds = [];
+    document.addEventListener(Events.VALUE_HUD, (e) => huds.push(e.detail));
+
+    markUserGesture(select);
+    select.value = other;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(huds.at(-1).label).toBe("Master · Scale");
+
+    flushGestures();
+    undoHistory.undo();
+    expect(select.value).toBe(original);
+    undoHistory.redo();
+    expect(select.value).toBe(other);
+  });
+});
+
