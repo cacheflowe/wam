@@ -50,6 +50,21 @@ export function createSection(label) {
 }
 
 /**
+ * Wrap two or more labeled controls (typically enum selects) in a vertical stack.
+ * Place the returned element in a `.wam-section-controls` row next to a knob
+ * to save horizontal room.
+ *
+ * @param {...HTMLElement} controls
+ * @returns {HTMLElement} the `.wam-enum-stack` wrapper
+ */
+export function enumStack(...controls) {
+  const wrap = document.createElement("div");
+  wrap.className = "wam-enum-stack";
+  for (const c of controls) wrap.appendChild(c);
+  return wrap;
+}
+
+/**
  * Create a channel strip row for an instrument controls panel.
  * Includes instrument name (collapse toggle), level meter, vol slider, pan slider, mute button.
  * Applies CHANNEL_STRIP_COLLAPSED_DEFAULT to parentEl immediately.

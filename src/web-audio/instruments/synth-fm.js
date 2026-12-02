@@ -2,7 +2,7 @@ import "../ui/slider.js";
 import "../ui/step-seq.js";
 import { buildChordFromScale, scaleNotesInRange, scaleNoteOptions } from "../global/scales.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { applyADSR } from "../global/dsp/envelope.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-fm.json" with { type: "json" };
@@ -682,8 +682,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
 
     // ---- LFO ----
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
-    lfoCtrl.appendChild(mkSlider("lfoInterval"));
-    lfoCtrl.appendChild(mkSlider("lfoShape"));
+    lfoCtrl.appendChild(enumStack(mkSlider("lfoInterval"), mkSlider("lfoShape")));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
     controls.appendChild(lfoEl);
 

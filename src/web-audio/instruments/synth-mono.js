@@ -1,7 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
-import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, enumStack } from "../ui/controls-base.js";
 import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
@@ -377,8 +377,7 @@ export class WebAudioSynthMonoControls extends WebAudioControlsBase {
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
     lfoCtrl.appendChild(mkSlider("lfoRate", { label: "Rate" }));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
-    lfoCtrl.appendChild(mkSlider("lfoShape"));
-    lfoCtrl.appendChild(mkSlider("lfoDest"));
+    lfoCtrl.appendChild(enumStack(mkSlider("lfoShape"), mkSlider("lfoDest")));
     controls.appendChild(lfoEl);
 
     const { el: octEl, controls: octCtrl } = createSection("Octave");

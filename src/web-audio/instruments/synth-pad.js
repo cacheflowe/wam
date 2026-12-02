@@ -1,7 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { applyADSR } from "../global/dsp/envelope.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-pad.json" with { type: "json" };
@@ -374,8 +374,7 @@ export class WebAudioSynthPadControls extends WebAudioControlsBase {
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
     lfoCtrl.appendChild(mkSlider("lfoRate", { label: "Rate" }));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
-    lfoCtrl.appendChild(mkSlider("lfoShape"));
-    lfoCtrl.appendChild(mkSlider("lfoDest"));
+    lfoCtrl.appendChild(enumStack(mkSlider("lfoShape"), mkSlider("lfoDest")));
     controls.appendChild(lfoEl);
 
     const { el: octEl, controls: octCtrl } = createSection("Octave");

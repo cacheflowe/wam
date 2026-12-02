@@ -4,7 +4,7 @@ import { createUnisonOscBank } from "../global/dsp/oscillator.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-poly.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -579,8 +579,7 @@ export class WebAudioSynthPolyControls extends WebAudioControlsBase {
       lc.appendChild(mkSlider(`lfo${n}Sync`, { label: "Sync" }));
       lc.appendChild(mkSlider(`lfo${n}Rate`, { label: "Rate" }));
       lc.appendChild(mkSlider(`lfo${n}Depth`, { label: "Depth" }));
-      lc.appendChild(mkSlider(`lfo${n}Shape`, { label: "Shape" }));
-      lc.appendChild(mkSlider(`lfo${n}Dest`, { label: "Dest" }));
+      lc.appendChild(enumStack(mkSlider(`lfo${n}Shape`, { label: "Shape" }), mkSlider(`lfo${n}Dest`, { label: "Dest" })));
       controls.appendChild(el);
     }
 

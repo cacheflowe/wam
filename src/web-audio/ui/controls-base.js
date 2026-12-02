@@ -1,5 +1,5 @@
 import "./slider.js";
-import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, injectControlsCSS } from "./controls-factory.js";
+import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, enumStack, injectControlsCSS } from "./controls-factory.js";
 import { Channel } from "../global/channel.js";
 import { PatternTrack } from "../global/pattern-track.js";
 import { applyInputLearnMixin, injectInputLearnCSS } from "./input-learn.js";
@@ -585,4 +585,4 @@ installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, Jam
 applyInputLearnMixin(WebAudioControlsBase);
 
 // Re-export UI helpers for subclass use
-export { createSection, createCtrl };
+export { createSection, createCtrl, enumStack };
