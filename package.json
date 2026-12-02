@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "update-libs": "npx npm-check-updates -u && npm install",
+    "embed-song-samples": "node scripts/embed-song-samples.js",
     "ai-sync": "node .ai/scripts/sync.js",
     "ai-watch": "node .ai/scripts/sync.js --watch",
     "postinstall": "node .ai/scripts/sync.js"

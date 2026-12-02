@@ -95,14 +95,21 @@ export class PlaygroundAutosave {
     } catch (err) {
       return this._fail("Couldn't serialize the song", err);
     }
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
         this._ls.setItem(this._key, json);
         this._onStatus({ ok: true, savedAt: Date.now() });
         return true;
       } catch (err) {
-        if (attempt === 0 && this._isQuota(err)) {
+        if (this._isQuota(err) && attempt === 0) {
           this._prune(1); // make room: drop all but the newest other-tab save, then retry
+          continue;
+        }
+        if (this._isQuota(err) && attempt === 1) {
+          this._prune(0); // drop all other-tab saves + startup backup if embedded audio is large
+          try {
+            this._ls.removeItem(`${this._prefix}:backup`);
+          } catch {}
           continue;
         }
         return this._fail("Couldn't write to browser storage", err);

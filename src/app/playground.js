@@ -50,7 +50,7 @@ import electroBreakState from "../data/songs/electro-break.json" with { type: "j
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
 import client04State from "../data/songs/client-04.json" with { type: "json" };
 const SAMPLE_SONGS = resolveSongs(
-  tryGlobModules(() => import.meta.glob("../data/songs/*.json", { eager: true })),
+  tryGlobModules(() => import.meta.glob("../data/songs/*.json")),
   [
     { name: "Electro Break", state: electroBreakState },
     { name: "Lets Go", state: letsGoState },
@@ -58,7 +58,10 @@ const SAMPLE_SONGS = resolveSongs(
   ],
 );
 /** Bundled song by share id ("electro-break"). */
-const sampleSongById = (id) => SAMPLE_SONGS.find((s) => songId(s.name) === id) ?? null;
+const sampleSongById = (id) =>
+  SAMPLE_SONGS.find(
+    (s) => s.slug === id || songId(s.name) === id || (s.slug || "").replace(/-/g, "") === String(id ?? "").replace(/-/g, ""),
+  ) ?? null;
 
 const samplesConfig = {
   breaks: {
@@ -1838,7 +1841,7 @@ export default class PlaygroundApp extends HTMLElement {
   async _share() {
     const name = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
     const bundled = name && sampleSongById(songId(name));
-    const param = bundled ? `song=${songId(name)}` : await encodeState(this._getState());
+    const param = bundled ? `song=${bundled.slug || songId(name)}` : await encodeState(this._getState());
     const url = `${location.origin}${location.pathname}#playground-app&${param}`;
     const result = await shareLink({ url, title: name ? `${name} — WAM` : "A song made in WAM" });
     if (result === "copied") toast(bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song");
@@ -1859,8 +1862,12 @@ export default class PlaygroundApp extends HTMLElement {
     let sharedName = null;
     if (shared?.songId) {
       const song = sampleSongById(shared.songId);
-      if (song) ({ state: pendingState, name: sharedName } = song);
-      else console.warn(`[playground] No bundled song "${shared.songId}"`);
+      if (song) {
+        pendingState = song.state ?? (await song.load?.());
+        sharedName = pendingState?.songName || song.name;
+      } else {
+        console.warn(`[playground] No bundled song "${shared.songId}"`);
+      }
     } else if (shared?.state) {
       pendingState = shared.state;
       sharedName = shared.state.songName ?? null;

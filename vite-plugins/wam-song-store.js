@@ -10,13 +10,20 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { embedLocalSongSamples } from "./wam-song-samples.js";
 
 const ROUTE = "/__wam/songs/";
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,79}$/;
-const MAX_BODY = 2 * 1024 * 1024;
+const MAX_BODY = 20 * 1024 * 1024;
 
-export default function wamSongStore({ dir = "src/data/songs" } = {}) {
+export default function wamSongStore({
+  dir = "src/data/songs",
+  samplesDir = process.env.WAM_SAMPLES_DIR || "D:/workspace/interphase/data/audio/samples2",
+  assetsDir = "_assets",
+} = {}) {
+  let rootDir = process.cwd();
   let songsDir;
+  let resolvedSamplesDir = path.resolve(samplesDir);
   const selfWritten = new Set();
 
   const fileFor = (slug) => path.join(songsDir, `${slug}.json`);
@@ -46,7 +53,9 @@ export default function wamSongStore({ dir = "src/data/songs" } = {}) {
     apply: "serve",
 
     configResolved(config) {
+      rootDir = config.root;
       songsDir = path.resolve(config.root, dir);
+      resolvedSamplesDir = path.resolve(samplesDir);
     },
 
     configureServer(server) {
@@ -77,8 +86,14 @@ export default function wamSongStore({ dir = "src/data/songs" } = {}) {
               await fs.mkdir(songsDir, { recursive: true });
             }
 
+            const { song: stateToWrite } = embedLocalSongSamples(state, {
+              rootDir,
+              samplesDir: resolvedSamplesDir,
+              assetsDir,
+            });
+
             selfWritten.add(path.normalize(file));
-            await fs.writeFile(file, JSON.stringify(state, null, 2) + "\n", "utf8");
+            await fs.writeFile(file, JSON.stringify(stateToWrite, null, 2) + "\n", "utf8");
             return send(res, 200, { ok: true, slug, replaced: existed, path: `${dir}/${slug}.json` });
           }
 

@@ -131,7 +131,9 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     if (!name) return;
     if (this._nameInput) this._nameInput.value = name;
     const slug = songSlug(name);
-    const match = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
+    const match = this._sampleSongs.find(
+      (s) => (s.slug || songSlug(s.name)) === slug || (s.slug || "").replace(/-/g, "") === slug.replace(/-/g, ""),
+    );
     this._activeSampleSlug = match ? match.slug || slug : "";
     if (this._built) this._renderSampleSongs();
   }
@@ -180,13 +182,15 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       if (select.value) this._handleRepoSave(select.value);
     });
 
-    select.addEventListener("change", () => {
+    select.addEventListener("change", async () => {
       const slug = select.value;
       this._activeSampleSlug = slug;
       overwriteBtn.hidden = !this.repoSaveEnabled || !slug;
       const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
-      if (song) {
-        this._fireLoad(song.state, song.name, slug);
+      if (!song) return;
+      const state = song.state ?? (await song.load?.());
+      if (state) {
+        this._fireLoad(state, state.songName || song.name, slug);
       }
     });
 
@@ -424,7 +428,8 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     const existingSong = explicitSlug
       ? this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === explicitSlug)
       : null;
-    const rawName = existingSong?.name || this._nameInput.value.trim() || this._activeSampleSlug || "";
+    const rawName =
+      existingSong?.state?.songName || existingSong?.name || this._nameInput.value.trim() || this._activeSampleSlug || "";
     const slug = explicitSlug || songSlug(rawName);
     if (!slug) {
       alert("Enter a song name first to save to src/data/songs/.");

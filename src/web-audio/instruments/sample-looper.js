@@ -131,13 +131,13 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
 
   // ---- Loading ----
 
-  async load(url, bars) {
+  async load(url, bars, { sourceUrl = null } = {}) {
     this.stop();
     this._buffer = null;
     this._loadError = null;
     this._setDetectedLoopLength(url);
     try {
-      this._buffer = await loadSample(this.ctx, url);
+      this._buffer = await loadSample(this.ctx, sourceUrl || url);
     } catch (e) {
       this._loadError = e;
       throw e;
@@ -158,10 +158,19 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     return this;
   }
 
-  async loadByFile(file, bars) {
+  async loadByFile(file, bars, dataUri = null) {
     if (!file) {
       this.clearLoadedSample();
       return this;
+    }
+    const embedded =
+      typeof dataUri === "string" && dataUri.startsWith("data:")
+        ? dataUri
+        : file.startsWith("data:")
+          ? file
+          : null;
+    if (embedded) {
+      return this.load(file, bars, { sourceUrl: embedded });
     }
     return this.load(this._basePath + file, bars);
   }
@@ -461,6 +470,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     this._pendingSegment = -1;
     this._globalStep = 0;
     this._speedMode = AUTO_SPEED_VALUE;
+    this._embeddedFiles = new Map();
   }
 
   // ---- Override points ----
@@ -630,7 +640,8 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     } else {
       this._refreshAutoSpeedOption(file);
     }
-    this._instrument.loadByFile(file).catch(() => {
+    const dataUri = this._embeddedFiles.get(file) ?? null;
+    this._instrument.loadByFile(file, undefined, dataUri).catch(() => {
       this.dispatchEvent(
         new CustomEvent("controls-error", {
           bubbles: true,
@@ -670,6 +681,9 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       const exact = files.find((f) => f.file === prev);
       const byBase = !exact && prevBase ? files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === prevBase) : null;
       const target = exact?.file ?? byBase?.file ?? prev;
+      if (target !== prev && this._embeddedFiles.has(prev)) {
+        this._embeddedFiles.set(target, this._embeddedFiles.get(prev));
+      }
       this._ensureFileOption(target);
       this._fileSelect.value = target;
     }
@@ -680,7 +694,9 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     if (![...this._fileSelect.options].some((o) => o.value === file)) {
       const opt = document.createElement("option");
       opt.value = file;
-      opt.textContent = sampleLabelFromFile(decodeURIComponent(file.split("/").pop() || file));
+      opt.textContent = file.startsWith("data:")
+        ? "Embedded loop"
+        : sampleLabelFromFile(decodeURIComponent(file.split("/").pop() || file));
       this._fileSelect.appendChild(opt);
     }
   }
@@ -720,6 +736,10 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 
   _extendJSON(obj) {
     obj.file = this._fileSelect?.value || "";
+    const fileData = this._embeddedFiles.get(obj.file);
+    if (fileData && obj.file !== fileData) {
+      obj.fileData = fileData;
+    }
     obj.speedMode = this._speedMode;
     obj.speedMultiplier = this._instrument.speedMultiplier;
     obj.ts = this._tsControls?.toJSON();
@@ -734,15 +754,20 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     if (obj.returnSteps != null && obj.params?.returnSteps == null) {
       this._restoreParam("returnSteps", obj.returnSteps);
     }
-    if (obj.file && this._fileSelect) {
-      this._ensureFileOption(obj.file);
-      this._fileSelect.value = obj.file;
+    const fileData = typeof obj.fileData === "string" && obj.fileData.startsWith("data:") ? obj.fileData : null;
+    const fileKey = obj.file || (fileData ? "embedded-loop" : "");
+    if (fileKey && fileData) {
+      this._embeddedFiles.set(fileKey, fileData);
+    }
+    if (fileKey && this._fileSelect) {
+      this._ensureFileOption(fileKey);
+      this._fileSelect.value = fileKey;
       this._loadFile({ resetSpeed: false });
     } else if (this._speedMode === AUTO_SPEED_VALUE) {
       this._applyAutoSpeed("");
     }
     if (this._speedMode === AUTO_SPEED_VALUE) {
-      this._applyAutoSpeed(obj.file || this._fileSelect?.value || "");
+      this._applyAutoSpeed(fileKey || this._fileSelect?.value || "");
     } else if (obj.speedMultiplier != null) {
       this._instrument.speedMultiplier = obj.speedMultiplier;
       if (this._speedSelect) this._speedSelect.value = `${obj.speedMultiplier}`;

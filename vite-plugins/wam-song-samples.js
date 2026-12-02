@@ -1,14 +1,13 @@
 /**
- * Build-time Vite plugin: bundles ONLY the sample files actually referenced
- * by `src/data/songs/*.json` — from BOTH `samples2/` (`WAM_SAMPLES_DIR` /
- * `D:/workspace/interphase/data/audio/samples2` or `<root>/samples2`) AND
- * local `_assets/samples/` — into `dist/audio/song-samples/` and rewrites
- * those song URLs in the production bundle.
+ * Base64 song sample embedder + build-time fallback Vite plugin:
+ * embeds local/uncommitted sample files referenced by `src/data/songs/*.json`
+ * (`/__wam/samples/...`, `samples2/...`, or `_assets/...`) as inline base64
+ * `state.fileData` data URIs rather than emitting loose WAV files into `dist/`.
  *
- * Keeps the ~190 MB sample packs (`samples2/` + `_assets/samples/`) out of
- * static production builds while ensuring every bundled song plays on static web hosting.
+ * When songs already contain `state.fileData` (committed via `wam-song-store`
+ * or `scripts/embed-song-samples.js`), CI/remote builds work with zero disk lookups
+ * and zero loose audio assets exposed on the web.
  */
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -142,22 +141,105 @@ export function rewriteSongSamples(song, mapUrl) {
   return changed ? { ...song, instruments: nextInstruments } : song;
 }
 
-function sanitizeOutName(sourcePath, hash8) {
-  const base = path.basename(sourcePath).replace(/[^a-zA-Z0-9._-]+/g, "_");
-  return `${hash8}-${base}`;
+const AUDIO_MIME_BY_EXT = {
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".m4a": "audio/mp4",
+  ".webm": "audio/webm",
+};
+
+/**
+ * Infer audio MIME type from file extension for base64 data URIs.
+ */
+export function mimeTypeForAudio(filePath) {
+  const ext = path.extname(String(filePath ?? "")).toLowerCase();
+  return AUDIO_MIME_BY_EXT[ext] || "application/octet-stream";
+}
+
+/**
+ * Embed local-only sample files referenced by `song.instruments[*].state.file`
+ * as base64 data URIs in `state.fileData` (without mutating `song`).
+ */
+export function embedLocalSongSamples(
+  song,
+  {
+    rootDir = process.cwd(),
+    samplesDir = process.env.WAM_SAMPLES_DIR || "D:/workspace/interphase/data/audio/samples2",
+    assetsDir = "_assets",
+    onInvalid,
+    onMissing,
+  } = {},
+) {
+  if (!song || !Array.isArray(song.instruments)) {
+    return { song, changed: false, embeddedCount: 0, totalBytes: 0 };
+  }
+
+  let changed = false;
+  let embeddedCount = 0;
+  let totalBytes = 0;
+  const cache = new Map();
+
+  const nextInstruments = song.instruments.map((inst) => {
+    const fileUrl = inst?.state?.file;
+    if (typeof fileUrl !== "string" || !fileUrl) return inst;
+    if (typeof inst.state.fileData === "string" && inst.state.fileData.startsWith("data:")) {
+      return inst;
+    }
+
+    const candidates = resolveLocalSampleCandidates(fileUrl, { rootDir, samplesDir, assetsDir });
+    if (!candidates) return inst;
+    if (candidates === "INVALID") {
+      onInvalid?.(fileUrl);
+      return inst;
+    }
+
+    const srcPath = candidates.find((p) => fs.existsSync(p)) ?? candidates[0];
+    let encoded = cache.get(srcPath);
+    if (!encoded) {
+      let bytes;
+      try {
+        bytes = fs.readFileSync(srcPath);
+      } catch {
+        onMissing?.(srcPath, fileUrl);
+        return inst;
+      }
+      const dataUri = `data:${mimeTypeForAudio(srcPath)};base64,${bytes.toString("base64")}`;
+      encoded = { dataUri, byteLength: bytes.length };
+      cache.set(srcPath, encoded);
+    }
+
+    changed = true;
+    embeddedCount += 1;
+    totalBytes += encoded.byteLength;
+    return {
+      ...inst,
+      state: {
+        ...inst.state,
+        fileData: encoded.dataUri,
+      },
+    };
+  });
+
+  return {
+    song: changed ? { ...song, instruments: nextInstruments } : song,
+    changed,
+    embeddedCount,
+    totalBytes,
+  };
 }
 
 export default function wamSongSamples({
   songsDir = "src/data/songs",
   samplesDir = process.env.WAM_SAMPLES_DIR || "D:/workspace/interphase/data/audio/samples2",
   assetsDir = "_assets",
-  outDir = "audio/song-samples",
 } = {}) {
   let rootDir = process.cwd();
   let resolvedSongsDir = path.resolve(rootDir, songsDir);
   let resolvedSamplesDir = path.resolve(samplesDir);
-  /** @type {Map<string, { fileName: string, bytes: Buffer }>} */
-  const collected = new Map();
+  let buildEmbeddedCount = 0;
+  let buildEmbeddedBytes = 0;
 
   return {
     name: "wam-song-samples",
@@ -168,7 +250,8 @@ export default function wamSongSamples({
       rootDir = config.root;
       resolvedSongsDir = path.resolve(rootDir, songsDir);
       resolvedSamplesDir = path.resolve(samplesDir);
-      collected.clear();
+      buildEmbeddedCount = 0;
+      buildEmbeddedBytes = 0;
     },
 
     load(id) {
@@ -187,52 +270,27 @@ export default function wamSongSamples({
         return null;
       }
 
-      const rewritten = rewriteSongSamples(song, (fileUrl) => {
-        const candidates = resolveLocalSampleCandidates(fileUrl, {
-          rootDir,
-          samplesDir: resolvedSamplesDir,
-          assetsDir,
-        });
-        if (!candidates) return fileUrl;
-        if (candidates === "INVALID") {
+      const result = embedLocalSongSamples(song, {
+        rootDir,
+        samplesDir: resolvedSamplesDir,
+        assetsDir,
+        onInvalid: (fileUrl) => {
           this.warn?.(`[wam-song-samples] Rejected unsafe sample path "${fileUrl}" in ${path.basename(absId)}`);
-          return fileUrl;
-        }
-
-        const srcPath = candidates.find((p) => fs.existsSync(p)) ?? candidates[0];
-        const existing = collected.get(srcPath);
-        if (existing) return existing.fileName;
-
-        let bytes;
-        try {
-          bytes = fs.readFileSync(srcPath);
-        } catch {
+        },
+        onMissing: (srcPath, fileUrl) => {
           this.warn?.(`[wam-song-samples] Referenced sample not found on disk: ${srcPath} (${fileUrl})`);
-          return fileUrl;
-        }
-
-        const hash8 = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 8);
-        const fileName = `${outDir.replace(/^\/+|\/+$/g, "")}/${sanitizeOutName(srcPath, hash8)}`;
-        collected.set(srcPath, { fileName, bytes });
-        return fileName;
+        },
       });
 
-      return JSON.stringify(rewritten);
+      buildEmbeddedCount += result.embeddedCount;
+      buildEmbeddedBytes += result.totalBytes;
+      return JSON.stringify(result.song);
     },
 
     generateBundle() {
-      if (collected.size === 0) return;
-      let totalBytes = 0;
-      for (const entry of collected.values()) {
-        totalBytes += entry.bytes.length;
-        this.emitFile({
-          type: "asset",
-          fileName: entry.fileName,
-          source: entry.bytes,
-        });
-      }
-      const mb = (totalBytes / (1024 * 1024)).toFixed(2);
-      console.log(`[wam-song-samples] Bundled ${collected.size} song sample(s) (${mb} MB) into ${outDir}/`);
+      if (buildEmbeddedCount === 0) return;
+      const mb = (buildEmbeddedBytes / (1024 * 1024)).toFixed(2);
+      console.log(`[wam-song-samples] Embedded ${buildEmbeddedCount} local sample reference(s) (${mb} MB raw) inline as base64`);
     },
   };
 }

@@ -4,6 +4,7 @@
  * Usage:
  *   import {
  *     loadSample,
+ *     decodeDataUri,
  *     buildReverseBuffer,
  *     tryGlobKeys,
  *     globSamples,
@@ -22,18 +23,45 @@ const AUDIO_EXT_RE = /\.(wav|mp3|ogg|flac)$/i;
  * @returns {string}
  */
 export function sampleLabelFromFile(file) {
+  if (typeof file === "string" && file.startsWith("data:")) return "Embedded sample";
   return file.replace(AUDIO_EXT_RE, "").replace(/[-_]/g, " ");
 }
 
 /**
- * Fetch and decode a WAV/audio file into an AudioBuffer.
+ * Decode a `data:` URI (base64 or percent-encoded) directly into an ArrayBuffer.
+ * @param {string} dataUri
+ * @returns {ArrayBuffer}
+ */
+export function decodeDataUri(dataUri) {
+  if (typeof dataUri !== "string" || !dataUri.startsWith("data:")) {
+    throw new Error("Invalid data URI");
+  }
+  const commaIdx = dataUri.indexOf(",");
+  if (commaIdx === -1) {
+    throw new Error("Invalid data URI");
+  }
+  const header = dataUri.slice(0, commaIdx);
+  const payload = dataUri.slice(commaIdx + 1);
+  if (/;base64(?:$|;)/i.test(header)) {
+    const bin = atob(payload.replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  return new TextEncoder().encode(decodeURIComponent(payload)).buffer;
+}
+
+/**
+ * Fetch (or decode an embedded `data:` URI) and decode audio into an AudioBuffer.
  * @param {AudioContext} ctx
  * @param {string} url
  * @returns {Promise<AudioBuffer>}
  */
 export async function loadSample(ctx, url) {
-  const response = await fetch(url);
-  const arrayBuffer = await response.arrayBuffer();
+  const arrayBuffer =
+    typeof url === "string" && url.startsWith("data:")
+      ? decodeDataUri(url)
+      : await (await fetch(url)).arrayBuffer();
   return ctx.decodeAudioData(arrayBuffer);
 }
 
@@ -114,10 +142,11 @@ export function tryGlobModules(fn) {
 }
 
 /**
- * Resolve a list of {name, state} song entries from an eager glob map or a hard-coded fallback.
- * @param {Record<string, object>} globModules - result of tryGlobModules
+ * Resolve a list of `{ slug, name, state, load }` song entries from a glob map
+ * (eager JSON objects or lazy `() => Promise<mod>` loaders) or a hard-coded fallback.
+ * @param {Record<string, object | (() => Promise<object>)>} globModules - result of tryGlobModules
  * @param {{name: string, state: object}[]} fallback - hard-coded fallback songs
- * @returns {{name: string, state: object}[]}
+ * @returns {{slug: string, name: string, state: object | null, load: () => Promise<object>}[]}
  */
 export function resolveSongs(globModules, fallback) {
   const entries = Object.entries(globModules);
@@ -125,15 +154,34 @@ export function resolveSongs(globModules, fallback) {
     return (fallback || []).map((s) => ({
       ...s,
       slug: s.slug || s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
+      load: s.load || (async () => s.state),
     }));
   }
   return entries.map(([path, mod]) => {
-    const state = mod?.default && typeof mod.default === "object" ? mod.default : mod;
     const slug = path.split("/").pop().replace(/\.json$/i, "");
+    const titleFromSlug = slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    if (typeof mod === "function") {
+      const entry = {
+        slug,
+        name: titleFromSlug,
+        state: null,
+        async load() {
+          if (entry.state) return entry.state;
+          const loaded = await mod();
+          const state = loaded?.default && typeof loaded.default === "object" ? loaded.default : loaded;
+          entry.state = state;
+          if (state?.songName) entry.name = state.songName;
+          return state;
+        },
+      };
+      return entry;
+    }
+    const state = mod?.default && typeof mod.default === "object" ? mod.default : mod;
     return {
       slug,
       name: (state.songName || slug.replace(/-/g, " ")).replace(/\b\w/g, (c) => c.toUpperCase()),
       state,
+      load: async () => state,
     };
   });
 }

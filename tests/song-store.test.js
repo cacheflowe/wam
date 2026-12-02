@@ -79,6 +79,30 @@ describe("wam-song-store dev plugin & repo song overwrite UI", () => {
     expect(fs.existsSync(targetFile)).toBe(false);
   });
 
+  it("auto-embeds local sample files as base64 fileData on POST", async () => {
+    const samplesDir = path.join(root, "samples2");
+    fs.mkdirSync(path.join(samplesDir, "05-fx"), { recursive: true });
+    fs.writeFileSync(path.join(samplesDir, "05-fx", "Futura_fleep.wav"), Buffer.from("RIFF-store-fleep"));
+
+    const customPlugin = wamSongStore({ dir: "songs", samplesDir });
+    customPlugin.configResolved({ root });
+    customPlugin.configureServer({ middlewares: { use: (fn) => (handler = fn) } });
+
+    const res = await call("POST", "/__wam/songs/with-sample", {
+      state: {
+        v: 1,
+        songName: "With Sample",
+        instruments: [{ id: "sampler", state: { file: "/__wam/samples/05-fx/Futura_fleep.wav" } }],
+      },
+    });
+    expect(res.status).toBe(200);
+    const saved = JSON.parse(fs.readFileSync(path.join(root, "songs", "with-sample.json"), "utf8"));
+    expect(saved.instruments[0].state.file).toBe("/__wam/samples/05-fx/Futura_fleep.wav");
+    expect(saved.instruments[0].state.fileData).toBe(
+      `data:audio/wav;base64,${Buffer.from("RIFF-store-fleep").toString("base64")}`,
+    );
+  });
+
   it("rejects path traversal slugs and malformed song bodies", async () => {
     expect((await call("POST", "/__wam/songs/..%2Fevil", { state: { instruments: [] } })).status).toBe(400);
     expect((await call("POST", "/__wam/songs/synth-house", { state: { nope: true } })).status).toBe(400);
