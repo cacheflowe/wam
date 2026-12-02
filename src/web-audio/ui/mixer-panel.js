@@ -6,6 +6,7 @@
 import { Events } from "../global/events.js";
 import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
+import { attachRangeFineDrag, startTrackDrag } from "./drag-control.js";
 
 /** Scale an array of Controls channel volumes proportionally (`0..1` clamped). */
 export function scaleTrackVolumes(controlsList, factor) {
@@ -139,6 +140,7 @@ export class WamMixer extends HTMLElement {
     };
     trimSlider.addEventListener("change", finishTrim);
     trimSlider.addEventListener("pointerup", finishTrim);
+    attachRangeFineDrag(trimSlider);
     trim.appendChild(trimSlider);
 
     head.append(title, trim);
@@ -218,15 +220,23 @@ export class WamMixer extends HTMLElement {
     paintValues();
     this._stripRefs.push(paintValues);
 
-    this._wireVerticalDrag(trackEl, (v) => {
-      ctrl.setVolume?.(Math.round(v * 100) / 100);
-      paintValues();
-    });
+    this._wireVerticalDrag(
+      trackEl,
+      (v) => {
+        ctrl.setVolume?.(Math.round(v * 100) / 100);
+        paintValues();
+      },
+      () => ctrl.volume ?? 0,
+    );
 
-    this._wireHorizontalPan(panTrack, (p) => {
-      ctrl.setPan?.(Math.round(p * 100) / 100);
-      paintValues();
-    });
+    this._wireHorizontalPan(
+      panTrack,
+      (p) => {
+        ctrl.setPan?.(Math.round(p * 100) / 100);
+        paintValues();
+      },
+      () => ctrl.pan ?? 0,
+    );
     panTrack.addEventListener("dblclick", () => {
       ctrl.setPan?.(0);
       paintValues();
@@ -295,10 +305,14 @@ export class WamMixer extends HTMLElement {
     };
     paint();
 
-    this._wireVerticalDrag(trackEl, (v) => {
-      transport.setMasterVolume?.(Math.round(v * 100) / 100);
-      paint();
-    });
+    this._wireVerticalDrag(
+      trackEl,
+      (v) => {
+        transport.setMasterVolume?.(Math.round(v * 100) / 100);
+        paint();
+      },
+      () => transport.masterVolume ?? 1,
+    );
 
     const btns = document.createElement("div");
     btns.className = "wam-mix-btns";
@@ -323,23 +337,35 @@ export class WamMixer extends HTMLElement {
     for (const paint of this._stripRefs ?? []) paint();
   }
 
-  _wireVerticalDrag(el, onVal) {
+  _wireVerticalDrag(el, onVal, getVal = () => 0.5) {
     el.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
       const rect = el.getBoundingClientRect();
+      const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
+      if (!isTouch) {
+        e.preventDefault();
+        this._dragging = true;
+        startTrackDrag(e, {
+          rect,
+          axis: "y",
+          startValue: getVal(),
+          onValue: onVal,
+          onEnd: () => {
+            this._dragging = false;
+            this.render();
+          },
+        });
+        return;
+      }
+
       const apply = (clientY) => {
         const h = Math.max(1, rect.height);
         onVal(Math.max(0, Math.min(1, 1 - (clientY - rect.top) / h)));
       };
 
-      const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
-      let mode = isTouch ? "pending" : "drag"; // touch waits for directional intent so horizontal swipe scrolls smoothly
+      let mode = "pending"; // touch waits for directional intent so horizontal swipe scrolls smoothly
       const startX = e.clientX;
       const startY = e.clientY;
-      if (mode === "drag") {
-        e.preventDefault();
-        this._dragging = true;
-        apply(e.clientY);
-      }
 
       const cleanup = () => {
         window.removeEventListener("pointermove", onMove);
@@ -380,28 +406,22 @@ export class WamMixer extends HTMLElement {
     });
   }
 
-  _wireHorizontalPan(el, onPan) {
+  _wireHorizontalPan(el, onPan, getPan = () => 0) {
     el.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
       e.preventDefault();
       this._dragging = true;
       const rect = el.getBoundingClientRect();
-      const apply = (clientX) => {
-        const w = Math.max(1, rect.width);
-        const norm = Math.max(0, Math.min(1, (clientX - rect.left) / w));
-        onPan(norm * 2 - 1);
-      };
-      apply(e.clientX);
-      const onMove = (ev) => apply(ev.clientX);
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        this._dragging = false;
-        this.render();
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      startTrackDrag(e, {
+        rect,
+        axis: "x",
+        startValue: (getPan() + 1) / 2,
+        onValue: (norm) => onPan(norm * 2 - 1),
+        onEnd: () => {
+          this._dragging = false;
+          this.render();
+        },
+      });
     });
   }
 }

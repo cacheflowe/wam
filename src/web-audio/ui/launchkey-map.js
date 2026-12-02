@@ -11,6 +11,7 @@ import { LK_KNOBS, LK_MODES, midiToNoteLabel, launchkeyController } from "../mid
 import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
 import { setMidiStatus } from "./midi-head.js";
+import { startRelativeDrag } from "./drag-control.js";
 
 const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
 const BLACK_KEYS = [
@@ -268,22 +269,15 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
 
   _wireKnobDrag(el, idx) {
     el.addEventListener("pointerdown", (e) => {
-      if (!this._controller?.setKnob) return;
+      if (e.button > 0 || !this._controller?.setKnob) return;
       e.preventDefault();
-      const startY = e.clientY;
       const startV = this._state?.knobs?.[idx]?.value ?? 0.5;
-      const onMove = (ev) => {
-        const next = Math.max(0, Math.min(1, startV + (startY - ev.clientY) / 110));
-        this._controller.setKnob(idx, next);
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      startRelativeDrag(e, {
+        startValue: startV,
+        pixels: 110,
+        axis: "y",
+        onValue: (v) => this._controller.setKnob(idx, v),
+      });
     });
   }
 

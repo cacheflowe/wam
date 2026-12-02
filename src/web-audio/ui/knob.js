@@ -1,3 +1,6 @@
+import { FINE_DRAG_FACTOR, clamp01, roundToStep, startRelativeDrag } from "./drag-control.js";
+import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
+
 /**
  * <wam-knob> — compact rotary knob control for audio parameters.
  *
@@ -31,19 +34,12 @@ export default class WebAudioKnob extends HTMLElement {
     this._svgArc = null;
     this._svgDot = null;
     this._valEl = null;
-    this._dragging = false;
-    this._dragStartY = 0;
-    this._dragStartX = 0;
-    this._dragStartValue = 0;
+    this._cancelDrag = null;
 
     // Log scale state
     this._isLog = false;
     this._logMin = 0;
     this._logMax = 1;
-
-    // Bound handlers for cleanup
-    this._onPointerMove = this._onPointerMove.bind(this);
-    this._onPointerUp = this._onPointerUp.bind(this);
   }
 
   connectedCallback() {
@@ -52,11 +48,8 @@ export default class WebAudioKnob extends HTMLElement {
   }
 
   disconnectedCallback() {
-    if (this._dragging) {
-      document.removeEventListener("pointermove", this._onPointerMove);
-      document.removeEventListener("pointerup", this._onPointerUp);
-      this._dragging = false;
-    }
+    this._cancelDrag?.();
+    this._cancelDrag = null;
   }
 
   // ---- Observed attributes ----
@@ -81,6 +74,12 @@ export default class WebAudioKnob extends HTMLElement {
       if (lbl) lbl.textContent = val;
     } else if (name === "color") {
       this.style.setProperty("--slider-accent", val);
+    } else if (name === "min" || name === "max" || name === "scale") {
+      this._isLog = this.getAttribute("scale") === "log";
+      this._logMin = parseFloat(this.getAttribute("min") || "0");
+      this._logMax = parseFloat(this.getAttribute("max") || "1");
+      const num = parseFloat(this.getAttribute("value") || this._logMin);
+      this._renderArc(this._valueToNorm(num));
     }
   }
 
@@ -184,15 +183,51 @@ export default class WebAudioKnob extends HTMLElement {
     // ---- Interaction ----
 
     svg.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
       e.preventDefault();
-      this._dragging = true;
-      this._dragStartY = e.clientY;
-      this._dragStartX = e.clientX;
-      this._dragStartValue = this._valueToNorm(parseFloat(this.getAttribute("value") || min));
-      svg.setPointerCapture(e.pointerId);
-      document.addEventListener("pointermove", this._onPointerMove);
-      document.addEventListener("pointerup", this._onPointerUp);
+      this._cancelDrag?.();
+
+      const curMin = parseFloat(this.getAttribute("min") || "0");
+      const curMax = parseFloat(this.getAttribute("max") || "1");
+      const curStep = parseFloat(this.getAttribute("step") || "0.01");
+      const curParam = this.getAttribute("param") || "";
+      const curLabel = this.getAttribute("label") || "";
+      const rawCur = parseFloat(this.getAttribute("value"));
+      const startVal = Number.isFinite(rawCur) ? rawCur : curMin;
+      let lastEmitted = startVal;
+
+      try {
+        svg.setPointerCapture?.(e.pointerId);
+      } catch {}
       this.classList.add("wam-knob-active");
+
+      this._cancelDrag = startRelativeDrag(e, {
+        startValue: this._valueToNorm(startVal),
+        pixels: WebAudioKnob.DRAG_PIXELS,
+        axis: "both",
+        onValue: (norm) => {
+          const raw = this._isLog ? this._fromSlider(norm) : curMin + norm * (curMax - curMin);
+          const next = Math.max(curMin, Math.min(curMax, this._snapToStep(raw, curStep, curMin)));
+          if (next === lastEmitted) return;
+          lastEmitted = next;
+          this.setAttribute("value", next);
+          this._setDisplayValue(next);
+          this._renderArc(this._valueToNorm(next));
+          this.dispatchEvent(
+            new CustomEvent("knob-input", {
+              bubbles: true,
+              detail: { param: curParam, label: curLabel, value: next },
+            }),
+          );
+        },
+        onEnd: () => {
+          this.classList.remove("wam-knob-active");
+          try {
+            if (svg.hasPointerCapture?.(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+          } catch {}
+          this._cancelDrag = null;
+        },
+      });
     });
 
     // Double-click reset
@@ -210,20 +245,35 @@ export default class WebAudioKnob extends HTMLElement {
       });
     }
 
-    // Mouse wheel
+    // Mouse wheel (supports Shift for fine adjustment)
     svg.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        const currentVal = parseFloat(this.getAttribute("value") || min);
-        const range = max - min;
-        const delta = (e.deltaY > 0 ? -1 : 1) * (range / 100);
-        const stepped = this._snapToStep(Math.max(min, Math.min(max, currentVal + delta)), step, min);
+        const curMin = parseFloat(this.getAttribute("min") || "0");
+        const curMax = parseFloat(this.getAttribute("max") || "1");
+        const curStep = parseFloat(this.getAttribute("step") || "0.01");
+        const curParam = this.getAttribute("param") || "";
+        const curLabel = this.getAttribute("label") || "";
+        const rawCur = parseFloat(this.getAttribute("value"));
+        const currentVal = Number.isFinite(rawCur) ? rawCur : curMin;
+        const dir = e.deltaY > 0 ? -1 : 1;
+        const fine = e.shiftKey ? FINE_DRAG_FACTOR : 1;
+        let stepped;
+        if (this._isLog) {
+          const nextNorm = clamp01(this._valueToNorm(currentVal) + dir / (100 * fine));
+          stepped = this._snapToStep(this._fromSlider(nextNorm), curStep, curMin);
+        } else {
+          const rawDelta = (curMax - curMin) / (100 * fine);
+          const mag = Math.max(curStep, rawDelta);
+          stepped = this._snapToStep(currentVal + dir * mag, curStep, curMin);
+        }
+        stepped = Math.max(curMin, Math.min(curMax, stepped));
         this.value = stepped;
         this.dispatchEvent(
           new CustomEvent("knob-input", {
             bubbles: true,
-            detail: { param, label, value: stepped },
+            detail: { param: curParam, label: curLabel, value: stepped },
           }),
         );
       },
@@ -231,81 +281,29 @@ export default class WebAudioKnob extends HTMLElement {
     );
   }
 
-  // ---- Drag handlers ----
-
-  _onPointerMove(e) {
-    if (!this._dragging) return;
-
-    const min = parseFloat(this.getAttribute("min") || "0");
-    const max = parseFloat(this.getAttribute("max") || "1");
-    const step = parseFloat(this.getAttribute("step") || "0.01");
-    const param = this.getAttribute("param") || "";
-    const label = this.getAttribute("label") || "";
-
-    const dy = this._dragStartY - e.clientY; // up = positive
-    const dx = e.clientX - this._dragStartX; // right = positive
-    // Use whichever axis has more movement
-    const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-    const normDelta = delta / WebAudioKnob.DRAG_PIXELS;
-
-    let newNorm = Math.max(0, Math.min(1, this._dragStartValue + normDelta));
-    let newValue;
-
-    if (this._isLog) {
-      newValue = this._fromSlider(newNorm);
-      newValue = this._snapToStep(newValue, step, min);
-    } else {
-      newValue = min + newNorm * (max - min);
-      newValue = this._snapToStep(newValue, step, min);
-    }
-
-    newValue = Math.max(min, Math.min(max, newValue));
-    this.setAttribute("value", newValue);
-    this._setDisplayValue(newValue);
-    this._renderArc(this._valueToNorm(newValue));
-
-    this.dispatchEvent(
-      new CustomEvent("knob-input", {
-        bubbles: true,
-        detail: { param, label, value: newValue },
-      }),
-    );
-  }
-
-  _onPointerUp() {
-    this._dragging = false;
-    this.classList.remove("wam-knob-active");
-    document.removeEventListener("pointermove", this._onPointerMove);
-    document.removeEventListener("pointerup", this._onPointerUp);
-  }
-
   // ---- Value mapping ----
 
   _valueToNorm(value) {
-    if (this._isLog) return this._toSlider(value);
+    if (!Number.isFinite(value)) return 0;
+    if (this._isLog) return clamp01(this._toSlider(value));
     const min = parseFloat(this.getAttribute("min") || "0");
     const max = parseFloat(this.getAttribute("max") || "1");
     if (max === min) return 0;
-    return (value - min) / (max - min);
+    return clamp01((value - min) / (max - min));
   }
 
   _snapToStep(value, step, min) {
-    return Math.round((value - min) / step) * step + min;
+    return roundToStep(value, step, min);
   }
 
-  // Log scale helpers (same math as wam-slider)
+  // Log scale helpers (shared curve with param-schema)
   _toSlider(realValue) {
-    const lo = Math.max(this._logMin, 1e-6);
-    const hi = this._logMax;
-    return Math.log(realValue / lo) / Math.log(hi / lo);
+    return scaleToNormalized(realValue, this._logMin, this._logMax, "log");
   }
 
   _fromSlider(position) {
-    const lo = Math.max(this._logMin, 1e-6);
-    const hi = this._logMax;
     const step = parseFloat(this.getAttribute("step") || "1");
-    const raw = lo * Math.pow(hi / lo, position);
-    return Math.round(raw / step) * step;
+    return this._snapToStep(scaleFromNormalized(position, this._logMin, this._logMax, "log"), step, this._logMin);
   }
 
   // ---- SVG arc rendering ----

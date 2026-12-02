@@ -3,6 +3,8 @@
 import "./level-meter.js";
 import "./knob.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
+import { attachRangeFineDrag, roundToStep } from "./drag-control.js";
+import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
 
 /**
  * WebAudioSlider — shared range-input web component for audio parameter controls.
@@ -160,6 +162,7 @@ export default class WebAudioSlider extends HTMLElement {
       this._range.value = value;
     }
     this.appendChild(this._range);
+    attachRangeFineDrag(this._range);
 
     this._setDisplayValue(parseFloat(value));
 
@@ -198,22 +201,15 @@ export default class WebAudioSlider extends HTMLElement {
   }
 
   // ---- Log scale helpers ----
-  // Map between real value (min..max) and normalized slider position (0..1)
-  // using exponential curve: value = min * (max/min)^position
+  // Shared curve with param-schema (supports min === 0)
 
   _toSlider(realValue) {
-    const lo = Math.max(this._logMin, 1e-6); // avoid log(0)
-    const hi = this._logMax;
-    return Math.log(realValue / lo) / Math.log(hi / lo);
+    return scaleToNormalized(realValue, this._logMin, this._logMax, "log");
   }
 
   _fromSlider(position) {
-    const lo = Math.max(this._logMin, 1e-6);
-    const hi = this._logMax;
     const step = parseFloat(this.getAttribute("step") || "1");
-    const raw = lo * Math.pow(hi / lo, position);
-    // Snap to step
-    return Math.round(raw / step) * step;
+    return roundToStep(scaleFromNormalized(position, this._logMin, this._logMax, "log"), step, this._logMin);
   }
 
   // ---- Display formatting ----

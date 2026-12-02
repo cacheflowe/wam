@@ -1,0 +1,244 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import "../src/web-audio/instruments/registry.js";
+import "../src/web-audio/ui/knob.js";
+import "../src/web-audio/ui/slider.js";
+import "../src/web-audio/ui/hardware-map.js";
+import "../src/web-audio/ui/launchkey-map.js";
+import "../src/web-audio/ui/mixer-panel.js";
+import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+
+function pointerEvt(type, opts = {}) {
+  return new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...opts });
+}
+
+describe("Drag controls: knob stability & universal 5× Shift-drag precision", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("<wam-knob> moves monotonically across the 45° up-left diagonal without jumping", () => {
+    const knob = document.createElement("wam-knob");
+    knob.setAttribute("param", "cutoff");
+    knob.setAttribute("label", "Cutoff");
+    knob.setAttribute("min", "0");
+    knob.setAttribute("max", "1");
+    knob.setAttribute("step", "0.01");
+    knob.setAttribute("value", "0.2");
+    document.body.appendChild(knob);
+
+    const svg = knob.querySelector(".wam-knob-svg");
+    const values = [];
+    knob.addEventListener("knob-input", (e) => values.push(e.detail.value));
+
+    svg.dispatchEvent(pointerEvt("pointerdown", { clientX: 100, clientY: 100 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 80, clientY: 78 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 68, clientY: 67 }));
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 68, clientY: 67 }));
+
+    expect(values.length).toBe(2);
+    expect(values[0]).toBeGreaterThan(0.2);
+    expect(values[1]).toBeGreaterThan(values[0]);
+  });
+
+  it("<wam-knob> supports 5× finer Shift-drag with zero jump when toggling Shift mid-drag", () => {
+    const mk = () => {
+      const k = document.createElement("wam-knob");
+      k.setAttribute("param", "mix");
+      k.setAttribute("label", "Mix");
+      k.setAttribute("min", "0");
+      k.setAttribute("max", "1");
+      k.setAttribute("step", "0.001");
+      k.setAttribute("value", "0.5");
+      document.body.appendChild(k);
+      return k;
+    };
+
+    const normalKnob = mk();
+    const normalSvg = normalKnob.querySelector(".wam-knob-svg");
+    normalSvg.dispatchEvent(pointerEvt("pointerdown", { clientX: 100, clientY: 100 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 50 })); // +50px -> +0.25
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 100, clientY: 50 }));
+    expect(normalKnob.value).toBeCloseTo(0.75, 3);
+
+    const shiftKnob = mk();
+    const shiftSvg = shiftKnob.querySelector(".wam-knob-svg");
+    shiftSvg.dispatchEvent(pointerEvt("pointerdown", { clientX: 100, clientY: 100, shiftKey: true }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 50, shiftKey: true })); // +50px * 1/5 -> +0.05
+    expect(shiftKnob.value).toBeCloseTo(0.55, 3);
+
+    // Releasing Shift mid-drag continues smoothly from 0.55 without jumping to 0.75
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 40, shiftKey: false })); // +10px -> +0.05
+    expect(shiftKnob.value).toBeCloseTo(0.6, 3);
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 100, clientY: 40 }));
+  });
+
+  it("<wam-knob> reverses immediately after hitting max, ignores right-click, and handles log-scale 0 safely", () => {
+    const knob = document.createElement("wam-knob");
+    knob.setAttribute("param", "freq");
+    knob.setAttribute("label", "Freq");
+    knob.setAttribute("min", "0");
+    knob.setAttribute("max", "100");
+    knob.setAttribute("step", "1");
+    knob.setAttribute("scale", "log");
+    knob.setAttribute("value", "0");
+    document.body.appendChild(knob);
+
+    const svg = knob.querySelector(".wam-knob-svg");
+    // Right-click ignored
+    svg.dispatchEvent(pointerEvt("pointerdown", { button: 2, clientX: 100, clientY: 100 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 20 }));
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 100, clientY: 20 }));
+    expect(knob.value).toBe(0);
+
+    // Log knob starting at 0 drags smoothly without NaN and reverses immediately past max
+    svg.dispatchEvent(pointerEvt("pointerdown", { clientX: 100, clientY: 500 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 100 })); // +400px -> clamped at max
+    expect(knob.value).toBe(100);
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 120 })); // -20px -> immediately < 100
+    expect(Number.isFinite(knob.value)).toBe(true);
+    expect(knob.value).toBeLessThan(100);
+    window.dispatchEvent(pointerupEvt(100, 120));
+  });
+
+  it("<wam-slider> supports Shift-drag 5× precision without jumping to click X", () => {
+    const slider = document.createElement("wam-slider");
+    slider.setAttribute("param", "bpm");
+    slider.setAttribute("label", "BPM");
+    slider.setAttribute("min", "0");
+    slider.setAttribute("max", "100");
+    slider.setAttribute("step", "0.1");
+    slider.setAttribute("value", "50");
+    document.body.appendChild(slider);
+
+    const range = slider.querySelector(".wam-range");
+    range.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 22 });
+
+    const inputs = [];
+    slider.addEventListener("slider-input", (e) => inputs.push(e.detail.value));
+
+    // Shift+pointerdown far from thumb (x=10) should NOT jump from 50 to 10; dragging +25px moves +5.0
+    range.dispatchEvent(pointerEvt("pointerdown", { clientX: 10, clientY: 10, shiftKey: true }));
+    expect(slider.value).toBeCloseTo(50, 1);
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 35, clientY: 10, shiftKey: true }));
+    expect(slider.value).toBeCloseTo(55, 1);
+    expect(inputs.at(-1)).toBeCloseTo(55, 1);
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 35, clientY: 10 }));
+  });
+
+  it("<wam-hardware-map> and <wam-launchkey-map> support 5× fine Shift-drag on knobs and faders", () => {
+    const setFader = vi.fn();
+    const setLcxlKnob = vi.fn();
+    const map = document.createElement("wam-hardware-map");
+    map.surface = {
+      state: {
+        mode: "steps",
+        focusedTitle: "Acid",
+        page: 0,
+        pageCount: 1,
+        knobs: { knobA1: { param: "cutoff", label: "Cutoff", value: 0.5, display: "0.50" } },
+        faders: [{ title: "Acid", volume: 0.5, picked: true }, ...Array(7).fill(null)],
+        buttons: { top: Array(8).fill(""), bottom: Array(8).fill("") },
+        steps: Array(16).fill({ active: false, playing: false }),
+      },
+      setFader,
+      setKnob: setLcxlKnob,
+    };
+    document.body.appendChild(map);
+
+    const faderTrack = map.querySelector('[data-fader-track="0"]');
+    faderTrack.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 14 });
+    faderTrack.dispatchEvent(pointerEvt("pointerdown", { clientY: 90, shiftKey: true }));
+    expect(setFader).not.toHaveBeenCalled(); // did not jump to 0.1
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 40, shiftKey: true })); // +50px / (100 * 5) = +0.1
+    expect(setFader).toHaveBeenLastCalledWith(0, 0.6);
+    window.dispatchEvent(pointerEvt("pointerup", { clientY: 40 }));
+
+    const lcxlKnob = map.querySelector('[data-knob="knobA1"]');
+    lcxlKnob.dispatchEvent(pointerEvt("pointerdown", { clientY: 100, shiftKey: true }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 45, shiftKey: true })); // +55px / (110 * 5) = +0.1
+    expect(setLcxlKnob.mock.calls.at(-1)[0]).toBe("knobA1");
+    expect(setLcxlKnob.mock.calls.at(-1)[1]).toBeCloseTo(0.6, 5);
+    window.dispatchEvent(pointerEvt("pointerup", { clientY: 45 }));
+
+    const setLkKnob = vi.fn();
+    const lkMap = document.createElement("wam-launchkey-map");
+    lkMap.controller = {
+      state: {
+        connected: false,
+        mode: "jam",
+        recordArmed: false,
+        scaleSnap: true,
+        baseMidi: 48,
+        knobs: Array.from({ length: 8 }, (_, i) => ({ index: i, label: `K${i}`, value: 0.5, display: "50%" })),
+        pads: Array.from({ length: 16 }, () => ({ empty: true, label: "" })),
+      },
+      setKnob: setLkKnob,
+    };
+    document.body.appendChild(lkMap);
+
+    const lkKnob = lkMap.querySelector('[data-lk-knob="0"]');
+    lkKnob.dispatchEvent(pointerEvt("pointerdown", { clientY: 100, shiftKey: true }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 45, shiftKey: true })); // +55px / (110 * 5) = +0.1
+    expect(setLkKnob.mock.calls.at(-1)[0]).toBe(0);
+    expect(setLkKnob.mock.calls.at(-1)[1]).toBeCloseTo(0.6, 5);
+    window.dispatchEvent(pointerEvt("pointerup", { clientY: 45 }));
+  });
+
+  it("<wam-mixer> supports 5× fine Shift-drag on fader tracks and horizontal pan bars", () => {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
+    ctrl.setVolume(0.5);
+    ctrl.setPan(0);
+
+    const mixer = document.createElement("wam-mixer");
+    mixer.setInstrumentsProvider(() => [ctrl]);
+    document.body.appendChild(mixer);
+
+    const faderTrack = mixer.querySelector(".wam-mix-fader-track");
+    faderTrack.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 26 });
+    faderTrack.dispatchEvent(pointerEvt("pointerdown", { clientY: 90, shiftKey: true }));
+    expect(ctrl.volume).toBeCloseTo(0.5, 2); // no jump
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 40, shiftKey: true })); // +50px / 500 = +0.1
+    expect(ctrl.volume).toBeCloseTo(0.6, 2);
+    window.dispatchEvent(pointerEvt("pointerup", { clientY: 40 }));
+
+    const panTrack = mixer.querySelector(".wam-mix-pan-track");
+    panTrack.getBoundingClientRect = () => ({ top: 0, height: 14, left: 0, width: 100 });
+    panTrack.dispatchEvent(pointerEvt("pointerdown", { clientX: 10, shiftKey: true }));
+    expect(ctrl.pan).toBeCloseTo(0, 2); // no jump
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 60, shiftKey: true })); // +50px / 500 = +0.1 norm -> +0.2 pan
+    expect(ctrl.pan).toBeCloseTo(0.2, 2);
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 60 }));
+  });
+
+  it("<wam-knob> with min=0 and scale=log starts at 0, puts ~0.25 at 50% travel, and reaches max at 100%", () => {
+    const knob = document.createElement("wam-knob");
+    knob.setAttribute("param", "glide");
+    knob.setAttribute("label", "Glide");
+    knob.setAttribute("min", "0");
+    knob.setAttribute("max", "2");
+    knob.setAttribute("step", "0.01");
+    knob.setAttribute("scale", "log");
+    knob.setAttribute("value", "0");
+    document.body.appendChild(knob);
+
+    const svg = knob.querySelector(".wam-knob-svg");
+    expect(knob.value).toBe(0);
+
+    // Drag 50% of 200px (100px up) -> ~0.25s instead of linear 1.00s
+    svg.dispatchEvent(pointerEvt("pointerdown", { clientX: 100, clientY: 300 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 200 }));
+    expect(knob.value).toBeCloseTo(0.25, 2);
+
+    // Continue another 100px up (100% travel) -> reaches max 2.00s
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 100, clientY: 100 }));
+    expect(knob.value).toBe(2);
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 100, clientY: 100 }));
+  });
+});
+
+function pointerupEvt(clientX, clientY) {
+  return pointerEvt("pointerup", { clientX, clientY });
+}

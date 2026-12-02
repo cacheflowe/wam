@@ -39,7 +39,7 @@ function snapshotOf(el) {
 }
 
 function controlOf(e) {
-  return e.target?.closest?.(CONTROL_SELECTOR) ?? null;
+  return e.target?.closest?.("wam-knob, wam-slider") ?? e.target?.closest?.(CONTROL_SELECTOR) ?? null;
 }
 
 /**

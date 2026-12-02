@@ -44,6 +44,7 @@ import "../web-audio/ui/drawer.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
+import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
 
 import electroBreakState from "../data/songs/electro-break.json" with { type: "json" };
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
@@ -1729,6 +1730,8 @@ export default class PlaygroundApp extends HTMLElement {
       <fieldset><legend>Taking part</legend><div class="ev-tracks"></div></fieldset>
       <div><div class="ev-log-title">Recent</div><ol class="ev-log"></ol></div>`;
     const f = (n) => el.querySelector(`[name="${n}"]`);
+    attachRangeFineDrag(f("energy"));
+    attachRangeFineDrag(f("drift"));
     const sync = () => {
       f("auto").checked = c.auto;
       f("energy").value = c.energy;

@@ -1,0 +1,177 @@
+/**
+ * Shared pointer-drag primitives for knobs, sliders, faders, and hardware mirrors.
+ *
+ * - Relative drags (rotary knobs) accumulate per-event incremental deltas so
+ *   toggling `Shift` for fine adjustment (5× slower) never causes a value jump,
+ *   and dragging past an endpoint reverses immediately without a dead zone.
+ * - Track drags (faders, sliders, pan bars) map pointer coordinates 1:1 when
+ *   Shift is not held, and switch seamlessly to incremental relative deltas when
+ *   `Shift` is held so fine adjustments never jump to the cursor position.
+ */
+
+export const FINE_DRAG_FACTOR = 5;
+
+export function clamp01(v) {
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+}
+
+export function roundToStep(value, step, min = 0) {
+  if (!Number.isFinite(step) || step <= 0) return value;
+  const snapped = min + Math.round((value - min) / step) * step;
+  const s = String(step);
+  const expMatch = s.match(/e-(\d+)$/i);
+  const dotIdx = s.indexOf(".");
+  const decimals = expMatch ? Number(expMatch[1]) : dotIdx >= 0 ? s.length - dotIdx - 1 : 0;
+  return Number(snapped.toFixed(Math.min(10, Math.max(0, decimals))));
+}
+
+/**
+ * Incremental relative drag for rotary knobs (`axis: "y" | "x" | "both"`).
+ * Expects normalized `startValue` in [0, 1] and reports normalized `cur` in [0, 1].
+ */
+export function startRelativeDrag(
+  downEvent,
+  { startValue = 0, pixels = 200, axis = "y", fineFactor = FINE_DRAG_FACTOR, onValue, onEnd } = {},
+) {
+  if (downEvent.button > 0) return null;
+  const pointerId = downEvent.pointerId;
+  let lastX = downEvent.clientX ?? 0;
+  let lastY = downEvent.clientY ?? 0;
+  let cur = clamp01(startValue);
+  let done = false;
+
+  const onMove = (ev) => {
+    if (done) return;
+    if (pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
+    const cx = ev.clientX ?? lastX;
+    const cy = ev.clientY ?? lastY;
+    const dx = cx - lastX;
+    const dy = lastY - cy; // up = positive
+    lastX = cx;
+    lastY = cy;
+    const deltaPx = axis === "y" ? dy : axis === "x" ? dx : dy + dx * 0.5;
+    if (deltaPx === 0) return;
+    const scale = (ev.shiftKey ? pixels * fineFactor : pixels) || 1;
+    cur = clamp01(cur + deltaPx / scale);
+    onValue?.(cur, ev);
+  };
+
+  const finish = (ev) => {
+    if (done) return;
+    if (ev && pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
+    done = true;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", finish);
+    onEnd?.(ev);
+  };
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+  return () => finish();
+}
+
+/**
+ * Linear track drag for vertical faders (`axis: "y"`) and horizontal tracks (`axis: "x"`).
+ * Tracks cursor position 1:1 normally, or switches to relative fine deltas with `Shift`.
+ */
+export function startTrackDrag(
+  downEvent,
+  { rect, axis = "y", startValue = 0, fineFactor = FINE_DRAG_FACTOR, onValue, onEnd } = {},
+) {
+  if (downEvent.button > 0 || !rect) return null;
+  const pointerId = downEvent.pointerId;
+  const len = Math.max(1, axis === "y" ? rect.height : rect.width);
+  const posToNorm = (ev) =>
+    axis === "y"
+      ? clamp01(1 - ((ev.clientY ?? 0) - rect.top) / len)
+      : clamp01(((ev.clientX ?? 0) - rect.left) / len);
+
+  let usedFine = !!downEvent.shiftKey;
+  let cur = usedFine ? clamp01(startValue) : posToNorm(downEvent);
+  let lastX = downEvent.clientX ?? 0;
+  let lastY = downEvent.clientY ?? 0;
+  let done = false;
+
+  if (!usedFine) onValue?.(cur, downEvent);
+
+  const onMove = (ev) => {
+    if (done) return;
+    if (pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
+    const cx = ev.clientX ?? lastX;
+    const cy = ev.clientY ?? lastY;
+    const deltaPx = axis === "y" ? lastY - cy : cx - lastX;
+    lastX = cx;
+    lastY = cy;
+    if (ev.shiftKey) {
+      usedFine = true;
+      cur = clamp01(cur + deltaPx / (len * fineFactor));
+    } else if (usedFine) {
+      cur = clamp01(cur + deltaPx / len);
+    } else {
+      cur = posToNorm(ev);
+    }
+    onValue?.(cur, ev);
+  };
+
+  const finish = (ev) => {
+    if (done) return;
+    if (ev && pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
+    done = true;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", finish);
+    onEnd?.(ev);
+  };
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+  return () => finish();
+}
+
+/**
+ * Enhance a native `<input type="range">` with consistent Shift-drag fine precision
+ * for mouse/pen pointers (touch keeps native browser interaction).
+ */
+export function attachRangeFineDrag(rangeInput, { fineFactor = FINE_DRAG_FACTOR } = {}) {
+  if (!rangeInput) return;
+  rangeInput.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || e.pointerType === "touch") return;
+    const rect = rangeInput.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+
+    e.preventDefault();
+    rangeInput.focus?.({ preventScroll: true });
+
+    const min = Number.isFinite(parseFloat(rangeInput.min)) ? parseFloat(rangeInput.min) : 0;
+    const max = Number.isFinite(parseFloat(rangeInput.max)) ? parseFloat(rangeInput.max) : 100;
+    const rawStep = parseFloat(rangeInput.step);
+    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 0;
+    const curVal = parseFloat(rangeInput.value);
+    const startNorm = max === min ? 0 : clamp01(((Number.isFinite(curVal) ? curVal : min) - min) / (max - min));
+    let lastEmitted = rangeInput.value;
+
+    startTrackDrag(e, {
+      rect,
+      axis: "x",
+      startValue: startNorm,
+      fineFactor,
+      onValue: (norm) => {
+        const raw = min + norm * (max - min);
+        const snapped = Math.max(min, Math.min(max, step > 0 ? roundToStep(raw, step, min) : raw));
+        const nextStr = String(snapped);
+        if (nextStr !== lastEmitted) {
+          lastEmitted = nextStr;
+          rangeInput.value = nextStr;
+          rangeInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      },
+      onEnd: () => {
+        rangeInput.dispatchEvent(new Event("change", { bubbles: true }));
+        rangeInput.blur?.();
+      },
+    });
+  });
+}

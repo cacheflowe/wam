@@ -26,6 +26,7 @@ import { dispatchCommand } from "../input/input-bindings.js";
 import { Events } from "../global/events.js";
 import { ledFeedback } from "../midi/led-feedback.js";
 import { MIDI_HEAD_CSS, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
+import { startRelativeDrag, startTrackDrag } from "./drag-control.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id));
 
@@ -153,21 +154,12 @@ export class WamHardwareMap extends HTMLElement {
       e.preventDefault();
       const idx = Number(faderTrack.dataset.faderTrack);
       const rect = faderTrack.getBoundingClientRect();
-      const applyY = (clientY) => {
-        const h = Math.max(1, rect.height);
-        const v = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / h));
-        this.surface.setFader(idx, v);
-      };
-      applyY(e.clientY);
-      const onMove = (ev) => applyY(ev.clientY);
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      startTrackDrag(e, {
+        rect,
+        axis: "y",
+        startValue: this._state?.faders?.[idx]?.volume ?? 0.5,
+        onValue: (v) => this.surface.setFader(idx, v),
+      });
       return;
     }
 
@@ -185,20 +177,13 @@ export class WamHardwareMap extends HTMLElement {
     if (knobEl && this.contains(knobEl) && this.surface?.setKnob) {
       e.preventDefault();
       const id = knobEl.dataset.knob;
-      const startY = e.clientY;
       const startV = this._state?.knobs?.[id]?.value ?? 0.5;
-      const onMove = (ev) => {
-        const next = Math.max(0, Math.min(1, startV + (startY - ev.clientY) / 110));
-        this.surface.setKnob(id, next);
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      startRelativeDrag(e, {
+        startValue: startV,
+        pixels: 110,
+        axis: "y",
+        onValue: (v) => this.surface.setKnob(id, v),
+      });
       return;
     }
 

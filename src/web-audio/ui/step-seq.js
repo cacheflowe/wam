@@ -34,6 +34,7 @@
  */
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
 import { injectStepSeqCSS } from "./step-seq-css.js";
+import { attachRangeFineDrag } from "./drag-control.js";
 
 export default class WebAudioStepSeq extends HTMLElement {
   static #injectCSS() {
@@ -215,6 +216,7 @@ export default class WebAudioStepSeq extends HTMLElement {
           this._steps[i].probability = parseInt(probInput.value) / 100;
           this._dispatch(i);
         });
+        attachRangeFineDrag(probInput);
         probLabel.appendChild(probInput);
         el.appendChild(probLabel);
         this._probabilityInputs.push(probInput);
