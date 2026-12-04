@@ -347,6 +347,59 @@ export const NOTE_SCHEMES = {
   random(hits, { notes }, o, rng) {
     return hits.map(() => pick(rng, notes));
   },
+
+  /** Breakbeat slicer: anchored downbeats/backbeats, sequential chunks, and stutters. */
+  slicer(hits, { notes }, o, rng) {
+    const n = notes.length;
+    if (!n) return hits.map(() => 48);
+    const style = o.style ?? pickWeighted(rng, [["anchored", 3], ["chunks", 2], ["jumps", 2]]);
+    o.style = style;
+
+    if (style === "chunks") {
+      const out = [];
+      let cursor = 0;
+      const q = [0, Math.floor(n / 4), Math.floor(n / 2), Math.floor((3 * n) / 4)];
+      for (let i = 0; i < hits.length; ) {
+        const len = Math.min(hits.length - i, pick(rng, [2, 4]));
+        let start = i === 0 ? 0 : rng() < 0.65 ? pick(rng, q) : randInt(rng, 0, n - 1);
+        for (let j = 0; j < len; j++, i++) {
+          cursor = (start + j) % n;
+          out.push(notes[cursor]);
+        }
+      }
+      return out;
+    }
+
+    if (style === "jumps") {
+      let prev = 0;
+      return hits.map((on, i) => {
+        if (i === 0) {
+          prev = 0;
+          return notes[0];
+        }
+        const r = rng();
+        if (r < 0.14) return notes[prev];
+        if (r < 0.34) prev = randInt(rng, 0, n - 1);
+        else prev = i % n;
+        return notes[prev];
+      });
+    }
+
+    // anchored (default): beat 1 -> slice 0, backbeats -> snare-region slices, fills -> sequential/stutter
+    const snareA = Math.floor(n / 4);
+    const snareB = Math.floor((3 * n) / 4);
+    let lastIdx = 0;
+    return hits.map((on, i) => {
+      let idx;
+      if (i === 0) idx = 0;
+      else if (i === 4 || i === 12) idx = rng() < 0.75 ? pick(rng, [snareA, snareB]) : i % n;
+      else if (rng() < 0.2) idx = lastIdx;
+      else if (rng() < 0.3) idx = randInt(rng, 0, n - 1);
+      else idx = i % n;
+      lastIdx = idx;
+      return notes[idx];
+    });
+  },
 };
 
 // ─────────────────────────── 3. decorators ───────────────────────────
@@ -449,6 +502,18 @@ export const RECIPES = {
     rhythms: [[["random", { weight: 0.15, maxSteps: 3 }], 2], [["euclid", { minK: 1, maxK: 3 }], 1]],
     decorators: { conditions: 0.2, ratchets: 0.15 },
   },
+  slicer: {
+    rhythms: [
+      [["interval", { choices: [1], start: 0 }], 3],
+      [["weighted", { density: 0.82 }], 3],
+      [["euclid", { minK: 10, maxK: 15 }], 2],
+      [["broken", {}], 1],
+    ],
+    notes: [["slicer", 1]],
+    chromatic: true,
+    decorators: { accents: "downbeat", ghosts: 0.12, ratchets: 0.14, conditions: 0.08, turnaround: 0.2 },
+    keepFirst: true,
+  },
 };
 
 /**
@@ -473,7 +538,9 @@ export function generatePattern(role, { root = 36, scale = "Minor", range = [24,
 
   let notes = null;
   if (recipe.notes) {
-    const pool = scaleNotesInRange(root, scale, range[0], range[1]);
+    const pool = recipe.chromatic
+      ? Array.from({ length: Math.max(1, range[1] - range[0] + 1) }, (_, i) => range[0] + i)
+      : scaleNotesInRange(root, scale, range[0], range[1]);
     const rootInRange = pool.length ? pool[nearestIndex(pool, root < range[0] ? root + 12 * Math.ceil((range[0] - root) / 12) : root)] : root;
     const sName = scheme ?? pickWeighted(rng, recipe.notes);
     const so = {};

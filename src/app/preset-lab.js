@@ -24,6 +24,8 @@ export function getCuratableInstruments() {
 }
 
 const ROOT_OPTIONS = [
+  { label: "C1 (24)", midi: 24 },
+  { label: "F1 (29)", midi: 29 },
   { label: "C2 (36)", midi: 36 },
   { label: "F2 (41)", midi: 41 },
   { label: "A2 (45)", midi: 45 },
@@ -632,6 +634,10 @@ export default class PresetLabApp extends HTMLElement {
     this._instrument = null;
   }
 
+  _patternRole(def) {
+    return def?.Instrument?.PATTERN_ROLE ?? "keys";
+  }
+
   selectInstrument(id) {
     const def = this._defs.find((d) => d.id === id) ?? this._defs[0];
     if (!def) return null;
@@ -640,8 +646,9 @@ export default class PresetLabApp extends HTMLElement {
     localStorage.setItem(STORAGE_INST_KEY, def.id);
     this.style.setProperty("--lab-accent", def.color);
 
-    // Pick a sensible default octave for bass vs mid/high synths
-    if (def.patternRole === "bass") this._rootMidi = 36;
+    // Pick a sensible default octave for 808 sub, bass vs mid/high synths
+    if (def.id === "bass808") this._rootMidi = 29;
+    else if (this._patternRole(def) === "bass") this._rootMidi = 36;
     else this._rootMidi = 48;
     if (this._rootSelect) this._rootSelect.value = String(this._rootMidi);
 
@@ -813,7 +820,7 @@ export default class PresetLabApp extends HTMLElement {
         await this._resumeAudio();
         select.value = entry.name;
         select.dispatchEvent(new Event("change"));
-        if (!this._looping) this._ctrl._presetPanel.audition({ onlyIfRunning: true });
+        if (!this._looping) this._auditionSingle({ onlyIfRunning: true });
         this._highlightActiveChip();
       });
 
@@ -829,9 +836,20 @@ export default class PresetLabApp extends HTMLElement {
     }
   }
 
+  async _auditionSingle({ onlyIfRunning = false } = {}) {
+    if (this._activeDef?.id === "bass808") {
+      const ctx = this._ensureAudio();
+      if (onlyIfRunning && ctx.state !== "running") return;
+      if (!onlyIfRunning) await this._resumeAudio();
+      this._triggerAuditionNote(this._rootMidi, 0.5, 0.92, ctx.currentTime, 0);
+      return;
+    }
+    await this._ctrl?._presetPanel?.audition({ onlyIfRunning });
+  }
+
   async triggerHit() {
     await this._resumeAudio();
-    await this._ctrl?._presetPanel?.audition();
+    await this._auditionSingle();
   }
 
   async toggleLoop(force) {
@@ -864,7 +882,7 @@ export default class PresetLabApp extends HTMLElement {
       return;
     }
 
-    const role = this._activeDef?.patternRole ?? "keys";
+    const role = this._patternRole(this._activeDef);
     const root = this._rootMidi;
 
     if (this._phrase === "pulse") {
@@ -896,6 +914,11 @@ export default class PresetLabApp extends HTMLElement {
     } else if (role === "fx") {
       if (step === 0 || step === 8) {
         this._triggerAuditionNote(root, dur * 4, 0.9, time, step);
+      }
+    } else if (this._activeDef?.id === "bass808") {
+      // 808 Bass is used as a fixed-pitch sub boom, not a melodic riff
+      if (step === 0 || step === 8) {
+        this._triggerAuditionNote(root, dur * 4, 0.92, time, step);
       }
     } else if (role === "bass") {
       const semi = BASS_RIFF[step];

@@ -39,6 +39,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     /** @type {FxChain|null} the audio; this element is its UI */
     this.chain = null;
     this._sidechainPicker = null;
+    this._stages = new Map(); // id → { el, btn }
+    this._fxBar = null;
   }
 
   // Stage accessors (the UI code below reads these).
@@ -190,6 +192,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("compSync", obj.compSync);
     restore("compReleaseBeats", obj.compReleaseBeats);
     restore("compThreshold", obj.compThreshold);
+    this._syncStagesToEngaged();
     if (obj.compSourceId != null) {
       // Defer: the instrument bus may not be populated yet on load.
       setTimeout(() => {
@@ -197,23 +200,110 @@ export default class WebAudioFxUnit extends HTMLElement {
         this._sidechainPicker.value = obj.compSourceId;
         const tap = this._sidechainPicker.tapNode;
         if (tap) this._compressor?.setSidechainSource(tap);
+        if (obj.compSourceId) this.setStageOpen("sidechain", true);
+        this._syncStageIndicators();
+        this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
       }, 0);
     }
+  }
+
+  /** True when the FX stage currently has a non-bypassed / active setting. */
+  isStageEngaged(id) {
+    switch (id) {
+      case "filter":
+        return Math.abs(this._filter?.sweep ?? 0) > 0.005;
+      case "delay":
+        return (this._delay?.wet ?? 0) > 0.001;
+      case "chorus":
+        return (this._chorus?.wet ?? 0) > 0.001;
+      case "reverb":
+        return (this._reverb?.wet ?? 0) > 0.001;
+      case "sidechain":
+        return !!this._sidechainPicker?.value;
+      default:
+        return false;
+    }
+  }
+
+  isStageOpen(id) {
+    const entry = this._stages.get(id);
+    return !!entry && !entry.el.hidden;
+  }
+
+  setStageOpen(id, open) {
+    const entry = this._stages.get(id);
+    if (!entry) return;
+    const isOpen = !!open;
+    entry.el.hidden = !isOpen;
+    entry.btn.toggleAttribute("data-open", isOpen);
+    entry.btn.setAttribute("aria-expanded", String(isOpen));
+  }
+
+  setAllStagesOpen(open) {
+    for (const id of this._stages.keys()) {
+      this.setStageOpen(id, open);
+    }
+    this._syncStageIndicators();
+    this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
+  }
+
+  _syncStageIndicators() {
+    for (const [id, entry] of this._stages) {
+      entry.btn.toggleAttribute("data-engaged", this.isStageEngaged(id));
+      entry.btn.toggleAttribute("data-open", !entry.el.hidden);
+      entry.btn.setAttribute("aria-expanded", String(!entry.el.hidden));
+    }
+  }
+
+  _syncStagesToEngaged() {
+    for (const id of this._stages.keys()) {
+      this.setStageOpen(id, this.isStageEngaged(id));
+    }
+    this._syncStageIndicators();
+    this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
   }
 
   // ---- UI ----
 
   _buildUI(options) {
     this.innerHTML = "";
+    this._stages.clear();
     injectControlsCSS();
 
-    const mkFxSection = (label) => {
+    const bar = document.createElement("div");
+    bar.className = "wam-section wam-fx-bar";
+    bar.setAttribute("data-fx-section", "");
+    bar.setAttribute("data-fx-bar", "");
+    const barCtrls = document.createElement("div");
+    barCtrls.className = "wam-section-controls wam-fx-bar-controls";
+    const barLbl = document.createElement("span");
+    barLbl.className = "wam-fx-bar-label";
+    barLbl.textContent = "FX";
+    barCtrls.appendChild(barLbl);
+    bar.appendChild(barCtrls);
+    this._fxBar = bar;
+    this.appendChild(bar);
+
+    const mkFxSection = (id, label) => {
       const { el, controls } = createSection(label);
       el.setAttribute("data-fx-section", "");
+      el.setAttribute("data-fx-stage", id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wam-fx-pill";
+      btn.dataset.fxStage = id;
+      btn.textContent = label;
+      btn.title = `Show / hide ${label} FX controls`;
+      btn.addEventListener("click", () => {
+        this.setStageOpen(id, !this.isStageOpen(id));
+        this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
+      });
+      barCtrls.appendChild(btn);
+      this._stages.set(id, { el, btn });
       return { el, controls };
     };
     // ---- Filter ----
-    const { el: filtEl, controls: filtCtrl } = mkFxSection("Filter");
+    const { el: filtEl, controls: filtCtrl } = mkFxSection("filter", "Filter");
     const sweep = document.createElement("wam-filter-sweep");
     sweep.setAttribute("param", "filterSweep");
     sweep.setAttribute("label", "Sweep");
@@ -231,7 +321,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.appendChild(filtEl);
 
     // ---- Delay ----
-    const { el: delEl, controls: delCtrl } = mkFxSection("Delay");
+    const { el: delEl, controls: delCtrl } = mkFxSection("delay", "Delay");
     delCtrl.appendChild(
       this._addSlider("delayMix", "Mix", 0, 1, 0.01, options.delayMix ?? 0, {
         tooltip: "Delay wet/dry mix. 0 = dry only, 1 = delay only.",
@@ -264,7 +354,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.appendChild(delEl);
 
     // ---- Chorus ----
-    const { el: chorEl, controls: chorCtrl } = mkFxSection("Chorus");
+    const { el: chorEl, controls: chorCtrl } = mkFxSection("chorus", "Chorus");
     chorCtrl.appendChild(
       this._addSlider("chorusWet", "Wet", 0, 1, 0.01, options.chorusWet ?? 0, {
         tooltip: "Chorus wet/dry mix. 0 = dry, 1 = full chorus effect.",
@@ -311,7 +401,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.appendChild(chorEl);
 
     // ---- Reverb ----
-    const { el: revEl, controls: revCtrl } = mkFxSection("Reverb");
+    const { el: revEl, controls: revCtrl } = mkFxSection("reverb", "Reverb");
     revCtrl.appendChild(
       this._addSlider("reverbWet", "Wet", 0, 1, 0.01, options.reverbWet ?? 0, {
         tooltip: "Reverb wet/dry mix. 0 = dry, 1 = reverb only.",
@@ -352,7 +442,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.appendChild(revEl);
 
     // ---- Sidechain compressor ----
-    const { el: scEl, controls: scCtrl } = mkFxSection("Sidechain");
+    const { el: scEl, controls: scCtrl } = mkFxSection("sidechain", "Sidechain");
     const srcWrap = createCtrl("Source", {
       tooltip: "Track whose level ducks this channel. Off until a source is selected — pick a kick for a classic pump.",
     });
@@ -409,15 +499,20 @@ export default class WebAudioFxUnit extends HTMLElement {
     };
     this._sidechainPicker.addEventListener("source-change", (e) => {
       this._compressor?.setSidechainSource(e.detail.tapNode);
+      this._syncStageIndicators();
     });
 
     // Delegated listener for all knobs and sliders → the chain
     const handleFxInput = (e) => {
       const { param, value } = e.detail;
       this.chain?.set(param, value);
+      this._syncStageIndicators();
     };
     this.addEventListener("knob-input", handleFxInput);
     this.addEventListener("slider-input", handleFxInput);
+
+    // Default: show only stages that already have active/engaged settings
+    this._syncStagesToEngaged();
   }
 
   _addSlider(param, label, min, max, step, value, opts = {}) {
@@ -443,6 +538,75 @@ export default class WebAudioFxUnit extends HTMLElement {
       wam-fx-unit {
         display: contents; /* let child .wam-sections flow into the parent grid */
         --slider-accent: var(--fx-accent, #0f0);
+      }
+      wam-fx-unit .wam-section[hidden] {
+        display: none !important;
+      }
+      wam-fx-unit .wam-fx-bar {
+        flex: 1 1 100%;
+        width: 100%;
+        padding: 4px 7px;
+      }
+      wam-fx-unit .wam-fx-bar-controls {
+        align-items: center;
+        gap: 4px 6px;
+      }
+      wam-fx-unit .wam-fx-bar-label {
+        font-size: 0.68em;
+        color: var(--fx-accent, #0f0);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        opacity: 0.85;
+        margin-right: 2px;
+      }
+      wam-fx-unit .wam-fx-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 22px;
+        min-height: 22px;
+        margin: 0;
+        padding: 0 8px;
+        font-family: monospace;
+        font-size: 0.74em;
+        line-height: 1;
+        box-sizing: border-box;
+        border-radius: 3px;
+        border: 1px solid #333;
+        background: #14161e;
+        color: #7c8499;
+        cursor: pointer;
+        white-space: nowrap;
+        touch-action: manipulation;
+      }
+      wam-fx-unit .wam-fx-pill::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #383e4e;
+        flex: 0 0 auto;
+      }
+      wam-fx-unit .wam-fx-pill[data-engaged]::before {
+        background: var(--fx-accent, #0f0);
+        box-shadow: 0 0 4px var(--fx-accent, #0f0);
+      }
+      wam-fx-unit .wam-fx-pill:hover {
+        border-color: #556;
+        color: #cfd6e8;
+      }
+      wam-fx-unit .wam-fx-pill[data-open] {
+        border-color: var(--fx-accent, #0f0);
+        color: var(--fx-accent, #0f0);
+        background: color-mix(in srgb, var(--fx-accent, #0f0) 14%, #111);
+      }
+      @media (pointer: coarse), (max-width: 640px) {
+        wam-fx-unit .wam-fx-pill {
+          height: 28px;
+          min-height: 28px;
+          padding: 0 9px;
+          font-size: 0.76em;
+        }
       }
       /* FX sections are narrow (~3 inner columns), so the shared "span 4" wide
          control overflows. Make wide controls fill the section's row instead. */

@@ -128,6 +128,13 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       });
     }
 
+    // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open lays them out below Ctrl
+    expect(topControls.querySelector(".wam-fx-bar")).toBeTruthy();
+    const fxStages = [...topControls.querySelectorAll(".wam-section[data-fx-stage]")];
+    expect(fxStages.length).toBe(5);
+    expect(fxStages.every((s) => s.hidden)).toBe(true);
+
+    ctrl._fxUnit.setAllStagesOpen(true);
     ctrl._masonry.layout();
     expect(topControls.hasAttribute("data-masonry")).toBe(true);
     expect(topControls.hasAttribute("data-fx-divider")).toBe(true);
@@ -136,7 +143,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
     expect(ctrlSecs.length).toBeGreaterThan(0);
-    expect(fxSecs.length).toBe(5);
+    expect(fxSecs.length).toBe(6); // .wam-fx-bar + 5 FX stages
 
     // Dedicated FX band: every Ctrl bottom is strictly above every FX top
     const maxCtrlBottom = Math.max(...ctrlSecs.map((s) => parseInt(s.style.top, 10) + s.offsetHeight));
@@ -229,7 +236,8 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(titles).toContain("Chop");
     expect(titles).toContain("Mix");
     expect(titles).toContain("Pitch / Time");
-    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-section")).length).toBe(5);
+    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(5);
+    expect(trackedSections.some((s) => s.hasAttribute("data-fx-bar"))).toBe(true);
 
     const topControls = looperCtrl._topControls;
     Object.defineProperty(topControls, "clientWidth", { value: 820, configurable: true });
@@ -243,7 +251,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     looperCtrl._masonry.layout();
 
     const ctrlSecs = trackedSections.filter((s) => !s.hasAttribute("data-fx-section"));
-    const fxSecs = trackedSections.filter((s) => s.hasAttribute("data-fx-section"));
+    const fxSecs = trackedSections.filter((s) => s.hasAttribute("data-fx-section") && !s.hidden);
     const rects = ctrlSecs.map((s) => ({
       title: s.querySelector(".wam-title")?.textContent,
       x: parseInt(s.style.left, 10),

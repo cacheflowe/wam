@@ -239,7 +239,12 @@ small {
 
 /* Inline remove tap target — right-click removes too, but touch needs this */
 .wam-chain-remove {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-height: 18px;
+  line-height: 1;
   margin-left: 5px;
   padding: 0 3px;
   opacity: 0.55;
@@ -255,24 +260,33 @@ small {
   margin-left: 4px;
 }
 
+/* Keep all Generate + Patterns & Chain buttons identical in height */
+.wam-pattern-row .wam-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-height: 22px;
+  box-sizing: border-box;
+  line-height: 1;
+}
+
 @media (pointer: coarse), (max-width: 640px) {
+  .wam-pattern-row .wam-action-btn,
   .wam-pattern-tab,
   .wam-chain-pill,
-  .wam-chain-add-btn,
-  .wam-pattern-ops .wam-action-btn,
-  .wam-evolve-row .wam-action-btn {
+  .wam-chain-add-btn {
+    height: 30px;
     min-height: 30px;
     min-width: 30px;
     padding: 0 8px;
     font-size: 0.78rem;
   }
   .wam-chain-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0 6px;
+    min-width: 24px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 5px;
     opacity: 0.85;
   }
 }

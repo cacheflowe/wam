@@ -80,6 +80,7 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._suppressDisconnect) return;
     this._masonry.disconnect();
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
@@ -103,6 +104,12 @@ export class WebAudioControlsBase extends HTMLElement {
   /** True while this panel is the focused (hardware-target) instrument. */
   get focused() {
     return this.classList.contains("wam-focused");
+  }
+
+  /** Enable/disable the channel-strip up/down reorder buttons. */
+  setMoveBounds({ canUp = true, canDown = true } = {}) {
+    if (this._moveUpBtn) this._moveUpBtn.disabled = !canUp;
+    if (this._moveDownBtn) this._moveDownBtn.disabled = !canDown;
   }
 
   // ---- Override points for subclass identity ----
@@ -161,6 +168,7 @@ export class WebAudioControlsBase extends HTMLElement {
 
     this._setupRouting(instrument, ctx, strip, waveform, color);
     this._wireSequencerSync();
+    this._topControls.addEventListener("fx-layout-change", () => this._masonry.schedule());
     this._masonry.observe(this._topControls);
   }
 
@@ -174,11 +182,15 @@ export class WebAudioControlsBase extends HTMLElement {
       initialPan: 0,
       noCollapse: false,
       onRemove: options.onRemove ?? null,
+      onMove: options.onMove ?? null,
       onRename: (name) => {
         this._trackName = name;
         this._emitChange();
       },
     });
+    this._moveUpBtn = strip.moveUpBtn;
+    this._moveDownBtn = strip.moveDownBtn;
+    this._dragHandle = strip.dragHandle;
     this._setStripTrackName = strip.setTrackName;
     if (this._trackName) strip.setTrackName(this._trackName);
     this._stripEl = strip.strip;

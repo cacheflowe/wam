@@ -94,6 +94,7 @@ export function createChannelStrip(
     showMeter = false,
     onRemove = null,
     onRename = null,
+    onMove = null,
   },
 ) {
   // Volume / mute / solo live in the fader state (derived gain — see global/channel.js); the strip is just its UI.
@@ -112,6 +113,16 @@ export function createChannelStrip(
   let currentCustomName = "";
   const nameGroup = document.createElement("div");
   nameGroup.className = "wam-strip-name-group";
+  let dragHandle = null;
+  if (typeof onMove === "function") {
+    dragHandle = document.createElement("span");
+    dragHandle.className = "wam-strip-drag-handle";
+    dragHandle.textContent = "⋮⋮";
+    dragHandle.title = "Drag to reorder track";
+    dragHandle.setAttribute("aria-hidden", "true");
+    dragHandle.addEventListener("click", (e) => e.stopPropagation());
+    nameGroup.appendChild(dragHandle);
+  }
   const nameEl = document.createElement("span");
   nameEl.className = "wam-strip-name";
   nameEl.textContent = title;
@@ -252,9 +263,7 @@ export function createChannelStrip(
     mixGroup.appendChild(panSlider);
   }
 
-  // Mute + Solo share a sub-group so they can stack into a narrow column on
-  // small screens (see the mobile media query below) instead of eating into
-  // the horizontal space the vol/pan knobs need.
+  // Mute + Solo share a horizontal sub-group inside the mix cluster.
   const muteSoloGroup = document.createElement("div");
   muteSoloGroup.className = "wam-strip-mute-solo-group";
 
@@ -283,6 +292,31 @@ export function createChannelStrip(
   navGroup.className = "wam-strip-nav-group";
   strip.appendChild(mixGroup);
   strip.appendChild(navGroup);
+
+  let moveUpBtn = null;
+  let moveDownBtn = null;
+  if (typeof onMove === "function") {
+    const moveGroup = document.createElement("div");
+    moveGroup.className = "wam-strip-move-group";
+    const mkMoveBtn = (label, dir, tip) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-strip-move-btn";
+      b.dataset.move = String(dir);
+      b.textContent = label;
+      b.title = tip;
+      b.setAttribute("aria-label", tip);
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onMove(dir);
+      });
+      return b;
+    };
+    moveUpBtn = mkMoveBtn("▲", -1, "Move track up");
+    moveDownBtn = mkMoveBtn("▼", 1, "Move track down");
+    moveGroup.append(moveUpBtn, moveDownBtn);
+    strip.appendChild(moveGroup);
+  }
 
   if (typeof onRemove === "function") {
     removeBtn = document.createElement("button");
@@ -370,6 +404,9 @@ export function createChannelStrip(
     volSlider,
     panSlider,
     meter,
+    moveUpBtn,
+    moveDownBtn,
+    dragHandle,
     fader,
     setTrackName,
     isMuted: () => fader.muted,

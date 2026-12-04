@@ -51,6 +51,9 @@ export class WamMixer extends HTMLElement {
 
   setActive(active) {
     this._active = !!active;
+    if (this._active && this.isConnected && this._activeMeters.length === 0) {
+      this.render();
+    }
     this._syncMeterLoop();
   }
 

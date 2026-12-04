@@ -89,6 +89,7 @@ export class LaunchpadSequencer {
     this._frame = null;
     this._playheads = new Map(); // step-seq element → playing index
     this._flashUntil = new Map(); // ctrl → timestamp
+    this._subFlashUntil = new Map(); // ctrl → { sub, until }
     this._muteHolds = new Map(); // ctrl → { timer, soloedByHold, held }
     this._started = false;
 
@@ -268,9 +269,14 @@ export class LaunchpadSequencer {
   }
 
   /** Play an instrument's jam hit (JAM pads, on-screen jam grid). */
-  jam(instrumentIndex) {
+  jam(instrumentIndex, subIndex = null) {
     const ctrl = this.instruments[instrumentIndex];
     if (!ctrl) return;
+    if (subIndex != null && (ctrl.jamSlotCount ?? 1) > 1 && typeof ctrl.jamSlot === "function") {
+      ctrl.jamSlot(subIndex);
+      this._flash(ctrl, subIndex);
+      return;
+    }
     ctrl.jam?.();
     this._flash(ctrl); // instant feedback even when the hit is queued for the next step
   }
@@ -314,9 +320,14 @@ export class LaunchpadSequencer {
     return seq ? (this._playheads.get(seq) ?? -1) : -1;
   }
 
-  /** True while an instrument's jam pad should be lit bright. */
-  isFlashing(ctrl) {
-    return (this._flashUntil.get(ctrl) ?? 0) > now();
+  /** True while an instrument's jam pad (or specific 2×2 sub-pad) should be lit bright. */
+  isFlashing(ctrl, subIndex = null) {
+    const t = now();
+    const whole = (this._flashUntil.get(ctrl) ?? 0) > t;
+    const sub = this._subFlashUntil.get(ctrl);
+    const subActive = !!sub && sub.until > t;
+    if (subIndex == null) return whole || subActive;
+    return whole || (subActive && sub.sub === subIndex);
   }
 
   /** True when the instrument is audible-in-principle (not muted, not suppressed by someone else's solo). */
@@ -324,9 +335,11 @@ export class LaunchpadSequencer {
     return !!ctrl?.muted || (anySoloed && !ctrl?.soloed);
   }
 
-  _flash(ctrl) {
+  _flash(ctrl, subIndex = null) {
     if (!ctrl || !this._instruments().includes(ctrl)) return;
-    this._flashUntil.set(ctrl, now() + FLASH_MS);
+    const until = now() + FLASH_MS;
+    if (subIndex != null) this._subFlashUntil.set(ctrl, { sub: subIndex, until });
+    else this._flashUntil.set(ctrl, until);
     this.requestRefresh();
     // Repaint once more when the flash ends.
     clearTimeout(this._flashTimer);
@@ -349,7 +362,11 @@ export class LaunchpadSequencer {
     if (!msg.pressed) return;
 
     if (msg.kind === "pad") {
-      if (jam) return this.jam(off + Math.floor(msg.row / 2) * JAM_COLS + Math.floor(msg.col / 2));
+      if (jam) {
+        const instIdx = off + Math.floor(msg.row / 2) * JAM_COLS + Math.floor(msg.col / 2);
+        const subIdx = (msg.row % 2) * 2 + (msg.col % 2);
+        return this.jam(instIdx, subIdx);
+      }
       const slot = Math.floor(msg.row / 2);
       const step = (msg.row % 2) * STEPS_PER_ROW + msg.col;
       return this.toggleStep(off + slot, step);
@@ -516,8 +533,29 @@ export class LaunchpadSequencer {
 
   _jamFrame(leds, list, anySoloed) {
     const off = this.offset;
+    const quadLevels = [1.0, 0.72, 0.85, 0.58];
     for (let i = 0; i < JAM_PAGE; i++) {
       const ctrl = list[off + i];
+      const r0 = Math.floor(i / JAM_COLS) * 2;
+      const c0 = (i % JAM_COLS) * 2;
+      const subdivided = ctrl && (ctrl.jamSlotCount ?? 1) > 1;
+      if (subdivided) {
+        const color = ctrl.color ?? "#0f0";
+        const silenced = this.isSilenced(ctrl, anySoloed);
+        const baseLevel = silenced ? SILENT_LEVEL * JAM_LEVEL : (ctrl.focused ? JAM_LEVEL * 1.6 : JAM_LEVEL);
+        const sub = this._subFlashUntil.get(ctrl);
+        const subActive = !!sub && sub.until > now();
+        const wholeFlash = (this._flashUntil.get(ctrl) ?? 0) > now();
+        for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+          const subIdx = dr * 2 + dc;
+          let rgb;
+          if (subActive && sub.sub === subIdx) rgb = WHITE;
+          else if (wholeFlash) rgb = hexToRgb127(color, 1);
+          else rgb = hexToRgb127(color, Math.min(1, baseLevel * quadLevels[subIdx]));
+          leds.set(padNumber(r0 + dr, c0 + dc), rgb);
+        }
+        continue;
+      }
       let rgb = OFF;
       if (ctrl) {
         const color = ctrl.color ?? "#0f0";
@@ -525,8 +563,6 @@ export class LaunchpadSequencer {
         else if (this.isSilenced(ctrl, anySoloed)) rgb = hexToRgb127(color, SILENT_LEVEL * JAM_LEVEL);
         else rgb = hexToRgb127(color, ctrl.focused ? JAM_LEVEL * 1.6 : JAM_LEVEL);
       }
-      const r0 = Math.floor(i / JAM_COLS) * 2;
-      const c0 = (i % JAM_COLS) * 2;
       for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) leds.set(padNumber(r0 + dr, c0 + dc), rgb);
     }
     for (const side of SIDE) leds.set(side, OFF);

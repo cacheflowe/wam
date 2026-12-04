@@ -86,4 +86,21 @@ describe("<preset-lab> dedicated sound curation app", () => {
     );
     expect(afterToss).toBeUndefined();
   });
+
+  it("resolves Instrument.PATTERN_ROLE and auditions 808 Bass at fixed sub note 29 without melodic notes", async () => {
+    expect(app._rootMidi).toBe(36); // acid resolves PATTERN_ROLE === "bass" -> C2 (36)
+
+    app.selectInstrument("bass808");
+    expect(app._rootMidi).toBe(29); // F1 (29) matching DEFAULT_PATTERN & songs
+
+    const triggerSpy = vi.spyOn(app._instrument, "trigger");
+    for (let s = 0; s < 16; s++) app._clock.advance(s * 0.125);
+    expect(triggerSpy).toHaveBeenCalledTimes(2); // steps 0 & 8
+    expect(triggerSpy.mock.calls.map((c) => c[0])).toEqual([29, 29]);
+
+    triggerSpy.mockClear();
+    await app.triggerHit();
+    expect(triggerSpy).toHaveBeenCalledTimes(1);
+    expect(triggerSpy.mock.calls[0][0]).toBe(29);
+  });
 });

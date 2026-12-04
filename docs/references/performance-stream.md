@@ -57,7 +57,7 @@ Without a connection the playground uses a local AppStore and the same keys are 
 |---|---|
 | `id` | Stable id of this instrument instance for the session. |
 | `slot` | 1-based row in the playground = the Launch Control XL fader number. |
-| `instrument` | Instrument type: `kick`, `snare`, `hihat`, `acid`, `bass808`, `fm`, `mono`, `pad`, `poly`, `blipfx`, `sampler-kicks`, `sampler-snares`, `sampler-hits`. |
+| `instrument` | Instrument type: `kick`, `snare`, `hihat`, `acid`, `bass808`, `fm`, `mono`, `pad`, `poly`, `blipfx`, `sampler`, `slicer`, `sampler-kicks`, `sampler-snares`, `sampler-hits`. |
 | `name`, `color` | Display name and the instrument's UI color (CSS color) — use it to keep visuals on-palette. |
 | `notes` | MIDI note numbers. Chords have several; drums have `[]`. |
 | `note` | First of `notes`, or `null` for drums. |

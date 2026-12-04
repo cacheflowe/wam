@@ -43,11 +43,13 @@ const FLASH_MS = 110;
 
 export const LK_MODES = Object.freeze({
   JAM: "jam",
+  SLICES: "slices",
   STEPS: "steps",
   GLOBAL: "global",
 });
 
-const MODE_ORDER = [LK_MODES.JAM, LK_MODES.STEPS, LK_MODES.GLOBAL];
+const MODE_ORDER = [LK_MODES.JAM, LK_MODES.SLICES, LK_MODES.STEPS, LK_MODES.GLOBAL];
+const STANDARD_MODE_ORDER = [LK_MODES.JAM, LK_MODES.STEPS, LK_MODES.GLOBAL];
 
 export const LK_KNOBS = Object.freeze([
   { id: "masterVol", label: "Master" },
@@ -121,6 +123,8 @@ export class LaunchkeyController {
     this._heldStepEdited = new Set();
     this._latchedStep = null;
     this._flashUntil = new Map();
+    this._flashSlice = -1;
+    this._flashSliceUntil = 0;
     this._flashTimer = null;
     this._frame = null;
     this._lastLeds = new Map();
@@ -137,9 +141,26 @@ export class LaunchkeyController {
       this._latchedStep = null;
       this._heldSteps.clear();
       this._heldStepEdited.clear();
+      if (this._mode === LK_MODES.SLICES && !(this._focusedCtrl()?.sliceCount > 0)) {
+        this._mode = LK_MODES.JAM;
+        this._lastLeds.clear();
+      }
+      this._emitState();
       this.requestRefresh();
     };
-    this._onTrigger = (e) => this._flashTrack(e.target);
+    this._onTrigger = (e) => {
+      this._flashTrack(e.target);
+      const focused = this._focusedCtrl();
+      if (
+        this._mode === LK_MODES.SLICES &&
+        e.target === focused &&
+        focused?.sliceCount > 0 &&
+        Number.isFinite(e.detail?.note?.notes?.[0])
+      ) {
+        const slice = focused._instrument?.midiToSlice?.(e.detail.note.notes[0]);
+        if (Number.isFinite(slice)) this._triggerSliceFlash(slice);
+      }
+    };
     this._onStateChange = () => this._bindPorts();
     this._onMidiMessage = (ev) => this._handleMidiPortMessage(ev.data);
     this._onDawMessage = (ev) => this._handleDawPortMessage(ev.data);
@@ -173,8 +194,9 @@ export class LaunchkeyController {
   }
 
   cyclePadMode() {
-    const idx = MODE_ORDER.indexOf(this._mode);
-    return this.setPadMode(MODE_ORDER[(idx + 1) % MODE_ORDER.length]);
+    const order = this._focusedCtrl()?.sliceCount > 0 ? MODE_ORDER : STANDARD_MODE_ORDER;
+    const idx = order.indexOf(this._mode);
+    return this.setPadMode(order[(idx + 1) % order.length]);
   }
 
   get recordArmed() {
@@ -269,6 +291,14 @@ export class LaunchkeyController {
     this._flashTimer = setTimeout(() => this.requestRefresh(), FLASH_MS + 10);
   }
 
+  _triggerSliceFlash(sliceIdx) {
+    this._flashSlice = sliceIdx | 0;
+    this._flashSliceUntil = now() + FLASH_MS;
+    this.requestRefresh();
+    clearTimeout(this._flashTimer);
+    this._flashTimer = setTimeout(() => this.requestRefresh(), FLASH_MS + 10);
+  }
+
   _readKnobState() {
     const transport = this._transport();
     const fxUnit = transport?._fxUnit ?? null;
@@ -335,6 +365,35 @@ export class LaunchkeyController {
       return pads;
     }
 
+    if (this._mode === LK_MODES.SLICES) {
+      const sliceCount = focused?.sliceCount ?? 0;
+      const flashingSlice = this._flashSliceUntil > now() ? this._flashSlice : -1;
+      for (let i = 0; i < 16; i++) {
+        const row = i < 8 ? 0 : 1;
+        const col = i % 8;
+        const available = sliceCount > 0 && i < sliceCount;
+        pads.push({
+          index: i,
+          row,
+          col,
+          kind: "slice",
+          label: `S${i + 1}`,
+          sublabel: available ? midiToNoteLabel(48 + i) : "",
+          color: focused?.color ?? "#4f8",
+          active: available,
+          focused: available && i % Math.max(1, Math.floor(sliceCount / 4)) === 0,
+          muted: false,
+          soloed: false,
+          playing: available && flashingSlice === i,
+          held: false,
+          latched: false,
+          inWindow: false,
+          empty: !available,
+        });
+      }
+      return pads;
+    }
+
     if (this._mode === LK_MODES.STEPS) {
       const seq = focused?.sequencer ?? null;
       const steps = seq?.steps ?? [];
@@ -347,7 +406,9 @@ export class LaunchkeyController {
         const active = !!step?.active;
         const held = this._heldSteps.has(i);
         const latched = this._latchedStep === i;
-        const noteLbl = step && (caps.notes || Number.isFinite(step.note)) && active ? midiToNoteLabel(step.note) : "";
+        const noteLbl = step && (caps.notes || Number.isFinite(step.note)) && active
+          ? (seq?.noteOptions?.find(([, m]) => m === step.note)?.[0] ?? midiToNoteLabel(step.note))
+          : "";
         pads.push({
           index: i,
           row,
@@ -438,6 +499,7 @@ export class LaunchkeyController {
       focusedMuted: !!focused?.muted,
       focusedSoloed: !!focused?.soloed,
       focusedHasSeq: !!focused?.sequencer,
+      focusedSliceCount: focused?.sliceCount ?? 0,
       heldSteps: [...this._heldSteps],
       latchedStep: this._latchedStep,
       lastNote: this._lastNote,
@@ -544,6 +606,25 @@ export class LaunchkeyController {
 
     if (this._mode === LK_MODES.STEPS) {
       this._heldSteps.add(idx);
+      this._emitState();
+      this.requestRefresh();
+      return;
+    }
+
+    if (this._mode === LK_MODES.SLICES) {
+      const focused = this._focusedCtrl();
+      const sliceCount = focused?.sliceCount ?? 0;
+      if (sliceCount > 0 && idx < sliceCount && typeof focused.triggerSlice === "function") {
+        focused.triggerSlice(idx, 0.92);
+        this._triggerSliceFlash(idx);
+        if (this._recordArmed) {
+          const playingStep = focused.sequencer?.activeStep ?? -1;
+          if (playingStep >= 0) {
+            const note = typeof focused.sliceToMidi === "function" ? focused.sliceToMidi(idx) : 48 + idx;
+            this._writeNoteSteps(focused, [playingStep], note, 0.92);
+          }
+        }
+      }
       this._emitState();
       this.requestRefresh();
       return;
@@ -666,6 +747,9 @@ export class LaunchkeyController {
   _resolveNote(ctrl, rawNote) {
     let targetMidi = Number(rawNote);
     if (!Number.isFinite(targetMidi)) targetMidi = 60;
+    if (ctrl?.sliceCount > 0 && typeof ctrl.resolveSliceMidi === "function") {
+      return ctrl.resolveSliceMidi(targetMidi);
+    }
     const opts = ctrl?.sequencer?.noteOptions ?? [];
     if (this._scaleSnap && opts.length > 0) {
       const midis = opts.map(([, m]) => m);
@@ -711,6 +795,12 @@ export class LaunchkeyController {
         this._writeNoteSteps(focused, [playingStep], playedNote, velocity);
         recordedLiveStep = true;
       }
+    }
+
+    if (focused?.sliceCount > 0 && this._mode === LK_MODES.SLICES && !consumedByStepHold && typeof focused.triggerSlice === "function") {
+      const sliceIdx = focused._instrument?.midiToSlice?.(playedNote) ?? 0;
+      focused.triggerSlice(sliceIdx, velocity);
+      this._triggerSliceFlash(sliceIdx);
     }
 
     this._target.dispatchEvent(
@@ -909,6 +999,17 @@ export class LaunchkeyController {
       });
     }
 
+    if (this._mode === LK_MODES.SLICES) {
+      const sliceCount = focused?.sliceCount ?? 0;
+      const flashingSlice = this._flashSliceUntil > now() ? this._flashSlice : -1;
+      const beatStride = Math.max(1, Math.floor(sliceCount / 4));
+      return Array.from({ length: 16 }, (_, i) => {
+        if (!sliceCount || i >= sliceCount) return PALETTE.OFF;
+        if (flashingSlice === i) return PALETTE.WHITE;
+        return i % beatStride === 0 ? PALETTE.CYAN : PALETTE.GREEN;
+      });
+    }
+
     if (this._mode === LK_MODES.STEPS) {
       const seq = focused?.sequencer ?? null;
       const steps = seq?.steps ?? [];
@@ -950,7 +1051,13 @@ export class LaunchkeyController {
     }
 
     const sceneColor =
-      this._mode === LK_MODES.STEPS ? PALETTE.CYAN : this._mode === LK_MODES.GLOBAL ? PALETTE.ORANGE : PALETTE.GREEN;
+      this._mode === LK_MODES.SLICES
+        ? PALETTE.PURPLE
+        : this._mode === LK_MODES.STEPS
+          ? PALETTE.CYAN
+          : this._mode === LK_MODES.GLOBAL
+            ? PALETTE.ORANGE
+            : PALETTE.GREEN;
     const btnPairs = [
       [DAW_BUTTONS.PLAY, playing ? PALETTE.GREEN : PALETTE.GREEN_DIM],
       [DAW_BUTTONS.RECORD, this._recordArmed ? PALETTE.RED : PALETTE.RED_DIM],

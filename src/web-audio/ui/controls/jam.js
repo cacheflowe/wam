@@ -97,7 +97,7 @@ export class JamControls {
       const orig = instrument[method];
       if (typeof orig === "function") {
         instrument[method] = function (...args) {
-          if (depth === 0 && !self._muteHandle?.isMuted()) {
+          if (depth === 0 && self.audible) {
             const note = describeTrigger(instrument.constructor, method, args);
             self._notifyTrigger(note?.velocity ?? 1, note);
           }

@@ -75,13 +75,21 @@ describe("generatePattern (recipes)", () => {
   it("every role makes 16 complete steps; melodic roles stay in key and range", () => {
     const pool = notePool(29, "Phrygian", [24, 60]);
     for (const role of Object.keys(RECIPES)) {
+      const chromatic = !!RECIPES[role].chromatic;
       for (let seed = 1; seed <= 30; seed++) {
         const { steps: s, meta } = generatePattern(role, { root: 29, scale: "Phrygian", range: [24, 60], rng: seededRng(seed) });
         expect(s, role).toHaveLength(16);
         expect(countActive(s.map((x) => x.active)), role).toBeGreaterThanOrEqual(1);
         for (const st of s) {
           expect(st).toMatchObject({ probability: expect.any(Number), ratchet: expect.any(Number), conditions: expect.any(String) });
-          if (RECIPES[role].notes) expect(pool, `${role} note`).toContain(st.note);
+          if (RECIPES[role].notes) {
+            if (chromatic) {
+              expect(st.note, `${role} chromatic note`).toBeGreaterThanOrEqual(24);
+              expect(st.note, `${role} chromatic note`).toBeLessThanOrEqual(60);
+            } else {
+              expect(pool, `${role} note`).toContain(st.note);
+            }
+          }
         }
         if (RECIPES[role].keepFirst) expect(s[0].active, `${role} keeps step 0`).toBe(true);
         expect(describePattern(meta)).toBeTruthy();

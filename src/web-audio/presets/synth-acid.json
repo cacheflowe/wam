@@ -308,6 +308,138 @@
         "filterLfoOffset": 0,
         "volume": 1
       }
+    },
+    {
+      "name": "Worm Squirm",
+      "tags": [],
+      "params": {
+        "cutoff": 255,
+        "resonance": 11.1,
+        "envMod": 0.4,
+        "decay": 0.28,
+        "attack": 0.011,
+        "distortion": 0.16,
+        "portamento": 0.038,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 291,
+        "filterLfoHigh": 2467,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "RoundTown",
+      "tags": [],
+      "params": {
+        "cutoff": 1050,
+        "resonance": 4.6,
+        "envMod": 0.5,
+        "decay": 0.31,
+        "attack": 0.009,
+        "distortion": 0.3,
+        "portamento": 0.005,
+        "oscType": "square",
+        "unisonVoices": 2,
+        "unisonDetune": 18,
+        "filterLfoActive": false,
+        "filterLfoLow": 806,
+        "filterLfoHigh": 757,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "SharpTech",
+      "tags": [],
+      "params": {
+        "cutoff": 1537,
+        "resonance": 19.8,
+        "envMod": 0.74,
+        "decay": 0.29,
+        "attack": 0.005,
+        "distortion": 0.13,
+        "portamento": 0.013,
+        "oscType": "square",
+        "unisonVoices": 2,
+        "unisonDetune": 6,
+        "filterLfoActive": false,
+        "filterLfoLow": 152,
+        "filterLfoHigh": 2819,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "BounceBass",
+      "tags": [],
+      "params": {
+        "cutoff": 2328,
+        "resonance": 11,
+        "envMod": 0.69,
+        "decay": 0.42,
+        "attack": 0.002,
+        "distortion": 0.3,
+        "portamento": 0.048,
+        "oscType": "square",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 311,
+        "filterLfoHigh": 4449,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Bendy Squirt",
+      "tags": [],
+      "params": {
+        "cutoff": 1830,
+        "resonance": 20.4,
+        "envMod": 0.7,
+        "decay": 0.52,
+        "attack": 0.012,
+        "distortion": 0.26,
+        "portamento": 0.078,
+        "oscType": "sawtooth",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 468,
+        "filterLfoHigh": 3213,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Sharp Square",
+      "tags": [],
+      "params": {
+        "cutoff": 1924,
+        "resonance": 8.6,
+        "envMod": 0.9,
+        "decay": 0.16,
+        "attack": 0.006,
+        "distortion": 0.3,
+        "portamento": 0.021,
+        "oscType": "square",
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "filterLfoActive": false,
+        "filterLfoLow": 160,
+        "filterLfoHigh": 3089,
+        "filterLfoInterval": 4,
+        "filterLfoOffset": 0,
+        "volume": 1
+      }
     }
   ]
 }

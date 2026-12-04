@@ -16,6 +16,7 @@ import "../app/generative-music-plants.js";
 import "../app/generative-ambient.js";
 import "../app/vocoder.js";
 import "../app/launch-control-xl.js";
+import "../app/visuals-app.js";
 
 class CustomApp extends HTMLElement {
   connectedCallback() {
@@ -79,6 +80,7 @@ class CustomApp extends HTMLElement {
           <header><h1>wam</h1></header>
           <div>
             <a href="#playground-app" role="button">Instrument Playground</a><br /><br />
+            <a href="#visuals-app" role="button">3D Visuals (R3F Stage)</a><br /><br />
             <a href="#preset-lab" role="button">Preset Lab (Sound Curator)</a><br /><br />
             <a href="#generative-music" role="button">Generative Music</a><br /><br />
             <a href="#generative-music-plants" role="button">Plantasia</a><br /><br />

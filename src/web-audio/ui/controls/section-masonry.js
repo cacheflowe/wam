@@ -50,6 +50,7 @@ export function computeGridCols(innerW) {
  */
 export function computeSectionSpan(sectionEl, cols) {
   if (cols <= 1) return 1;
+  if (sectionEl.classList.contains("wam-fx-bar")) return cols;
   if (sectionEl.querySelector(".wam-curate-panel:not([hidden])")) return cols;
 
   if (sectionEl.classList.contains("wam-preset-section") || sectionEl.querySelector(".wam-preset-actions")) {

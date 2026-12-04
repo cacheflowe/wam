@@ -37,10 +37,16 @@ const CSS = /* css */ `
     overflow: hidden;
   }
   wam-value-hud .wam-vh-card {
-    pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    pointer-events: auto; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;
     margin-top: 6px;
     background: rgba(24, 24, 40, 0.96); color: #fff; border: 1px solid #4a4a7a; border-radius: 10px;
     padding: 6px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 0.8rem;
+  }
+  wam-value-hud .wam-vh-info {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
+  }
+  wam-value-hud .wam-vh-nums {
+    display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
   }
   wam-value-hud .wam-vh-nub {
     pointer-events: auto; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 3px;
@@ -50,12 +56,12 @@ const CSS = /* css */ `
   wam-value-hud[data-active] .wam-vh-nub {
     border-color: #4a4a7a;
   }
-  wam-value-hud .wam-vh-label { color: #b8b8d8; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  wam-value-hud .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center; }
-  wam-value-hud .wam-vh-was { color: #9a9ab8; font-variant-numeric: tabular-nums; }
+  wam-value-hud .wam-vh-label { color: #b8b8d8; line-height: 1.2; white-space: normal; }
+  wam-value-hud .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  wam-value-hud .wam-vh-was { color: #9a9ab8; font-size: 0.78rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
   wam-value-hud .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
   wam-value-hud .wam-vh-btn {
-    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
+    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation; flex: 0 0 auto; white-space: nowrap;
     min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
     background: #2a2a44; border: 1px solid #44446a; color: #fff; font-size: 0.85rem;
   }
@@ -66,16 +72,13 @@ const CSS = /* css */ `
   wam-value-hud .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
   wam-value-hud .wam-vh-btn[hidden] { display: none; }
   @media (pointer: coarse), (max-width: 640px) {
-    wam-value-hud .wam-vh-card { flex-wrap: nowrap; gap: 5px; padding: 5px 8px; max-width: calc(100vw - 8px); overflow: hidden; }
-    wam-value-hud .wam-vh-label { max-width: 30vw; font-size: 0.7rem; }
-    wam-value-hud .wam-vh-value { font-size: 0.95rem; }
-    wam-value-hud .wam-vh-was { font-size: 0.7rem; max-width: 20vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    wam-value-hud .wam-vh-btn { min-width: 40px; min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 0.8rem; }
+    wam-value-hud .wam-vh-card { gap: 8px; padding: 6px 10px; max-width: calc(100vw - 12px); }
+    wam-value-hud .wam-vh-label { font-size: 0.72rem; }
+    wam-value-hud .wam-vh-value { font-size: 1rem; }
+    wam-value-hud .wam-vh-was { font-size: 0.72rem; }
+    wam-value-hud .wam-vh-btn { min-width: 38px; min-height: 34px; line-height: 34px; padding: 0 9px; font-size: 0.78rem; }
     wam-value-hud .wam-vh-btn.wam-vh-nub-btn { min-width: 34px; min-height: 28px; line-height: 28px; padding: 0 7px; font-size: 0.8rem; }
     wam-value-hud .wam-vh-note { width: 100%; font-size: 0.68rem; }
-  }
-  @media (max-width: 420px) {
-    wam-value-hud .wam-vh-was { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     wam-value-hud .wam-vh-drawer { transition: none; }
@@ -135,13 +138,19 @@ export class WamValueHud extends HTMLElement {
     const card = document.createElement("div");
     card.className = "wam-vh-card";
     card.setAttribute("role", "status");
+    const info = document.createElement("div");
+    info.className = "wam-vh-info";
+    const nums = document.createElement("div");
+    nums.className = "wam-vh-nums";
     this._labelEl = Object.assign(document.createElement("span"), { className: "wam-vh-label" });
     this._valueEl = Object.assign(document.createElement("span"), { className: "wam-vh-value" });
     this._wasEl = Object.assign(document.createElement("span"), { className: "wam-vh-was" });
     this._resetBtn = this._btn("↺ Reset", "Jump back to the value it started at", () => this._session?.reset?.());
     this._noteEl = Object.assign(document.createElement("span"), { className: "wam-vh-note" });
     this._noteEl.hidden = true;
-    card.append(this._labelEl, this._valueEl, this._wasEl, this._resetBtn, this._noteEl);
+    nums.append(this._valueEl, this._wasEl);
+    info.append(this._labelEl, nums);
+    card.append(info, this._resetBtn, this._noteEl);
     drawerInner.appendChild(card);
     drawer.appendChild(drawerInner);
 

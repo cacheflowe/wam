@@ -160,6 +160,18 @@ export function injectControlsCSS() {
       white-space: nowrap;
       cursor: pointer;
     }
+    .wam-wave-btn,
+    .wam-toggle-btn,
+    .wam-mute-btn,
+    .wam-solo-btn,
+    .wam-action-btn,
+    .wam-jam-btn,
+    .wam-play-btn,
+    .wam-rec-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
     /* ---- Passive inputs (select, number, wave) ---- */
     .wam-select,
     input.wam-num-input,
@@ -345,6 +357,21 @@ export function injectControlsCSS() {
       border: 1px solid #332426; border-radius: 3px; cursor: pointer; flex: 0 0 auto;
     }
     .wam-strip-remove-btn:hover { background: #5a1820; border-color: #c44; color: #fee; }
+    .wam-strip-drag-handle {
+      cursor: grab; color: #555; font-size: 0.72rem; line-height: 1; padding: 0 2px;
+      flex: 0 0 auto; user-select: none; -webkit-user-select: none;
+    }
+    .wam-strip-drag-handle:hover { color: #bbb; }
+    .wam-strip-drag-handle:active { cursor: grabbing; }
+    .wam-strip-move-group { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+    .wam-strip-move-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: monospace; font-size: 0.56rem; line-height: 1;
+      width: 18px; height: 19px; min-height: 19px; padding: 0; margin: 0;
+      background: transparent; color: #667; border: 1px solid #2b2d3c; border-radius: 3px; cursor: pointer;
+    }
+    .wam-strip-move-btn:hover:not(:disabled) { color: #ddd; border-color: #556; background: #1e2030; }
+    .wam-strip-move-btn:disabled { opacity: 0.25; cursor: default; }
     /* ---- Unified slim instrument channel strip (collapsed & expanded share height + column widths) ---- */
     .wam-channel-strip[data-instrument-strip] {
       flex-wrap: nowrap; padding: 2px 8px; gap: 6px; min-height: 28px;
@@ -379,6 +406,10 @@ export function injectControlsCSS() {
       flex: 1 1 0; width: 0; min-width: 0; height: 19px; min-height: 19px; padding: 0 5px;
       font-size: 0.66rem; letter-spacing: 0.03em; text-align: center; overflow: hidden; text-overflow: ellipsis;
     }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] { gap: 2px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] .wam-jam-btn {
+      padding: 0; font-size: 0.6rem; letter-spacing: 0;
+    }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { flex: 0 0 auto; min-width: max-content; gap: 6px; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob {
       flex-direction: row; align-items: center; min-width: 0; gap: 2px; position: relative;
@@ -393,7 +424,7 @@ export function injectControlsCSS() {
       background: #111; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
       padding: 1px 4px; font-size: 0.62rem; white-space: nowrap; z-index: 30; pointer-events: none;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: column; gap: 2px; align-items: center; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: row; gap: 3px; align-items: center; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-ctrl label,
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-ctrl label { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-mute-btn,
@@ -418,13 +449,24 @@ export function injectControlsCSS() {
       .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 auto; min-width: 0; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 60px; width: 60px; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn { height: 26px; min-height: 26px; font-size: 0.72rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] { flex: 0 0 88px; width: 88px; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] .wam-jam-btn { font-size: 0.68rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-mute-btn,
       .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-solo-btn { height: 26px; min-height: 26px; min-width: 42px; font-size: 0.7rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn { height: 26px; min-height: 26px; padding: 0 8px; font-size: 0.7rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn { width: 26px; flex: 0 0 26px; height: 26px; min-height: 26px; font-size: 0.78rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-move-btn { width: 26px; height: 26px; min-height: 26px; font-size: 0.68rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: none; }
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob[param="pan"],
-      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { display: none; }
+      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group,
+      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-move-group,
+      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-drag-handle { display: none; }
+      .wam-preset-actions .wam-action-btn,
+      .wam-preset-row .wam-action-btn,
+      .wam-wave-row .wam-wave-btn {
+        height: 28px;
+        min-height: 28px;
+      }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] { flex-wrap: wrap; }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; margin-left: auto; }
     }

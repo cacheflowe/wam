@@ -20,7 +20,7 @@ export default class InstrumentSourcePicker extends HTMLElement {
     this._bus = null;
     this._onBusUpdate = (e) => this._updateOptions(e.detail.bus);
     document.addEventListener("instrument-bus-update", this._onBusUpdate);
-    this._render();
+    if (!this._select) this._render();
     // Seed from current playground state if available
     const playground = this.closest("playground-app");
     if (playground?.instrumentBus) this._updateOptions(playground.instrumentBus);

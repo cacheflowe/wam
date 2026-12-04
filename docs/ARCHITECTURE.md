@@ -7,8 +7,8 @@ What lives where and how audio flows. For the reasons behind it, see [DESIGN.md]
 wam runs entirely in the browser. Synthesis, sequencing and effects run in the Web Audio engine, and there is no backend. The network is used only by two optional features: multi-client sync over WebSocket (`src/site/sync-*.js`, via Oversite) and, in `vite dev` only, the preset-store (`/__wam/presets`), song-store (`/__wam/songs`), and local sample manifests (`/__wam/samples`, `/__wam/local-samples`). Local-only samples referenced in `src/data/songs/*.json` are base64-embedded inline as `state.fileData` data URIs (automatically on dev save via `vite-plugins/wam-song-store.js`, via `npm run embed-song-samples`, and as a build fallback in `vite-plugins/wam-song-samples.js`), so production builds emit no loose sample files and play offline/remotely without exposing private sample packs.
 
 ```
-Apps (src/app/, routed by hash in src/site/app.js)       ← playground, preset-lab, generative, vocoder, LCXL tester
-  │  create AudioContext + Clock, add instruments from the registry
+Apps (src/app/, routed by hash in src/site/app.js)       ← playground, visuals-app (lazy R3F), preset-lab, generative, vocoder, LCXL tester
+  │  create AudioContext + Clock, add instruments from the registry (visuals-app lives under src/visuals/)
 Controls layer (Web Components, src/web-audio/ui/)       ← panels, knobs, step grid, FX unit, transport
   │  bind(instrument, ctx, options); step() per clock tick
 Instrument layer (plain classes, src/web-audio/instruments/)   ← static PARAMS, trigger(), triggerSequenceStep()

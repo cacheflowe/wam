@@ -195,12 +195,15 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(app._listWrap.hidden).toBe(false);
 
     app.toggleMixer(true);
-    expect(app._mainMixerSlot.hidden).toBe(false);
+    expect(app._dockSheet.hidden).toBe(false);
+    expect(app._dockSheet.contains(app._mixerEl)).toBe(true);
+    expect(app._mixerToggleBtn.hasAttribute("data-active")).toBe(true);
     expect(app._mixerEl._meterRaf).not.toBeNull();
     expect(app._transportEl._meter._paused).toBe(true);
 
     app.toggleMixer(false);
-    expect(app._mainMixerSlot.hidden).toBe(true);
+    expect(app._dockSheet.hidden).toBe(true);
+    expect(app._mixerToggleBtn.hasAttribute("data-active")).toBe(false);
     expect(app._mixerEl._meterRaf).toBeNull();
     expect(app._transportEl._meter._paused).toBe(false);
   });

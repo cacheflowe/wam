@@ -3,7 +3,10 @@
   "presets": [
     {
       "name": "Default",
-      "tags": ["keys", "warm"],
+      "tags": [
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -35,7 +38,10 @@
     },
     {
       "name": "E_Piano",
-      "tags": ["keys", "warm"],
+      "tags": [
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -67,7 +73,10 @@
     },
     {
       "name": "Velvet_Tines",
-      "tags": ["keys", "warm"],
+      "tags": [
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -99,7 +108,11 @@
     },
     {
       "name": "UKG_Organ",
-      "tags": ["bass", "keys", "warm"],
+      "tags": [
+        "bass",
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -130,40 +143,12 @@
       }
     },
     {
-      "name": "Donk_Bass",
-      "tags": ["bass", "bright"],
-      "params": {
-        "voicing": "modern",
-        "carrierRatio": 1,
-        "carrierWaveform": "sine",
-        "modRatio": 3,
-        "modIndex": 4.2,
-        "modWaveform": "sine",
-        "feedback": 8,
-        "subLevel": 0.55,
-        "modAttack": 0.001,
-        "modDecay": 0.075,
-        "modSustain": 0.05,
-        "modRelease": 0.1,
-        "unison": false,
-        "unisonSpread": 5,
-        "attack": 0.001,
-        "decay": 0.19,
-        "sustain": 0.18,
-        "release": 0.14,
-        "filterFreq": 4600,
-        "filterQ": 1.6,
-        "drive": 0.25,
-        "detune": 0,
-        "lfoInterval": 0,
-        "lfoShape": "sine",
-        "lfoDepth": 0,
-        "volume": 0.82
-      }
-    },
-    {
       "name": "Growl_Neuro",
-      "tags": ["bass", "gritty", "dark"],
+      "tags": [
+        "bass",
+        "gritty",
+        "dark"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 0.5,
@@ -195,7 +180,10 @@
     },
     {
       "name": "Bell",
-      "tags": ["keys", "bright"],
+      "tags": [
+        "keys",
+        "bright"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -227,7 +215,10 @@
     },
     {
       "name": "Vibes",
-      "tags": ["keys", "warm"],
+      "tags": [
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -259,7 +250,10 @@
     },
     {
       "name": "Organ",
-      "tags": ["keys", "warm"],
+      "tags": [
+        "keys",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -291,7 +285,10 @@
     },
     {
       "name": "Pad",
-      "tags": ["pad", "warm"],
+      "tags": [
+        "pad",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -302,7 +299,7 @@
         "feedback": 10,
         "subLevel": 0.25,
         "modAttack": 0.45,
-        "modDecay": 1.0,
+        "modDecay": 1,
         "modSustain": 0.65,
         "modRelease": 1.8,
         "unison": true,
@@ -323,7 +320,10 @@
     },
     {
       "name": "Pluck",
-      "tags": ["pluck", "bright"],
+      "tags": [
+        "pluck",
+        "bright"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -355,7 +355,10 @@
     },
     {
       "name": "Brass",
-      "tags": ["lead", "warm"],
+      "tags": [
+        "lead",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -387,7 +390,10 @@
     },
     {
       "name": "Kalimba",
-      "tags": ["pluck", "warm"],
+      "tags": [
+        "pluck",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -419,13 +425,16 @@
     },
     {
       "name": "Marimba",
-      "tags": ["pluck", "warm"],
+      "tags": [
+        "pluck",
+        "warm"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
         "carrierWaveform": "triangle",
         "modRatio": 4,
-        "modIndex": 3.0,
+        "modIndex": 3,
         "modWaveform": "sine",
         "feedback": 4,
         "subLevel": 0.25,
@@ -451,7 +460,10 @@
     },
     {
       "name": "Glass",
-      "tags": ["keys", "bright"],
+      "tags": [
+        "keys",
+        "bright"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -483,7 +495,10 @@
     },
     {
       "name": "Sitar",
-      "tags": ["pluck", "gritty"],
+      "tags": [
+        "pluck",
+        "gritty"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -515,7 +530,10 @@
     },
     {
       "name": "Wobble",
-      "tags": ["bass", "gritty"],
+      "tags": [
+        "bass",
+        "gritty"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 0.5,
@@ -547,7 +565,10 @@
     },
     {
       "name": "Shimmer",
-      "tags": ["pad", "bright"],
+      "tags": [
+        "pad",
+        "bright"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -568,7 +589,7 @@
         "sustain": 0.75,
         "release": 1.8,
         "filterFreq": 6500,
-        "filterQ": 2.0,
+        "filterQ": 2,
         "drive": 0.08,
         "detune": 6,
         "lfoInterval": 8,
@@ -579,7 +600,11 @@
     },
     {
       "name": "Reese",
-      "tags": ["bass", "dark", "gritty"],
+      "tags": [
+        "bass",
+        "dark",
+        "gritty"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 0.5,
@@ -611,7 +636,10 @@
     },
     {
       "name": "Ether",
-      "tags": ["pad", "dark"],
+      "tags": [
+        "pad",
+        "dark"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -622,7 +650,7 @@
         "feedback": 4,
         "subLevel": 0.2,
         "modAttack": 0.8,
-        "modDecay": 2.0,
+        "modDecay": 2,
         "modSustain": 0.75,
         "modRelease": 2.5,
         "unison": true,
@@ -643,7 +671,10 @@
     },
     {
       "name": "Crystal",
-      "tags": ["keys", "bright"],
+      "tags": [
+        "keys",
+        "bright"
+      ],
       "params": {
         "voicing": "modern",
         "carrierRatio": 1,
@@ -656,13 +687,13 @@
         "modAttack": 0.001,
         "modDecay": 0.14,
         "modSustain": 0.06,
-        "modRelease": 2.0,
+        "modRelease": 2,
         "unison": true,
         "unisonSpread": 10,
         "attack": 0.001,
         "decay": 1.3,
         "sustain": 0.12,
-        "release": 2.0,
+        "release": 2,
         "filterFreq": 9500,
         "filterQ": 1.4,
         "drive": 0.06,

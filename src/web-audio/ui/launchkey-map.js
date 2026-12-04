@@ -89,6 +89,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     modes.className = "wam-midi-tabs";
     const modeEntries = [
       [LK_MODES.JAM, "Jam"],
+      ...(LK_MODES.SLICES ? [[LK_MODES.SLICES, "Slices"]] : []),
       [LK_MODES.STEPS, "Steps"],
       ...(LK_MODES.GLOBAL ? [[LK_MODES.GLOBAL, "Global"]] : []),
     ];
@@ -326,6 +327,9 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     setMidiStatus(this._statusEl, !!state.connected);
 
     for (const b of this._modeBtns) {
+      if (b.dataset.lkMode === LK_MODES.SLICES) {
+        b.hidden = !(state.focusedSliceCount > 0 || state.mode === LK_MODES.SLICES);
+      }
       b.toggleAttribute("data-active", b.dataset.lkMode === state.mode);
     }
     this._recBtn.toggleAttribute("data-active", !!state.recordArmed);
@@ -342,6 +346,8 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
         const total = state.trackCount > 16 ? ` of ${state.trackCount}` : "";
         this._hintEl.innerHTML = `Jam · Tracks <b>${from}–${to}</b>${total} · Tap focuses + jams`;
       }
+    } else if (state.mode === LK_MODES.SLICES) {
+      this._hintEl.innerHTML = `Slices · <b>${target}</b> · Tap pads or keys to chop${state.recordArmed ? " (Rec armed)" : ""}`;
     } else if (state.mode === LK_MODES.STEPS) {
       this._hintEl.innerHTML = `Steps · <b>${target}</b> · Hold/right-click + key = pitch`;
     } else {

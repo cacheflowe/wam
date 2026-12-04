@@ -84,6 +84,25 @@ describe("PerformanceStream", () => {
     expect(store.local).toEqual([]);
   });
 
+  it("broadcasts songName (persisted) and transportState (sendOnly) from Host, suppressed for non-Host", () => {
+    const store = distributedStore();
+    const ps = new PerformanceStream({ getStore: () => store });
+    ps.songName("Acidance");
+    ps.transportState({ playing: true, bpm: 132 }, { echoLocal: false });
+    expect(store.sent).toEqual([
+      { key: "song.name", value: "Acidance", receiver: null, sendOnly: false },
+      { key: "transport.playing", value: true, receiver: null, sendOnly: true },
+      { key: "transport.bpm", value: 132, receiver: null, sendOnly: true },
+    ]);
+    expect(store.local).toEqual([]);
+
+    const obsStore = distributedStore();
+    const psObs = new PerformanceStream({ getStore: () => obsStore, canPublish: () => false });
+    psObs.songName("Nope");
+    psObs.transportState({ playing: false, bpm: 90 });
+    expect(obsStore.sent).toEqual([]);
+  });
+
   it("per-key switches", () => {
     const store = localStore();
     const ps = new PerformanceStream({ getStore: () => store });
@@ -107,6 +126,18 @@ describe("PerformanceStream", () => {
     expect(timers[0].ms).toBeCloseTo(100 + 20 + 5);
     timers[0].fn();
     expect(store.calls).toHaveLength(1);
+  });
+
+  it("cancels scheduled note broadcast when lookahead guard returns false (e.g. muted/solo-suppressed)", () => {
+    const store = localStore();
+    const timers = [];
+    let isAudible = true;
+    const ps = new PerformanceStream({ getStore: () => store, setTimer: (fn, ms) => timers.push({ fn, ms }) });
+    ps.setContext({ currentTime: 10 });
+    ps.note({ note: 60 }, 10.1, { guard: () => isAudible });
+    isAudible = false;
+    timers[0].fn();
+    expect(store.calls).toEqual([]);
   });
 
   it("publishes immediately when the time is now/past or unknown", () => {
@@ -158,5 +189,14 @@ describe("Controls trigger wrapper", () => {
     fake._muteHandle = { isMuted: () => true };
     inst.trigger([60], 0.25, 0.5, 6);
     expect(events).toHaveLength(2); // muted → no event
+
+    fake._muteHandle = { isMuted: () => false };
+    fake._channel = { audible: false }; // e.g. solo-suppressed or volume === 0
+    inst.trigger([60], 0.25, 0.5, 7);
+    expect(events).toHaveLength(2); // inaudible → no event
+
+    fake._channel = { audible: true };
+    inst.trigger([60], 0.25, 0.5, 8);
+    expect(events).toHaveLength(3); // restored → emits again
   });
 });

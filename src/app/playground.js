@@ -24,12 +24,13 @@ import { performanceSurface } from "../web-audio/midi/performance-surface.js";
 import { performanceStream } from "../web-audio/global/performance-stream.js";
 import "../site/sync-panel.js";
 import { startSyncBridge } from "../site/sync-bridge.js";
+import { syncManager } from "../site/sync-manager.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
 import "../web-audio/ui/launchkey-map.js";
 import WamValueHud from "../web-audio/ui/value-hud.js";
-import { startUndoRecording } from "../web-audio/global/undo-recorder.js";
+import { startUndoRecording, recordAction } from "../web-audio/global/undo-recorder.js";
 import { undoHistory } from "../web-audio/global/undo-history.js";
 import "../web-audio/ui/mixer-panel.js";
 import "../web-audio/ui/tracker-view.js";
@@ -125,6 +126,14 @@ const FALLBACK_SAMPLER_CATEGORIES = [
 ];
 let activeSamplerCategories = FALLBACK_SAMPLER_CATEGORIES;
 
+function buildLoopPools() {
+  return [
+    { id: "breaks", label: "Breaks", files: SAMPLE_SETS.breaks },
+    { id: "percloops", label: "Perc", files: SAMPLE_SETS.percloops },
+    { id: "vocals", label: "Vocals", files: SAMPLE_SETS.vocals },
+  ];
+}
+
 const stepSequenced = (ctrl, step, time, dur) => ctrl.step(step, time, dur);
 const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
   id: def.id,
@@ -139,6 +148,7 @@ const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
       bpm,
       files: SAMPLE_SETS[def.samples],
       categories: def.sampleCategory ? activeSamplerCategories : undefined,
+      pools: def.samplePools ? buildLoopPools() : undefined,
     }),
   // Step-less types (loop players) own their timing: step(globalStep, bpm, time).
   step: def.sequenced ? stepSequenced : null,
@@ -162,6 +172,9 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._instanceCounter = 0;
     this._isLoadingState = false;
+    this._activeDock = null; // null | "mix" | "grid" | "lcxl"
+    this._mixerOpen = false;
+    this._dragEntry = null;
     this._analysisBus = new WamAnalysisBus();
 
     // Evolve: schedules pattern variations across instruments (global/evolver.js).
@@ -312,6 +325,7 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   _streamNote(entry, note) {
+    if (entry.ctrl?.audible === false) return;
     const slot = this._slotEntries().indexOf(entry) + 1;
     const payload = {
       id: entry.instanceId,
@@ -329,13 +343,12 @@ export default class PlaygroundApp extends HTMLElement {
       bar: this._streamPos?.bar ?? null,
     };
     if ("open" in note) payload.open = note.open;
-    performanceStream.note(payload, note.time);
+    performanceStream.note(payload, note.time, { guard: () => entry.ctrl?.audible !== false });
   }
 
-  /** Publish slot → instrument (debounced; persisted so late-joining visualizers get it). */
-  _publishInstrumentList() {
-    clearTimeout(this._instrumentListTimer);
-    this._instrumentListTimer = setTimeout(() => {
+  /** Publish slot → instrument (debounced by default; persisted so late-joining visualizers get it). */
+  _publishInstrumentList(immediate = false) {
+    const send = () => {
       performanceStream.instruments(
         this._slotEntries().map((e, i) => ({
           slot: i + 1,
@@ -346,7 +359,25 @@ export default class PlaygroundApp extends HTMLElement {
           color: e.def.color,
         })),
       );
-    }, 50);
+    };
+    clearTimeout(this._instrumentListTimer);
+    if (immediate) send();
+    else this._instrumentListTimer = setTimeout(send, 50);
+  }
+
+  /** Push full current session metadata/slots when Oversite connects after a song is loaded. */
+  _publishStreamSnapshot() {
+    this._publishInstrumentList(true);
+    performanceStream.songName(this._currentSongName ?? null);
+    if (!syncManager.settings.syncTransport) {
+      performanceStream.transportState(
+        {
+          playing: !!this._transportEl?.playing,
+          bpm: this._transportEl?.bpm,
+        },
+        { echoLocal: false },
+      );
+    }
   }
 
   /** Keep sidechain/vocoder routing bus labels synced when tracks are renamed. */
@@ -378,6 +409,7 @@ export default class PlaygroundApp extends HTMLElement {
     this.removeEventListener("controls-change", this._onControlsChange);
     document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
     document.removeEventListener(Events.COMMAND, this._onCommand);
+    if (this._onSyncChange) syncManager.removeEventListener("change", this._onSyncChange);
     this._syncFooterState?.();
     performanceSurface.stop();
     this._stopSyncBridge?.();
@@ -400,6 +432,7 @@ export default class PlaygroundApp extends HTMLElement {
     style.textContent = /* css */ `
       playground-app {
         display: flex; flex-direction: row; height: 100vh; overflow: hidden;
+        --wam-footer-offset: 0px;
         background: #0d0d14; color: #cfcff0;
         font-family: "IBM Plex Mono", monospace; font-size: 0.9rem; line-height: 1.4rem;
       }
@@ -420,6 +453,9 @@ export default class PlaygroundApp extends HTMLElement {
       }
       playground-app.wam-footer-open main {
         padding-bottom: 3.25rem;
+      }
+      playground-app.wam-dock-open main {
+        padding-bottom: calc(var(--wam-dock-height, 260px) + var(--wam-footer-offset, 0px) + 1rem);
       }
       @media (max-width: 600px) {
         playground-app main {
@@ -485,6 +521,14 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-instrument-row:has(.wam-focused) > .wam-panel {
         border-color: color-mix(in srgb, var(--slider-accent, #6366f1) 50%, #242436);
       }
+      .wam-instrument-row.wam-row-dragging { opacity: 0.48; }
+      .wam-instrument-row.wam-row-drop-before::before,
+      .wam-instrument-row.wam-row-drop-after::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 2px;
+        background: #818cf8; pointer-events: none; z-index: 25;
+      }
+      .wam-instrument-row.wam-row-drop-before::before { top: -3px; }
+      .wam-instrument-row.wam-row-drop-after::after { bottom: -3px; }
       /* Column toggle chip (wide screens) */
       .wam-col-toggles { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
       .wam-col-chip {
@@ -504,11 +548,11 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-view-chip:hover { border-color: #5b5b8f; color: #fff; }
       .wam-view-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; font-weight: 600; }
-      .wam-main-mixer-slot { margin-bottom: 8px; }
       .wam-main-tracker-slot { margin-bottom: 8px; }
       /* Slim bottom footer bar + docked hardware/sequencer sheet */
       .wam-footer-bar {
         position: fixed; left: 0; right: 0; bottom: 0; height: 34px; z-index: 60;
+        margin: 0; box-sizing: border-box;
         display: flex; align-items: center; gap: 5px; padding: 0 8px;
         background: rgba(13, 13, 22, 0.97); border-top: 1px solid #282840;
         backdrop-filter: blur(6px);
@@ -537,7 +581,8 @@ export default class PlaygroundApp extends HTMLElement {
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem;
       }
       .wam-dock-sheet {
-        position: fixed; left: 0; right: 0; bottom: 34px; z-index: 55;
+        position: fixed; left: 0; right: 0; bottom: var(--wam-footer-offset, 0px); z-index: 55;
+        margin: 0; box-sizing: border-box;
         max-height: 45vh; overflow-y: auto; overflow-x: hidden;
         background: rgba(13, 13, 20, 0.98); border-top: 1px solid #2e2e48;
         box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5); padding: 6px 10px 8px;
@@ -554,9 +599,9 @@ export default class PlaygroundApp extends HTMLElement {
         background: transparent; border: 1px solid #343454; color: #9a9ab8;
       }
       @media (pointer: coarse), (max-width: 640px) {
+        playground-app.wam-footer-open { --wam-footer-offset: 42px; }
         .wam-footer-bar { height: 42px; padding: 0 6px; gap: 6px; }
         .wam-footer-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: .78rem; }
-        .wam-dock-sheet { bottom: 42px; }
         .wam-dock-close { height: 28px; min-height: 28px; padding: 0 10px; }
         .wam-view-chip { height: 32px; min-height: 32px; padding: 0 11px; font-size: .76rem; }
       }
@@ -902,7 +947,6 @@ export default class PlaygroundApp extends HTMLElement {
     let colLcxlOpen = true;
     let colLpOpen = true;
     let colLkOpen = true;
-    let activeDock = null; // null | "grid" | "lcxl" — hidden by default on mobile!
     try {
       place = localStorage.getItem(placeKey) ?? (localStorage.getItem("wam_hardware_map_docked") === "1" ? "bottom" : "auto");
       const savedCol = localStorage.getItem("wam_col_lcxl_open");
@@ -929,9 +973,10 @@ export default class PlaygroundApp extends HTMLElement {
       const lbl = this._footerFocusBtn.querySelector(".wam-footer-focus-label");
       if (dot) dot.style.setProperty("--c", focusedEntry?.def.color ?? "#555");
       if (lbl) lbl.textContent = focusedEntry ? (focusedEntry.ctrl.trackTitle ?? focusedEntry.def.label) : `${this._slotEntries().length} tracks`;
-      this._footerMixBtn?.toggleAttribute("data-active", activeDock === "mix");
-      this._footerGridBtn.toggleAttribute("data-active", activeDock === "grid");
-      this._footerLcxlBtn.toggleAttribute("data-active", activeDock === "lcxl");
+      this._footerMixBtn?.toggleAttribute("data-active", this._activeDock === "mix");
+      this._mixerToggleBtn?.toggleAttribute("data-active", this._activeDock === "mix");
+      this._footerGridBtn.toggleAttribute("data-active", this._activeDock === "grid");
+      this._footerLcxlBtn.toggleAttribute("data-active", this._activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
       colLpBtn.toggleAttribute("data-active", colLpOpen);
       colLkBtn.toggleAttribute("data-active", colLkOpen);
@@ -966,7 +1011,7 @@ export default class PlaygroundApp extends HTMLElement {
         else if (lkMap.parentNode === column) lkMap.remove();
         arrange(column, colItems);
         if (column.parentNode !== this) this.appendChild(column);
-        if (activeDock === "grid") activeDock = null;
+        if (this._activeDock === "grid") this._activeDock = null;
       } else {
         this._drawer.removeAttribute("inline");
         this._drawer.setAttribute("tabs", "");
@@ -984,33 +1029,46 @@ export default class PlaygroundApp extends HTMLElement {
       this._footerBar.hidden = !showFooter;
       this.classList.toggle("wam-footer-open", showFooter);
 
-      if (showFooter && activeDock === "lcxl") {
+      const showMix = this._activeDock === "mix";
+      const showLcxl = !!(showFooter && this._activeDock === "lcxl");
+      const showGrid = !!(!wide && this._activeDock === "grid");
+      this._mixerOpen = showMix;
+
+      if (showLcxl) {
         dockTitle.textContent = "Launch Control XL";
         if (dockBody.firstElementChild !== map || dockBody.children.length !== 1) dockBody.replaceChildren(map);
         this._dockSheet.hidden = false;
-      } else if (showFooter && activeDock === "mix") {
+      } else if (showMix) {
         dockTitle.textContent = "Mixer & All-Tracks Level Trim";
+        this._dockSheet.hidden = false;
         if (dockBody.firstElementChild !== this._mixerEl || dockBody.children.length !== 1) {
           dockBody.replaceChildren(this._mixerEl);
         }
-        this._dockSheet.hidden = false;
-      } else if (!wide && activeDock === "grid") {
+        this._mixerEl.render();
+      } else if (showGrid) {
         dockTitle.textContent = "Sequencer & Jam Grid";
         if (dockBody.firstElementChild !== overview || dockBody.children.length !== 1) dockBody.replaceChildren(overview);
         this._dockSheet.hidden = false;
       } else {
         this._dockSheet.hidden = true;
-        if (this._mixerOpen && this._mainMixerSlot && this._mixerEl.parentNode !== this._mainMixerSlot) {
-          this._mainMixerSlot.replaceChildren(this._mixerEl);
-        }
+      }
+      this._mixerEl?.setActive?.(showMix);
+      const dockOpen = !this._dockSheet.hidden;
+      this.classList.toggle("wam-dock-open", dockOpen);
+      if (dockOpen && typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+          if (!this._dockSheet || this._dockSheet.hidden) return;
+          const h = this._dockSheet.offsetHeight;
+          if (h > 0) this.style.setProperty("--wam-dock-height", `${h}px`);
+        });
       }
 
-      if (mapWhere === "drawer" && !(showFooter && activeDock === "lcxl")) {
+      if (mapWhere === "drawer" && !(showFooter && this._activeDock === "lcxl")) {
         if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
-      } else if (mapWhere === "bottom" && activeDock !== "lcxl" && map.parentNode) {
+      } else if (mapWhere === "bottom" && this._activeDock !== "lcxl" && map.parentNode) {
         map.remove();
       }
-      if ((!wide && activeDock !== "grid") || (wide && !colLpOpen)) {
+      if ((!wide && this._activeDock !== "grid") || (wide && !colLpOpen)) {
         const after = map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (after.nextSibling !== overview) this._midiPanelEl.insertBefore(overview, after.nextSibling);
       }
@@ -1021,6 +1079,7 @@ export default class PlaygroundApp extends HTMLElement {
       this.classList.toggle("wam-hw-column-open", wide);
       this._syncFooterState();
     };
+    this._applyPlace = applyPlace;
 
     this._footerPlayBtn.addEventListener("click", () => {
       if (!this._transportEl) return;
@@ -1033,21 +1092,18 @@ export default class PlaygroundApp extends HTMLElement {
       focusedEntry.ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: focusedEntry.ctrl } }));
       this._scrollInstrumentIntoView(focusedEntry.row);
     });
-    this._footerMixBtn.addEventListener("click", () => {
-      activeDock = activeDock === "mix" ? null : "mix";
-      applyPlace();
-    });
+    this._footerMixBtn.addEventListener("click", () => this.toggleMixer());
     this._footerGridBtn.addEventListener("click", () => {
-      activeDock = activeDock === "grid" ? null : "grid";
+      this._activeDock = this._activeDock === "grid" ? null : "grid";
       applyPlace();
     });
     this._footerLcxlBtn.addEventListener("click", () => {
-      activeDock = activeDock === "lcxl" ? null : "lcxl";
+      this._activeDock = this._activeDock === "lcxl" ? null : "lcxl";
       applyPlace();
     });
     this._footerAddBtn.addEventListener("click", () => this._drawer.toggle("add"));
     dockClose.addEventListener("click", () => {
-      activeDock = null;
+      this._activeDock = null;
       applyPlace();
     });
     colLcxlBtn.addEventListener("click", () => {
@@ -1071,7 +1127,7 @@ export default class PlaygroundApp extends HTMLElement {
     placeSelect.addEventListener("change", () => {
       place = placeSelect.value;
       try { localStorage.setItem(placeKey, place); } catch {}
-      if (place === "bottom") activeDock = "lcxl";
+      if (place === "bottom") this._activeDock = "lcxl";
       applyPlace();
     });
     document.addEventListener("wam-lcxl-connection", applyPlace);
@@ -1080,7 +1136,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap = () => {
       document.removeEventListener("wam-lcxl-connection", applyPlace);
       narrow?.removeEventListener?.("change", applyPlace);
-      this.classList.remove("wam-hw-column-open", "wam-footer-open");
+      this.classList.remove("wam-hw-column-open", "wam-footer-open", "wam-dock-open");
       if (this._hardwareMap.parentNode === this) this._hardwareMap.remove();
       this._footerBar?.remove();
       this._dockSheet?.remove();
@@ -1097,6 +1153,16 @@ export default class PlaygroundApp extends HTMLElement {
     this._drawer.addPanel("sync", document.createElement("wam-sync-panel"), "Sync", { tabLabel: "⇄ Sync" });
     // Transport sync + performance-stream switches follow the Sync settings.
     this._stopSyncBridge = startSyncBridge(this._transportEl);
+    this._lastSyncStatus = syncManager.status;
+    this._onSyncChange = (e) => {
+      const nextStatus = e?.detail?.status ?? syncManager.status;
+      if (nextStatus === "connected" && this._lastSyncStatus !== "connected") {
+        this._publishStreamSnapshot();
+      }
+      this._lastSyncStatus = nextStatus;
+    };
+    syncManager.addEventListener("change", this._onSyncChange);
+    if (syncManager.status === "connected") this._publishStreamSnapshot();
 
     // ---- Record panel (drawer): populated after transport init ----
     this._recordPanelEl = document.createElement("div");
@@ -1187,9 +1253,8 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._drawer.addPanel("add", palette, "Add Instrument", { tabLabel: "+ Add" });
 
-    // Workspace view bar: Rack / Tracker / Split + inline Mixer toggle
+    // Workspace view bar: Rack / Tracker / Split + bottom-docked Mixer toggle
     this._viewMode = "rack"; // "rack" | "tracker" | "split"
-    this._mixerOpen = false;
     const viewBar = document.createElement("div");
     viewBar.className = "wam-view-bar";
 
@@ -1224,11 +1289,6 @@ export default class PlaygroundApp extends HTMLElement {
     this._viewBar = viewBar;
     main.appendChild(viewBar);
 
-    this._mainMixerSlot = document.createElement("div");
-    this._mainMixerSlot.className = "wam-main-mixer-slot";
-    this._mainMixerSlot.hidden = true;
-    main.appendChild(this._mainMixerSlot);
-
     this._mainTrackerSlot = document.createElement("div");
     this._mainTrackerSlot.className = "wam-main-tracker-slot";
     this._mainTrackerSlot.hidden = true;
@@ -1260,11 +1320,17 @@ export default class PlaygroundApp extends HTMLElement {
     this._instrumentList.appendChild(this._emptyMsg);
 
     // Save/load listeners
+    this._lastPublishedBpm = null;
     this._onControlsChange = () => {
       this._syncBusLabels();
       this._publishInstrumentList();
       this._syncFooterState?.();
       launchpadSequencer.requestRefresh();
+      const curBpm = this._transportEl?.bpm;
+      if (!syncManager.settings.syncTransport && typeof curBpm === "number" && curBpm !== this._lastPublishedBpm) {
+        this._lastPublishedBpm = curBpm;
+        performanceStream.transportState({ bpm: curBpm }, { echoLocal: false });
+      }
       if (!this._isLoadingState) {
         // Clear song association once user makes manual edits
         if (this._currentSongName) this._setCurrentSongName(null);
@@ -1391,10 +1457,11 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncWorkspaceViews();
   }
 
-  /** Show or hide the inline multi-track Mixer above the workspace. */
+  /** Show or hide the bottom-docked multi-track Mixer. */
   toggleMixer(force) {
-    this._mixerOpen = typeof force === "boolean" ? force : !this._mixerOpen;
-    this._syncWorkspaceViews();
+    const next = typeof force === "boolean" ? force : !this._mixerOpen;
+    this._activeDock = next ? "mix" : (this._activeDock === "mix" ? null : this._activeDock);
+    this._applyPlace?.();
     return this._mixerOpen;
   }
 
@@ -1415,15 +1482,6 @@ export default class PlaygroundApp extends HTMLElement {
       });
     }
     this._mixerToggleBtn?.toggleAttribute("data-active", !!this._mixerOpen);
-
-    if (this._mainMixerSlot) {
-      this._mainMixerSlot.hidden = !this._mixerOpen;
-      if (this._mixerOpen && this._mixerEl.parentNode !== this._mainMixerSlot) {
-        this._mainMixerSlot.replaceChildren(this._mixerEl);
-        this._mixerEl.render();
-      }
-      this._mixerEl?.setActive?.(this._mixerOpen);
-    }
 
     if (this._mainTrackerSlot) {
       this._mainTrackerSlot.hidden = !showTracker;
@@ -1484,9 +1542,15 @@ export default class PlaygroundApp extends HTMLElement {
         entry.ctrl.resetSequencer?.();
         entry.instrument.reset?.();
       }
+      if (!syncManager.settings.syncTransport) {
+        performanceStream.transportState({ playing: true, bpm: this._transportEl.bpm }, { echoLocal: false });
+      }
     });
 
     this._transportEl.addEventListener(Events.TRANSPORT_STOP, () => {
+      if (!syncManager.settings.syncTransport) {
+        performanceStream.transportState({ playing: false, bpm: this._transportEl.bpm }, { echoLocal: false });
+      }
       // Clear any queued song so we don't accidentally load it on next play
       if (this._queuedState) {
         this._queuedState = null;
@@ -1590,6 +1654,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     ctrl.bind(instrument, this._ctx, {
       ...def.bindOpts(bpm),
+      onMove: (dir) => this._moveInstrument(entry, dir),
       onRemove: () => {
         if (!confirm(`Remove ${ctrl.trackTitle}?`)) return;
         this._removeInstrument(entry, row);
@@ -1630,7 +1695,9 @@ export default class PlaygroundApp extends HTMLElement {
     this._publishInstrumentList();
 
     row.appendChild(ctrl);
+    this._wireRowDrag(entry, row);
     this._instrumentList.appendChild(row);
+    this._syncReorderButtons();
 
     // A freshly-added instrument becomes the focused/hardware-target instrument
     // (same as clicking its title) and expands so its controls are visible.
@@ -1662,6 +1729,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._instruments = this._instruments.filter((e) => e !== entry);
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
+    this._syncReorderButtons();
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
     launchkeyController.requestRefresh();
@@ -1677,11 +1745,166 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
+  _clearRowDropIndicators() {
+    for (const e of this._slotEntries()) {
+      e.row?.classList?.remove("wam-row-drop-before", "wam-row-drop-after");
+    }
+  }
+
+  _wireRowDrag(entry, row) {
+    const handle = entry.ctrl?._dragHandle;
+    if (!handle || !row) return;
+    handle.addEventListener("pointerdown", () => {
+      row.draggable = true;
+    });
+    const resetDraggable = () => {
+      if (this._dragEntry !== entry) row.draggable = false;
+    };
+    handle.addEventListener("pointerup", resetDraggable);
+    handle.addEventListener("pointercancel", resetDraggable);
+
+    row.addEventListener("dragstart", (e) => {
+      if (!row.draggable) return;
+      this._dragEntry = entry;
+      row.classList.add("wam-row-dragging");
+      try {
+        e.dataTransfer?.setData("text/plain", String(entry.instanceId));
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      } catch {
+        // ignore in environments without dataTransfer
+      }
+    });
+    row.addEventListener("dragend", () => {
+      row.draggable = false;
+      row.classList.remove("wam-row-dragging");
+      this._clearRowDropIndicators();
+      this._dragEntry = null;
+    });
+    row.addEventListener("dragover", (e) => {
+      if (!this._dragEntry || this._dragEntry === entry) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._clearRowDropIndicators();
+      const rect = row.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      row.classList.add(after ? "wam-row-drop-after" : "wam-row-drop-before");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("wam-row-drop-before", "wam-row-drop-after");
+    });
+    row.addEventListener("drop", (e) => {
+      if (!this._dragEntry || this._dragEntry === entry) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dragged = this._dragEntry;
+      this._clearRowDropIndicators();
+      const rect = row.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      const slots = this._slotEntries();
+      const rawTarget = slots.indexOf(entry) + (after ? 1 : 0);
+      const fromSlot = slots.indexOf(dragged);
+      const targetIndex = fromSlot < rawTarget ? rawTarget - 1 : rawTarget;
+      this._dragEntry = null;
+      this._moveInstrumentTo(dragged, targetIndex);
+    });
+  }
+
+  _syncReorderButtons() {
+    for (const list of [this._instruments, this._pendingInstruments]) {
+      list.forEach((entry, idx) => {
+        entry.ctrl?.setMoveBounds?.({ canUp: idx > 0, canDown: idx < list.length - 1 });
+      });
+    }
+  }
+
+  _syncDomRowOrder() {
+    if (!this._instrumentList) return;
+    for (const e of this._slotEntries()) {
+      if (!e.row) continue;
+      if (typeof this._instrumentList.moveBefore === "function") {
+        this._instrumentList.moveBefore(e.row, null);
+      } else {
+        e.ctrl._suppressDisconnect = true;
+        try {
+          this._instrumentList.appendChild(e.row);
+        } finally {
+          e.ctrl._suppressDisconnect = false;
+        }
+      }
+    }
+  }
+
+  _moveInstrument(entry, delta) {
+    const list = this._instruments.includes(entry)
+      ? this._instruments
+      : this._pendingInstruments.includes(entry)
+        ? this._pendingInstruments
+        : null;
+    if (!list) return false;
+    const fromIdx = list.indexOf(entry);
+    const targetIdx = Math.max(0, Math.min(list.length - 1, fromIdx + (delta | 0)));
+    if (targetIdx === fromIdx) return false;
+    return this._moveEntryInList(list, entry, targetIdx, { recordUndo: true });
+  }
+
+  _moveInstrumentTo(entry, targetSlotIndex, { recordUndo = true } = {}) {
+    const list = this._instruments.includes(entry)
+      ? this._instruments
+      : this._pendingInstruments.includes(entry)
+        ? this._pendingInstruments
+        : null;
+    if (!list) return false;
+    const offset = list === this._pendingInstruments ? this._instruments.length : 0;
+    const targetIdx = Math.max(0, Math.min(list.length - 1, (targetSlotIndex | 0) - offset));
+    return this._moveEntryInList(list, entry, targetIdx, { recordUndo });
+  }
+
+  _moveEntryInList(list, entry, targetIdx, { recordUndo = true } = {}) {
+    const fromIdx = list.indexOf(entry);
+    if (fromIdx < 0 || targetIdx === fromIdx || targetIdx < 0 || targetIdx >= list.length) return false;
+
+    const applyMove = (to) => {
+      const cur = list.indexOf(entry);
+      if (cur < 0 || cur === to) return;
+      list.splice(cur, 1);
+      list.splice(to, 0, entry);
+      this._syncDomRowOrder();
+      this._syncReorderButtons();
+      performanceSurface.requestRefresh();
+      launchpadSequencer.requestRefresh();
+      launchkeyController.requestRefresh();
+      this._mixerEl?.requestRender?.();
+      this._trackerEl?.requestRender?.();
+      this._publishInstrumentList();
+      this._syncBusLabels();
+      this._syncFooterState?.();
+      if (!this._isLoadingState) this._debouncedSave();
+    };
+
+    applyMove(targetIdx);
+    if (recordUndo) {
+      const label = entry.ctrl?.trackTitle ?? entry.def?.label ?? "Track";
+      recordAction({
+        label: `Move ${label}`,
+        display: `#${targetIdx + 1}`,
+        beforeDisplay: `#${fromIdx + 1}`,
+        undo: () => applyMove(fromIdx),
+        redo: () => applyMove(targetIdx),
+        valid: () => list.includes(entry),
+      });
+    }
+    return true;
+  }
+
   // ---- State Serialization ----
 
   _setCurrentSongName(name) {
     this._currentSongName = name || null;
-    window._store?.set(StoreKeys.SONG_NAME, this._currentSongName);
+    if (performanceStream.enabled && (globalThis._syncRole ?? "host") === "host") {
+      performanceStream.songName(this._currentSongName);
+    } else {
+      window._store?.set(StoreKeys.SONG_NAME, this._currentSongName);
+    }
     if (this._currentSongLabel) {
       if (this._currentSongName) {
         this._currentSongLabel.textContent = `— Playing: ${this._currentSongName}`;
@@ -1754,6 +1977,7 @@ export default class PlaygroundApp extends HTMLElement {
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.hidden = false;
     }
+    this._syncReorderButtons();
     this._mixerEl?.requestRender?.();
     this._trackerEl?.requestRender?.();
     } finally {
@@ -1825,6 +2049,10 @@ export default class PlaygroundApp extends HTMLElement {
             if (Array.isArray(files) && files.length > 0) SAMPLE_SETS[key] = files;
           }
           for (const entry of [...this._instruments, ...this._pendingInstruments]) {
+            if (typeof entry.ctrl.setSamplePools === "function") {
+              entry.ctrl.setSamplePools(buildLoopPools(), entry.def.samples ?? null);
+              continue;
+            }
             const setKey = entry.def.samples;
             if (setKey && localData.sets[setKey]?.length && typeof entry.ctrl.setSampleFiles === "function") {
               entry.ctrl.setSampleFiles(SAMPLE_SETS[setKey]);

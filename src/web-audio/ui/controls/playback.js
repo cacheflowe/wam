@@ -146,6 +146,12 @@ export class Playback {
   get soloed() {
     return !!this._soloHandle?.isSoloed();
   }
+  /** True when this channel is currently audible (not muted, not solo-suppressed, volume > 0). */
+  get audible() {
+    if (this._muteHandle?.isMuted?.()) return false;
+    if (this._channel) return this._channel.audible;
+    return true;
+  }
   /** Solo on/off, same path as the strip's Solo button (re-applies solo across all panels, saves). */
   setSoloed(on) {
     on = !!on;

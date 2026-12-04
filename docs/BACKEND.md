@@ -40,6 +40,7 @@ The catalog of playable types (id, label, color, Controls tag, default FX, `sequ
 | `WebAudioPercSnare` | `perc-snare.js` | `(velocity = 1, atTime = 0)` | Dual-mode shell body, equal-power tone/noise mix, stick snap, 4-tap formant clap, wire buzz, drive |
 | `WebAudioPercHihat` | `perc-hihat.js` | `(velocity = 1, atTime = 0, open)` | 6-osc metallic cymbal formant + air noise, variable attack (ticks to shakers), click-free choke, crisp drive |
 | `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode, lazy multi-folder category catalog (`/__wam/samples` via `vite-plugins/wam-sample-library.js`). Has `reset()`. |
+| `WebAudioSampleSlicer` | `sample-slicer.js` | `(midi, duration = null, velocity = 0.85, atTime = 0, { reverse, sliceIndex })`; also `triggerSlice(sliceIdx, …)` | Step-sequenced breakbeat chopper (`sequenced: true`, id `slicer`): maps sequential MIDI notes (`48+`) to bounded loop slices (`4/8/16/32`), BPM-synced repitch, choke, micro-fades, interactive waveform + slice pads. Has `stop()` and `reset()`. |
 | `WebAudioLoopPlayer` | `sample-looper.js` | `(globalStep, bpm, atTime)`, driven every tick (not sequenced) | Loop playback, BPM sync, time-stretch, reverse, random jumps. Has `stop()` and `reset()`. |
 | `WebAudioVocoderFx` | `../fx/fx-vocoder.js` | n/a (bus FX, see below) | Registered as the `vocoder` instrument type |
 

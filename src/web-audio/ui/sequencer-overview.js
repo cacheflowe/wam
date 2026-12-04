@@ -59,6 +59,16 @@ const CSS = /* css */ `
   .wam-so-pad[data-silenced] { opacity: .35; }
   .wam-so-pad[data-off-page] { filter: saturate(.5); opacity: .55; }
   .wam-so-pad[data-off-page][data-silenced] { opacity: .2; }
+  .wam-so-pad-quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr 1fr; gap: 2px;
+    padding: 3px; align-items: stretch; }
+  .wam-so-pad-title { grid-column: 1 / -1; font-size: .56rem; line-height: 1.1; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis; opacity: .9; }
+  .wam-so-subpad { border-radius: 2px; display: flex; align-items: center; justify-content: center;
+    font-size: .56rem; font-family: monospace; color: #e2e8f0;
+    background: color-mix(in srgb, var(--c) 18%, #14141d); border: 1px solid color-mix(in srgb, var(--c) 45%, #2a2a3a);
+    transition: background 60ms, color 60ms; }
+  .wam-so-subpad:hover { border-color: #fff; }
+  .wam-so-subpad[data-flash] { background: var(--c); color: #111; font-weight: 700; transition: none; }
 `;
 
 let cssInjected = false;
@@ -156,6 +166,16 @@ export class WamSequencerOverview extends HTMLElement {
     }
     const tab = e.target.closest("[data-mode]");
     if (tab) return d.setMode(tab.dataset.mode);
+    const sub = e.target.closest(".wam-so-subpad");
+    if (sub) {
+      const pad = sub.closest(".wam-so-pad");
+      const r = pad ? this._rows[Number(pad.dataset.index)] : null;
+      if (!r) return;
+      const subIdx = Number(sub.dataset.sub);
+      if (r.seqIdx >= 0) return d.jam(r.seqIdx, subIdx);
+      if (typeof r.ctrl.jamSlot === "function") return r.ctrl.jamSlot(subIdx);
+      return this._focusCtrl(r.ctrl);
+    }
     const pad = e.target.closest(".wam-so-pad");
     if (pad) {
       const r = this._rows[Number(pad.dataset.index)];
@@ -260,6 +280,25 @@ export class WamSequencerOverview extends HTMLElement {
       pad.className = "wam-so-pad";
       pad.dataset.index = index;
       pad.style.setProperty("--c", ctrl.color ?? "#0f0");
+      if ((ctrl.jamSlotCount ?? 1) > 1 && typeof ctrl.jamSlot === "function") {
+        pad.classList.add("wam-so-pad-quad");
+        const title = document.createElement("span");
+        title.className = "wam-so-pad-title";
+        title.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
+        pad.appendChild(title);
+        const labels = ctrl.jamSlotLabels ?? ["1", "2", "3", "4"];
+        const subpads = Array.from({ length: 4 }, (_, s) => {
+          const sp = document.createElement("span");
+          sp.className = "wam-so-subpad";
+          sp.dataset.sub = String(s);
+          sp.textContent = labels[s] ?? String(s + 1);
+          sp.title = `Jam ${title.textContent} · ${sp.textContent}`;
+          pad.appendChild(sp);
+          return sp;
+        });
+        grid.appendChild(pad);
+        return { ctrl, seqIdx, pad, subpads };
+      }
       pad.textContent = ctrl.trackTitle ?? `Slot ${index + 1}`;
       pad.title = seqIdx >= 0 || ctrl.jam ? `Jam ${pad.textContent}` : `Jump to ${pad.textContent}`;
       grid.appendChild(pad);
@@ -304,10 +343,17 @@ export class WamSequencerOverview extends HTMLElement {
       const silenced = d?.isSilenced ? d.isSilenced(r.ctrl, anySoloed) : !!(r.ctrl.muted || (anySoloed && !r.ctrl.soloed));
       const flashing = !!d?.isFlashing?.(r.ctrl);
       if (r.pad) {
-        r.pad.toggleAttribute("data-flash", flashing);
+        r.pad.toggleAttribute("data-flash", r.subpads ? false : flashing);
         r.pad.toggleAttribute("data-focused", !!r.ctrl.focused);
         r.pad.toggleAttribute("data-silenced", silenced);
         r.pad.toggleAttribute("data-off-page", !inWin && !!connected);
+        if (r.subpads) {
+          const labels = r.ctrl.jamSlotLabels ?? ["1", "2", "3", "4"];
+          r.subpads.forEach((sp, s) => {
+            sp.textContent = labels[s] ?? String(s + 1);
+            sp.toggleAttribute("data-flash", !!d?.isFlashing?.(r.ctrl, s));
+          });
+        }
         continue;
       }
       r.row.toggleAttribute("data-win", inWin);

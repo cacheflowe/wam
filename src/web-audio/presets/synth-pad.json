@@ -253,37 +253,6 @@
       }
     },
     {
-      "name": "Ocean",
-      "tags": [
-        "pad",
-        "warm"
-      ],
-      "params": {
-        "oscType": "triangle",
-        "detune2": 10,
-        "stereoWidth": 0.85,
-        "subLevel": 0.35,
-        "attack": 2.4,
-        "decay": 1,
-        "sustain": 0.9,
-        "release": 4.8,
-        "filterType": "lowpass",
-        "filterFreq": 3600,
-        "filterQ": 0.9,
-        "filterEnvAmt": 0.8,
-        "velToFilter": 0,
-        "filterAttack": 2.4,
-        "filterDecay": 1.2,
-        "filterSustain": 0.6,
-        "lfoRate": 0.22,
-        "lfoDepth": 0.14,
-        "lfoShape": "sine",
-        "lfoDest": "filter",
-        "voiceLimit": 16,
-        "volume": 0.74
-      }
-    },
-    {
       "name": "Haze",
       "tags": [
         "pad",
@@ -435,37 +404,6 @@
         "lfoDepth": 0.04,
         "lfoShape": "triangle",
         "lfoDest": "pitch",
-        "volume": 0.76
-      }
-    },
-    {
-      "name": "Clean Pad",
-      "tags": [
-        "pad",
-        "warm",
-        "dark"
-      ],
-      "params": {
-        "oscType": "triangle",
-        "detune2": 8,
-        "stereoWidth": 0.37,
-        "subLevel": 0.43,
-        "attack": 1.15,
-        "decay": 0.45,
-        "sustain": 0.73,
-        "release": 4.41,
-        "filterType": "lowpass",
-        "filterFreq": 10260,
-        "filterQ": 3.4,
-        "filterEnvAmt": 0.9,
-        "velToFilter": 0.23,
-        "filterAttack": 1.113,
-        "filterDecay": 1.07,
-        "filterSustain": 0.35,
-        "lfoRate": 3.65,
-        "lfoDepth": 0,
-        "lfoShape": "sawtooth",
-        "lfoDest": "filter",
         "volume": 0.76
       }
     }

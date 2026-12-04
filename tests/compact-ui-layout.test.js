@@ -31,6 +31,9 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     expect(strip?.querySelector('wam-knob[param="volume"]')).toBeTruthy();
     expect(strip?.querySelector('wam-knob[param="pan"]')).toBeTruthy();
     expect(ctrl._panSlider).toBe(strip?.querySelector('wam-knob[param="pan"]'));
+    const muteSoloGroup = strip?.querySelector(".wam-strip-mute-solo-group");
+    expect(muteSoloGroup).toBeTruthy();
+    expect(getComputedStyle(muteSoloGroup).flexDirection).toBe("row");
 
     const removeBtn = strip?.querySelector(".wam-strip-remove-btn");
     expect(removeBtn).toBeTruthy();

@@ -72,9 +72,12 @@ export class PerformanceStream {
   }
 
   /** Publish a note at the moment it's heard. */
-  note(payload, audioTime) {
+  note(payload, audioTime, { guard } = {}) {
     if (this.disabledKeys.has(STREAM_KEYS.TRIGGER)) return;
-    this._at(audioTime, () => this.publish(STREAM_KEYS.TRIGGER, payload, { sendOnly: true }));
+    this._at(audioTime, () => {
+      if (guard && !guard()) return;
+      this.publish(STREAM_KEYS.TRIGGER, payload, { sendOnly: true });
+    });
   }
 
   /** Publish a 16th-note tick at the moment it's heard. */
@@ -89,6 +92,24 @@ export class PerformanceStream {
     this.publish(STREAM_KEYS.INSTRUMENTS, list, { sendOnly: false });
   }
 
+  /** Publish the active song name (persisted so late joiners/visualizers get it). */
+  songName(name) {
+    this.publish(StoreKeys.SONG_NAME, name ?? null, { sendOnly: false });
+  }
+
+  /**
+   * Publish play/stop & BPM state for observers/visualizers (`sendOnly: true`
+   * so Host doesn't echo back into its own TransportSync).
+   */
+  transportState({ playing, bpm } = {}, { echoLocal = true } = {}) {
+    if (typeof playing === "boolean") {
+      this.publish(StoreKeys.TRANSPORT_PLAYING, playing, { sendOnly: true, echoLocal });
+    }
+    if (typeof bpm === "number" && Number.isFinite(bpm)) {
+      this.publish(StoreKeys.TRANSPORT_BPM, bpm, { sendOnly: true, echoLocal });
+    }
+  }
+
   _at(audioTime, fn) {
     if (!this.enabled || !this._canPublish()) return;
     const ms = this.delayFor(audioTime);
@@ -101,18 +122,18 @@ export class PerformanceStream {
    * - Local AppStore: set(key, value) — in-page listeners get it.
    * - AppStoreDistributed: set(key, value, true, null, sendOnly). High-rate keys
    *   are sendOnly (relayed to everyone but us), so we also set() them locally
-   *   for in-page listeners; persisted keys come back to us via the echo.
+   *   for in-page listeners when `echoLocal` is true; persisted keys come back via echo.
    */
-  publish(key, value, { sendOnly = false } = {}) {
+  publish(key, value, { sendOnly = false, echoLocal = true } = {}) {
     const store = this._getStore();
     if (!store || !this.enabled || !this._canPublish()) return;
     const distributed = typeof store.isConnected === "function";
     if (!distributed) {
-      store.set(key, value);
+      if (echoLocal) store.set(key, value);
       return;
     }
     store.set(key, value, true, null, sendOnly);
-    if (sendOnly) store.set(key, value); // broadcast=false → local listeners only
+    if (sendOnly && echoLocal) store.set(key, value); // broadcast=false → local listeners only
   }
 }
 

@@ -26,6 +26,7 @@ import WebAudioSynthPoly from "./synth-poly.js";
 import WebAudioSynthBlipFX from "./synth-blipfx.js";
 import WebAudioLoopPlayer from "./sample-looper.js";
 import WebAudioSamplePlayer from "./sample-player.js";
+import WebAudioSampleSlicer from "./sample-slicer.js";
 import WebAudioVocoderFx from "../fx/fx-vocoder.js";
 
 const LOOP_OPTIONS = Object.freeze({
@@ -70,6 +71,10 @@ export const INSTRUMENTS = Object.freeze([
   {
     id: "loop-breaks", label: "Loop Player (Breaks)", color: "#8fa", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
     sequenced: false, options: LOOP_OPTIONS, samples: "breaks",
+  },
+  {
+    id: "slicer", label: "Break Slicer", color: "#4f8", Instrument: WebAudioSampleSlicer, controlsTag: "wam-sample-slicer-controls",
+    sequenced: true, samples: "breaks", samplePools: ["breaks", "percloops", "vocals"],
   },
   {
     id: "loop-perc", label: "Loop Player (Perc)", color: "#8df", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
@@ -122,7 +127,7 @@ export function createInstrument(idOrDef, ctx) {
  * @param {object} def
  * @param {{ bpm?: number, files?: string[], categories?: object[] }} [o]  files/categories: app-provided sample catalog
  */
-export function controlsOptions(def, { bpm, files, categories } = {}) {
+export function controlsOptions(def, { bpm, files, categories, pools } = {}) {
   const opts = { color: def.color };
   if (!def.noFx) opts.fx = { bpm, ...(def.fx ?? {}) };
   if (def.samples) {
@@ -131,6 +136,10 @@ export function controlsOptions(def, { bpm, files, categories } = {}) {
     if (Array.isArray(categories) && categories.length > 0 && def.sampleCategory) {
       opts.categories = categories;
       opts.initialCategory = def.sampleCategory;
+    }
+    if (Array.isArray(pools) && pools.length > 0 && def.samplePools) {
+      opts.pools = pools;
+      opts.initialPool = def.samples;
     }
   }
   return opts;

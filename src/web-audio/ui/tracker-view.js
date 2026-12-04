@@ -369,7 +369,9 @@ export class WamTracker extends HTMLElement {
     if (!step?.active) {
       noteSpan.textContent = caps.notes ? "---" : "···";
     } else if (caps.notes) {
-      noteSpan.textContent = formatTrackerNote(step.note);
+      noteSpan.textContent = typeof ctrl.formatStepNote === "function"
+        ? ctrl.formatStepNote(step.note)
+        : formatTrackerNote(step.note);
     } else {
       noteSpan.textContent = step.accent ? "ACC" : "HIT";
     }
