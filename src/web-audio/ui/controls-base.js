@@ -2,7 +2,7 @@ import "./slider.js";
 import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, enumStack, injectControlsCSS } from "./controls-factory.js";
 import { Channel } from "../global/channel.js";
 import { PatternTrack } from "../global/pattern-track.js";
-import { applyInputLearnMixin, injectInputLearnCSS } from "./input-learn.js";
+import { applyInputLearnMixin, injectInputLearnCSS, INPUT_LEARN_GESTURES_ENABLED } from "./input-learn.js";
 import { installMethods } from "./controls/install.js";
 import { SequencerUI } from "./controls/sequencer-ui.js";
 import { SequencerPanel } from "./controls/sequencer-panel.js";
@@ -409,13 +409,15 @@ export class WebAudioControlsBase extends HTMLElement {
     };
     this._stopJamLearn = stopLearn;
 
-    btn.addEventListener("pointerdown", () => {
-      this._jamLearning = true;
-      btn.classList.add("wam-jam-learning");
-    });
-    btn.addEventListener("pointerup", stopLearn);
-    btn.addEventListener("pointercancel", stopLearn);
-    btn.addEventListener("pointerleave", stopLearn);
+    if (INPUT_LEARN_GESTURES_ENABLED) {
+      btn.addEventListener("pointerdown", () => {
+        this._jamLearning = true;
+        btn.classList.add("wam-jam-learning");
+      });
+      btn.addEventListener("pointerup", stopLearn);
+      btn.addEventListener("pointercancel", stopLearn);
+      btn.addEventListener("pointerleave", stopLearn);
+    }
   }
 
   get _learnRegistry() {

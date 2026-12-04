@@ -1,8 +1,23 @@
 import { bindingsEqual, dispatchBindingFeedback } from "../input/input-bindings.js";
 import { ensureMidiInputSource } from "../input/midi-source.js";
-import { ensureKeyboardInputSource } from "../input/keyboard-source.js";
+import { ensureKeyboardInputSource, IGNORED_KEYBOARD_KEYS } from "../input/keyboard-source.js";
 import { markUserGesture } from "../global/user-gesture.js";
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
+
+/**
+ * Click-and-hold / right-click MIDI & keyboard learn on controls is disabled
+ * while LCXL auto-mapping handles knob assignment. Flip to `true` (or wire to
+ * an explicit Learn toggle) when resurrecting manual learn — see
+ * docs/exec-plans/roadmap.md.
+ */
+export const INPUT_LEARN_GESTURES_ENABLED = false;
+
+/** True if a binding must never be learned or applied (Escape + modifier keys like Shift). */
+export function isUnlearnableBinding(binding) {
+  if (binding?.source !== "keyboard") return false;
+  const key = (binding.key || "").toLowerCase();
+  return key === "escape" || IGNORED_KEYBOARD_KEYS.has(key);
+}
 
 /**
  * Mixin for "input learn" on a controls panel — bind any controller (MIDI,
@@ -146,9 +161,9 @@ export const InputLearnMixin = {
    */
   _handleControlInput(detail) {
     if (!detail?.binding) return;
-    // Escape is reserved for cancelling a learn (handled by the keydown
-    // listener in _startInputLearn); never bind or apply it.
-    if (detail.binding.source === "keyboard" && detail.binding.key === "escape") return;
+    // Escape (learn cancel) and modifier/lock keys (e.g. Shift for fine drag)
+    // must never be learned or applied.
+    if (isUnlearnableBinding(detail.binding)) return;
     if (this._learnParam) {
       this._setParamBinding(this._learnParam, detail.binding);
       this._stopInputLearn();
@@ -162,7 +177,7 @@ export const InputLearnMixin = {
   _onInputExtra(_detail) {},
 
   _wireInputLearn(control, param) {
-    if (!control || !param) return;
+    if (!INPUT_LEARN_GESTURES_ENABLED || !control || !param) return;
     const startLearn = () => this._startInputLearn(param);
     const stopLearn = () => {
       if (this._learnParam === param) this._stopInputLearn();

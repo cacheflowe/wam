@@ -19,6 +19,27 @@ registerBindingType("keyboard", {
 
 const TEXT_INPUT_TAGS = ["INPUT", "SELECT", "TEXTAREA"];
 
+/**
+ * Modifier and lock keys never represent playable triggers or learnable
+ * shortcuts (e.g. holding Shift for fine knob drag must never bind Shift).
+ */
+export const IGNORED_KEYBOARD_KEYS = Object.freeze(
+  new Set([
+    "shift",
+    "control",
+    "alt",
+    "meta",
+    "capslock",
+    "altgraph",
+    "numlock",
+    "scrolllock",
+    "os",
+    "super",
+    "dead",
+    "unidentified",
+  ]),
+);
+
 export default class KeyboardInputSource {
   /** @param {EventTarget} [target] where to listen/dispatch (default: document) */
   constructor(target = document) {
@@ -29,7 +50,7 @@ export default class KeyboardInputSource {
       if (TEXT_INPUT_TAGS.includes(document.activeElement?.tagName)) return;
       if (e.repeat) return;
       const key = (e.key || "").toLowerCase();
-      if (!key) return;
+      if (!key || IGNORED_KEYBOARD_KEYS.has(key)) return;
 
       // Commands fire once, on press only. Don't track them in _down so the
       // keyup pairing below skips them (no release event for a command).
@@ -39,6 +60,8 @@ export default class KeyboardInputSource {
         dispatchCommand(command, { raw: e }, this._target);
         return;
       }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       this._down.add(key);
       dispatchControlInput(

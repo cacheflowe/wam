@@ -22,7 +22,7 @@ Make the Instrument Playground *the* app in this repo: a jammable loop-writing t
 ## Done (where it lives now)
 
 - **Param schema:** `static PARAMS` on all instruments + vocoder FX (`global/param-schema.js`; how-to in [.ai/skills/wam-controls-and-params.md](../../../.ai/skills/wam-controls-and-params.md)).
-  - Migrated: acid, poly, mono, pad, fm, 808, kick, snare, hihat, blipfx, sample-player, sample-looper, vocoder.
+  - Migrated: acid, poly, mono, pad, fm, 808, kick, snare, hihat, blipfx, sample-player, sample-looper, sample-slicer, vocoder.
   - Enum/bool params in snare, acid, fm, mono, pad, poly, blipfx, sample-player and sample-looper: their selects/toggles are generated from the schema and saved automatically.
 - **Sound-design engine:** `global/sound-design.js` (randomize, mutate, `SoundHistory` undo/redo), section locks, Mutate Subtle/Medium/Wild.
 - **Preset store:** `src/web-audio/presets/*.json`, complete for sound params (tests enforce this). The dev-only `vite-plugins/wam-preset-store.js` writes to the repo, with tag grouping and ◀ ▶ stepping.

@@ -69,7 +69,7 @@ src/web-audio/
   instruments/                 Audio class + *Controls element per file
     registry.js                INSTRUMENTS catalog (ids stored in songs), createInstrument()
     synth-{acid,808,fm,mono,pad,poly,blipfx}.js, perc-{kick,hihat,snare}.js
-    sample-player.js, sample-looper.js, vocoder.js
+    sample-player.js, sample-looper.js, sample-slicer.js, vocoder.js
 
   presets/                     <instrument>.json preset files
 
@@ -85,9 +85,9 @@ src/web-audio/
     controls/                  Feature groups installed onto the base prototype
                                (sequencer-ui, playback, evolve, jam, presets,
                                sound-design-ui, serialization; install.js)
-    controls-factory.js        createSection / createCtrl / channel strip / shared CSS
+    controls-factory.js        createSection / createCtrl / channel strip (reorder + toggles)
     knob.js, slider.js, step-seq.js, transport.js, waveform.js, visualizer.js (p5)
-    hardware-map.js, sequencer-overview.js, mixer-panel.js, tracker-view.js, instrument-minimap.js
+    hardware-map.js, sequencer-overview.js, launchkey-map.js, mixer-panel.js, tracker-view.js, value-hud.js
     analysis-bus.js, recorder.js, drawer.js, arrangement-library.js
     input-learn.js, focus-manager.js, midi-input-picker.js, midi-monitor.js
     sketches/                  Visualizer sketches
@@ -99,15 +99,18 @@ src/web-audio/
     launch-control-xl.js       LCXL map (references/launch-control-xl.md)
     launchpad-mini-mk3.js      Launchpad Mini MK3 map + sysex (references/launchpad-mini-mk3.md)
     launchpad-sequencer.js     All instruments' steps on the Launchpad (4 × 2 rows, scrollable)
+    launchkey-mini-mk3.js      Launchkey Mini MK3 map + port matching
+    launchkey-controller.js    Launchkey driver: 25 keys, 8 global knobs, Jam/Slices/Steps pads
     led-feedback.js, sequencer-hardware.js
     midi-output.js             Batched, rate-limited sysex output
 
-src/app/                       Apps: playground (+ -autosave, -share), generative-*, vocoder, launch-control-xl
+src/app/                       Apps: playground (+ -autosave, -share), preset-lab, visuals-app, generative-*, vocoder, launch-control-xl
+src/visuals/                   3D WebGPU/R3F visuals scenes, modules, FX & Obsidian Glass shaders
 src/site/                      app.js (hash router, SW registration), pico-theme.js,
                                sync-manager.js / sync-bridge.js / sync-panel.js (Oversite sync)
 src/data/songs/                Bundled songs (JSON)
 src/css/                       pico.css + styles.css
-vite-plugins/wam-preset-store.js   Dev-only endpoint that writes presets to src/web-audio/presets/
+vite-plugins/                  Dev/build plugins: wam-preset-store.js, wam-song-store.js, wam-song-samples.js
 public/                        audio/samples/*, images, manifest.json, sw.js, _headers
 tests/                         Vitest suites; tests/setup.js mocks Web Audio
 ```

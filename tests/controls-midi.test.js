@@ -7,6 +7,7 @@ import WamMidiInputPicker, {
 } from "../src/web-audio/ui/midi-input-picker.js";
 import { WebAudioControlsBase } from "../src/web-audio/ui/controls-base.js";
 import { WebAudioTransportControls } from "../src/web-audio/ui/transport.js";
+import { INPUT_LEARN_GESTURES_ENABLED } from "../src/web-audio/ui/input-learn.js";
 
 const TEST_CONTROLS_TAG = "wam-midi-test-controls";
 if (!customElements.get(TEST_CONTROLS_TAG)) {
@@ -261,6 +262,27 @@ describe("WebAudioControlsBase input param mapping", () => {
     expect(controls._learnParam).toBeNull();
     expect(slider.classList.contains("wam-input-learning")).toBe(false);
   });
+
+  it("disables click-and-hold and contextmenu learn gestures while ignoring modifier keys even if armed", () => {
+    expect(INPUT_LEARN_GESTURES_ENABLED).toBe(false);
+    const controls = createTestControls();
+    const slider = document.createElement("wam-slider");
+    controls._sliders.gain = slider;
+
+    controls._wireInputLearn(slider, "gain");
+    slider.dispatchEvent(new Event("pointerdown"));
+    slider.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
+    expect(controls._learnParam).toBeNull();
+    expect(slider.classList.contains("wam-input-learning")).toBe(false);
+    expect(slider.title).not.toContain("Hold and move a control to learn");
+
+    // Even when armed programmatically, Shift/modifier keys must never bind
+    controls._startInputLearn("gain");
+    controls._handleControlInput({ binding: { source: "keyboard", key: "shift" }, pressed: true, value: 1, kind: "trigger" });
+    expect(controls._paramBindings.gain).toBeUndefined();
+    expect(controls._learnParam).toBe("gain");
+    controls._stopInputLearn();
+  });
 });
 
 describe("WebAudioControlsBase unified jam binding", () => {
@@ -308,6 +330,27 @@ describe("WebAudioControlsBase unified jam binding", () => {
     controls._handleControlInput({ binding: { source: "keyboard", key: "escape" }, pressed: true, kind: "trigger" });
     expect(controls._jamBinding).toBeNull();
     expect(controls._jamLearning).toBe(false);
+  });
+
+  it("never binds Shift on jam learn and does not arm jam learn from pointerdown gestures", () => {
+    const controls = createTestControls();
+    controls._jamBinding = { source: "keyboard", key: "b" };
+    controls._jamLearning = true;
+    controls._stopJamLearn = () => {
+      controls._jamLearning = false;
+    };
+
+    controls._handleControlInput({ binding: { source: "keyboard", key: "shift" }, pressed: true, value: 1, kind: "trigger" });
+    expect(controls._jamBinding).toEqual({ source: "keyboard", key: "b" });
+    expect(controls._jamLearning).toBe(true);
+    controls._jamLearning = false;
+
+    const strip = document.createElement("div");
+    controls._buildStripActions(strip, { jamKey: "b" });
+    controls._jamBtn.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0 }));
+    expect(controls._jamLearning).toBe(false);
+    expect(controls._jamPending).toBe(true);
+    expect(controls._jamBtn.title).not.toContain("Hold + press");
   });
 });
 

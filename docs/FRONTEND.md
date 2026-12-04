@@ -12,15 +12,15 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WebAudioSlider` | `<wam-slider>` | `slider.js` | Range input with linear/log scale, accent color; fires `slider-input` |
 | `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16-step pattern grid with note select and accent toggles |
 | `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
-| `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` (filter → delay → chorus → reverb → sidechain compressor) |
+| `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` (filter → delay → chorus → reverb → sidechain compressor) with collapsible FX stage pills (idle stages hidden, engaged stages auto-open) |
 | `WamDrawer` | `<wam-drawer>` | `drawer.js` | Shared slide-out tool panel; one panel open at a time, dismissed via close/backdrop/Escape |
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
 | `WamMidiMonitor` | `<wam-midi-monitor>` | `midi-monitor.js` | Live debug view of normalized `wam-control-input` events |
 | `InstrumentSourcePicker` | `<wam-instrument-source-picker>` | `instrument-source-picker.js` | Instrument-bus dropdown for FX modulator/carrier/trigger routing; emits `source-change` |
-| `WamMixer` | `<wam-mixer>` | `mixer-panel.js` | Multi-track mixer (draggable vertical faders with touch-scroll intent guard, pan bars, mute/solo, Master strip, proportional All-Tracks level trim) |
+| `WamMixer` | `<wam-mixer>` | `mixer-panel.js` | Bottom-docked multi-track mixer (desktop + mobile `.wam-dock-sheet`: vertical faders with pooled track/master VU meters on one RAF loop, pan bars, mute/solo, Master strip, All-Tracks trim) |
 | `WamTracker` | `<wam-tracker>` | `tracker-view.js` | Interactive vertical Tracker pattern editor (`00..15` rows, QWERTY piano + MIDI recording, block selection, copy/paste, transpose, undo/redo, live playheads) |
-| `WebAudioLaunchkeyMap` | `<wam-launchkey-map>` | `launchkey-map.js` | On-screen mirror of Novation Launchkey Mini MK3 (8 global knobs, 16 Jam/Steps/Global pads, 25 playable mini-keys); stacked below LCXL & Launchpad |
-| `WamValueHud` | `<wam-value-hud>` | `value-hud.js` | Top-of-screen popup: live value of whatever knob / fader / step is changing (from screen, LCXL, Launchkey, Launchpad), the value it **started** at ("was …") with ↺ Reset, plus ↶ / ↷ undo-redo and Ctrl/Cmd+Z |
+| `WebAudioLaunchkeyMap` | `<wam-launchkey-map>` | `launchkey-map.js` | On-screen mirror of Novation Launchkey Mini MK3 (8 global knobs, 16 Jam/Slices/Steps/Global pads, 25 playable mini-keys); stacked below LCXL & Launchpad |
+| `WamValueHud` | `<wam-value-hud>` | `value-hud.js` | Top-of-screen popup (mobile-stacked label above value + "was …" + Reset): live value of whatever knob / fader / step is changing, plus ↶ / ↷ undo-redo and Ctrl/Cmd+Z |
 | `*Controls` | various | per-instrument files | UI panel for each instrument; wraps instrument + analyser + FxUnit + waveform |
 
 ### `WebAudioControlsBase` layout
@@ -83,13 +83,14 @@ Every Controls component includes a permanent channel strip (always visible, not
 
 - **Volume**: `controls._channel.volume` (not `instrument.volume`) — compact inline 20 px dial on the strip (shows value badge while dragging)
 - **Pan**: `controls._channel.pan` (`StereoPannerNode`) — compact inline 20 px dial right next to `Vol` on the strip (double-click resets to center `0`)
-- **Mute / Solo**: independent flags on the `Channel`. The fader gain is derived as `volume × !muted × !soloSuppressed`, so nothing has to remember a pre-mute volume
-- **VU meter** — peak level via a dedicated `AnalyserNode`
+- **Mute / Solo**: independent flags on the `Channel`, stacked horizontally (`M` / `S`) in the strip. The fader gain is derived as `volume × !muted × !soloSuppressed`, so nothing has to remember a pre-mute volume
+- **Track VU meter** — `controls.meterAnalyser` taps post-fader and renders inside `<wam-mixer>` on one shared `requestAnimationFrame` loop (individual instrument strips omit inline VU canvases; Transport keeps the Master meter and pauses it while the mixer is open)
+- **Reorder controls** (when `onMove` is provided) — a drag handle (`⋮⋮`) at the start of the strip plus inline `▲` / `▼` buttons for undoable rack reordering
 - **Inline remove action** (optional) — passing `onRemove` in `bind(instrument, ctx, { ..., onRemove })` / `createChannelStrip(..., { onRemove })` renders a compact `.wam-strip-remove-btn` (`✕`) inline at the right edge of the strip (`stopPropagation()` keeps it separate from collapse toggling)
 
 The strip is created by `createChannelStrip()` (exported from `controls-factory.js`). The strip never mutates its host panel: clicking it dispatches a bubbling `strip-collapse-toggle` event, and the owning panel (`WebAudioControlsBase`) decides whether to toggle `data-collapsed` on itself. Collapse policy (`CHANNEL_STRIP_COLLAPSED_DEFAULT`) lives with the panel, not the strip.
 
-Instrument strips carry `[data-instrument-strip]` and keep the **same single-line ~28 px height and fixed column widths** (`Name`, `54 px` `Meter + Waveform`, uniform `74 px` `Jam` slot across 1-button synths, 2-button Loop Player, and 0-button Vocoder, inline `Vol + Pan + Mute + Solo`, `128 px` `Ctrl / Seq / FX` toggles, and `20 px` `✕`) whether collapsed or expanded, so expanding a track never shifts column alignment across the rack.
+Instrument strips carry `[data-instrument-strip]` and keep the **same single-line ~28 px height and fixed column widths** (`⋮⋮` + `Name`, `54 px` `Waveform`, uniform `Jam` slot across synths/looper/slicer/vocoder, inline `Vol + Pan + Mute + Solo`, `128 px` `Ctrl / Seq / FX` toggles, `▲`/`▼`, and `20 px` `✕`) whether collapsed or expanded, so expanding a track never shifts column alignment across the rack.
 
 
 ### Volume node vs. instrument volume
@@ -291,7 +292,7 @@ The component fires `step-change` events. Controls serialize/restore step state 
 Control input from the computer keyboard and MIDI hardware is normalized into a single source-agnostic stream so the "learn" system never has to special-case a device. The layer lives in [src/web-audio/input/](../src/web-audio/input/):
 
 - **`input-bindings.js`** — the contract. Adapters call `registerBindingType(source, { equals, format })`; the rest of the app compares bindings with `bindingsEqual()` and labels them with `formatBinding()` without knowing the source. Adapters dispatch normalized `wam-control-input` events (a `wam-control-input` event carries `{ binding, value: 0..1, trigger }`) and the learn UI dispatches `wam-binding-feedback` (bound / unbound / value) so hardware can mirror state. `migrateLegacyBinding()` upgrades pre-abstraction saved bindings (e.g. a bare keyboard `key` string) to the tagged shape.
-- **`keyboard-source.js`** — `KeyboardInputSource` (singleton via `ensureKeyboardInputSource()`) maps key press/release to `wam-control-input`.
+- **`keyboard-source.js`** — `KeyboardInputSource` (singleton via `ensureKeyboardInputSource()`) maps non-modifier key press/release to `wam-control-input`. Modifier and lock keys (`IGNORED_KEYBOARD_KEYS`: `Shift`, `Control`, `Alt`, `Meta`, `CapsLock`, etc.) and unmodified Ctrl/Meta/Alt chords are ignored so holding `Shift` for fine knob drag never triggers or learns a binding.
 - **`midi-source.js`** — `MidiInputSource` (singleton via `ensureMidiInputSource()`) converts raw `wam-midi-message` events from the picker into `wam-control-input`. Raw MIDI still broadcasts so device-specific handlers (LED feedback, template tracking) can listen too.
 
 ### Commands
@@ -304,7 +305,7 @@ Beyond per-parameter control input, a binding can be mapped to a high-level **co
 
 ### Input Learn Mixin
 
-`input-learn.js` exports `InputLearnMixin` + `applyInputLearnMixin(targetClass)`. Applying the mixin gives any control panel source-agnostic learn: **hold a UI control and move a controller** (or right-click) to bind it; the bound parameter then tracks the normalized 0..1 value. It is applied to `WebAudioControlsBase` (all instrument panels) and `WebAudioTransportControls`. The jam button uses the same path — its binding is the source-tagged `_jamBinding` object (formerly a bare `_jamKey` string).
+`input-learn.js` exports `InputLearnMixin`, `applyInputLearnMixin(targetClass)`, `INPUT_LEARN_GESTURES_ENABLED`, and `isUnlearnableBinding()`. Applying the mixin gives control panels (`WebAudioControlsBase` and `WebAudioTransportControls`) source-agnostic parameter mapping, auto-mapping (`setAutoBindings`), and saved `_paramBindings` / `_jamBinding` playback. Passive click-and-hold / right-click learn gestures (`_wireInputLearn` and Jam hold-to-learn) are currently disabled (`INPUT_LEARN_GESTURES_ENABLED = false`) because LCXL auto-mapping covers normal controller use and hold-to-learn interfered with Shift fine-drag; `isUnlearnableBinding()` also ensures modifier keys (`Shift`, `Control`, `Alt`, `Meta`, `CapsLock`) and `Escape` can never be learned.
 
 ### Focus Manager
 
@@ -312,11 +313,9 @@ Beyond per-parameter control input, a binding can be mapped to a high-level **co
 
 On focus change, `PlaygroundApp` emphasizes the active instrument: it **expands all three of the focused instrument's panels** (Ctrl/Seq/FX) and **collapses every other instrument's**, then scrolls the focused row to just below the sticky transport bar. `controls-base.js` exposes `setAllPanels(visible)` for this.
 
-### MIDI hardware
+### MIDI hardware & bottom-docked sheet
 
-Device drivers live in [src/web-audio/midi/](../src/web-audio/midi/) — see [docs/BACKEND.md](BACKEND.md#midi-hardware-control), the [Launch Control XL map](references/launch-control-xl.md) and the [Launchpad Mini MK3 mapping](references/launchpad-mini-mk3.md).
-
-**Instrument minimap.** [`<wam-instrument-minimap>`](../src/web-audio/ui/instrument-minimap.js) is a 120 px column, sticky to the right of the instrument panels (hidden under 900 px), and fills the viewport height: entries split it equally as color blocks, scrolling only when they would get shorter than 22 px. It lists every instrument with its track color, an activity dot that blinks on `wam-trigger`, M/S badges, the focused one highlighted, and a bar on the entries whose panels are on screen. That bar is recomputed from the rows' current positions on scroll / resize / row resize (once per frame, `rowInView()`), not from accumulated IntersectionObserver state, so it can't go stale after a reconnect. Click = focus (the playground expands + scrolls to it); clicking the focused one scrolls back to it. The app sets `el.items = () => [{ ctrl, row }]` and calls `requestRefresh()` when instruments are added/removed.
+Device drivers live in [src/web-audio/midi/](../src/web-audio/midi/) — see [docs/BACKEND.md](BACKEND.md#midi-hardware-control), the [Launch Control XL map](references/launch-control-xl.md) and the [Launchpad Mini MK3 mapping](references/launchpad-mini-mk3.md). Instrument overview navigation (formerly the standalone `<wam-instrument-minimap>`) now lives inside `<wam-sequencer-overview>`. On both wide desktop and mobile, `<wam-mixer>` opens in the shared fixed bottom sheet (`.wam-dock-sheet`), anchored cleanly above `.wam-footer-bar` (`--wam-footer-offset`) with zero margin gap.
 
 **Solo API.** Controls expose `soloed`, `setSoloed(on)` and `toggleSolo()`. They go through the same path as the strip's Solo button (`solo-change` → `_applySolo()`, then `controls-change`).
 
@@ -406,7 +405,7 @@ The second pattern skips the channel strip, so `volume` lands on the instrument'
 `<wam-value-hud>` (top of screen) and the undo stack are driven by two small headless modules:
 
 - `global/undo-history.js` — `undoHistory` (`push` / `undo` / `redo` / `canUndo`, 150 entries). Entries are `{ label, undo, redo, valid? }`; `suspended` is true while one is applied so recorders ignore the events it causes. Emits `Events.UNDO_CHANGE`.
-- `global/undo-recorder.js` — `startUndoRecording()` listens in the capture phase for `knob-input` / `slider-input` (any `<wam-knob>` / `<wam-slider>`, whoever moved it: mouse, touch, LCXL, Launchkey), `step-change` (any `<wam-step-seq>` edit: grid, Tracker, Launchpad, Launchkey, live record), and native `change` on unregistered `<select>` / `<input type="number">` (capture phase so `stopPropagation()` in app handlers cannot hide them). Runs of changes to one target < 700 ms apart coalesce into **one** undo step that starts at the first value. `recordValueChange({ key, label, before, after, format, apply })` covers non-element values (Launchkey Master / Energy / Drift / Swing). `recordAction({ label, display, beforeDisplay?, undo, redo, valid? })` records a discrete action (Preset load, Sound/Pattern Rand / Mutate, Evolve / Keep / Return / Clear / Copy, Chain edits, Mute/Solo) with one undo step. Every change also emits `Events.VALUE_HUD` `{ key, label, display, startDisplay, reset }`. Elements with `data-no-undo` opt out; registered controls (with a `data-wam-param` attribute) are skipped in favor of the knob/slider path.
+- `global/undo-recorder.js` — `startUndoRecording()` listens in the capture phase for `knob-input` / `slider-input` (any `<wam-knob>` / `<wam-slider>`, whoever moved it: mouse, touch, LCXL, Launchkey), `step-change` (any `<wam-step-seq>` edit: grid, Tracker, Launchpad, Launchkey, live record), and native `change` on unregistered `<select>` / `<input type="number">` (capture phase so `stopPropagation()` in app handlers cannot hide them). Runs of changes to one target < 700 ms apart coalesce into **one** undo step that starts at the first value. `recordValueChange({ key, label, before, after, format, apply })` covers non-element values (Launchkey Master / Energy / Drift / Swing). `recordAction({ label, display, beforeDisplay?, undo, redo, valid? })` records a discrete action (Preset load, Sound/Pattern Rand / Mutate, Evolve / Keep / Return / Clear / Copy, Chain edits, Mute/Solo, instrument reorder) with one undo step. Every change also emits `Events.VALUE_HUD` `{ key, label, display, startDisplay, reset }`, rendered in `<wam-value-hud>` with the label stacked above value + `"was …"` so mobile stays readable without truncation. Elements with `data-no-undo` opt out; registered controls (with a `data-wam-param` attribute) are skipped in favor of the knob/slider path.
 - Knobs / sliders keep `prevValue` (value before the latest change) and `formatValue(v)`; `<wam-step-seq>` puts the step's previous contents in `step-change` `detail.before`.
 - `apply()` callbacks go through the normal event path, so autosave, hardware LEDs and other views stay in sync. The HUD's ↺ Reset is just `apply(startValue)` and is therefore undoable too.
 - Shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z / Ctrl+Y (ignored in text fields and the Tracker grid, which keeps its own history). ↶ ↷ chips live in the right-column toggle bar; ↶ is in the mobile footer.

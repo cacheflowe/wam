@@ -38,7 +38,8 @@ Everything uses the routing protocol `connect(node) { out.connect(node.input ?? 
    - If you rename or retype a param, translate the old value in `FxChain.normalize()` so old songs still load.
    - Clean up in `destroy()` if the effect holds worklets, timers or listeners.
 4. **UI in `<wam-fx-unit>`** ([fx-unit.js](src/web-audio/fx/fx-unit.js) `_buildUI`):
-   - make a section with `mkFxSection(label)` (adds `data-fx-section`, so the panel's FX toggle hides it);
+   - make a section with `mkFxSection(label, stageId)` (adds `data-fx-section` and `data-fx-stage="<stageId>"`);
+   - register `<stageId>` in the collapsible `.wam-fx-bar` pill list and implement its `isStageEngaged(id)` check (idle stages start hidden by default and show an indicator dot when non-bypassed; engaged stages auto-open in `_buildUI()` and `fromJSON()`, and toggling pills dispatches `"fx-layout-change"` so `SectionMasonry` re-packs);
    - add knobs with `this._addSlider(param, label, min, max, step, value, { tooltip, scale })`; every knob needs a tooltip;
    - **add a `restore("<param>", obj.<param>)` line in `fromJSON()`**. Without it the chain loads the value, but the knob stays where it was.
 
@@ -66,7 +67,7 @@ Some effects are used outside `FxChain`:
 
 - [ ] Class: `input` / `connect()`, internal dry/wet, smoothed param setters, `bpm` if any time is musical
 - [ ] `FxChain`: constructor option + default, chain order, `set()` case, `toJSON()` entry, `normalize()` for renamed params, `destroy()`
-- [ ] `<wam-fx-unit>`: knob with tooltip in a `mkFxSection`, **and** a `restore()` line in `fromJSON()`
+- [ ] `<wam-fx-unit>`: knob with tooltip in a `mkFxSection(label, stageId)`, pill + `isStageEngaged(stageId)` entry, **and** a `restore()` line in `fromJSON()`
 - [ ] Tests: add the param to `SAMPLE_FX` in [tests/fx-chain.test.js](tests/fx-chain.test.js). That covers the headless round trip and the UI `fromJSON` → knob + chain. Add a test for any BPM sync (like "tempo-synced compressor release follows bpm"). `tests/setup.js` mocks `audioWorklet.addModule` and `AudioWorkletNode`, so worklet effects construct in tests.
 - [ ] `npm test` (from an uppercase `D:\` path on Windows)
 

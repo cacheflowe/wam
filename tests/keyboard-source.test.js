@@ -77,4 +77,23 @@ describe("KeyboardInputSource", () => {
     expect(onControlInput).not.toHaveBeenCalled();
     src.stop();
   });
+
+  it("ignores modifier keys (Shift/Control/Alt/Meta/CapsLock) and modifier chords", () => {
+    const target = new EventTarget();
+    const src = new KeyboardInputSource(target).start();
+    const handler = vi.fn();
+    target.addEventListener(CONTROL_INPUT_EVENT, handler);
+
+    for (const mod of ["Shift", "Control", "Alt", "Meta", "CapsLock"]) {
+      target.dispatchEvent(keyEvent("keydown", mod));
+      target.dispatchEvent(keyEvent("keyup", mod));
+    }
+    target.dispatchEvent(keyEvent("keydown", "z", { ctrlKey: true }));
+    target.dispatchEvent(keyEvent("keyup", "z", { ctrlKey: true }));
+    target.dispatchEvent(keyEvent("keydown", "a", { metaKey: true }));
+    target.dispatchEvent(keyEvent("keydown", "b", { altKey: true }));
+
+    expect(handler).not.toHaveBeenCalled();
+    src.stop();
+  });
 });

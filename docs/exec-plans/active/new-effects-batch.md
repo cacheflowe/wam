@@ -34,7 +34,7 @@ Every packet is **100% independent in behavior**, follows [`.ai/skills/wam-add-e
    - `FxChain` constructor option (`options.<flatName> ?? default`)
    - `FxChain.set(param, value)` switch case
    - `FxChain.toJSON()` flat key (`?? default`)
-   - `<wam-fx-unit>` `_buildUI()` (`this._addSlider(...)` with `tooltip` and `scale: "log"` where appropriate) **AND** `fromJSON()` (`restore("<param>", obj.<param>)` — missing `restore()` is the #1 bug: chain updates, knob stays stuck!).
+   - `<wam-fx-unit>` `_buildUI()` (`this._addSlider(...)` with `tooltip` and `scale: "log"` where appropriate), a collapsible pill + `[data-fx-stage]` section + `isStageEngaged(id)` entry in `fx-unit.js` (so idle stages start hidden and engaged stages auto-open), **AND** `fromJSON()` (`restore("<param>", obj.<param>)` — missing `restore()` is the #1 bug: chain updates, knob stays stuck!).
    - `SAMPLE_FX` in [`tests/fx-chain.test.js`](../../../tests/fx-chain.test.js) (automatically verifies both headless `FxChain` and `<wam-fx-unit>` round-trips!).
 8. **Windows Vitest rule:** Always run `npm test` from an uppercase `D:\workspace\wam` path. Every node type needed (`createBiquadFilter`, `createGain`, `createDelay`, `createOscillator`, `createStereoPanner`, `createWaveShaper`, `createChannelSplitter`, `createChannelMerger`, `createConstantSource`) is already mocked in [`tests/setup.js`](../../../tests/setup.js).
 
@@ -68,7 +68,7 @@ Every packet is **100% independent in behavior**, follows [`.ai/skills/wam-add-e
    - Store shadow numeric fields (`_lowGain`, `_lowFreq`, etc.) clamped to `[min, max]` so getters always return exact numeric values immediately after `setTargetAtTime(..., ctx.currentTime, 0.02)`.
 2. **`FxChain` & `<wam-fx-unit>`:**
    - Instantiate `this.eq = new WebAudioFxEq(ctx, { ... })` and wire `this._in.connect(this.eq.input); this.eq.connect(this.filter.input);`.
-   - Add `mkFxSection("EQ")` **first** in `<wam-fx-unit>._buildUI()` (before `Filter`), with clear tooltips on all 7 knobs and `restore(...)` calls in `fromJSON()`.
+   - Add `mkFxSection("EQ", "eq")` **first** in `<wam-fx-unit>._buildUI()` (before `Filter`) and wire `"eq"` into the FX pill bar + `isStageEngaged("eq")` (true when any band gain !== `0`), with clear tooltips on all 7 knobs and `restore(...)` calls in `fromJSON()`.
 3. **Tests (`tests/fx-chain.test.js`):**
    - Add all 7 `eq*` keys (non-default values, including negative dB like `eqMidGain: -4.5`) to `SAMPLE_FX`.
    - Add a unit test verifying clamping (`eqLowGain` clamped to `[-15, 15]`) and default `0 dB` neutral state.

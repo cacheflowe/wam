@@ -20,7 +20,8 @@ npm run update-libs # update all dependencies to latest
 src/web-audio/     # instruments, effects, UI controls, utilities (the library)
 src/css/           # PicoCSS base + global styles
 src/site/          # app entry point and site-level components
-src/app/           # apps (playground, generative, vocoder), routed by hash in src/site/app.js
+src/app/           # apps (playground, preset-lab, visuals-app, generative, vocoder), routed by hash in src/site/app.js
+src/visuals/       # 3D WebGPU/R3F visuals scenes, modules, FX & Obsidian Glass shaders
 src/data/songs/    # bundled song JSON
 tests/             # Vitest (npm test); Web Audio mock in tests/setup.js
 public/            # static assets (audio samples, images)

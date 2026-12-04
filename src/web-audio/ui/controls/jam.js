@@ -6,7 +6,7 @@
  * state (`this._seq`, `this._patterns`, …) and subclasses can override them
  * as usual. Moved verbatim from controls-base.js (architecture-refactor Phase 3).
  */
-import { InputLearnMixin } from "../input-learn.js";
+import { InputLearnMixin, INPUT_LEARN_GESTURES_ENABLED, isUnlearnableBinding } from "../input-learn.js";
 import { bindingsEqual, formatBinding } from "../../input/input-bindings.js";
 import { describeTrigger } from "../../global/note-event.js";
 import { Events } from "../../global/events.js";
@@ -30,11 +30,15 @@ export class JamControls {
     const label = formatBinding(this._jamBinding);
     if (label) {
       this._jamBtn.textContent = `Jam ${label}`;
-      this._jamBtn.title = `Trigger on next beat (right away while stopped) [${label}] - Hold + press a key or move a control to rebind`;
+      this._jamBtn.title = INPUT_LEARN_GESTURES_ENABLED
+        ? `Trigger on next beat (right away while stopped) [${label}] - Hold + press a key or move a control to rebind`
+        : `Trigger on next beat (right away while stopped) [${label}]`;
       return;
     }
     this._jamBtn.textContent = "Jam";
-    this._jamBtn.title = "Trigger on next beat (right away while stopped) - Hold + press a key or move a control to bind";
+    this._jamBtn.title = INPUT_LEARN_GESTURES_ENABLED
+      ? "Trigger on next beat (right away while stopped) - Hold + press a key or move a control to bind"
+      : "Trigger on next beat (right away while stopped)";
   }
   /** Default keyboard shortcut for the jam button. Override per instrument. */
   _defaultJamKey() {
@@ -145,6 +149,7 @@ export class JamControls {
       if (detail.binding.source === "keyboard" && detail.binding.key === "escape") {
         this._clearJamBinding();
       } else {
+        if (isUnlearnableBinding(detail.binding)) return;
         this._setJamBinding(detail.binding);
       }
       this._stopJamLearn?.();
