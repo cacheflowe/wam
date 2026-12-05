@@ -480,7 +480,7 @@ export class PresetPanel {
     const randomizable = new Set(schema.filter((d) => d.rand !== false).map((d) => d.param));
     this.soundLocks ??= new Set();
     this.lockButtons = [];
-    for (const section of root.querySelectorAll(".wam-section:not([data-fx-section])")) {
+    for (const section of root.querySelectorAll(".wam-section:not([data-fx-section]):not([data-ctrl-bar])")) {
       const params = [
         ...Object.entries(this._host._sliders).filter(([, el]) => section.contains(el)).map(([p]) => p),
         ...Object.entries(this._host._selects).filter(([, { el }]) => section.contains(el)).map(([p]) => p),

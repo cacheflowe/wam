@@ -4,6 +4,7 @@ import "../src/web-audio/fx/fx-unit.js";
 import "../src/web-audio/ui/value-hud.js";
 import "../src/app/playground.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import WebAudioSynthPoly from "../src/web-audio/instruments/synth-poly.js";
 import { Events } from "../src/web-audio/global/events.js";
 import { undoHistory } from "../src/web-audio/global/undo-history.js";
 
@@ -233,5 +234,63 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     expect(hud._wasEl.hidden).toBe(false);
     expect(hud._wasEl.textContent).toBe("was 800 Hz");
     expect(card.children[1]).toBe(hud._resetBtn);
+  });
+
+  it("hides main Ctrl sections behind .wam-ctrl-bar tabs by default, toggles individually/All, and keeps curationMode open", () => {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthPoly(ctx), ctx, { title: "Poly Synth", color: "#7cf" });
+
+    const bar = ctrl.querySelector(".wam-ctrl-bar");
+    expect(bar).toBeTruthy();
+    const stages = [...ctrl.querySelectorAll(".wam-section[data-ctrl-stage]")];
+    const pills = [...bar.querySelectorAll(".wam-ctrl-pill[data-ctrl-stage]")];
+    const allBtn = bar.querySelector("[data-ctrl-all]");
+    expect(stages.length).toBeGreaterThanOrEqual(4);
+    expect(pills.length).toBe(stages.length);
+    expect(allBtn).toBeTruthy();
+
+    // Hidden by default in normal playground mode
+    expect(stages.every((s) => s.hidden)).toBe(true);
+    expect(pills.every((p) => !p.hasAttribute("data-open"))).toBe(true);
+    expect(allBtn.hasAttribute("data-open")).toBe(false);
+
+    // Click Voice pill -> opens only Voice section
+    const voicePill = pills.find((p) => p.dataset.ctrlStage === "voice");
+    expect(voicePill).toBeTruthy();
+    voicePill.click();
+    expect(ctrl.isCtrlSectionOpen("voice")).toBe(true);
+    expect(ctrl.querySelector('.wam-section[data-ctrl-stage="voice"]').hidden).toBe(false);
+    expect(voicePill.hasAttribute("data-open")).toBe(true);
+    expect(stages.filter((s) => s.dataset.ctrlStage !== "voice").every((s) => s.hidden)).toBe(true);
+
+    // Click All -> opens all Ctrl sections and marks All active
+    allBtn.click();
+    expect(stages.every((s) => !s.hidden)).toBe(true);
+    expect(pills.every((p) => p.hasAttribute("data-open"))).toBe(true);
+    expect(allBtn.hasAttribute("data-open")).toBe(true);
+
+    // Click All again -> closes all Ctrl sections
+    allBtn.click();
+    expect(stages.every((s) => s.hidden)).toBe(true);
+    expect(allBtn.hasAttribute("data-open")).toBe(false);
+
+    // Curation mode (Preset Lab) keeps all Ctrl sections open by default
+    const labCtrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(labCtrl);
+    labCtrl.bind(new WebAudioSynthPoly(ctx), ctx, { title: "Poly Lab", color: "#7cf", curationMode: true });
+    const labStages = [...labCtrl.querySelectorAll(".wam-section[data-ctrl-stage]")];
+    expect(labStages.length).toBeGreaterThanOrEqual(4);
+    expect(labStages.every((s) => !s.hidden)).toBe(true);
+    expect(labCtrl.querySelector("[data-ctrl-all]").hasAttribute("data-open")).toBe(true);
+
+    // .wam-ctrl-bar styles sit after .wam-section-controls with matching specificity so alignment & margin match FX pills
+    const ctrlCss = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(ctrlCss).toMatch(/\.wam-ctrl-bar\s+\.wam-ctrl-bar-controls\s*\{\s*align-items:\s*center;/);
+    expect(ctrlCss).toMatch(/\.wam-ctrl-bar\s+\.wam-ctrl-pill\s*\{[^}]*margin:\s*0;/);
+    expect(ctrlCss.indexOf(".wam-ctrl-bar .wam-ctrl-bar-controls")).toBeGreaterThan(
+      ctrlCss.indexOf(".wam-section-controls {"),
+    );
   });
 });

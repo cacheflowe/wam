@@ -72,6 +72,9 @@ export class WebAudioControlsBase extends HTMLElement {
     this._seqPanel = new SequencerPanel(this);
     this._presetPanel = new PresetPanel(this);
     this._masonry = new SectionMasonry(this);
+    this._ctrlStages = new Map(); // id → { el, btn }
+    this._ctrlBar = null;
+    this._ctrlAllBtn = null;
     this._tick = 0; // fallback tick counter when no clock is attached (tests, standalone)
     /** Global Clock (global/clock.js). When set, pattern position comes from clock.current.tick. */
     this.clock = null;
@@ -145,6 +148,9 @@ export class WebAudioControlsBase extends HTMLElement {
     this._sliders = {};
     this._selects = {};
     this._toggles = {};
+    this._ctrlStages = new Map();
+    this._ctrlBar = null;
+    this._ctrlAllBtn = null;
     this.classList.add("wam-panel");
     injectControlsCSS();
     injectInputLearnCSS();
@@ -157,6 +163,7 @@ export class WebAudioControlsBase extends HTMLElement {
     const mkSlider = this._makeSliderFactory(instrument);
     this._buildPresetSection(this._topControls, instrument, options);
     this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
+    this._buildCtrlSectionBar(options);
     if (options.curationMode || options.sectionLocks) this._attachSectionLocks(this._topControls);
     this._wireControlInput();
 
@@ -299,6 +306,96 @@ export class WebAudioControlsBase extends HTMLElement {
       syncCollapsed();
       this._emitChange();
     });
+  }
+
+  _buildCtrlSectionBar(options = {}) {
+    if (!this._topControls) return;
+    const sections = [
+      ...this._topControls.querySelectorAll(".wam-section:not([data-fx-section]):not([data-ctrl-bar])"),
+    ];
+    if (sections.length === 0) return;
+
+    const { el: bar, controls: barCtrl } = createSection("Ctrl");
+    bar.classList.add("wam-ctrl-bar");
+    bar.setAttribute("data-ctrl-bar", "");
+    const titleEl = bar.querySelector(".wam-title");
+    if (titleEl) titleEl.remove();
+    barCtrl.classList.add("wam-ctrl-bar-controls");
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "wam-ctrl-bar-label";
+    labelEl.textContent = "Ctrl";
+    barCtrl.appendChild(labelEl);
+
+    const usedIds = new Set();
+    for (const sec of sections) {
+      const title = sec.querySelector(".wam-title")?.textContent?.trim() || "Section";
+      const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
+      let id = base;
+      let n = 2;
+      while (usedIds.has(id)) id = `${base}-${n++}`;
+      usedIds.add(id);
+
+      sec.dataset.ctrlStage = id;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wam-ctrl-pill";
+      btn.dataset.ctrlStage = id;
+      btn.textContent = title;
+      btn.title = `Show or hide ${title} controls`;
+      btn.addEventListener("click", () => this.setCtrlSectionOpen(id, !this.isCtrlSectionOpen(id)));
+      barCtrl.appendChild(btn);
+      this._ctrlStages.set(id, { el: sec, btn });
+    }
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "wam-ctrl-pill wam-ctrl-pill-all";
+    allBtn.setAttribute("data-ctrl-all", "");
+    allBtn.textContent = "All";
+    allBtn.title = "Show or hide all instrument control sections";
+    allBtn.addEventListener("click", () => {
+      const allOpen = [...this._ctrlStages.values()].every((s) => !s.el.hidden);
+      this.setAllCtrlSectionsOpen(!allOpen);
+    });
+    barCtrl.appendChild(allBtn);
+
+    this._ctrlBar = bar;
+    this._ctrlAllBtn = allBtn;
+    this._topControls.prepend(bar);
+
+    // Default: hide main Ctrl sections under tabs until opened (except in curation/Preset Lab mode)
+    this.setAllCtrlSectionsOpen(!!options.curationMode);
+  }
+
+  isCtrlSectionOpen(id) {
+    const entry = this._ctrlStages?.get(id);
+    return Boolean(entry && !entry.el.hidden);
+  }
+
+  _syncCtrlAllBtn() {
+    if (!this._ctrlAllBtn || !this._ctrlStages?.size) return;
+    const allOpen = [...this._ctrlStages.values()].every((s) => !s.el.hidden);
+    this._ctrlAllBtn.toggleAttribute("data-open", allOpen);
+  }
+
+  setCtrlSectionOpen(id, open) {
+    const entry = this._ctrlStages?.get(id);
+    if (!entry) return;
+    entry.el.hidden = !open;
+    entry.btn.toggleAttribute("data-open", !!open);
+    this._syncCtrlAllBtn();
+    this._masonry.schedule();
+  }
+
+  setAllCtrlSectionsOpen(open) {
+    if (!this._ctrlStages) return;
+    for (const { el, btn } of this._ctrlStages.values()) {
+      el.hidden = !open;
+      btn.toggleAttribute("data-open", !!open);
+    }
+    this._syncCtrlAllBtn();
+    this._masonry.schedule();
   }
 
   _makeSliderFactory(instrument) {

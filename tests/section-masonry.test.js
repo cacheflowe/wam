@@ -128,12 +128,19 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       });
     }
 
+    // Main Ctrl sections start hidden behind the full-width .wam-ctrl-bar toggle bar, just like idle FX stages
+    expect(topControls.querySelector(".wam-ctrl-bar")).toBeTruthy();
+    const ctrlStages = [...topControls.querySelectorAll(".wam-section[data-ctrl-stage]")];
+    expect(ctrlStages.length).toBeGreaterThan(0);
+    expect(ctrlStages.every((s) => s.hidden)).toBe(true);
+
     // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open lays them out below Ctrl
     expect(topControls.querySelector(".wam-fx-bar")).toBeTruthy();
     const fxStages = [...topControls.querySelectorAll(".wam-section[data-fx-stage]")];
     expect(fxStages.length).toBe(5);
     expect(fxStages.every((s) => s.hidden)).toBe(true);
 
+    ctrl.setAllCtrlSectionsOpen(true);
     ctrl._fxUnit.setAllStagesOpen(true);
     ctrl._masonry.layout();
     expect(topControls.hasAttribute("data-masonry")).toBe(true);
@@ -142,7 +149,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
 
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
-    expect(ctrlSecs.length).toBeGreaterThan(0);
+    expect(ctrlSecs.length).toBeGreaterThan(1); // .wam-ctrl-bar + Ctrl sections
     expect(fxSecs.length).toBe(6); // .wam-fx-bar + 5 FX stages
 
     // Dedicated FX band: every Ctrl bottom is strictly above every FX top
@@ -228,10 +235,12 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       files: [{ label: "Break", file: "audio/samples/breaks/funky-drummer-loop-8.wav" }],
     });
     looperCtrl.setAllPanels(true);
+    looperCtrl.setAllCtrlSectionsOpen(true);
     looperCtrl.collapsed = false;
 
     const trackedSections = looperCtrl._masonry._allSections();
     const titles = trackedSections.map((s) => s.querySelector(".wam-title")?.textContent);
+    expect(looperCtrl._topControls.querySelector(".wam-ctrl-bar")).toBeTruthy();
     expect(titles).toContain("Loop");
     expect(titles).toContain("Chop");
     expect(titles).toContain("Mix");

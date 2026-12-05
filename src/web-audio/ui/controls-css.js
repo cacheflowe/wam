@@ -87,6 +87,7 @@ export function injectControlsCSS() {
       border-radius: 5px;
       background: rgba(255, 255, 255, 0.02);
     }
+    .wam-section[hidden] { display: none !important; }
     .wam-section:has(.wam-curate-panel:not([hidden])) { flex: 1 1 100%; }
     .wam-section .wam-title { padding: 0; }
     .wam-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -106,6 +107,55 @@ export function injectControlsCSS() {
       flex-wrap: wrap;
       align-items: flex-start;
       gap: 4px 6px;
+    }
+    .wam-ctrl-bar {
+      flex: 1 1 100%;
+      width: 100%;
+      padding: 4px 7px;
+    }
+    .wam-ctrl-bar .wam-ctrl-bar-controls {
+      align-items: center;
+      gap: 4px 6px;
+    }
+    .wam-ctrl-bar .wam-ctrl-bar-label {
+      font-size: 0.68em;
+      color: var(--slider-accent, #0f0);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+      margin-right: 2px;
+    }
+    .wam-ctrl-bar .wam-ctrl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      min-height: 22px;
+      margin: 0;
+      padding: 0 8px;
+      font-family: monospace;
+      font-size: 0.74em;
+      line-height: 1;
+      box-sizing: border-box;
+      border-radius: 3px;
+      border: 1px solid #333;
+      background: #14161e;
+      color: #7c8499;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .wam-ctrl-bar .wam-ctrl-pill:hover {
+      border-color: #556;
+      color: #cfd6e8;
+    }
+    .wam-ctrl-bar .wam-ctrl-pill[data-open] {
+      border-color: var(--slider-accent, #0f0);
+      color: var(--slider-accent, #0f0);
+      background: color-mix(in srgb, var(--slider-accent, #0f0) 14%, #111);
+    }
+    .wam-ctrl-bar .wam-ctrl-pill-all:not([data-open]) {
+      border-style: dashed;
     }
     .wam-section-controls wam-knob { min-width: 38px; gap: 1px; }
     .wam-section-controls wam-knob .wam-knob-svg { width: 32px; height: 32px; }
@@ -466,6 +516,12 @@ export function injectControlsCSS() {
       .wam-wave-row .wam-wave-btn {
         height: 28px;
         min-height: 28px;
+      }
+      .wam-ctrl-bar .wam-ctrl-pill {
+        height: 28px;
+        min-height: 28px;
+        padding: 0 9px;
+        font-size: 0.76em;
       }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] { flex-wrap: wrap; }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; margin-left: auto; }
