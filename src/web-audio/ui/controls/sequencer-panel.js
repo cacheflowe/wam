@@ -245,6 +245,7 @@ export class SequencerPanel {
         this.keepBtn = null;
         this.homeBtn = null;
       }
+      genCtrls.appendChild(this._buildShiftControls());
       genCtrls.appendChild(this._buildUndoControls());
       this._generateSectionEl = genEl;
       seqControls?.appendChild(genEl);
@@ -254,6 +255,8 @@ export class SequencerPanel {
       this.evolveBtn = null;
       this.keepBtn = null;
       this.homeBtn = null;
+      this.shiftLeftBtn = null;
+      this.shiftRightBtn = null;
       this.seqUndoBtn = null;
       this.seqRedoBtn = null;
       this._generateSectionEl = null;
@@ -262,6 +265,28 @@ export class SequencerPanel {
     this._seqSectionEl = el;
     seqControls?.appendChild(el);
     return { el, controls: seqCtrl };
+  }
+
+  /** Build Left / Right pattern-shift control pair. */
+  _buildShiftControls() {
+    const shiftWrap = createCtrl("Shift", {
+      tooltip: "← Shift active pattern left  ·  → Shift active pattern right (undoable)",
+    });
+    const row = document.createElement("div");
+    row.className = "wam-evolve-row";
+    const shiftLeftBtn = this._makeActionBtn();
+    shiftLeftBtn.textContent = "\u2190";
+    shiftLeftBtn.title = "Shift pattern steps left";
+    shiftLeftBtn.addEventListener("click", () => this.shiftActivePattern(-1));
+    const shiftRightBtn = this._makeActionBtn();
+    shiftRightBtn.textContent = "\u2192";
+    shiftRightBtn.title = "Shift pattern steps right";
+    shiftRightBtn.addEventListener("click", () => this.shiftActivePattern(1));
+    row.append(shiftLeftBtn, shiftRightBtn);
+    shiftWrap.appendChild(row);
+    this.shiftLeftBtn = shiftLeftBtn;
+    this.shiftRightBtn = shiftRightBtn;
+    return shiftWrap;
   }
 
   /** Build scoped Undo / Redo control pair for this sequencer. */
@@ -421,25 +446,6 @@ export class SequencerPanel {
     patOpsWrap.appendChild(patOpsCol);
     patSystemCtrls.appendChild(patOpsWrap);
 
-    const shiftWrap = createCtrl("Shift", {
-      tooltip: "← Shift active pattern left  ·  → Shift active pattern right (undoable)",
-    });
-    const shiftCol = document.createElement("div");
-    shiftCol.className = "wam-pattern-ops";
-    const shiftLeftBtn = this._makeActionBtn();
-    shiftLeftBtn.textContent = "\u2190";
-    shiftLeftBtn.title = "Shift pattern steps left";
-    shiftLeftBtn.addEventListener("click", () => this.shiftActivePattern(-1));
-    const shiftRightBtn = this._makeActionBtn();
-    shiftRightBtn.textContent = "\u2192";
-    shiftRightBtn.title = "Shift pattern steps right";
-    shiftRightBtn.addEventListener("click", () => this.shiftActivePattern(1));
-    this.shiftLeftBtn = shiftLeftBtn;
-    this.shiftRightBtn = shiftRightBtn;
-    shiftCol.append(shiftLeftBtn, shiftRightBtn);
-    shiftWrap.appendChild(shiftCol);
-    patSystemCtrls.appendChild(shiftWrap);
-
     const chainOpsWrap = createCtrl("Chain Ops", {
       tooltip: "⇧ Duplicate chain length  ·  ↺ Reset chain to single pattern A",
     });
@@ -459,9 +465,10 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainOpsWrap);
 
     if (!this._generateSectionEl) {
-      const fallbackUndo = this._buildUndoControls();
-      fallbackUndo.classList.add("wam-subgroup-sep");
-      patSystemCtrls.appendChild(fallbackUndo);
+      const fallbackShift = this._buildShiftControls();
+      fallbackShift.classList.add("wam-subgroup-sep");
+      patSystemCtrls.appendChild(fallbackShift);
+      patSystemCtrls.appendChild(this._buildUndoControls());
     }
 
     patternRow.appendChild(patSystemEl);

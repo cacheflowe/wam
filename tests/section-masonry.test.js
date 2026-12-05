@@ -112,10 +112,10 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(humanizeSec.querySelectorAll(".wam-ctrl").length).toBe(0);
     expect(humanizeSec.querySelectorAll("wam-knob").length).toBe(3);
 
-    // Patterns, Chain, Pattern Ops, Shift, and Chain Ops are grouped into .wam-patterns-system with inline labels + tooltips
+    // Patterns, Chain, and Actions are grouped into .wam-patterns-system with inline labels + tooltips
     const patSystem = patternRow.querySelector(".wam-patterns-system");
     expect(patSystem).toBeTruthy();
-    expect(patSystem.querySelectorAll(".wam-ctrl > label[data-tooltip]").length).toBe(5);
+    expect(patSystem.querySelectorAll(".wam-ctrl > label[data-tooltip]").length).toBe(4);
 
     // Simulate a measured 820px wide container and per-section heights in jsdom
     const topControls = ctrl._topControls;
