@@ -44,6 +44,10 @@ export default class WebAudioFxUnit extends HTMLElement {
   }
 
   // Stage accessors (the UI code below reads these).
+  get _eq() { return this.chain?.eq ?? null; }
+  get _wah() { return this.chain?.wah ?? null; }
+  get _phaser() { return this.chain?.phaser ?? null; }
+  get _tremolo() { return this.chain?.tremolo ?? null; }
   get _reverb() { return this.chain?.reverb ?? null; }
   get _delay() { return this.chain?.delay ?? null; }
   get _chorus() { return this.chain?.chorus ?? null; }
@@ -143,7 +147,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     obj.compSourceId = saved.compSourceId;
     this.chain.applyLegacy(legacy);
 
-    /** Set a knob value and dispatch its event so handleFxInput applies the change. */
+    /** Set a knob/toggle value and dispatch its event so handleFxInput applies the change. */
     const restore = (param, value, selector) => {
       if (value == null) return;
       const s = this.querySelector(selector || `wam-knob[param="${param}"]`);
@@ -157,6 +161,39 @@ export default class WebAudioFxUnit extends HTMLElement {
         );
       }
     };
+
+    // EQ
+    restore("eqLowGain", obj.eqLowGain);
+    restore("eqLowFreq", obj.eqLowFreq);
+    restore("eqMidGain", obj.eqMidGain);
+    restore("eqMidFreq", obj.eqMidFreq);
+    restore("eqMidQ", obj.eqMidQ);
+    restore("eqHighGain", obj.eqHighGain);
+    restore("eqHighFreq", obj.eqHighFreq);
+
+    // Auto-Wah
+    restore("wahWet", obj.wahWet);
+    restore("wahBaseFreq", obj.wahBaseFreq);
+    restore("wahSensitivity", obj.wahSensitivity);
+    restore("wahQ", obj.wahQ);
+    restore("wahLfo", obj.wahLfo);
+    restore("wahRate", obj.wahRate);
+
+    // Phaser
+    restore("phaserWet", obj.phaserWet);
+    restore("phaserRate", obj.phaserRate);
+    restore("phaserDepth", obj.phaserDepth);
+    restore("phaserFeedback", obj.phaserFeedback);
+    restore("phaserCenter", obj.phaserCenter);
+    restore("phaserSpread", obj.phaserSpread);
+
+    // Tremolo
+    restore("tremoloDepth", obj.tremoloDepth);
+    restore("tremoloRate", obj.tremoloRate);
+    restore("tremoloSync", obj.tremoloSync);
+    restore("tremoloDiv", obj.tremoloDiv);
+    restore("tremoloShape", obj.tremoloShape);
+    restore("tremoloSpread", obj.tremoloSpread);
 
     // Reverb
     restore("reverbWet", obj.reverbWet);
@@ -173,6 +210,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("delayMix", obj.delayMix);
     restore("delayModulation", obj.delayModulation);
     restore("delayFilterSweep", obj.delayFilterSweep, 'wam-filter-sweep[param="delayFilterSweep"]');
+    restore("delayPingPong", obj.delayPingPong, '[param="delayPingPong"]');
 
     // Chorus
     restore("chorusVoices", obj.chorusVoices);
@@ -233,8 +271,20 @@ export default class WebAudioFxUnit extends HTMLElement {
   /** True when the FX stage currently has a non-bypassed / active setting. */
   isStageEngaged(id) {
     switch (id) {
+      case "eq":
+        return (
+          Math.abs(this._eq?.lowGain ?? 0) > 0.05 ||
+          Math.abs(this._eq?.midGain ?? 0) > 0.05 ||
+          Math.abs(this._eq?.highGain ?? 0) > 0.05
+        );
+      case "wah":
+        return (this._wah?.wet ?? 0) > 0.001;
       case "filter":
         return Math.abs(this._filter?.sweep ?? 0) > 0.005;
+      case "phaser":
+        return (this._phaser?.wet ?? 0) > 0.001;
+      case "tremolo":
+        return (this._tremolo?.depth ?? 0) > 0.001;
       case "delay":
         return (this._delay?.wet ?? 0) > 0.001;
       case "chorus":
@@ -335,6 +385,84 @@ export default class WebAudioFxUnit extends HTMLElement {
       this._stages.set(id, { el, btn });
       return { el, controls };
     };
+    // ---- 3-Band EQ ----
+    const { el: eqEl, controls: eqCtrl } = mkFxSection("eq", "EQ");
+    eqCtrl.appendChild(
+      this._addSlider("eqLowGain", "Low dB", -15, 15, 0.5, options.eqLowGain ?? 0, {
+        tooltip: "Low shelf gain in dB (-15 to +15 dB).",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqLowFreq", "Low Hz", 40, 500, 1, options.eqLowFreq ?? 120, {
+        scale: "log",
+        tooltip: "Low shelf corner frequency in Hz.",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqMidGain", "Mid dB", -15, 15, 0.5, options.eqMidGain ?? 0, {
+        tooltip: "Mid peaking band gain in dB (-15 to +15 dB).",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqMidFreq", "Mid Hz", 250, 5000, 1, options.eqMidFreq ?? 1000, {
+        scale: "log",
+        tooltip: "Mid peaking center frequency in Hz.",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqMidQ", "Mid Q", 0.3, 8, 0.1, options.eqMidQ ?? 1, {
+        tooltip: "Mid band resonance / bandwidth Q.",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqHighGain", "High dB", -15, 15, 0.5, options.eqHighGain ?? 0, {
+        tooltip: "High shelf gain in dB (-15 to +15 dB).",
+      }),
+    );
+    eqCtrl.appendChild(
+      this._addSlider("eqHighFreq", "High Hz", 2000, 16000, 10, options.eqHighFreq ?? 6000, {
+        scale: "log",
+        tooltip: "High shelf corner frequency in Hz.",
+      }),
+    );
+    this.appendChild(eqEl);
+
+    // ---- Auto-Wah ----
+    const { el: wahEl, controls: wahCtrl } = mkFxSection("wah", "Auto-Wah");
+    wahCtrl.appendChild(
+      this._addSlider("wahWet", "Wet", 0, 1, 0.01, options.wahWet ?? 0, {
+        tooltip: "Auto-Wah mix. 0 = dry bypass, 1 = full envelope + LFO swept bandpass.",
+      }),
+    );
+    wahCtrl.appendChild(
+      this._addSlider("wahBaseFreq", "Freq", 150, 1500, 1, options.wahBaseFreq ?? 320, {
+        scale: "log",
+        tooltip: "Base cutoff frequency in Hz.",
+      }),
+    );
+    wahCtrl.appendChild(
+      this._addSlider("wahSensitivity", "Env Sens", 0, 1, 0.01, options.wahSensitivity ?? 0.65, {
+        tooltip: "Envelope follower sensitivity — how much input dynamics sweep the filter.",
+      }),
+    );
+    wahCtrl.appendChild(
+      this._addSlider("wahQ", "Reso Q", 1, 18, 0.1, options.wahQ ?? 6, {
+        tooltip: "Bandpass filter resonance Q.",
+      }),
+    );
+    wahCtrl.appendChild(
+      this._addSlider("wahLfo", "LFO Amt", 0, 1, 0.01, options.wahLfo ?? 0, {
+        tooltip: "Optional LFO modulation depth blended with the envelope follower.",
+      }),
+    );
+    wahCtrl.appendChild(
+      this._addSlider("wahRate", "LFO Rate", 0.1, 8, 0.05, options.wahRate ?? 1.5, {
+        scale: "log",
+        tooltip: "Auto-Wah LFO rate in Hz.",
+      }),
+    );
+    this.appendChild(wahEl);
+
     // ---- Filter ----
     const { el: filtEl, controls: filtCtrl } = mkFxSection("filter", "Filter");
     const sweep = document.createElement("wam-filter-sweep");
@@ -412,6 +540,77 @@ export default class WebAudioFxUnit extends HTMLElement {
     );
     this.appendChild(punchEl);
 
+    // ---- Phaser ----
+    const { el: phaserEl, controls: phaserCtrl } = mkFxSection("phaser", "Phaser");
+    phaserCtrl.appendChild(
+      this._addSlider("phaserWet", "Wet", 0, 1, 0.01, options.phaserWet ?? 0, {
+        tooltip: "Phaser wet mix. 0 = dry bypass.",
+      }),
+    );
+    phaserCtrl.appendChild(
+      this._addSlider("phaserRate", "Rate", 0.05, 8, 0.01, options.phaserRate ?? 0.4, {
+        scale: "log",
+        tooltip: "Phaser LFO sweep rate in Hz.",
+      }),
+    );
+    phaserCtrl.appendChild(
+      this._addSlider("phaserDepth", "Depth", 0, 1, 0.01, options.phaserDepth ?? 0.7, {
+        tooltip: "All-pass frequency sweep depth.",
+      }),
+    );
+    phaserCtrl.appendChild(
+      this._addSlider("phaserFeedback", "Feedbk", 0, 0.85, 0.01, options.phaserFeedback ?? 0.4, {
+        tooltip: "Resonant phaser feedback (0 to 0.85).",
+      }),
+    );
+    phaserCtrl.appendChild(
+      this._addSlider("phaserCenter", "Center", 200, 4000, 1, options.phaserCenter ?? 900, {
+        scale: "log",
+        tooltip: "Center notch frequency in Hz.",
+      }),
+    );
+    phaserCtrl.appendChild(
+      this._addSlider("phaserSpread", "Spread", 0, 1, 0.01, options.phaserSpread ?? 1, {
+        tooltip: "Stereo L/R phase offset and panning spread.",
+      }),
+    );
+    this.appendChild(phaserEl);
+
+    // ---- Tremolo / Auto-Pan ----
+    const { el: tremEl, controls: tremCtrl } = mkFxSection("tremolo", "Tremolo");
+    tremCtrl.appendChild(
+      this._addSlider("tremoloDepth", "Depth", 0, 1, 0.01, options.tremoloDepth ?? 0, {
+        tooltip: "Amplitude modulation / auto-pan depth. 0 = bypassed.",
+      }),
+    );
+    tremCtrl.appendChild(
+      this._addSlider("tremoloRate", "Rate", 0.2, 20, 0.05, options.tremoloRate ?? 4, {
+        scale: "log",
+        tooltip: "Free tremolo LFO rate in Hz (when Sync is off).",
+      }),
+    );
+    tremCtrl.appendChild(
+      this._addSlider("tremoloSync", "Sync", 0, 1, 1, options.tremoloSync ?? 0, {
+        tooltip: "Tempo-sync rate to BPM divisions (0 = free Hz, 1 = synced).",
+      }),
+    );
+    tremCtrl.appendChild(
+      this._addSlider("tremoloDiv", "Div", 0, 5, 1, options.tremoloDiv ?? 3, {
+        tooltip: "Beat division when Sync is on: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/8T, 5=1/16.",
+      }),
+    );
+    tremCtrl.appendChild(
+      this._addSlider("tremoloShape", "Shape", 0, 2, 1, options.tremoloShape ?? 0, {
+        tooltip: "LFO waveform: 0 = sine, 1 = triangle, 2 = square chopper.",
+      }),
+    );
+    tremCtrl.appendChild(
+      this._addSlider("tremoloSpread", "Pan/Sprd", 0, 1, 0.01, options.tremoloSpread ?? 0, {
+        tooltip: "Morphs between mono amplitude tremolo (0) and stereo auto-pan (1).",
+      }),
+    );
+    this.appendChild(tremEl);
+
     // ---- Delay ----
     const { el: delEl, controls: delCtrl } = mkFxSection("delay", "Delay");
     delCtrl.appendChild(
@@ -441,6 +640,11 @@ export default class WebAudioFxUnit extends HTMLElement {
     delCtrl.appendChild(
       this._addSlider("delayModulation", "Mod", 0, 1, 0.01, 0, {
         tooltip: "LFO modulation depth on the delay time. Adds a chorus-like pitch wobble to the echoes.",
+      }),
+    );
+    delCtrl.appendChild(
+      this._addToggle("delayPingPong", "Ping Pong", options.delayPingPong ?? 0, {
+        tooltip: "Alternate delay repeats left and right in stereo.",
       }),
     );
     this.appendChild(delEl);
@@ -619,10 +823,12 @@ export default class WebAudioFxUnit extends HTMLElement {
       this._syncStageIndicators();
     });
 
-    // Delegated listener for all knobs and sliders → the chain
+    // Delegated listener for all knobs, sliders, and toggles -> the chain
     const handleFxInput = (e) => {
       const { param, value } = e.detail;
-      this.chain?.set(param, value);
+      const numVal = typeof value === "boolean" ? (value ? 1 : 0) : value;
+      if (e.target?.classList?.contains("wam-toggle-btn")) e.target.value = numVal;
+      this.chain?.set(param, numVal);
       this._syncStageIndicators();
     };
     this.addEventListener("knob-input", handleFxInput);
@@ -630,6 +836,33 @@ export default class WebAudioFxUnit extends HTMLElement {
 
     // Default: show only stages that already have active/engaged settings
     this._syncStagesToEngaged();
+  }
+
+  _addToggle(param, label, value, opts = {}) {
+    const wrap = createCtrl(label, opts.tooltip ? { tooltip: opts.tooltip } : {});
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wam-toggle-btn";
+    btn.setAttribute("param", param);
+    btn.dataset.wamParam = param;
+    const syncVisual = (on) => {
+      btn.toggleAttribute("data-active", !!on);
+      btn.setAttribute("aria-pressed", String(!!on));
+      btn.textContent = on ? "On" : "Off";
+    };
+    Object.defineProperty(btn, "value", {
+      configurable: true,
+      get() { return btn.hasAttribute("data-active") ? 1 : 0; },
+      set(v) { syncVisual(v === true || Number(v) >= 0.5); },
+    });
+    btn.value = value;
+    btn.addEventListener("click", () => {
+      const next = !btn.hasAttribute("data-active");
+      syncVisual(next);
+      btn.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param, value: next } }));
+    });
+    wrap.appendChild(btn);
+    return wrap;
   }
 
   _addSlider(param, label, min, max, step, value, opts = {}) {

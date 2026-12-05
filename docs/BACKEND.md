@@ -73,7 +73,7 @@ Everything that makes sound is plain classes; Web Components are UI over them.
 | Piece | File | Role |
 |---|---|---|
 | Instrument registry | `instruments/registry.js` | Type id → class, controls tag, color, constructor options, default FX, `sequenced`, app sample set. `createInstrument`, `controlsOptions`. |
-| `FxChain` | `fx/fx-chain.js` | filter → delay → chorus → reverb → sidechain compressor. Flat params via `set()`, `toJSON`/`fromJSON` (+ legacy save normalization), BPM sync. `<wam-fx-unit>` is its UI (`fxUnit.chain`). |
+| `FxChain` | `fx/fx-chain.js` | eq → wah → filter → drive → punch → phaser → tremolo → delay → chorus → reverb → width → sidechain compressor. Flat params via `set()`, `toJSON`/`fromJSON` (+ legacy save normalization), BPM sync. `<wam-fx-unit>` is its UI (`fxUnit.chain`). |
 | `Channel` | `global/channel.js` | instrument → input → [FxChain] → preFader (bus tap) → fader → pan. Fader gain is **derived**: `volume × !muted × !soloSuppressed` — volume, mute and solo are independent state (no "pre-mute volume" juggling). Controls own one (`ctrl._channel`); the strip is UI over its fader state. `gainFaderState()` applies the same model to a single node (master bus). |
 | `Clock` | `global/clock.js` | The one musical clock: wraps the lookahead `WebAudioSequencer`, owns the tick since Play, emits `{ tick, step, bar, beat, downbeat, time, dur, bpm }` to `onTick` subscribers; `advance(time)` for offline/tests. Panels read `clock.current.tick`. |
 | `PatternTrack` | `global/pattern-track.js` | Pattern playback derived from the clock tick (below). |
@@ -148,13 +148,20 @@ All effects expose the same `connect()` / `input` interface as instruments.
 
 | Class | File | Dry/Wet | Notes |
 |---|---|---|---|
-| `WebAudioFxReverb` | `fx-reverb.js` | Yes | Synthesized IR, convolution reverb |
-| `WebAudioFxDelay` | `fx-delay.js` | Yes | BPM-synced, LP feedback filter, LFO |
-| `WebAudioFxChorus` | `fx-chorus.js` | Yes | 1–6 voices, stereo spread, feedback |
+| `WebAudioFxEq` | `fx-eq.js` | No (0 dB passthrough) | 3-band parametric EQ (`lowshelf`, `peaking`, `highshelf`) |
+| `WebAudioFxWah` | `fx-wah.js` | Yes | Zero-worklet audio-rate envelope follower + LFO bandpass wah |
 | `WebAudioFxFilter` | `fx-filter.js` | No (always inline) | Series HP → LP, shared Q |
+| `WebAudioFxSaturator` | `fx-saturator.js` | Yes | Parallel Tape / Tube / Clip waveshaping drive with tone LP |
+| `WebAudioFxPunch` | `fx-punch.js` | Yes | Parallel dynamics compressor (`threshold`, `ratio`, `attack`, `release`, `makeup`) |
+| `WebAudioFxPhaser` | `fx-phaser.js` | Yes | Stereo 4-stage all-pass phaser with feedback + stereo LFO spread |
+| `WebAudioFxTremolo` | `fx-tremolo.js` | No (depth = 0 passthrough) | BPM-synced stereo tremolo / auto-pan (`sine`, `triangle`, `square`) |
+| `WebAudioFxDelay` | `fx-delay.js` | Yes | BPM-synced dub delay with Ping-Pong toggle, LP/HP feedback filter, LFO |
+| `WebAudioFxChorus` | `fx-chorus.js` | Yes | 1–6 voices, stereo spread, feedback |
+| `WebAudioFxReverb` | `fx-reverb.js` | Yes | Synthesized IR, convolution reverb |
+| `WebAudioFxWidth` | `fx-width.js` | No (width = 1 passthrough) | Mid/Side stereo spread, Haas micro-delay, mono-bass crossover |
 | `WebAudioFxDistortion` | `fx-distortion.js` | Yes | Soft-clip waveshaper |
 | `WebAudioFxCompressor` | `fx-compressor.js` | Bypass until source picked | Per-channel sidechain ducker. AudioWorklet envelope follower (attack/release/threshold) ducks the channel by a key tap chosen in the FX UI. Params: `amount`, `attack`, `release`, `threshold`. Release can tempo-sync to a beat division; worklet posts live gain reduction (`comp.reduction` / `onReduction`) for a meter. |
-| `WebAudioFxUnit` | `fx-unit.js` | Per-effect | `<wam-fx-unit>`: the UI over an `FxChain` (filter, delay, chorus, reverb, compressor) |
+| `WebAudioFxUnit` | `fx-unit.js` | Per-effect | `<wam-fx-unit>`: collapsible pill UI over `FxChain` (all 12 stages) |
 
 ### Bus-based FX (instrument-tap inputs)
 

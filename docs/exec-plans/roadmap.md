@@ -18,8 +18,8 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 
 | Goal | Priority | Notes |
 |---|---|---|
-| **MIDI UI normalization & Launchkey 2-mode redesign** | High | MIDI panel UI normalization shipped; remaining: Packet 1 (`Jam` / `Steps` + live 25-key play, preserving conditional `SLICES` mode for Break Slicer) ([active/midi-ui-and-launchkey.md](active/midi-ui-and-launchkey.md)) |
-| **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | Medium | 5 self-contained `FxChain` + `<wam-fx-unit>` packets (with collapsible stage pills) ([active/new-effects-batch.md](active/new-effects-batch.md)). Note: evaluate simplifying Ping-Pong into a simple mode toggle on the existing `Delay` stage instead of a separate control/effect |
+| **MIDI UI normalization & Launchkey 2-mode redesign** | — | *Done (2026-12-05)* — shipped shared MIDI chrome + 2-mode Launchkey (`Jam` / `Steps` + conditional `Slices` for Slicer), Ch 10 Drum pad map, immediate press toggle, live 25-key play & Tracker recording guard ([active/midi-ui-and-launchkey.md](active/midi-ui-and-launchkey.md)) |
+| **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | — | *Done (2026-12-05)* — shipped all 5 stages (`fx-eq`, `fx-delay` Ping-Pong toggle + smooth BPM ramps, `fx-phaser`, `fx-tremolo`, `fx-wah`) into `FxChain` + `<wam-fx-unit>` ([active/new-effects-batch.md](active/new-effects-batch.md)) |
 | **Big Sound FX (Drive, Punch Comp, Stereo Width, Limiter Drive)** | — | *Done (2026-12-05)* — shipped all 4 packets (`fx-saturator`, `fx-punch`, `fx-width`, `MasterLimiter` drive + `limiterDrive` transport knob) ([active/big-sound-fx.md](active/big-sound-fx.md)) |
 | **Collapsible `Seq` control tabs + `Compact` placement** | — | *Done (2026-12-05)* — shipped `.wam-ctrl-bar[data-seq-bar]` pills with `Steps` + `Compact` open by default |
 | **Compact intrinsic-width control flow** | — | *Done (2026-12-05)* — `SectionMasonry.layout()` now clears fixed column sizing so open Ctrl/FX cards hug their content via native flex-wrap packing |
@@ -52,7 +52,7 @@ Follow-up topics captured from live Playground use — tackle next / discuss bef
 4. **Tracker & Sequence-Bank combos (discuss first)**: Design a multi-instrument sequence/pattern bank & combo launcher for arranging/performing song sections cleanly in Tracker & Playground.
 5. **Randomize & Evolve discussion (discuss later)**: Notes-only randomize (`♪`) & step shift (`←`/`→`) shipped; revisit sequence randomizing & evolving in a dedicated conversation.
 
-*(Completed 2026-12-05: minimal collapsed mobile strip hiding Remove/Rename/Volume while keeping Mute/Solo, all new-instrument FX dry/off by default without touching saved songs, sequencer step shift `←`/`→`, notes-only randomize `♪`, Collapsible `Seq` pills + `Steps`/`Compact`, Big Sound FX `fx-saturator` / `fx-punch` / `fx-width` / `MasterLimiter` drive, compact intrinsic-width flex flow, single-instrument JSON Copy/Paste.)*
+*(Completed 2026-12-05: minimal collapsed mobile strip hiding Remove/Rename/Volume while keeping Mute/Solo, all new-instrument FX dry/off by default without touching saved songs, sequencer step shift `←`/`→`, notes-only randomize `♪`, Collapsible `Seq` pills + `Steps`/`Compact`, Big Sound FX `fx-saturator` / `fx-punch` / `fx-width` / `MasterLimiter` drive, compact intrinsic-width flex flow, single-instrument JSON Copy/Paste, Launchkey 2-mode redesign + live 25-key play, and New Effects Batch EQ / Ping-Pong Delay / Phaser / Tremolo / Auto-Wah.)*
 
 ### Humanization (remaining)
 

@@ -10,8 +10,8 @@ Every instrument channel and the master bus run the same chain, [src/web-audio/f
 ## How it flows
 
 ```
-instrument → Channel.input → FxChain: in → filter → delay → chorus → reverb → compressor → out → preFader → fader → panner
-                              (global/channel.js setFx)          (each stage does its own dry/wet)
+instrument → Channel.input → FxChain: eq → wah → filter → drive → punch → phaser → tremolo → delay → chorus → reverb → width → compressor → out → preFader → fader → panner
+                              (global/channel.js setFx)          (each stage handles dry/wet or passthrough)
 master:  masterGain → <wam-fx-unit> (transport) → MasterLimiter → analysers / recorder / destination
 
 <wam-knob param="delayMix"> → knob-input {param, value} → fx-unit handleFxInput → chain.set("delayMix", v)
@@ -29,7 +29,7 @@ Everything uses the routing protocol `connect(node) { out.connect(node.input ?? 
    - Change AudioParams with `setTargetAtTime(v, ctx.currentTime, 0.02)` (as `fx-delay.js` `feedback` and `fx-chorus.js` do), not `.value =`, while audio may be running. A jump in gain or delay time clicks.
    - Never `exponentialRampToValueAtTime(0, …)`: it throws. Ramp to `0.001`, then `setValueAtTime(0, t)` (see [docs/learnings/web-audio-dsp.md](docs/learnings/web-audio-dsp.md)).
    - Optional CPU saver: `fx-delay.js` `wet` disconnects its wet path when the mix is 0.
-2. **Tempo-synced params are in beats**, never seconds or Hz: `seconds = 60 / bpm × beats`. Give the class a `bpm` setter that recomputes, and a static list of musical divisions (`WebAudioFxDelay.INTERVALS`, `FxChain.RELEASE_DIVISIONS`). Forward it from `FxChain`'s `set bpm(v)`. Note `fx-delay.js`'s `bpm` / `interval` setters still assign `delayTime.value` directly; tech debt #3 (BPM-change click) is [UNVERIFIED still present], so don't copy that part.
+2. **Tempo-synced params are in beats**, never seconds or Hz: `seconds = 60 / bpm × beats`. Give the class a `bpm` setter that recomputes, and a static list of musical divisions (`WebAudioFxDelay.INTERVALS`, `FxChain.RELEASE_DIVISIONS`). Forward it from `FxChain`'s `set bpm(v)`. Always ramp `delayTime` / LFO frequency via `setTargetAtTime(v, ctx.currentTime, 0.02)` on `bpm` or `interval` changes (as `fx-delay.js` and `fx-tremolo.js` do).
 3. **Wire it into `FxChain`** (all in [fx-chain.js](src/web-audio/fx/fx-chain.js)):
    - construct it from `options.<flatName> ?? default` in the constructor;
    - splice it into the serial `connect` chain at the right point;

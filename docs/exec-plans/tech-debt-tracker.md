@@ -1,7 +1,7 @@
 # Tech Debt Tracker
 
 Owner: Justin Gitlin
-Last reviewed: 2026-12-04
+Last reviewed: 2026-12-05
 
 ## Active
 
@@ -9,7 +9,6 @@ Last reviewed: 2026-12-04
 |---|---|---|---|
 | 1 | Almost no ARIA on controls (only `drawer.js` and `midi-input-picker.js` use `aria-*`) | Keyboard-only and screen-reader users can't use the UI | Medium |
 | 2 | No AudioWorklet error recovery: `addModule` failures in pitch-shift / time-stretch / compressor aren't caught | Those effects fail silently | Medium |
-| 3 | Delay clicks when BPM changes while it's active [UNVERIFIED still present] | Audible click | Low |
 | 4 | Most effect classes lack JSDoc | Harder to use the FX API | Low |
 | 5 | A knob draws an SVG circle with NaN cx/cy when all instrument types are added and mutated or preset-stepped. Predates the Phase 3 split | Console noise; possibly a blank knob | Low |
 | 6 | User presets and autosaved songs live in localStorage (~5 MB per origin). Move them to IndexedDB | A full store makes saves fail | Low |
@@ -23,7 +22,7 @@ Last reviewed: 2026-12-04
 
 ## Resolved
 
-Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`.
+Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3).
 
 ## Adding items
 

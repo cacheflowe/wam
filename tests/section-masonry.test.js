@@ -139,7 +139,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open flows in natural flex-wrap band
     expect(topControls.querySelector(".wam-fx-bar")).toBeTruthy();
     const fxStages = [...topControls.querySelectorAll(".wam-section[data-fx-stage]")];
-    expect(fxStages.length).toBe(8);
+    expect(fxStages.length).toBe(12);
     expect(fxStages.every((s) => s.hidden)).toBe(true);
 
     ctrl.setAllCtrlSectionsOpen(true);
@@ -152,7 +152,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
     expect(ctrlSecs.length).toBeGreaterThan(1); // .wam-ctrl-bar + Ctrl sections
-    expect(fxSecs.length).toBe(9); // .wam-fx-bar + 8 FX stages
+    expect(fxSecs.length).toBe(13); // .wam-fx-bar + 12 FX stages
 
     const voiceSec = ctrlSecs.find((s) => s.querySelector(".wam-title")?.textContent?.startsWith("Voice"));
     expect(voiceSec).toBeTruthy();
@@ -236,7 +236,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(titles).toContain("Chop");
     expect(titles).toContain("Mix");
     expect(titles).toContain("Pitch / Time");
-    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(8);
+    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(12);
     expect(trackedSections.some((s) => s.hasAttribute("data-fx-bar"))).toBe(true);
 
     const topControls = looperCtrl._topControls;

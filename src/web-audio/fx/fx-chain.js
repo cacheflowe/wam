@@ -1,7 +1,7 @@
 /**
  * FxChain — the per-channel effects chain, audio only (no DOM).
  *
- *   in → filter → delay → chorus → reverb → compressor (sidechain duck) → out
+ *   in -> eq -> wah -> filter -> drive -> punch -> phaser -> tremolo -> delay -> chorus -> reverb -> width -> compressor (sidechain duck) -> out
  *
  * Each stage handles its own dry/wet. Params are addressed by flat names
  * (`reverbWet`, `delayInterval`, `compThreshold`, …) via set()/get(), and the
@@ -16,6 +16,10 @@
  *   fx.set("delayMix", 0.3);
  *   fx.bpm = 140;
  */
+import WebAudioFxEq from "./fx-eq.js";
+import WebAudioFxWah from "./fx-wah.js";
+import WebAudioFxPhaser from "./fx-phaser.js";
+import WebAudioFxTremolo from "./fx-tremolo.js";
 import WebAudioFxReverb from "./fx-reverb.js";
 import WebAudioFxDelay from "./fx-delay.js";
 import WebAudioFxChorus from "./fx-chorus.js";
@@ -26,6 +30,7 @@ import WebAudioFxPunch from "./fx-punch.js";
 import WebAudioFxWidth from "./fx-width.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
+const TREMOLO_SHAPES = WebAudioFxTremolo.SHAPES;
 
 export class FxChain {
   /** Tempo-sync release divisions, indexed by `compReleaseBeats`. `beats` = quarter-note beats. */
@@ -47,9 +52,43 @@ export class FxChain {
     this._in = ctx.createGain();
     this._out = ctx.createGain();
 
+    this.eq = new WebAudioFxEq(ctx, {
+      lowGain: options.eqLowGain ?? 0,
+      lowFreq: options.eqLowFreq ?? 120,
+      midGain: options.eqMidGain ?? 0,
+      midFreq: options.eqMidFreq ?? 1000,
+      midQ: options.eqMidQ ?? 1,
+      highGain: options.eqHighGain ?? 0,
+      highFreq: options.eqHighFreq ?? 6000,
+    });
+    this.wah = new WebAudioFxWah(ctx, {
+      wet: options.wahWet ?? 0,
+      baseFreq: options.wahBaseFreq ?? 320,
+      sensitivity: options.wahSensitivity ?? 0.65,
+      q: options.wahQ ?? 6,
+      lfoAmount: options.wahLfo ?? 0,
+      rate: options.wahRate ?? 1.5,
+    });
     this.filter = new WebAudioFxFilter(ctx, {
       sweep: options.filterSweep ?? 0,
       q: options.filterQ ?? 0.7,
+    });
+    this.phaser = new WebAudioFxPhaser(ctx, {
+      wet: options.phaserWet ?? 0,
+      rate: options.phaserRate ?? 0.4,
+      depth: options.phaserDepth ?? 0.7,
+      feedback: options.phaserFeedback ?? 0.4,
+      center: options.phaserCenter ?? 900,
+      spread: options.phaserSpread ?? 1,
+    });
+    this.tremolo = new WebAudioFxTremolo(ctx, {
+      bpm: options.bpm ?? 120,
+      depth: options.tremoloDepth ?? 0,
+      rate: options.tremoloRate ?? 4,
+      sync: options.tremoloSync ?? 0,
+      div: options.tremoloDiv ?? 3,
+      shape: options.tremoloShape ?? "sine",
+      spread: options.tremoloSpread ?? 0,
     });
     this.delay = new WebAudioFxDelay(ctx, {
       interval: options.delayInterval ?? 0.75,
@@ -58,6 +97,7 @@ export class FxChain {
       wet: options.delayMix ?? 0,
       filterSweep: options.delayFilterSweep ?? 0,
       modulation: 0,
+      pingPong: options.delayPingPong ?? 0,
     });
     this.chorus = new WebAudioFxChorus(ctx, {
       voices: options.chorusVoices ?? 3,
@@ -109,10 +149,14 @@ export class FxChain {
     this._compReleaseBeats = options.compReleaseBeats ?? 3;
     this._compReleaseMs = options.compRelease ?? 200;
 
-    this._in.connect(this.filter.input);
+    this._in.connect(this.eq.input);
+    this.eq.connect(this.wah.input);
+    this.wah.connect(this.filter.input);
     this.filter.connect(this.saturator.input);
     this.saturator.connect(this.punch.input);
-    this.punch.connect(this.delay.input);
+    this.punch.connect(this.phaser.input);
+    this.phaser.connect(this.tremolo.input);
+    this.tremolo.connect(this.delay.input);
     this.delay.connect(this.chorus.input);
     this.chorus.connect(this.reverb.input);
     this.reverb.connect(this.width.input);
@@ -147,6 +191,11 @@ export class FxChain {
   }
 
   destroy() {
+    this.eq?.destroy();
+    this.wah?.destroy();
+    this.phaser?.destroy();
+    this.tremolo?.destroy();
+    this.delay?.destroy();
     this.compressor?.destroy();
     this.saturator?.destroy();
     this.punch?.destroy();
@@ -162,6 +211,7 @@ export class FxChain {
   set bpm(v) {
     this._bpm = v;
     this.delay.bpm = v;
+    this.tremolo.bpm = v;
     if (this._compSync) this._applyCompRelease();
   }
 
@@ -181,6 +231,31 @@ export class FxChain {
   /** Set one param by its flat name. Unknown names are ignored. */
   set(param, value) {
     switch (param) {
+      case "eqLowGain": this.eq.lowGain = value; break;
+      case "eqLowFreq": this.eq.lowFreq = value; break;
+      case "eqMidGain": this.eq.midGain = value; break;
+      case "eqMidFreq": this.eq.midFreq = value; break;
+      case "eqMidQ": this.eq.midQ = value; break;
+      case "eqHighGain": this.eq.highGain = value; break;
+      case "eqHighFreq": this.eq.highFreq = value; break;
+      case "wahWet": this.wah.wet = value; break;
+      case "wahBaseFreq": this.wah.baseFreq = value; break;
+      case "wahSensitivity": this.wah.sensitivity = value; break;
+      case "wahQ": this.wah.q = value; break;
+      case "wahLfo": this.wah.lfoAmount = value; break;
+      case "wahRate": this.wah.rate = value; break;
+      case "phaserWet": this.phaser.wet = value; break;
+      case "phaserRate": this.phaser.rate = value; break;
+      case "phaserDepth": this.phaser.depth = value; break;
+      case "phaserFeedback": this.phaser.feedback = value; break;
+      case "phaserCenter": this.phaser.center = value; break;
+      case "phaserSpread": this.phaser.spread = value; break;
+      case "tremoloDepth": this.tremolo.depth = value; break;
+      case "tremoloRate": this.tremolo.rate = value; break;
+      case "tremoloSync": this.tremolo.sync = value; break;
+      case "tremoloDiv": this.tremolo.div = value; break;
+      case "tremoloShape": this.tremolo.shape = value; break;
+      case "tremoloSpread": this.tremolo.spread = value; break;
       case "reverbWet": this.reverb.wet = value; break;
       case "reverbPreDelay": this.reverb.preDelay = value; break;
       case "reverbHpFreq": this.reverb.hpFreq = value; break;
@@ -193,6 +268,7 @@ export class FxChain {
       case "delayFilterSweep": this.delay.filterSweep = value; break;
       case "delayInterval": this.delay.interval = value; break;
       case "delayModulation": this.delay.modulation = value; break;
+      case "delayPingPong": this.delay.pingPong = value; break;
       case "chorusVoices": this.chorus.voices = Math.round(value); break;
       case "chorusRate": this.chorus.rate = value; break;
       case "chorusDepth": this.chorus.depth = value; break;
@@ -229,6 +305,31 @@ export class FxChain {
   /** All params as a flat object — the `fx` section of the song format. */
   toJSON() {
     return {
+      eqLowGain: this.eq.lowGain ?? 0,
+      eqLowFreq: this.eq.lowFreq ?? 120,
+      eqMidGain: this.eq.midGain ?? 0,
+      eqMidFreq: this.eq.midFreq ?? 1000,
+      eqMidQ: this.eq.midQ ?? 1,
+      eqHighGain: this.eq.highGain ?? 0,
+      eqHighFreq: this.eq.highFreq ?? 6000,
+      wahWet: this.wah.wet ?? 0,
+      wahBaseFreq: this.wah.baseFreq ?? 320,
+      wahSensitivity: this.wah.sensitivity ?? 0.65,
+      wahQ: this.wah.q ?? 6,
+      wahLfo: this.wah.lfoAmount ?? 0,
+      wahRate: this.wah.rate ?? 1.5,
+      phaserWet: this.phaser.wet ?? 0,
+      phaserRate: this.phaser.rate ?? 0.4,
+      phaserDepth: this.phaser.depth ?? 0.7,
+      phaserFeedback: this.phaser.feedback ?? 0.4,
+      phaserCenter: this.phaser.center ?? 900,
+      phaserSpread: this.phaser.spread ?? 1,
+      tremoloDepth: this.tremolo.depth ?? 0,
+      tremoloRate: this.tremolo.rate ?? 4,
+      tremoloSync: this.tremolo.sync ?? 0,
+      tremoloDiv: this.tremolo.div ?? 3,
+      tremoloShape: this.tremolo.shape ?? 0,
+      tremoloSpread: this.tremolo.spread ?? 0,
       reverbWet: this.reverb.wet ?? 0,
       reverbDecay: this.reverb.decay ?? 2.5,
       reverbPreDelay: this.reverb.preDelay ?? 0,
@@ -241,6 +342,7 @@ export class FxChain {
       delayMix: this.delay.wet ?? 0,
       delayFilterSweep: this.delay.filterSweep ?? 0,
       delayModulation: this.delay.modulation ?? 0,
+      delayPingPong: this.delay.pingPong ?? 0,
       chorusVoices: this.chorus.voices ?? 3,
       chorusRate: this.chorus.rate ?? 0.8,
       chorusDepth: this.chorus.depth ?? 0.5,
@@ -282,6 +384,7 @@ export class FxChain {
     const params = { ...obj };
     const legacy = {};
     if (typeof params.chorusShape === "string") params.chorusShape = Math.max(0, CHORUS_SHAPES.indexOf(params.chorusShape));
+    if (typeof params.tremoloShape === "string") params.tremoloShape = Math.max(0, TREMOLO_SHAPES.indexOf(params.tremoloShape));
     if (params.delayFilterSweep == null && params.delayFilterFreq != null) legacy.delayFilterFreq = params.delayFilterFreq;
     if (params.filterSweep == null) {
       if (params.lpFreq != null) legacy.lpFreq = params.lpFreq;

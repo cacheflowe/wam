@@ -1,6 +1,6 @@
 # Plan: New Effects Batch (3-Band EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)
 
-Status: Active (ready for packet-by-packet execution)
+Status: Completed (all 5 packets shipped; Ping-Pong Delay uses clean on/off toggle button on Delay)
 Owner: Justin Gitlin
 Created: 2026-12-01
 
@@ -90,7 +90,7 @@ Every packet is **100% independent in behavior**, follows [`.ai/skills/wam-add-e
    - Add parameter:
      | Flat `FxChain` param | Prop | Min | Max | Step | Default | UI Label |
      |---|---|---|---|---|---|---|
-     | `delayPingPong` | `pingPong` | `0` | `1` | `0.01` | `0` | `PingPong` |
+     | `delayPingPong` | `pingPong` (`0`/`1`) | `0` | `1` | `1` | `0` | `Ping Pong` toggle button |
    - **Audio graph for smooth 0..1 Ping-Pong:**
      - Keep `_delay` (Left / primary delay, max `2.0s`) and add `_delayR = ctx.createDelay(2.0)` (Right / second tap, synced to the exact same delay time + `_lfoGain`!).
      - Add `_panL = ctx.createStereoPanner()` (`pan = -this._pingPong`) and `_panR = ctx.createStereoPanner()` (`pan = +this._pingPong`).
