@@ -272,4 +272,86 @@ describe("pattern playback — BlipFX", () => {
     expect(t.hits).toHaveLength(4);
     expect(randSpy).not.toHaveBeenCalled();
   });
+
+  it("preset mode (default): plays sequenced steps with fixed preset sound and Jam does not randomize", () => {
+    const t = mountTrack(
+      {
+        ...trackState({ patterns: { A: [0, 4] } }),
+        params: { mode: "preset", chance: 0 },
+      },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    t.run(BAR);
+    expect(t.byBar(1)).toEqual([[0, 4]]);
+    expect(t.hits).toHaveLength(2);
+    expect(randSpy).not.toHaveBeenCalled();
+
+    t.ctrl._triggerJam(1.0, 0.125);
+    expect(randSpy).not.toHaveBeenCalled();
+    expect(t.ctrl._sliders.chance.style.opacity).toBe("0.45");
+
+    // Sequencer Generate section exposes the pattern Randomize button (RECIPES.fx)
+    const randBtn = t.ctrl._seqPanel.randBtn;
+    expect(randBtn).toBeTruthy();
+    t.ctrl._seqPanel.setPatternSteps("A", t.ctrl.toJSON().patterns.A.steps.map((s) => ({ ...s, active: false })));
+    randBtn.click();
+    expect(t.ctrl.toJSON().patterns.A.steps.some((s) => s.active)).toBe(true);
+  });
+
+  it("randSound mode: plays sequencer steps and randomizes sound on each hit and Jam", () => {
+    const t = mountTrack(
+      {
+        ...trackState({ patterns: { A: steps([1, 5], { 1: { ratchet: 2 } }) } }),
+        params: { mode: "randSound", chance: 0 },
+      },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    t.run(BAR);
+    expect(t.byBar(1)).toEqual([[1, 5]]);
+    expect(t.hits).toHaveLength(3); // 2 from ratchet + 1 from step 5
+    expect(randSpy).toHaveBeenCalledTimes(2); // once per active step slot
+    expect(t.ctrl._seq.steps[1].active).toBe(true);
+    expect(t.ctrl._seq.steps[5].active).toBe(true);
+
+    t.ctrl._triggerJam(1.0, 0.125);
+    expect(randSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("chance mode: triggers randomly by chance and paints trail without randomizing sound", () => {
+    const t = mountTrack(
+      { ...trackState({ patterns: { A: [] } }), params: { mode: "chance", chance: 0.5 } },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    const rolls = { 0: 0.1, 1: 0.9, 3: 0.2 };
+    vi.spyOn(Math, "random").mockImplementation(() => rolls[t.tick] ?? 0.9);
+
+    t.run(BAR);
+    expect(t.byBar(1)).toEqual([[0, 3]]);
+    expect(randSpy).not.toHaveBeenCalled();
+    expect(t.ctrl._seq.steps[0].active).toBe(true);
+    expect(t.ctrl._seq.steps[3].active).toBe(true);
+    expect(t.ctrl._sliders.chance.style.opacity).toBe("1");
+
+    t.ctrl._triggerJam(1.0, 0.125);
+    expect(randSpy).not.toHaveBeenCalled();
+  });
+
+  it("chaos mode: triggers randomly by chance, paints trail, and randomizes sound on each hit", () => {
+    const t = mountTrack(
+      { ...trackState({ patterns: { A: [] } }), params: { mode: "chaos", chance: 0.5 } },
+      { Instrument: WebAudioSynthBlipFX, Controls: WebAudioSynthBlipFXControls },
+    );
+    const randSpy = vi.spyOn(t.inst, "randomize");
+    const rolls = { 2: 0.1, 6: 0.2 };
+    vi.spyOn(Math, "random").mockImplementation(() => rolls[t.tick] ?? 0.9);
+
+    t.run(BAR);
+    expect(t.byBar(1)).toEqual([[2, 6]]);
+    expect(randSpy).toHaveBeenCalledTimes(2);
+    expect(t.ctrl._seq.steps[2].active).toBe(true);
+    expect(t.ctrl._seq.steps[6].active).toBe(true);
+  });
 });

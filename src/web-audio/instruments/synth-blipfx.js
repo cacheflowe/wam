@@ -1,6 +1,6 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
-import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-blipfx.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -32,12 +32,27 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
 
   static SHAPES = ["Sine", "Triangle", "Saw", "Square", "Noise", "Tan"];
 
+  static MODES = Object.freeze({
+    PRESET: "preset",
+    RAND_SOUND: "randSound",
+    CHANCE: "chance",
+    CHAOS: "chaos",
+  });
+
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
    * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
     // ---- Tone ----
+    { param: "mode", label: "Mode", type: "enum",
+      options: ["preset", "randSound", "chance", "chaos"],
+      optionLabels: ["Preset", "Rand Sound", "Chance", "Chaos"],
+      group: "seq", priority: 1, rand: false,
+      tooltip: "Preset: sequencer + fixed sound. Rand Sound: sequencer + random sound per hit. Chance: random triggers + fixed sound. Chaos: random triggers + random sound." },
+    { param: "chance", label: "Chance", min: 0, max: 1, step: 0.01,
+      group: "seq", role: "level", priority: 2, rand: false,
+      tooltip: "Trigger probability per step in Chance / Chaos modes. 1 = every step." },
     { param: "shape", label: "Shape", type: "enum", options: [0, 1, 2, 3, 4, 5],
       optionLabels: WebAudioSynthBlipFX.SHAPES,
       group: "osc", role: "wave", priority: 1,
@@ -45,9 +60,6 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
     { param: "frequency", label: "Freq", min: 20, max: 2000, step: 1, scale: "log",
       group: "osc", role: "pitch", priority: 1, rand: { min: 40, max: 800 },
       tooltip: "Base oscillator frequency in Hz." },
-    { param: "chance", label: "Chance", min: 0, max: 1, step: 0.01,
-      group: "seq", role: "level", priority: 2, rand: false,
-      tooltip: "Probability this sound fires each step. 1 = always plays." },
     // ---- Envelope ----
     { param: "attack", label: "Attack", min: 0, max: 0.2, step: 0.001,
       group: "amp-env", role: "attack", priority: 1, rand: { min: 0, max: 0.02 },
@@ -105,7 +117,7 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
       tooltip: "Highpass filter cutoff. Removes low frequencies." },
     { param: "lpfResonance", label: "Resonance", min: 0.5, max: 15, step: 0.1,
       group: "filter", role: "resonance", priority: 1, rand: false,
-      tooltip: "Resonance (Q) shared by both LP and HP filters." },
+      tooltip: "Lowpass filter resonance (Q)." },
   ];
 
   /**
@@ -113,11 +125,15 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
    * @param {object} [options]
    * @param {number}  [options.volume=0.6]
    * @param {boolean} [options.randomizeOnTrigger=false]
+   * @param {string}  [options.mode="preset"]
+   * @param {string|null} [options.preset]
    */
   constructor(ctx, options = {}) {
     super(ctx, null); // creates ctx + _out, skips preset
     this.randomizeOnTrigger = options.randomizeOnTrigger ?? false;
     this.chance = options.chance ?? 0.15;
+    this._mode = WebAudioSynthBlipFX.MODES.PRESET;
+    if (options.mode != null) this.mode = options.mode;
     this._buffer = null;
     this._dirty = false;
     this._rebakeTimer = null;
@@ -158,7 +174,25 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
     this._hpf.connect(this._lpf);
     this._lpf.connect(this._out);
 
-    this.randomize();
+    if (options.preset === null) {
+      this._rebake();
+    } else {
+      const initialPreset = options.preset ?? Object.keys(WebAudioSynthBlipFX.PRESETS)[0];
+      if (initialPreset && WebAudioSynthBlipFX.PRESETS[initialPreset]) {
+        this.applyPreset(initialPreset);
+      } else {
+        this.randomize();
+      }
+    }
+    if (options.volume != null) this._out.gain.value = options.volume;
+  }
+
+  get mode() {
+    return this._mode;
+  }
+  set mode(v) {
+    const valid = Object.values(WebAudioSynthBlipFX.MODES);
+    this._mode = valid.includes(v) ? v : WebAudioSynthBlipFX.MODES.PRESET;
   }
 
   // ---- Synthesis param properties (set marks dirty) ----
@@ -215,7 +249,7 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
     return this._shape;
   }
   set shape(v) {
-    this._shape = v;
+    this._shape = Number(v) || 0;
     this._markDirty();
   }
 
@@ -336,6 +370,10 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
     for (const [key, val] of Object.entries(p)) {
       if (key === "volume") {
         this.volume = val;
+        continue;
+      }
+      if (key === "shape") {
+        this._shape = Number(val) || 0;
         continue;
       }
       const prop = `_${key}`;
@@ -464,27 +502,28 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
       } else if (t < attack + decay + sustain) {
         amp = sustainVolume;
       } else {
-        amp = sustainVolume * Math.max(0, 1 - (t - attack - decay - sustain) / release);
+        amp = release > 0 ? sustainVolume * Math.max(0, 1 - (t - attack - decay - sustain) / release) : 0;
       }
 
       // Tremolo
       if (tremolo > 0) amp *= 1 - tremolo * (0.5 + 0.5 * Math.sin(2 * Math.PI * 7 * t));
 
-      // Frequency: pitch slide + acceleration + jump
+      // Frequency: pitch slide + acceleration + jump (clamped to audible/Nyquist range)
       curSlide += deltaSlide / sr;
-      curFreq *= Math.pow(2, curSlide / (sr * 12));
+      curFreq = Math.min(sr * 0.45, Math.max(5, curFreq * Math.pow(2, curSlide / (sr * 12))));
       const jumpOffset = t >= pitchJumpTime ? pitchJump : 0;
-      const freq = curFreq * Math.pow(2, jumpOffset / 12);
+      const freq = Math.min(sr * 0.45, Math.max(5, curFreq * Math.pow(2, jumpOffset / 12)));
 
       // FM modulation
-      const modFreq = modulation > 0 ? freq * (1 + modulation * Math.cos(modOffset)) : freq;
+      const modFreq = Math.min(sr * 0.45, Math.max(0, modulation > 0 ? freq * (1 + modulation * Math.cos(modOffset)) : freq));
       if (modulation > 0) modOffset += 0.01;
 
       phase = (phase + modFreq / sr) % 1;
+      if (phase < 0) phase += 1;
 
       // Oscillator shape
       let s;
-      switch (shape) {
+      switch (Number(shape) || 0) {
         case 1:
           s = 1 - Math.abs(4 * phase - 2);
           break; // triangle
@@ -518,7 +557,8 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
         s = Math.round(s * steps) / steps;
       }
 
-      data[i] = amp * Math.max(-1, Math.min(1, s));
+      const out = amp * Math.max(-1, Math.min(1, s));
+      data[i] = Number.isFinite(out) ? out : 0;
     }
 
     return buf;
@@ -531,8 +571,8 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthBlipFX.PARAMS);
 
   static DEFAULT_PATTERN() {
-    return Array.from({ length: 16 }, () => ({
-      active: false,
+    return Array.from({ length: 16 }, (_, i) => ({
+      active: i === 0 || i === 8,
       probability: 1,
       ratchet: 1,
       conditions: "off",
@@ -541,9 +581,17 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   constructor() {
     super();
-    this._locked = false;
-    this._lockBtn = null;
     this._seq = null;
+  }
+
+  get _mode() {
+    return this._instrument?.mode ?? WebAudioSynthBlipFX.MODES.PRESET;
+  }
+  get _usesChanceTriggers() {
+    return this._mode === WebAudioSynthBlipFX.MODES.CHANCE || this._mode === WebAudioSynthBlipFX.MODES.CHAOS;
+  }
+  get _randomizesSound() {
+    return this._mode === WebAudioSynthBlipFX.MODES.RAND_SOUND || this._mode === WebAudioSynthBlipFX.MODES.CHAOS;
   }
 
   // ---- Identity overrides ----
@@ -563,7 +611,7 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   }
 
   _triggerJam(time, stepDurationSec) {
-    if (!this._locked) {
+    if (this._randomizesSound) {
       this._instrument.randomize();
       this._syncSliders();
       this._syncExtraControls();
@@ -571,10 +619,11 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
     this._instrument.trigger(time);
   }
 
-  // ---- Bind override to capture chance from options ----
+  // ---- Bind override to capture chance / mode from options ----
 
   bind(instrument, ctx, options = {}) {
     if (options.chance != null) instrument.chance = options.chance;
+    if (options.mode != null) instrument.mode = options.mode;
     super.bind(instrument, ctx, options);
   }
 
@@ -583,35 +632,10 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   _buildControls(controls, expanded, mkSlider, ctx, options) {
     // ---- Tone ----
     const { el: toneEl, controls: toneCtrl } = createSection("Tone");
-
-    // Randomize + Rand/Trig toggle in same row
-    const actionWrap = createCtrl("Actions");
-    const newBtn = document.createElement("button");
-    newBtn.textContent = "\u2684 Randomize";
-    newBtn.className = "wam-action-btn";
-    newBtn.addEventListener("click", () => {
-      this._instrument.randomize();
-      this._syncSliders();
-      this._syncExtraControls();
-      this._emitChange();
-    });
-    actionWrap.appendChild(newBtn);
-
-    this._lockBtn = document.createElement("button");
-    this._lockBtn.textContent = "\uD83C\uDFB2 Rand/Trig: ON";
-    this._lockBtn.className = "wam-action-btn";
-    this._lockBtn.addEventListener("click", () => {
-      this._locked = !this._locked;
-      this._lockBtn.textContent = this._locked ? "\uD83C\uDFB2 Rand/Trig: OFF" : "\uD83C\uDFB2 Rand/Trig: ON";
-      this._lockBtn.style.opacity = this._locked ? "0.6" : "1";
-      this._emitChange();
-    });
-    actionWrap.appendChild(this._lockBtn);
-    toneCtrl.appendChild(actionWrap);
-
+    toneCtrl.appendChild(mkSlider("mode"));
+    toneCtrl.appendChild(mkSlider("chance"));
     toneCtrl.appendChild(mkSlider("shape"));
     toneCtrl.appendChild(mkSlider("frequency"));
-    toneCtrl.appendChild(mkSlider("chance"));
     controls.appendChild(toneEl);
 
     // ---- Envelope ----
@@ -650,8 +674,9 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
     // ---- Sequencer ----
     const color = options.color || this._defaultColor();
-    this._buildSequencerSection();
+    this._buildSequencerSection({ onRandomize: () => this.randomize() });
     this._createSequencer(expanded, color);
+    this._syncModeUi();
   }
 
   // ---- Subclass hooks ----
@@ -668,11 +693,26 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   // ---- Sync overrides ----
 
+  _onSliderInput(param, value) {
+    super._onSliderInput(param, value);
+    if (param === "mode") this._syncModeUi();
+  }
+
+  _syncModeUi() {
+    const chanceEl = this._sliders?.chance;
+    if (chanceEl) chanceEl.style.opacity = this._usesChanceTriggers ? "1" : "0.45";
+  }
+
   _syncExtraControls() {
-    const sel = this._selects.shape?.el;
-    if (sel && this._instrument) {
-      sel.value = String(this._instrument.shape);
+    const shapeSel = this._selects.shape?.el;
+    if (shapeSel && this._instrument) {
+      shapeSel.value = String(this._instrument.shape);
     }
+    const modeSel = this._selects.mode?.el;
+    if (modeSel && this._instrument) {
+      modeSel.value = String(this._instrument.mode);
+    }
+    this._syncModeUi();
   }
 
   // ---- Sequencer integration ----
@@ -680,24 +720,32 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
   /**
    * Per-slot sequencer hook called by base Playback.step() (PatternTrack).
    *
-   * Unlocked (Rand/Trig ON): chance decides whether each step fires.
-   * When it fires, the step is marked active in the grid — building a
-   * visual trail of trigger positions — and the sound is randomized.
-   *
-   * Locked (Rand/Trig OFF): delegates to normal PatternTrack playback so
-   * the grid pattern (including the painted trail) plays back as-is with
-   * fixed sound.
+   * - `preset`    : normal PatternTrack steps with the current preset/edited sound.
+   * - `randSound` : normal PatternTrack steps, randomizing the sound on each active hit.
+   * - `chance`    : `chance` decides whether each step fires (painting a grid trail), keeping fixed sound.
+   * - `chaos`     : `chance` decides triggers (painting a grid trail) + randomizes the sound per hit.
    */
   _runStepSlot(slot, result) {
-    if (this._locked) return super._runStepSlot(slot, result);
+    if (!this._usesChanceTriggers) {
+      if (!slot.fires) return false;
+      if (this._randomizesSound) {
+        this._instrument.randomize();
+        this._syncSliders();
+        this._syncExtraControls();
+      }
+      this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+      return true;
+    }
 
     const fires = Math.random() < (this._instrument?.chance ?? 0.15);
     this._setTrailStep(result.patternName, slot.index, fires);
     if (!fires) return false;
 
-    this._instrument.randomize();
-    this._syncSliders();
-    this._syncExtraControls();
+    if (this._randomizesSound) {
+      this._instrument.randomize();
+      this._syncSliders();
+      this._syncExtraControls();
+    }
     this._instrument.triggerSequenceStep(slot.index, slot.step ?? {}, slot.time, slot.dur);
     return true;
   }
@@ -711,10 +759,10 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
     /* no-op — blipfx doesn't use note data */
   }
 
-  /** Trigger the current sound immediately (randomizes first unless locked). */
+  /** Trigger the current sound immediately (randomizes first in Rand Sound / Chaos modes). */
   triggerNow() {
     if (!this._instrument || !this._ctx) return;
-    if (!this._locked) {
+    if (this._randomizesSound) {
       this._instrument.randomize();
       this._syncSliders();
       this._syncExtraControls();
@@ -724,24 +772,21 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
 
   // ---- Serialization overrides ----
 
-  _extraToJSON(params) {
-    params.locked = this._locked;
-  }
-
   _restoreParam(key, val) {
     if (key === "locked") {
-      // handled in _restoreExtra
+      // legacy flag migrated in _restoreExtra
     } else {
       super._restoreParam(key, val);
     }
   }
 
   _restoreExtra(obj) {
-    if (obj.params?.locked != null && this._lockBtn) {
-      this._locked = !!obj.params.locked;
-      this._lockBtn.textContent = this._locked ? "🎲 Rand/Trig: OFF" : "🎲 Rand/Trig: ON";
-      this._lockBtn.style.opacity = this._locked ? "0.6" : "1";
+    if (obj.params?.mode == null && obj.params?.locked != null && this._instrument) {
+      const migrated = obj.params.locked ? WebAudioSynthBlipFX.MODES.PRESET : WebAudioSynthBlipFX.MODES.CHAOS;
+      this._instrument.mode = migrated;
+      if (this._selects.mode?.el) this._selects.mode.el.value = migrated;
     }
+    this._syncModeUi();
   }
 
   _extendJSON(obj) {}

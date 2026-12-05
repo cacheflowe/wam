@@ -220,6 +220,32 @@ describe("WebAudioSynthFM trigger", () => {
   });
 });
 
+describe("WebAudioSynthBlipFX", () => {
+  it("defaults to Laser preset in preset mode cleanly and keeps buffer finite under extremes", () => {
+    const fx = new WebAudioSynthBlipFX(makeCtx());
+    expect(fx.mode).toBe("preset");
+    expect(fx.frequency).toBe(WebAudioSynthBlipFX.PRESETS.Laser.frequency);
+
+    fx.shape = "3";
+    expect(fx.shape).toBe(3);
+
+    fx.slide = 40;
+    fx.deltaSlide = 30;
+    fx.shape = 5;
+    fx.release = 0;
+    fx.attack = 0;
+    fx.decay = 0;
+    fx.sustain = 0.05;
+    fx._rebake();
+
+    const ch = fx._buffer.getChannelData(0);
+    expect(ch.length).toBeGreaterThan(0);
+    for (let i = 0; i < ch.length; i++) {
+      expect(Number.isFinite(ch[i])).toBe(true);
+    }
+  });
+});
+
 // ---- Preset validation ----
 
 describe("PRESETS shape", () => {
