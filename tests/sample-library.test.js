@@ -112,7 +112,7 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(fetchCount).toBe(2);
   });
 
-  it("switches categories in UI, auto-toggles melodic mode on user change, and round-trips JSON", () => {
+  it("defaults to melodic sequencer notes at natural C4 (1.0x), preserves melodic state across categories, and round-trips JSON", () => {
     const sampler = new WebAudioSamplePlayer(ctx);
     const ctrl = document.createElement("wam-sample-player-controls");
     document.body.appendChild(ctrl);
@@ -124,15 +124,24 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(sectionTitles.some((t) => t.startsWith("Presets"))).toBe(false);
     expect(sectionTitles[0]).toContain("Sample");
     expect(ctrl._categorySelect.value).toBe("01-kick");
-    expect(sampler.melodicMode).toBe(false);
+    expect(sampler.melodicMode).toBe(true);
+    expect(ctrl._seq.noteOptions.some(([, m]) => m === 60)).toBe(true);
+    expect(ctrl._seq.steps[0].note).toBe(60);
 
-    // User picks melodic category -> melodicMode turns on automatically
+    // Switching category keeps melodic notes active
     ctrl._categorySelect.value = "06-bass";
     ctrl._categorySelect.dispatchEvent(new Event("change"));
     expect(sampler.activeCategory).toBe("06-bass");
     expect(sampler.melodicMode).toBe(true);
 
+    // Explicit MELODIC off toggle switches back to fixed drum mode and hides note dropdowns
+    ctrl._melodicBtn.click();
+    expect(sampler.melodicMode).toBe(false);
+    expect(ctrl._seq.querySelector(".wass-note").style.display).toBe("none");
+
     // Step to second bass sample and serialize
+    ctrl._melodicBtn.click();
+    expect(ctrl._seq.querySelector(".wass-note").style.display).toBe("");
     sampler.stepSample(1);
     ctrl._fileSelect.value = sampler.activeSampleKey;
     const saved = ctrl.toJSON();
@@ -178,7 +187,7 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(optsWithCats.initialCategory).toBe("01-kick");
   });
 
-  it("plays melodic steps at natural 1.0x pitch for MIDI 60 instead of +2 octaves, and preserves notes on mode switch", async () => {
+  it("plays default C4 step at 1.0x natural pitch (even in scales without C) and pitch-shifts other notes", async () => {
     const createdSources = [];
     const origCreateBufferSource = ctx.createBufferSource.bind(ctx);
     ctx.createBufferSource = () => {
@@ -193,18 +202,18 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     ctrl.bind(sampler, ctx, { categories: CATEGORIES, initialCategory: "01-kick" });
     await sampler.ensureSampleLoaded(sampler.activeSampleKey);
 
-    // Switch from drum category (empty noteOptions) into melodic category
-    ctrl._categorySelect.value = "06-bass";
-    ctrl._categorySelect.dispatchEvent(new Event("change"));
-    await sampler.ensureSampleLoaded(sampler.activeSampleKey);
-
-    // Step 0 started at note 60 (C4); switching from empty noteOptions must snap near 60 (60 is in F Minor!), not NaN -> 48
+    // D Major lacks C, yet C4 (60) must stay selectable and default steps stay on natural 60
+    ctrl.setScale(26, "Major");
+    expect(ctrl._seq.noteOptions.some(([, m]) => m === 60)).toBe(true);
     expect(ctrl._seq.steps[0].note).toBe(60);
-    expect(sampler.steps[0].note).toBe(60);
 
-    // Triggering step 0 with note = 60 and rootMidi = 60 plays at 1.0x natural pitch (not 4.0x from +24)
+    // Triggering step 0 with note = 60 and rootMidi = 60 plays at 1.0x natural pitch
     sampler.triggerSequenceStep(0, { active: true, note: 60 }, 0.1, 0.25);
     expect(createdSources.at(-1).playbackRate.value).toBeCloseTo(1.0, 5);
+
+    // Changing step note to C5 (72) shifts pitch up an octave (2.0x)
+    sampler.triggerSequenceStep(0, { active: true, note: 72 }, 0.15, 0.25);
+    expect(createdSources.at(-1).playbackRate.value).toBeCloseTo(2.0, 5);
 
     // Boost knob scales sample voice gain up to 4x, while legacy saves without boost restore to 1.0x
     expect(ctrl.querySelector('wam-knob[param="boost"]')).toBeTruthy();
@@ -220,6 +229,7 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(gains.at(-1).gain.value).toBeCloseTo(2.4, 5);
     ctrl.fromJSON({ params: { rootMidi: 60 }, melodicMode: false });
     expect(sampler.boost).toBe(1);
+    expect(sampler.melodicMode).toBe(false);
 
     ctrl.remove();
   });
@@ -231,7 +241,8 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     ctrl.bind(sampler, ctx, { categories: CATEGORIES, initialCategory: "01-kick" });
     ctrl.setScale(24, "Minor"); // C Minor
 
-    // Drum mode on 01-kick -> role "kick"
+    // Explicit drum mode on 01-kick -> role "kick"
+    ctrl._setMelodicState(false);
     expect(sampler.patternRole).toBe("kick");
     const drumMeta = ctrl.randomize();
     expect(drumMeta.role).toBe("kick");
@@ -250,7 +261,7 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     // Synced to step-seq UI as well
     expect(ctrl._seq.steps.map((s) => s.note)).toEqual(notes);
 
-    // Manual melodic mode on a non-bass category -> role "keys"
+    // Melodic mode on a non-bass category -> role "keys"
     sampler.selectCategory("01-kick");
     ctrl._setMelodicState(true);
     expect(sampler.patternRole).toBe("keys");

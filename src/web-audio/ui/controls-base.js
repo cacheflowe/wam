@@ -75,6 +75,9 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlStages = new Map(); // id → { el, btn }
     this._ctrlBar = null;
     this._ctrlAllBtn = null;
+    this._seqStages = new Map(); // id → { el, btn }
+    this._seqBar = null;
+    this._seqAllBtn = null;
     this._tick = 0; // fallback tick counter when no clock is attached (tests, standalone)
     /** Global Clock (global/clock.js). When set, pattern position comes from clock.current.tick. */
     this.clock = null;
@@ -152,6 +155,9 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlStages = new Map();
     this._ctrlBar = null;
     this._ctrlAllBtn = null;
+    this._seqStages = new Map();
+    this._seqBar = null;
+    this._seqAllBtn = null;
     this.classList.add("wam-panel");
     injectControlsCSS();
     injectInputLearnCSS();
@@ -165,6 +171,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._buildPresetSection(this._topControls, instrument, options);
     this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
     this._buildCtrlSectionBar(options);
+    this._buildSeqSectionBar(options);
     if (options.curationMode || options.sectionLocks) this._attachSectionLocks(this._topControls);
     this._wireControlInput();
 
@@ -330,7 +337,7 @@ export class WebAudioControlsBase extends HTMLElement {
 
     const usedIds = new Set();
     for (const sec of sections) {
-      const title = sec.querySelector(".wam-title")?.textContent?.trim() || "Section";
+      const title = sec.querySelector(".wam-title-text")?.textContent?.trim() || sec.querySelector(".wam-title")?.textContent?.trim() || "Section";
       const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
       let id = base;
       let n = 2;
@@ -399,6 +406,99 @@ export class WebAudioControlsBase extends HTMLElement {
     this._masonry.schedule();
   }
 
+  _buildSeqSectionBar(options = {}) {
+    if (!this._seqControls) return;
+    const sections = [...this._seqControls.querySelectorAll(".wam-section:not([data-seq-bar])")];
+    if (sections.length === 0) return;
+
+    const { el: bar, controls: barCtrl } = createSection("Seq");
+    bar.classList.remove("wam-section");
+    bar.classList.add("wam-ctrl-bar");
+    bar.setAttribute("data-seq-bar", "");
+    const titleEl = bar.querySelector(".wam-title");
+    if (titleEl) titleEl.remove();
+    barCtrl.classList.add("wam-ctrl-bar-controls");
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "wam-ctrl-bar-label";
+    labelEl.textContent = "Seq";
+    barCtrl.appendChild(labelEl);
+
+    const usedIds = new Set();
+    for (const sec of sections) {
+      const title = sec.querySelector(".wam-title-text")?.textContent?.trim() || sec.querySelector(".wam-title")?.textContent?.trim() || "Section";
+      const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
+      let id = base;
+      let n = 2;
+      while (usedIds.has(id)) id = `${base}-${n++}`;
+      usedIds.add(id);
+
+      sec.dataset.seqStage = id;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wam-ctrl-pill";
+      btn.dataset.seqStage = id;
+      btn.textContent = title;
+      btn.title = `Show or hide ${title} controls`;
+      btn.addEventListener("click", () => this.setSeqSectionOpen(id, !this.isSeqSectionOpen(id)));
+      barCtrl.appendChild(btn);
+      this._seqStages.set(id, { el: sec, btn });
+    }
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "wam-ctrl-pill wam-ctrl-pill-all";
+    allBtn.setAttribute("data-seq-all", "");
+    allBtn.textContent = "All";
+    allBtn.title = "Show or hide all sequence sections";
+    allBtn.addEventListener("click", () => {
+      const allOpen = [...this._seqStages.values()].every((s) => !s.el.hidden);
+      this.setAllSeqSectionsOpen(!allOpen);
+    });
+    barCtrl.appendChild(allBtn);
+    this._seqBar = bar;
+    this._seqAllBtn = allBtn;
+
+    const first = this._seqControls.firstElementChild;
+    if (first) this._seqControls.insertBefore(bar, first);
+    else this._seqControls.appendChild(bar);
+
+    // Default: first (Sequencer) section open; others closed.
+    const firstId = [...this._seqStages.keys()][0];
+    for (const [id] of this._seqStages) {
+      this.setSeqSectionOpen(id, id === firstId);
+    }
+  }
+
+  isSeqSectionOpen(id) {
+    const entry = this._seqStages?.get(id);
+    return Boolean(entry && !entry.el.hidden);
+  }
+
+  _syncSeqAllBtn() {
+    if (!this._seqAllBtn || !this._seqStages?.size) return;
+    const allOpen = [...this._seqStages.values()].every((s) => !s.el.hidden);
+    this._seqAllBtn.toggleAttribute("data-open", allOpen);
+  }
+
+  setSeqSectionOpen(id, open) {
+    const entry = this._seqStages?.get(id);
+    if (!entry) return;
+    entry.el.hidden = !open;
+    entry.btn.toggleAttribute("data-open", !!open);
+    this._syncSeqAllBtn();
+    this._masonry.schedule();
+  }
+
+  setAllSeqSectionsOpen(open) {
+    if (!this._seqStages) return;
+    for (const { el, btn } of this._seqStages.values()) {
+      el.hidden = !open;
+      btn.toggleAttribute("data-open", !!open);
+    }
+    this._syncSeqAllBtn();
+    this._masonry.schedule();
+  }
   _makeSliderFactory(instrument) {
     return (defOrParam, overrides = null) => {
       let def = defOrParam;

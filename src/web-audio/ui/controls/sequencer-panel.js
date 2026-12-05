@@ -42,6 +42,7 @@ export class SequencerPanel {
     this.shiftLeftBtn = null;
     this.shiftRightBtn = null;
     this.compactBtn = null;
+    this._stepsSectionEl = null;
     this._seqSectionEl = null;
     this._humanizeSectionEl = null;
     this._generateSectionEl = null;
@@ -78,15 +79,18 @@ export class SequencerPanel {
     return Object.entries(this.patternTabs).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? "A";
   }
 
-  /** Build the Sequencer section (Speed, Density, Rotate, Rot.Bars, Compact header toggle, Humanize, Generate). */
+  /** Build the Sequencer section (Speed, Density, Rotate, Rot.Bars). */
   buildSection(seqControls, { onRandomize = null } = {}) {
-    const { el, controls: seqCtrl } = createSection("Sequencer");
-
-    const titleEl = el.querySelector(".wam-title");
-    titleEl.textContent = "";
-    titleEl.classList.add("wam-title-row");
-    const titleText = document.createElement("span");
-    titleText.textContent = "Sequencer";
+    // Steps section: collapsible wrapper for the step grid; the Compact header toggle
+    // lives here next to the steps interface. Built before the pill bar reads sections.
+    const { el: stepsEl } = createSection("Steps");
+    stepsEl.querySelector(".wam-section-controls")?.remove();
+    const stepsTitleRow = stepsEl.querySelector(".wam-title");
+    stepsTitleRow.textContent = "";
+    stepsTitleRow.classList.add("wam-title-row");
+    const stepsTitleText = document.createElement("span");
+    stepsTitleText.className = "wam-title-text";
+    stepsTitleText.textContent = "Steps";
     const compactBtn = document.createElement("button");
     compactBtn.type = "button";
     compactBtn.textContent = "Compact";
@@ -98,8 +102,12 @@ export class SequencerPanel {
       compactBtn.toggleAttribute("data-active", this.seq.compact);
       this._host._emitChange();
     });
-    titleEl.append(titleText, compactBtn);
+    stepsTitleRow.append(stepsTitleText, compactBtn);
     this.compactBtn = compactBtn;
+    this._stepsSectionEl = stepsEl;
+    seqControls?.appendChild(stepsEl);
+
+    const { el, controls: seqCtrl } = createSection("Sequencer");
 
     const speedWrap = createCtrl("Speed", { tooltip: "Playback rate multiplier for this instrument." });
     this.speedSelect = document.createElement("select");
@@ -153,6 +161,7 @@ export class SequencerPanel {
       knob.setAttribute("min", String(min));
       knob.setAttribute("max", String(max));
       knob.setAttribute("step", String(step));
+      knob.setAttribute("size", "xs");
       knob.setAttribute("default", "0");
       knob.setAttribute("value", "0");
       knob.setAttribute("data-tooltip", tooltip);
@@ -320,7 +329,6 @@ export class SequencerPanel {
     this.seq.init({ ...baseOpts, steps: instrumentSteps });
     // Compact display is a real-time layout preference, not serialized song data.
     this.seq.compact = true;
-    this.compactBtn?.toggleAttribute("data-active", true);
 
     this.patterns = {
       A: { steps: instrumentSteps },
@@ -332,7 +340,8 @@ export class SequencerPanel {
     this.chainPosition = 0;
     this.playingPattern = "A";
 
-    expanded.appendChild(this.seq);
+    this._stepsSectionEl.appendChild(this.seq);
+    this.compactBtn?.toggleAttribute("data-active", true);
     this._buildPatternSelector(expanded, color);
     this.refreshAllMiniStrips();
 
@@ -408,13 +417,13 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainWrap);
 
     const patOpsWrap = createCtrl("Pattern", {
-      tooltip: "⧉ Copy active pattern to all tabs  ·  ✕ Clear active pattern (undoable)",
+      tooltip: "⧉ Copy active pattern to next empty tab  ·  ✕ Clear active pattern (undoable)",
     });
     patOpsWrap.classList.add("wam-subgroup-sep");
     const patOpsCol = document.createElement("div");
     patOpsCol.className = "wam-pattern-ops";
     for (const [text, title, extraClass, fn] of [
-      ["\u29c9", "Copy active pattern to all tabs (A–D) — undoable", null, () => this.copyActivePattern()],
+      ["\u29c9", "Copy active pattern to next empty tab — undoable", null, () => this.copyActivePattern()],
       ["\u2715", "Clear active pattern — undoable", "wam-action-btn-danger", () => this.clearActivePattern()],
     ]) {
       const btn = this._makeActionBtn();
@@ -454,7 +463,7 @@ export class SequencerPanel {
 
     patternRow.appendChild(patSystemEl);
 
-    container.insertBefore(patternRow, this.seq);
+    this._stepsSectionEl.after(patternRow);
   }
 
   _makeActionBtn() {
@@ -692,33 +701,6 @@ export class SequencerPanel {
     if (emit) this._host?._emitChange?.();
   }
 
-  _snapshotAllPatterns() {
-    const patterns = {};
-    for (const name of PATTERN_NAMES) {
-      if (this.patterns?.[name]) patterns[name] = this._snapshotPattern(name);
-    }
-    return { activeName: this.editedPatternName(), patterns };
-  }
-
-  _restoreAllPatterns(snap) {
-    if (!this.patterns || !snap?.patterns) return;
-    for (const name of PATTERN_NAMES) {
-      const entry = snap.patterns[name];
-      if (!entry || !this.patterns[name]) continue;
-      this.patterns[name].steps = this._cloneSteps(entry.steps);
-      const ev = this._host?.__evolver ?? null;
-      if (ev && entry.home) {
-        if (entry.variation) ev.variation = { ...entry.variation };
-        else if (ev.variation?.name === name) ev.variation = null;
-        ev.setHome(name, entry.home);
-      }
-    }
-    this.selectPattern(snap.activeName);
-    this.refreshAllMiniStrips();
-    this._refreshEvolveButtons();
-    this._host?._emitChange?.();
-  }
-
   _snapshotChain() {
     return {
       chain: [...this.chain],
@@ -796,31 +778,36 @@ export class SequencerPanel {
 
   copyActivePattern() {
     const activeName = this.editedPatternName();
-    if (!activeName || !this.patterns) return;
-    const before = this._snapshotAllPatterns();
-    const epoch = this._restoreEpoch;
-    const sourceSteps = this.patterns[activeName].steps.slice();
-    for (const name of PATTERN_NAMES) {
-      if (name !== activeName) {
-        this.patterns[name].steps = sourceSteps.map((s) => ({ ...s }));
-        this._host.__evolver?.userEdited(name);
+    const activeIdx = activeName ? PATTERN_NAMES.indexOf(activeName) : -1;
+    if (activeIdx < 0 || !this.patterns?.[activeName]) return null;
+    let targetName = null;
+    for (let offset = 1; offset < PATTERN_NAMES.length; offset++) {
+      const candidate = PATTERN_NAMES[(activeIdx + offset) % PATTERN_NAMES.length];
+      if (this.patterns[candidate] && !this.patternHasSteps(candidate)) {
+        targetName = candidate;
+        break;
       }
     }
-    if (this.seq) this.seq.steps = sourceSteps;
-    this.refreshAllMiniStrips();
+    if (!targetName) return null;
+    const before = this._snapshotPattern(targetName);
+    const epoch = this._restoreEpoch;
+    this.patterns[targetName].steps = this.patterns[activeName].steps.map((s) => ({ ...s }));
+    this._host.__evolver?.userEdited(targetName);
+    this.refreshMiniStrip(targetName);
     this._refreshEvolveButtons();
     this._host._emitChange();
-    const after = this._snapshotAllPatterns();
-    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const after = this._snapshotPattern(targetName);
+    if (JSON.stringify(before) === JSON.stringify(after)) return null;
     recordAction({
       scope: this,
-      label: `${this._trackPrefix()}Copy Pat ${activeName} → All`,
-      display: `Copied Pat ${activeName}`,
-      beforeDisplay: "Previous patterns",
-      undo: () => this._restoreAllPatterns(before),
-      redo: () => this._restoreAllPatterns(after),
-      valid: () => !!(this.seq?.isConnected && this.patterns && this._restoreEpoch === epoch),
+      label: `${this._trackPrefix()}Copy Pat ${activeName} → ${targetName}`,
+      display: `Copied ${activeName} → ${targetName}`,
+      beforeDisplay: `Pat ${targetName} empty`,
+      undo: () => this._restorePatternState(targetName, before),
+      redo: () => this._restorePatternState(targetName, after),
+      valid: () => !!(this.seq?.isConnected && this.patterns?.[targetName] && this._restoreEpoch === epoch),
     });
+    return targetName;
   }
 
   shiftActivePattern(delta = 1) {

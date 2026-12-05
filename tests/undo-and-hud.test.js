@@ -509,7 +509,7 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     expect(undoHistory.canUndo).toBe(false);
   });
 
-  it("undoes and redoes copyActivePattern across all 4 patterns A–D", () => {
+  it("copies the active pattern only to the next empty pattern (undoable & no-op when full)", () => {
     const ctrl = mkAcid("Acid");
     const panel = ctrl._seqPanel;
     panel.seq.updateStep(1, { active: true, note: 43 });
@@ -519,27 +519,34 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     flushGestures();
     undoHistory.clear();
 
-    const beforeAll = {
-      A: clone(panel.patterns.A.steps),
-      B: clone(panel.patterns.B.steps),
-      C: clone(panel.patterns.C.steps),
-      D: clone(panel.patterns.D.steps),
-    };
+    const initialA = clone(panel.patterns.A.steps);
+    const initialB = clone(panel.patterns.B.steps);
+    const emptyC = clone(panel.patterns.C.steps);
+    const emptyD = clone(panel.patterns.D.steps);
 
-    panel.copyActivePattern();
-    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.A);
-    expect(clone(panel.patterns.C.steps)).toEqual(beforeAll.A);
-    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.A);
+    // First copy skips non-empty B and copies A → C only
+    expect(panel.copyActivePattern()).toBe("C");
+    expect(clone(panel.patterns.B.steps)).toEqual(initialB);
+    expect(clone(panel.patterns.C.steps)).toEqual(initialA);
+    expect(clone(panel.patterns.D.steps)).toEqual(emptyD);
 
+    // Second copy fills D
+    expect(panel.copyActivePattern()).toBe("D");
+    expect(clone(panel.patterns.D.steps)).toEqual(initialA);
+
+    // Third copy finds no empty tab → safe no-op
+    expect(panel.copyActivePattern()).toBeNull();
+
+    // Undo restores D to empty, second undo restores C to empty, redo re-applies
     undoHistory.undo();
-    expect(clone(panel.patterns.A.steps)).toEqual(beforeAll.A);
-    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.B);
-    expect(clone(panel.patterns.C.steps)).toEqual(beforeAll.C);
-    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.D);
+    expect(clone(panel.patterns.D.steps)).toEqual(emptyD);
+    undoHistory.undo();
+    expect(clone(panel.patterns.C.steps)).toEqual(emptyC);
 
     undoHistory.redo();
-    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.A);
-    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.A);
+    expect(clone(panel.patterns.C.steps)).toEqual(initialA);
+    undoHistory.redo();
+    expect(clone(panel.patterns.D.steps)).toEqual(initialA);
   });
 
   it("undoes and redoes all chain operations (add, cycle, remove, duplicate, reset)", () => {

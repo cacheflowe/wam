@@ -97,12 +97,14 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const patternRow = ctrl.querySelector(".wam-pattern-row");
     expect(patternRow).toBeTruthy();
     expect(patternRow.querySelectorAll(":scope > .wam-section").length).toBe(4);
-    expect(ctrl._seqControls.querySelectorAll(":scope > .wam-section").length).toBe(0);
+    expect(ctrl._seqControls.querySelectorAll(":scope > .wam-section").length).toBe(1);
 
-    // Compact toggle lives in the Sequencer section header, not inside its controls row
-    const seqSec = patternRow.querySelector(".wam-section");
-    expect(seqSec.querySelector(".wam-title-row .wam-title-toggle")).toBe(ctrl._seqPanel.compactBtn);
-    expect(seqSec.querySelector(".wam-section-controls .wam-toggle-btn")).toBeNull();
+    // Steps section stays as a direct .wam-section child of _seqControls (top);
+    // compact toggle lives in its header, not inside a controls row
+    const stepsSec = ctrl._seqControls.querySelector(":scope > .wam-section");
+    expect(stepsSec).toBe(ctrl._seqPanel._stepsSectionEl);
+    expect(stepsSec.querySelector(":scope > .wam-title .wam-title-toggle")).toBe(ctrl._seqPanel.compactBtn);
+    expect(stepsSec.querySelector(".wam-section-controls .wam-toggle-btn")).toBeNull();
 
     // Humanize knobs render a single label each (no outer .wam-ctrl wrapper)
     const humanizeSec = [...patternRow.querySelectorAll(":scope > .wam-section")].find(
@@ -137,7 +139,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open lays them out below Ctrl
     expect(topControls.querySelector(".wam-fx-bar")).toBeTruthy();
     const fxStages = [...topControls.querySelectorAll(".wam-section[data-fx-stage]")];
-    expect(fxStages.length).toBe(6);
+    expect(fxStages.length).toBe(7);
     expect(fxStages.every((s) => s.hidden)).toBe(true);
 
     ctrl.setAllCtrlSectionsOpen(true);
@@ -150,7 +152,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
     expect(ctrlSecs.length).toBeGreaterThan(1); // .wam-ctrl-bar + Ctrl sections
-    expect(fxSecs.length).toBe(7); // .wam-fx-bar + 6 FX stages
+    expect(fxSecs.length).toBe(8); // .wam-fx-bar + 7 FX stages
 
     // Dedicated FX band: every Ctrl bottom is strictly above every FX top
     const maxCtrlBottom = Math.max(...ctrlSecs.map((s) => parseInt(s.style.top, 10) + s.offsetHeight));
@@ -245,7 +247,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(titles).toContain("Chop");
     expect(titles).toContain("Mix");
     expect(titles).toContain("Pitch / Time");
-    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(6);
+    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(7);
     expect(trackedSections.some((s) => s.hasAttribute("data-fx-bar"))).toBe(true);
 
     const topControls = looperCtrl._topControls;

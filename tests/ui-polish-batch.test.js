@@ -293,4 +293,20 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
       ctrlCss.indexOf(".wam-section-controls {"),
     );
   });
+
+  it("renders size='xs' knobs with value centered inside .wam-knob-dial for Humanize controls", () => {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthPoly(ctx), ctx, { title: "Poly", color: "#7cf" });
+
+    for (const key of ["swingKnob", "jitterKnob", "velVarKnob"]) {
+      const k = ctrl._seqPanel[key];
+      expect(k.getAttribute("data-size")).toBe("xs");
+      const dial = k.querySelector(".wam-knob-dial");
+      expect(dial).toBeTruthy();
+      expect(dial.querySelector(".wam-knob-svg")).toBeTruthy();
+      expect(dial.querySelector(".wam-knob-value")).toBeTruthy();
+    }
+  });
 });

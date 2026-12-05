@@ -159,6 +159,8 @@ export function injectControlsCSS() {
     }
     .wam-section-controls wam-knob { min-width: 38px; gap: 1px; }
     .wam-section-controls wam-knob .wam-knob-svg { width: 32px; height: 32px; }
+    .wam-section-controls wam-knob[data-size="xs"] { min-width: 32px; gap: 2px; }
+    .wam-section-controls wam-knob[data-size="xs"] .wam-knob-svg { width: 28px; height: 28px; }
     .wam-section-controls wam-slider { flex: 1 1 110px; min-width: 96px; }
     .wam-preset-section > .wam-section-controls {
       flex-direction: column;
@@ -221,6 +223,19 @@ export function injectControlsCSS() {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+    }
+    /* Inside expanded Ctrl/FX/Seq panels, controls and icon buttons match the 28px xs-knob dial height */
+    .wam-section-controls .wam-select,
+    .wam-section-controls input.wam-num-input,
+    .wam-section-controls .wam-wave-btn,
+    .wam-section-controls .wam-toggle-btn,
+    .wam-section-controls .wam-action-btn {
+      height: 28px;
+      min-height: 28px;
+    }
+    .wam-pattern-row .wam-action-btn {
+      min-width: 28px;
+      padding: 0 6px;
     }
     /* ---- Passive inputs (select, number, wave) ---- */
     .wam-select,

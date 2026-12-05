@@ -7,6 +7,16 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/sample-player.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
+/** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
+function samplerNoteOptions(rootMidi, scaleName) {
+  const opts = scaleNoteOptions(rootMidi, scaleName, 48, 72);
+  if (!opts.some(([, m]) => m === 60)) {
+    opts.push(["C4", 60]);
+    opts.sort((a, b) => a[1] - b[1]);
+  }
+  return opts;
+}
+
 /**
  * WebAudioSamplePlayer — one-shot sample player with ADSR, pitch, and reverse.
  *
@@ -134,7 +144,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     this._activeVoices = []; // [{ source, gain }]
 
     // Melodic/chord context for sequenced steps (mirrored from Controls on change)
-    this._melodicMode = false;
+    this._melodicMode = true;
     this._chordSize = 1;
     this._scaleName = "Chromatic";
 
@@ -494,7 +504,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._categorySelect = null;
     this._fileSelect = null;
     this._pendingRestore = null;
-    this._melodicMode = false;
+    this._melodicMode = true;
     this._chordSize = 1;
     this._rootMidi = 29;
     this._scaleName = "Minor";
@@ -741,7 +751,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     if (this._melodicBtn) this._melodicBtn.classList.toggle("wam-wave-active", this._melodicMode);
     if (this._seq) {
       this._seq.setNoteOptions(
-        this._melodicMode ? scaleNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor", 48, 72) : [],
+        this._melodicMode ? samplerNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor") : [],
       );
       if (this._melodicMode) this._syncPatternEdit();
     }
@@ -757,8 +767,8 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     if (this._fileSelect && this._instrument.activeSampleKey) {
       this._fileSelect.value = this._instrument.activeSampleKey;
     }
-    if (userInitiated && typeof cat.melodic === "boolean") {
-      this._setMelodicState(cat.melodic);
+    if (userInitiated && cat.melodic === true && !this._melodicMode) {
+      this._setMelodicState(true);
     }
     return true;
   }
@@ -839,7 +849,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       color,
     };
     if (this._melodicMode) {
-      seqOpts.noteOptions = scaleNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor", 48, 72);
+      seqOpts.noteOptions = samplerNoteOptions(this._rootMidi ?? 29, this._scaleName ?? "Minor");
     }
     return seqOpts;
   }
@@ -862,7 +872,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._scaleName = scaleName;
     this._instrument.setScale(rootMidi, scaleName);
     if (this._seq && this._melodicMode) {
-      this._seq.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 48, 72));
+      this._seq.setNoteOptions(samplerNoteOptions(rootMidi, scaleName));
       this._syncPatternEdit();
     }
   }

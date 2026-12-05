@@ -74,6 +74,9 @@ export default class WebAudioKnob extends HTMLElement {
       if (lbl) lbl.textContent = val;
     } else if (name === "color") {
       this.style.setProperty("--slider-accent", val);
+    } else if (name === "size") {
+      if (val) this.setAttribute("data-size", val);
+      else this.removeAttribute("data-size");
     } else if (name === "min" || name === "max" || name === "scale") {
       this._isLog = this.getAttribute("scale") === "log";
       this._logMin = parseFloat(this.getAttribute("min") || "0");
@@ -168,12 +171,16 @@ export default class WebAudioKnob extends HTMLElement {
     this._svgDot.setAttribute("r", "2.5");
     svg.appendChild(this._svgDot);
 
-    this.appendChild(svg);
+    // Dial wrapper holds SVG + readout (lets `size="xs"` overlay the readout inside the dial)
+    const dial = document.createElement("div");
+    dial.className = "wam-knob-dial";
+    dial.appendChild(svg);
 
     // Value display
     this._valEl = document.createElement("span");
     this._valEl.className = "wam-knob-value";
-    this.appendChild(this._valEl);
+    dial.appendChild(this._valEl);
+    this.appendChild(dial);
 
     // Initial render
     const norm = this._valueToNorm(value);
@@ -377,6 +384,30 @@ export default class WebAudioKnob extends HTMLElement {
       }
       wam-knob.wam-knob-active {
         cursor: grabbing;
+      }
+      .wam-knob-dial {
+        display: contents;
+      }
+      wam-knob[data-size="xs"] { min-width: 32px; gap: 2px; }
+      wam-knob[data-size="xs"] .wam-knob-label { font-size: 0.68em; line-height: 1; margin: 0; }
+      wam-knob[data-size="xs"] .wam-knob-dial {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+      }
+      wam-knob[data-size="xs"] .wam-knob-svg { width: 28px; height: 28px; display: block; }
+      wam-knob[data-size="xs"] .wam-knob-value {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.56em;
+        line-height: 1;
+        pointer-events: none;
       }
       wam-knob[data-size="sm"] { min-width: 36px; }
       wam-knob[data-size="sm"] .wam-knob-svg { width: 32px; height: 32px; }
