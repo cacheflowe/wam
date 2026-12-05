@@ -198,6 +198,7 @@ export class WebAudioControlsBase extends HTMLElement {
       noCollapse: false,
       onRemove: options.onRemove ?? null,
       onMove: options.onMove ?? null,
+      onCopyJson: options.onCopyJson ?? null,
       onRename: (name) => {
         this._trackName = name;
         this._emitChange();

@@ -56,7 +56,7 @@ export class SongPlayer {
     this.masterFx = new FxChain(ctx, { bpm: t.bpm ?? 120 });
     this.masterFx.fromJSON(t.fx);
     this.masterGain.connect(this.masterFx.input);
-    this.limiter = new MasterLimiter(ctx, { enabled: t.limiter ?? true });
+    this.limiter = new MasterLimiter(ctx, { enabled: t.limiter ?? true, drive: t.limiterDrive ?? 0 });
     this.masterFx.connect(this.limiter.input);
     this.limiter.connect(this.destination);
     /** { volume, muted } for the master (derived gain, see channel.js) */

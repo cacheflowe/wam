@@ -49,8 +49,9 @@ export default class WebAudioFxUnit extends HTMLElement {
   get _chorus() { return this.chain?.chorus ?? null; }
   get _filter() { return this.chain?.filter ?? null; }
   get _compressor() { return this.chain?.compressor ?? null; }
-get _saturator() { return this.chain?.saturator ?? null; }
+  get _saturator() { return this.chain?.saturator ?? null; }
   get _punch() { return this.chain?.punch ?? null; }
+  get _width() { return this.chain?.width ?? null; }
 
   /** Controls exposed to the host's shared MIDI learn / auto-map layer. */
   get _learnRegistry() {
@@ -201,6 +202,12 @@ get _saturator() { return this.chain?.saturator ?? null; }
     restore("punchRelease", obj.punchRelease);
     restore("punchMakeup", obj.punchMakeup);
 
+    // Width
+    restore("widthAmount", obj.widthAmount);
+    restore("widthHaas", obj.widthHaas);
+    restore("widthMonoBass", obj.widthMonoBass);
+    restore("widthMonoFreq", obj.widthMonoFreq);
+
     // Sidechain compressor
     restore("compAmount", obj.compAmount);
     restore("compAttack", obj.compAttack);
@@ -238,6 +245,12 @@ get _saturator() { return this.chain?.saturator ?? null; }
         return (this._saturator?.wet ?? 0) > 0.001;
       case "punch":
         return (this._punch?.mix ?? 0) > 0.001;
+      case "width":
+        return (
+          Math.abs((this._width?.width ?? 1) - 1) > 0.01 ||
+          (this._width?.haasMs ?? 0) > 0.1 ||
+          (this._width?.monoBass ?? 0) >= 0.5
+        );
       case "sidechain":
         return !!this._sidechainPicker?.value;
       default:
@@ -519,6 +532,31 @@ get _saturator() { return this.chain?.saturator ?? null; }
       }),
     );
     this.appendChild(revEl);
+
+    // ---- Stereo Width ----
+    const { el: widthEl, controls: widthCtrl } = mkFxSection("width", "Width");
+    widthCtrl.appendChild(
+      this._addSlider("widthAmount", "Width", 0, 2, 0.01, options.widthAmount ?? 1, {
+        tooltip: "Stereo spread (0 = mono, 1 = normal, 2 = ultra-wide Mid/Side).",
+      }),
+    );
+    widthCtrl.appendChild(
+      this._addSlider("widthHaas", "Haas", 0, 18, 0.5, options.widthHaas ?? 0, {
+        tooltip: "Right-channel micro-delay in ms (adds instant width to mono sources).",
+      }),
+    );
+    widthCtrl.appendChild(
+      this._addSlider("widthMonoBass", "MonoBass", 0, 1, 1, options.widthMonoBass ?? 0, {
+        tooltip: "1 sums sub bass below Crossover to mono so kicks and subs stay centered.",
+      }),
+    );
+    widthCtrl.appendChild(
+      this._addSlider("widthMonoFreq", "BassHz", 60, 300, 5, options.widthMonoFreq ?? 120, {
+        scale: "log",
+        tooltip: "Crossover frequency in Hz below which bass is summed to mono.",
+      }),
+    );
+    this.appendChild(widthEl);
 
     // ---- Sidechain compressor ----
     const { el: scEl, controls: scCtrl } = mkFxSection("sidechain", "Sidechain");

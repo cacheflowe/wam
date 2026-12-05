@@ -15,6 +15,7 @@ import {
   sampleLabelFromFile,
 } from "../web-audio/global/sample-utils.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
+import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
 import "../web-audio/ui/arrangement-library.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
 import { sequencerHardware } from "../web-audio/midi/sequencer-hardware.js";
@@ -1251,6 +1252,28 @@ export default class PlaygroundApp extends HTMLElement {
       });
       palette.appendChild(btn);
     }
+    const pasteInstBtn = document.createElement("button");
+    pasteInstBtn.type = "button";
+    pasteInstBtn.textContent = "📋 Paste Instrument JSON";
+    pasteInstBtn.className = "wam-palette-btn";
+    pasteInstBtn.setAttribute("data-paste-instrument", "");
+    pasteInstBtn.style.setProperty("--btn-color", "#7cf");
+    pasteInstBtn.title = "Add an instrument copied from another song";
+    pasteInstBtn.addEventListener("click", async () => {
+      let text = "";
+      try {
+        if (navigator.clipboard?.readText) text = await navigator.clipboard.readText();
+      } catch { /* fall through to prompt */ }
+      if (!text) text = prompt("Paste instrument JSON:") || "";
+      if (!text.trim()) return;
+      try {
+        this.pasteInstrumentJSON(text);
+        this._drawer.close();
+      } catch (err) {
+        alert(err?.message ?? String(err));
+      }
+    });
+    palette.appendChild(pasteInstBtn);
     this._drawer.addPanel("add", palette, "Add Instrument", { tabLabel: "+ Add" });
 
     // Workspace view bar: Rack / Tracker / Split + bottom-docked Mixer toggle
@@ -1655,6 +1678,7 @@ export default class PlaygroundApp extends HTMLElement {
     ctrl.bind(instrument, this._ctx, {
       ...def.bindOpts(bpm),
       onMove: (dir) => this._moveInstrument(entry, dir),
+      onCopyJson: () => this.copyInstrumentJSON(entry),
       onRemove: () => {
         if (!confirm(`Remove ${ctrl.trackTitle}?`)) return;
         this._removeInstrument(entry, row);
@@ -1712,6 +1736,69 @@ export default class PlaygroundApp extends HTMLElement {
       this._debouncedSave();
     }
 
+    return entry;
+  }
+
+  /** Serialize a single instrument track as a portable clip JSON and copy it to clipboard. */
+  async copyInstrumentJSON(entry) {
+    if (!entry?.def || !entry?.ctrl) return null;
+    const clip = serializeInstrumentClip({
+      id: entry.def.id,
+      trackName: entry.ctrl._trackName || "",
+      state: entry.ctrl.toJSON(),
+    });
+    const json = JSON.stringify(clip, null, 2);
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(json);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied && typeof prompt === "function") {
+      prompt("Copy instrument JSON:", json);
+    }
+    document.dispatchEvent(
+      new CustomEvent(Events.VALUE_HUD, {
+        detail: {
+          key: `clip-copy:${entry.instanceId}`,
+          label: entry.ctrl.trackTitle,
+          display: "Copied JSON",
+          startDisplay: null,
+          reset: null,
+        },
+      }),
+    );
+    return json;
+  }
+
+  /** Instantiate and restore a single instrument track from pasted JSON. */
+  pasteInstrumentJSON(rawInput) {
+    const clip = parseInstrumentClip(rawInput);
+    const def = INSTRUMENT_TYPES.find((t) => t.id === clip.id);
+    if (!def) throw new Error(`Unknown instrument type "${clip.id}".`);
+    const entry = this._addInstrument(def, false);
+    if (entry && clip.state) entry.ctrl.fromJSON(clip.state);
+    if (entry && clip.trackName && !clip.state?.trackName) {
+      entry.ctrl.setTrackName?.(clip.trackName, { silent: true });
+    }
+    entry?.ctrl?.dispatchEvent(
+      new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: entry.ctrl } }),
+    );
+    this._debouncedSave();
+    document.dispatchEvent(
+      new CustomEvent(Events.VALUE_HUD, {
+        detail: {
+          key: `clip-paste:${entry.instanceId}`,
+          label: entry.ctrl.trackTitle,
+          display: "Pasted instrument",
+          startDisplay: null,
+          reset: null,
+        },
+      }),
+    );
     return entry;
   }
 

@@ -35,12 +35,13 @@ export function makeCeilingCurve(n = 4096) {
 export class MasterLimiter {
   /**
    * @param {AudioContext} ctx
-   * @param {{ enabled?: boolean }} [o]
+   * @param {{ enabled?: boolean, drive?: number }} [o]
    */
-  constructor(ctx, { enabled = true } = {}) {
+  constructor(ctx, { enabled = true, drive = 0 } = {}) {
     this.ctx = ctx;
     this.input = ctx.createGain();
     this._out = ctx.createGain();
+    this._driveDb = 0;
 
     this._comp = ctx.createDynamicsCompressor();
     const set = (param, v) => {
@@ -60,6 +61,10 @@ export class MasterLimiter {
     this._ceiling.connect(this._out);
     this._enabled = null;
     this.enabled = enabled;
+    this.drive = drive;
+    if (this.input.gain) {
+      this.input.gain.value = this._enabled ? Math.pow(10, this._driveDb / 20) : 1;
+    }
   }
 
   get enabled() {
@@ -72,6 +77,22 @@ export class MasterLimiter {
     this._enabled = v;
     this.input.disconnect();
     this.input.connect(v ? this._comp : this._out);
+    this._updateInputGain();
+  }
+
+  /** Clean input boost in dB (`0..12`) before the ceiling compressor. */
+  get drive() {
+    return this._driveDb;
+  }
+
+  set drive(db) {
+    this._driveDb = Math.max(0, Math.min(12, Number.isFinite(db) ? db : 0));
+    this._updateInputGain();
+  }
+
+  _updateInputGain() {
+    const linear = this._enabled ? Math.pow(10, this._driveDb / 20) : 1;
+    this.input?.gain?.setTargetAtTime?.(linear, this.ctx.currentTime, 0.02);
   }
 
   /** Current gain reduction in dB (≤ 0), for a meter. */

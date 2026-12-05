@@ -136,39 +136,28 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(ctrlStages.length).toBeGreaterThan(0);
     expect(ctrlStages.every((s) => s.hidden)).toBe(true);
 
-    // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open lays them out below Ctrl
+    // Idle FX stages start hidden behind the full-width .wam-fx-bar toggle bar; toggling them open flows in natural flex-wrap band
     expect(topControls.querySelector(".wam-fx-bar")).toBeTruthy();
     const fxStages = [...topControls.querySelectorAll(".wam-section[data-fx-stage]")];
-    expect(fxStages.length).toBe(7);
+    expect(fxStages.length).toBe(8);
     expect(fxStages.every((s) => s.hidden)).toBe(true);
 
     ctrl.setAllCtrlSectionsOpen(true);
     ctrl._fxUnit.setAllStagesOpen(true);
     ctrl._masonry.layout();
-    expect(topControls.hasAttribute("data-masonry")).toBe(true);
-    expect(topControls.hasAttribute("data-fx-divider")).toBe(true);
-    expect(parseInt(topControls.style.height, 10)).toBeGreaterThan(200);
+    expect(topControls.hasAttribute("data-masonry")).toBe(false);
+    expect(topControls.hasAttribute("data-fx-divider")).toBe(false);
+    expect(topControls.style.height).toBe("");
 
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];
     expect(ctrlSecs.length).toBeGreaterThan(1); // .wam-ctrl-bar + Ctrl sections
-    expect(fxSecs.length).toBe(8); // .wam-fx-bar + 7 FX stages
-
-    // Dedicated FX band: every Ctrl bottom is strictly above every FX top
-    const maxCtrlBottom = Math.max(...ctrlSecs.map((s) => parseInt(s.style.top, 10) + s.offsetHeight));
-    const minFxTop = Math.min(...fxSecs.map((s) => parseInt(s.style.top, 10)));
-    expect(minFxTop).toBeGreaterThan(maxCtrlBottom);
+    expect(fxSecs.length).toBe(9); // .wam-fx-bar + 8 FX stages
 
     const voiceSec = ctrlSecs.find((s) => s.querySelector(".wam-title")?.textContent?.startsWith("Voice"));
     expect(voiceSec).toBeTruthy();
-    expect(voiceSec.style.position).toBe("absolute");
-    expect(parseInt(voiceSec.style.width, 10)).toBeGreaterThan(180);
-    expect(parseInt(voiceSec.style.width, 10)).toBeLessThan(240);
-
-    // Hiding FX clears the FX band divider cleanly
-    ctrl._applyTopSectionPart("fx", false);
-    ctrl._masonry.layout();
-    expect(topControls.hasAttribute("data-fx-divider")).toBe(false);
+    expect(voiceSec.style.position).toBe("");
+    expect(voiceSec.style.width).toBe("");
   });
 
   it("stacks multi-dropdown sections and Sidechain Source + Reduction vertically in .wam-enum-stack", () => {
@@ -227,7 +216,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(sampleSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
   });
 
-  it("includes Loop Player Pitch / Time inside masonry layout without overlapping Loop", () => {
+  it("keeps Loop Player Pitch / Time in natural intrinsic-width flex flow without absolute positioning", () => {
     const ctx = new AudioContext();
     const looper = new WebAudioLoopPlayer(ctx, { useTimeStretch: true });
     const looperCtrl = document.createElement("wam-sample-looper-controls");
@@ -247,46 +236,15 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(titles).toContain("Chop");
     expect(titles).toContain("Mix");
     expect(titles).toContain("Pitch / Time");
-    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(7);
+    expect(trackedSections.filter((s) => s.hasAttribute("data-fx-stage")).length).toBe(8);
     expect(trackedSections.some((s) => s.hasAttribute("data-fx-bar"))).toBe(true);
 
     const topControls = looperCtrl._topControls;
-    Object.defineProperty(topControls, "clientWidth", { value: 820, configurable: true });
-    for (const sec of trackedSections) {
-      Object.defineProperty(sec, "offsetHeight", {
-        value: sec.querySelector(".wam-title")?.textContent === "Loop" ? 132 : 76,
-        configurable: true,
-      });
-    }
-
     looperCtrl._masonry.layout();
-
-    const ctrlSecs = trackedSections.filter((s) => !s.hasAttribute("data-fx-section"));
-    const fxSecs = trackedSections.filter((s) => s.hasAttribute("data-fx-section") && !s.hidden);
-    const rects = ctrlSecs.map((s) => ({
-      title: s.querySelector(".wam-title")?.textContent,
-      x: parseInt(s.style.left, 10),
-      y: parseInt(s.style.top, 10),
-      w: parseInt(s.style.width, 10),
-      h: s.offsetHeight,
-      pos: s.style.position,
-    }));
-
-    expect(rects.every((r) => r.pos === "absolute" && Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true);
-    // Verify no two Ctrl sections (Loop, Chop, Mix, Pitch / Time) overlap
-    for (let i = 0; i < rects.length; i++) {
-      for (let j = i + 1; j < rects.length; j++) {
-        const a = rects[i];
-        const b = rects[j];
-        const overlapsX = a.x < b.x + b.w && a.x + a.w > b.x;
-        const overlapsY = a.y < b.y + b.h && a.y + a.h > b.y;
-        expect(overlapsX && overlapsY).toBe(false);
-      }
+    expect(topControls.hasAttribute("data-masonry")).toBe(false);
+    for (const sec of trackedSections) {
+      expect(sec.style.position).toBe("");
+      expect(sec.style.width).toBe("");
     }
-
-    // FX band still starts cleanly below every Ctrl section
-    const maxCtrlBottom = Math.max(...rects.map((r) => r.y + r.h));
-    const minFxTop = Math.min(...fxSecs.map((s) => parseInt(s.style.top, 10)));
-    expect(minFxTop).toBeGreaterThan(maxCtrlBottom);
   });
 });

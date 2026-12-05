@@ -95,6 +95,7 @@ export function createChannelStrip(
     onRemove = null,
     onRename = null,
     onMove = null,
+    onCopyJson = null,
   },
 ) {
   // Volume / mute / solo live in the fader state (derived gain — see global/channel.js); the strip is just its UI.
@@ -316,6 +317,20 @@ export function createChannelStrip(
     moveDownBtn = mkMoveBtn("▼", 1, "Move track down");
     moveGroup.append(moveUpBtn, moveDownBtn);
     strip.appendChild(moveGroup);
+  }
+
+  if (typeof onCopyJson === "function") {
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "wam-strip-copy-btn";
+    copyBtn.textContent = "⧉";
+    copyBtn.title = "Copy instrument JSON (paste into another song via + Add)";
+    copyBtn.setAttribute("aria-label", "Copy instrument JSON");
+    copyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onCopyJson();
+    });
+    strip.appendChild(copyBtn);
   }
 
   if (typeof onRemove === "function") {

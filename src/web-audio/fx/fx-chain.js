@@ -23,6 +23,7 @@ import WebAudioFxFilter from "./fx-filter.js";
 import WebAudioFxCompressor from "./fx-compressor.js";
 import WebAudioFxSaturator from "./fx-saturator.js";
 import WebAudioFxPunch from "./fx-punch.js";
+import WebAudioFxWidth from "./fx-width.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
 
@@ -91,6 +92,12 @@ export class FxChain {
       release: (options.punchRelease ?? 120) / 1000,
       makeup: options.punchMakeup ?? 0,
     });
+    this.width = new WebAudioFxWidth(ctx, {
+      width: options.widthAmount ?? 1,
+      haasMs: options.widthHaas ?? 0,
+      monoBass: options.widthMonoBass ?? 0,
+      monoFreq: options.widthMonoFreq ?? 120,
+    });
     this.compressor = new WebAudioFxCompressor(ctx, {
       amount: options.compAmount ?? 0.7,
       attack: (options.compAttack ?? 10) / 1000,
@@ -108,7 +115,8 @@ export class FxChain {
     this.punch.connect(this.delay.input);
     this.delay.connect(this.chorus.input);
     this.chorus.connect(this.reverb.input);
-    this.reverb.connect(this.compressor.input);
+    this.reverb.connect(this.width.input);
+    this.width.connect(this.compressor.input);
     this.compressor.connect(this._out);
     this._applyCompRelease();
   }
@@ -142,6 +150,7 @@ export class FxChain {
     this.compressor?.destroy();
     this.saturator?.destroy();
     this.punch?.destroy();
+    this.width?.destroy();
   }
 
   // ---- Tempo ----
@@ -204,6 +213,10 @@ export class FxChain {
       case "punchAttack": this.punch.attack = value / 1000; break;
       case "punchRelease": this.punch.release = value / 1000; break;
       case "punchMakeup": this.punch.makeup = value; break;
+      case "widthAmount": this.width.width = value; break;
+      case "widthHaas": this.width.haasMs = value; break;
+      case "widthMonoBass": this.width.monoBass = value; break;
+      case "widthMonoFreq": this.width.monoFreq = value; break;
       case "compAmount": this.compressor.amount = value; break;
       case "compAttack": this.compressor.attack = value / 1000; break;
       case "compRelease": this._compReleaseMs = value; this._applyCompRelease(); break;
@@ -248,6 +261,10 @@ export class FxChain {
       punchAttack: Math.round((this.punch.attack ?? 0.015) * 1000),
       punchRelease: Math.round((this.punch.release ?? 0.12) * 1000),
       punchMakeup: this.punch.makeup ?? 0,
+      widthAmount: this.width.width ?? 1,
+      widthHaas: this.width.haasMs ?? 0,
+      widthMonoBass: this.width.monoBass ?? 0,
+      widthMonoFreq: this.width.monoFreq ?? 120,
       compAmount: this.compressor.amount ?? 0.7,
       compAttack: Math.round((this.compressor.attack ?? 0.01) * 1000),
       compRelease: this._compReleaseMs ?? 200,

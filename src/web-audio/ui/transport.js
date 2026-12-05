@@ -209,8 +209,9 @@ export class WebAudioTransportControls extends HTMLElement {
     this._wireInputLearn(this._volSlider, "volume");
     this._meter = strip.meter;
 
-    // Master safety limiter toggle (on by default; saved with the song).
+    // Master safety limiter toggle + input drive knob (saved with song).
     this._limiterEnabled = true;
+    this._limiterDrive = 0;
     this._limiterBtn = document.createElement("button");
     this._limiterBtn.className = "wam-toggle-btn wam-limiter-btn";
     this._limiterBtn.textContent = "Limit";
@@ -222,9 +223,26 @@ export class WebAudioTransportControls extends HTMLElement {
     });
     strip.mixGroup.appendChild(this._limiterBtn);
 
+    const driveKnob = document.createElement("wam-knob");
+    driveKnob.setAttribute("size", "xs");
+    driveKnob.setAttribute("param", "limiterDrive");
+    driveKnob.setAttribute("label", "Drive");
+    driveKnob.setAttribute("min", "0");
+    driveKnob.setAttribute("max", "12");
+    driveKnob.setAttribute("step", "0.5");
+    driveKnob.setAttribute("default", "0");
+    driveKnob.setAttribute("value", "0");
+    driveKnob.setAttribute("data-tooltip", "Master limiter input boost (0–12 dB) — push louder into the ceiling.");
+    this._limiterDriveKnob = driveKnob;
+    strip.mixGroup.appendChild(driveKnob);
+
     const handleVolInput = (e) => {
       if (e.detail.param === "volume") {
         this._muteHandle.setVolume(e.detail.value); // independent of mute (derived gain)
+        this._emitChange();
+        e.stopPropagation();
+      } else if (e.detail.param === "limiterDrive") {
+        this.limiterDrive = e.detail.value;
         this._emitChange();
         e.stopPropagation();
       }
@@ -364,7 +382,7 @@ export class WebAudioTransportControls extends HTMLElement {
     this._masterGain.connect(this._fxUnit.input);
 
     // Safety limiter at the very end: everything downstream (meters, recorder, output) hears it.
-    this._limiter = new MasterLimiter(ctx, { enabled: this._limiterEnabled });
+    this._limiter = new MasterLimiter(ctx, { enabled: this._limiterEnabled, drive: this._limiterDrive });
     this._fxUnit.connect(this._limiter.input);
 
     const analyser = ctx.createAnalyser();
@@ -416,6 +434,21 @@ export class WebAudioTransportControls extends HTMLElement {
     this._limiterEnabled = !!v;
     if (this._limiter) this._limiter.enabled = this._limiterEnabled;
     this._limiterBtn?.toggleAttribute("data-active", this._limiterEnabled);
+    if (this._limiterDriveKnob) this._limiterDriveKnob.style.opacity = this._limiterEnabled ? "" : "0.4";
+  }
+
+  /** Master limiter input drive in dB (0..12). */
+  get limiterDrive() {
+    return this._limiterDrive;
+  }
+
+  set limiterDrive(v) {
+    const db = Math.max(0, Math.min(12, Number.isFinite(v) ? v : 0));
+    this._limiterDrive = db;
+    if (this._limiter) this._limiter.drive = db;
+    if (this._limiterDriveKnob && Number(this._limiterDriveKnob.value) !== db) {
+      this._limiterDriveKnob.value = db;
+    }
   }
 
   /** The recorder element for external access. */
@@ -543,6 +576,7 @@ export class WebAudioTransportControls extends HTMLElement {
       bpm: this.bpm,
       masterVolume: this._muteHandle?.getVolume() ?? 1,
       limiter: this._limiterEnabled,
+      limiterDrive: this._limiterDrive,
       muted: this._muteHandle?.isMuted() ?? false,
       root: this._rootSelect ? parseInt(this._rootSelect.value) : null,
       scale: this._scaleSelect?.value ?? null,
@@ -561,6 +595,7 @@ export class WebAudioTransportControls extends HTMLElement {
     }
     if (obj.muted != null) this._muteHandle?.setMuted(obj.muted);
     if (obj.limiter != null) this.limiterEnabled = obj.limiter;
+    this.limiterDrive = obj.limiterDrive ?? 0;
     if (obj.root != null && this._rootSelect) this._rootSelect.value = obj.root;
     if (obj.scale != null && this._scaleSelect) this._scaleSelect.value = obj.scale;
     this._paramBindings = {};

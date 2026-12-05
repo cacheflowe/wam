@@ -9,6 +9,7 @@ const SAMPLE_FX = {
   filterSweep: 0.2, filterQ: 2,
   punchMix: 0.4, punchThreshold: -20, punchRatio: 6, punchAttack: 12, punchRelease: 150, punchMakeup: 6,
   driveMix: 0.4, driveAmount: 0.6, driveTone: 5500, driveMode: 1,
+  widthAmount: 1.5, widthHaas: 6, widthMonoBass: 1, widthMonoFreq: 140,
   compAmount: 0.5, compAttack: 20, compRelease: 300, compSync: 1, compReleaseBeats: 2, compThreshold: 0.3,
 };
 
