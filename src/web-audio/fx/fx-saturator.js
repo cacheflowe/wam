@@ -50,6 +50,7 @@ export default class WebAudioFxSaturator {
     this.mode = options.mode ?? 0;
     this.tone = options.tone ?? 12000;
     this.wet = options.wet ?? 0;
+    this._rebuildCurve();
   }
 
   _buildCurve(amount, modeIdx) {

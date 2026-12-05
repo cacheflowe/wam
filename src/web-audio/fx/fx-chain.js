@@ -22,6 +22,7 @@ import WebAudioFxChorus from "./fx-chorus.js";
 import WebAudioFxFilter from "./fx-filter.js";
 import WebAudioFxCompressor from "./fx-compressor.js";
 import WebAudioFxSaturator from "./fx-saturator.js";
+import WebAudioFxPunch from "./fx-punch.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
 
@@ -82,6 +83,14 @@ export class FxChain {
       tone: options.driveTone ?? 12000,
       mode: options.driveMode ?? 0,
     });
+    this.punch = new WebAudioFxPunch(ctx, {
+      mix: options.punchMix ?? 0,
+      threshold: options.punchThreshold ?? -18,
+      ratio: options.punchRatio ?? 4,
+      attack: (options.punchAttack ?? 15) / 1000,
+      release: (options.punchRelease ?? 120) / 1000,
+      makeup: options.punchMakeup ?? 0,
+    });
     this.compressor = new WebAudioFxCompressor(ctx, {
       amount: options.compAmount ?? 0.7,
       attack: (options.compAttack ?? 10) / 1000,
@@ -95,7 +104,8 @@ export class FxChain {
 
     this._in.connect(this.filter.input);
     this.filter.connect(this.saturator.input);
-    this.saturator.connect(this.delay.input);
+    this.saturator.connect(this.punch.input);
+    this.punch.connect(this.delay.input);
     this.delay.connect(this.chorus.input);
     this.chorus.connect(this.reverb.input);
     this.reverb.connect(this.compressor.input);
@@ -131,6 +141,7 @@ export class FxChain {
   destroy() {
     this.compressor?.destroy();
     this.saturator?.destroy();
+    this.punch?.destroy();
   }
 
   // ---- Tempo ----
@@ -187,6 +198,12 @@ export class FxChain {
       case "driveAmount": this.saturator.amount = value; break;
       case "driveTone": this.saturator.tone = value; break;
       case "driveMode": this.saturator.mode = value; break;
+      case "punchMix": this.punch.mix = value; break;
+      case "punchThreshold": this.punch.threshold = value; break;
+      case "punchRatio": this.punch.ratio = value; break;
+      case "punchAttack": this.punch.attack = value / 1000; break;
+      case "punchRelease": this.punch.release = value / 1000; break;
+      case "punchMakeup": this.punch.makeup = value; break;
       case "compAmount": this.compressor.amount = value; break;
       case "compAttack": this.compressor.attack = value / 1000; break;
       case "compRelease": this._compReleaseMs = value; this._applyCompRelease(); break;
@@ -225,6 +242,12 @@ export class FxChain {
       driveAmount: this.saturator.amount ?? 0.35,
       driveTone: this.saturator.tone ?? 12000,
       driveMode: this.saturator.mode ?? 0,
+      punchMix: this.punch.mix ?? 0,
+      punchThreshold: this.punch.threshold ?? -18,
+      punchRatio: this.punch.ratio ?? 4,
+      punchAttack: Math.round((this.punch.attack ?? 0.015) * 1000),
+      punchRelease: Math.round((this.punch.release ?? 0.12) * 1000),
+      punchMakeup: this.punch.makeup ?? 0,
       compAmount: this.compressor.amount ?? 0.7,
       compAttack: Math.round((this.compressor.attack ?? 0.01) * 1000),
       compRelease: this._compReleaseMs ?? 200,

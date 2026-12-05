@@ -50,6 +50,7 @@ export default class WebAudioFxUnit extends HTMLElement {
   get _filter() { return this.chain?.filter ?? null; }
   get _compressor() { return this.chain?.compressor ?? null; }
 get _saturator() { return this.chain?.saturator ?? null; }
+  get _punch() { return this.chain?.punch ?? null; }
 
   /** Controls exposed to the host's shared MIDI learn / auto-map layer. */
   get _learnRegistry() {
@@ -192,6 +193,14 @@ get _saturator() { return this.chain?.saturator ?? null; }
     restore("driveTone", obj.driveTone);
     restore("driveMode", obj.driveMode);
 
+    // Punch
+    restore("punchMix", obj.punchMix);
+    restore("punchThreshold", obj.punchThreshold);
+    restore("punchRatio", obj.punchRatio);
+    restore("punchAttack", obj.punchAttack);
+    restore("punchRelease", obj.punchRelease);
+    restore("punchMakeup", obj.punchMakeup);
+
     // Sidechain compressor
     restore("compAmount", obj.compAmount);
     restore("compAttack", obj.compAttack);
@@ -225,6 +234,10 @@ get _saturator() { return this.chain?.saturator ?? null; }
         return (this._chorus?.wet ?? 0) > 0.001;
       case "reverb":
         return (this._reverb?.wet ?? 0) > 0.001;
+      case "drive":
+        return (this._saturator?.wet ?? 0) > 0.001;
+      case "punch":
+        return (this._punch?.mix ?? 0) > 0.001;
       case "sidechain":
         return !!this._sidechainPicker?.value;
       default:
@@ -351,6 +364,40 @@ get _saturator() { return this.chain?.saturator ?? null; }
       }),
     );
     this.appendChild(drvEl);
+
+    // ---- Punch ----
+    const { el: punchEl, controls: punchCtrl } = mkFxSection("punch", "Punch");
+    punchCtrl.appendChild(
+      this._addSlider("punchMix", "Mix", 0, 1, 0.01, options.punchMix ?? 0, {
+        tooltip: "Parallel compressor mix. 0 = dry, 1 = full dynamics stage.",
+      }),
+    );
+    punchCtrl.appendChild(
+      this._addSlider("punchThreshold", "Thresh", -48, 0, 1, options.punchThreshold ?? -18, {
+        tooltip: "Compressor threshold in dB. More aggressive = lower.",
+      }),
+    );
+    punchCtrl.appendChild(
+      this._addSlider("punchRatio", "Ratio", 1, 20, 0.5, options.punchRatio ?? 4, {
+        tooltip: "Compression ratio. 1 = no compression, 4 = snap, 10+ = smash.",
+      }),
+    );
+    punchCtrl.appendChild(
+      this._addSlider("punchAttack", "Attack", 1, 100, 1, options.punchAttack ?? 15, {
+        tooltip: "Attack in ms. 15-30 ms lets transients snap before clamping.",
+      }),
+    );
+    punchCtrl.appendChild(
+      this._addSlider("punchRelease", "Release", 20, 600, 5, options.punchRelease ?? 120, {
+        tooltip: "Recovery time in ms after peaks drop.",
+      }),
+    );
+    punchCtrl.appendChild(
+      this._addSlider("punchMakeup", "Makeup", 0, 18, 0.5, options.punchMakeup ?? 0, {
+        tooltip: "Post-compressor gain boost in dB.",
+      }),
+    );
+    this.appendChild(punchEl);
 
     // ---- Delay ----
     const { el: delEl, controls: delCtrl } = mkFxSection("delay", "Delay");
