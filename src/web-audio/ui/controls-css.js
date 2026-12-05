@@ -462,7 +462,7 @@ export function injectControlsCSS() {
     }
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn,
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn,
-    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { display: none; }
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }

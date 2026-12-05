@@ -55,6 +55,14 @@ wam is a client-side app with no accounts and no backend of its own. The real su
 - **Untrusted state.** Share links (`#…&z=` / `&s=`) and localStorage hold song JSON that anyone can craft. `fromJSON()` writes values to instrument properties and never evaluates them. Render any user-entered text (preset, song or player names) with `textContent`, never `innerHTML`.
 - **Dependencies.** The engine has none at runtime; `p5` (visualizer) and `oversite` (sync) are the runtime packages. Run `npm audit` after `npm run update-libs`.
 
+### Static sample packaging (`file` / `fileData`)
+
+All sample-based instruments (`sample-player.js`, `sample-looper.js`, and `sample-slicer.js`) share one production packaging contract so songs using local sample packs play on static builds with no loose audio files exposed:
+
+1. **Instrument serialization (`_extendJSON` / `_restoreExtra`)**: Controls save `state.file` (URL or sample key) and, when available, `state.fileData` (inline base64 `data:` URI from `getSampleDataUri()`). On load, `_restoreExtra()` reads `state.fileData` and calls `setSampleDataUri()` / `registerExternalSample()` so Web Audio decodes straight from the embedded data URI instead of fetching over HTTP.
+2. **Automatic base64 embedding (`vite-plugins/wam-song-samples.js`)**: `embedLocalSongSamples()` scans `song.instruments[*].state.file` generically for any local path (`/__wam/samples/...`, `samples2/...`, or `_assets/...`) and writes the base64 `data:` URI into `state.fileData`. This runs automatically when saving a song in dev ([`vite-plugins/wam-song-store.js`](../vite-plugins/wam-song-store.js)), manually via `npm run embed-song-samples`, and as a build fallback during `vite build`. Public files under `public/audio/samples/...` remain ordinary static URLs.
+3. **Scope note**: Playground/Controls `fromJSON()` handles `state.file` / `state.fileData`; headless `SongPlayer` ([`src/web-audio/global/song-player.js`](../src/web-audio/global/song-player.js)) does not currently load sample files.
+
 ## PWA / service worker
 
 Offline support is **disabled**. `public/sw.js` is a kill-switch worker. On activate it deletes every Cache Storage entry, unregisters itself, and reloads the pages it controls.

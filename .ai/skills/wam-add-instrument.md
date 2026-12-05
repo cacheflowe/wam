@@ -39,7 +39,11 @@ instruments/registry.js  INSTRUMENTS entry    ← makes it appear in the playgro
    - `_seqInitOptions(color)`: `{ steps, noteOptions?, accent?, probability: true, ratchet: true, conditions: true, color }`. Pitched synths pass `noteOptions: scaleNoteOptions(root, scale, lo, hi)` and override `setScale()` to refresh them.
    - `_triggerJam(time, stepDur)`: what the Jam button plays. Optionally `_defaultJamKey()`.
    - End the file with `customElements.define("wam-<name>-controls", XControls)`.
-5. **Registry** ([src/web-audio/instruments/registry.js](src/web-audio/instruments/registry.js)): import the class and add an `INSTRUMENTS` entry `{ id, label, color, Instrument, controlsTag, sequenced: true }`. Add `fx: {…}` for default FX, `options` for constructor args, `samples: "<set>"` for sample sets (the playground maps set names to file lists in `SAMPLE_SETS`), and `noFx: true` to skip the FX unit. Songs store `id`: choose it carefully and never rename it. Self-timed instruments (loop players) use `sequenced: false` and implement `ctrl.step(tick, bpm, time)` themselves.
+5. **Registry** ([src/web-audio/instruments/registry.js](src/web-audio/instruments/registry.js)): import the class and add an `INSTRUMENTS` entry `{ id, label, color, Instrument, controlsTag, sequenced: true }`. Newly added instruments should default to dry/off FX (omit `fx: {…}`). Add `options` for constructor args, `samples: "<set>"` for sample sets (the playground maps set names to file lists in `SAMPLE_SETS`), and `noFx: true` to skip the FX unit. Songs store `id`: choose it carefully and never rename it. Self-timed instruments (loop players) use `sequenced: false` and implement `ctrl.step(tick, bpm, time)` themselves.
+6. **Sample-based instruments (static production packaging)**: Follow `sample-player.js` / `sample-slicer.js`:
+   - Expose `state.file` (sample URL/key) and optional `state.fileData` (inline base64 `data:` URI from `getSampleDataUri()`) in Controls `_extendJSON(obj)`.
+   - Restore `obj.fileData` via `setSampleDataUri()` / `registerExternalSample()` in `_restoreExtra(obj)` so production builds decode without network fetches.
+   - `vite-plugins/wam-song-samples.js` (`embedLocalSongSamples`) scans `song.instruments[*].state.file` automatically on dev song save, `npm run embed-song-samples`, and `vite build` for any instrument using `state.file` + `state.fileData`.
 
 ## Tests and lists to update
 

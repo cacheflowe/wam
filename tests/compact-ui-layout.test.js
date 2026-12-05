@@ -284,7 +284,7 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     app.remove();
   });
 
-  it("hides remove, rename, and volume/mix group when collapsed, and shows them when expanded", () => {
+  it("hides remove, rename, and vol/pan knobs when collapsed while keeping Mute/Solo visible", () => {
     const ctx = new AudioContext();
     const kick = new Kick808(ctx);
     const ctrl = document.createElement("wam-perc-kick-controls");
@@ -293,15 +293,21 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     const removeBtn = ctrl.querySelector(".wam-strip-remove-btn");
     const renameBtn = ctrl.querySelector(".wam-strip-rename-btn");
-    const mixGroup = ctrl.querySelector(".wam-strip-mix-group");
+    const volKnob = ctrl.querySelector('.wam-strip-mix-group wam-knob[param="volume"]');
+    const panKnob = ctrl.querySelector('.wam-strip-mix-group wam-knob[param="pan"]');
+    const muteSoloGroup = ctrl.querySelector(".wam-strip-mute-solo-group");
     expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
     expect(getComputedStyle(removeBtn).display).toBe("none");
     expect(getComputedStyle(renameBtn).display).toBe("none");
-    expect(getComputedStyle(mixGroup).display).toBe("none");
+    expect(getComputedStyle(volKnob).display).toBe("none");
+    expect(getComputedStyle(panKnob).display).toBe("none");
+    expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
 
     ctrl.removeAttribute("data-collapsed");
     expect(getComputedStyle(removeBtn).display).not.toBe("none");
     expect(getComputedStyle(renameBtn).display).not.toBe("none");
-    expect(getComputedStyle(mixGroup).display).not.toBe("none");
+    expect(getComputedStyle(volKnob).display).not.toBe("none");
+    expect(getComputedStyle(panKnob).display).not.toBe("none");
+    expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
   });
 });
