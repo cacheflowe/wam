@@ -49,6 +49,7 @@ export default class WebAudioFxUnit extends HTMLElement {
   get _chorus() { return this.chain?.chorus ?? null; }
   get _filter() { return this.chain?.filter ?? null; }
   get _compressor() { return this.chain?.compressor ?? null; }
+get _saturator() { return this.chain?.saturator ?? null; }
 
   /** Controls exposed to the host's shared MIDI learn / auto-map layer. */
   get _learnRegistry() {
@@ -185,6 +186,12 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("filterSweep", obj.filterSweep, "wam-filter-sweep");
     restore("filterQ", obj.filterQ);
 
+    // Drive
+    restore("driveMix", obj.driveMix);
+    restore("driveAmount", obj.driveAmount);
+    restore("driveTone", obj.driveTone);
+    restore("driveMode", obj.driveMode);
+
     // Sidechain compressor
     restore("compAmount", obj.compAmount);
     restore("compAttack", obj.compAttack);
@@ -319,6 +326,31 @@ export default class WebAudioFxUnit extends HTMLElement {
       }),
     );
     this.appendChild(filtEl);
+
+    // ---- Drive ----
+    const { el: drvEl, controls: drvCtrl } = mkFxSection("drive", "Drive");
+    drvCtrl.appendChild(
+      this._addSlider("driveMix", "Mix", 0, 1, 0.01, options.driveMix ?? 0, {
+        tooltip: "Parallel mix of the saturation stage. 0 = dry, 1 = full waveshaping.",
+      }),
+    );
+    drvCtrl.appendChild(
+      this._addSlider("driveAmount", "Drive", 0, 1, 0.01, options.driveAmount ?? 0.35, {
+        tooltip: "Pre-drive gain amount. Higher = more harmonic distortion (with auto makeup gain).",
+      }),
+    );
+    drvCtrl.appendChild(
+      this._addSlider("driveTone", "Tone", 1200, 16000, 10, options.driveTone ?? 12000, {
+        scale: "log",
+        tooltip: "Low-pass cutoff after the shaper. Lower = darker drive.",
+      }),
+    );
+    drvCtrl.appendChild(
+      this._addSlider("driveMode", "Mode", 0, 2, 1, options.driveMode ?? 0, {
+        tooltip: "Saturation mode: 0 = Tape, 1 = Tube, 2 = Clip.",
+      }),
+    );
+    this.appendChild(drvEl);
 
     // ---- Delay ----
     const { el: delEl, controls: delCtrl } = mkFxSection("delay", "Delay");

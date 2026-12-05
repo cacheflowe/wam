@@ -516,6 +516,41 @@ export const RECIPES = {
   },
 };
 
+function _buildNotes(recipe, hits, { root = 36, scale = "Minor", range = [24, 60], scheme, rng = Math.random }) {
+  const pool = recipe.chromatic
+    ? Array.from({ length: Math.max(1, range[1] - range[0] + 1) }, (_, i) => range[0] + i)
+    : scaleNotesInRange(root, scale, range[0], range[1]);
+  const rootInRange = pool.length ? pool[nearestIndex(pool, root < range[0] ? root + 12 * Math.ceil((range[0] - root) / 12) : root)] : root;
+  const sName = scheme ?? pickWeighted(rng, recipe.notes);
+  const so = {};
+  const notes = pool.length ? NOTE_SCHEMES[sName](hits, { notes: pool, root: rootInRange }, so, rng) : hits.map(() => root);
+  return {
+    notes,
+    meta: { scheme: sName, ...Object.fromEntries(Object.entries(so).map(([k, v]) => [`n_${k}`, v])) },
+  };
+}
+
+/** True when `role` has a melodic note scheme (pitched instruments vs unpitched drums). */
+export function roleHasNotes(role) {
+  return !!RECIPES[role]?.notes;
+}
+
+/**
+ * Generate fresh scale-aware notes for existing steps without changing active steps, accents, or trig conditions.
+ * Returns null for unpitched roles.
+ */
+export function generateNotesForSteps(role, steps, { root = 36, scale = "Minor", range = [24, 60], scheme, rng = Math.random } = {}) {
+  const recipe = RECIPES[role] ?? RECIPES.keys;
+  if (!recipe.notes || !Array.isArray(steps)) return null;
+  const hits = steps.map((s) => !!s.active);
+  const { notes, meta } = _buildNotes(recipe, hits, { root, scale, range, scheme, rng });
+  meta.role = role;
+  return {
+    steps: steps.map((s, i) => ({ ...s, note: notes[i] })),
+    meta,
+  };
+}
+
 /**
  * Make a full 16-step pattern for a role.
  * @param {string} role  RECIPES key
@@ -538,15 +573,9 @@ export function generatePattern(role, { root = 36, scale = "Minor", range = [24,
 
   let notes = null;
   if (recipe.notes) {
-    const pool = recipe.chromatic
-      ? Array.from({ length: Math.max(1, range[1] - range[0] + 1) }, (_, i) => range[0] + i)
-      : scaleNotesInRange(root, scale, range[0], range[1]);
-    const rootInRange = pool.length ? pool[nearestIndex(pool, root < range[0] ? root + 12 * Math.ceil((range[0] - root) / 12) : root)] : root;
-    const sName = scheme ?? pickWeighted(rng, recipe.notes);
-    const so = {};
-    notes = pool.length ? NOTE_SCHEMES[sName](hits, { notes: pool, root: rootInRange }, so, rng) : hits.map(() => root);
-    meta.scheme = sName;
-    Object.assign(meta, Object.fromEntries(Object.entries(so).map(([k, v]) => [`n_${k}`, v])));
+    const built = _buildNotes(recipe, hits, { root, scale, range, scheme, rng });
+    notes = built.notes;
+    Object.assign(meta, built.meta);
   }
 
   const steps = hits.map((active, i) => {

@@ -46,23 +46,19 @@ export const INSTRUMENTS = Object.freeze([
   { id: "snare", label: "Snare", color: "#f80", Instrument: WebAudioPercSnare, controlsTag: "wam-perc-snare-controls", sequenced: true },
   {
     id: "acid", label: "Acid", color: "#8f0", Instrument: WebAudioSynthAcid, controlsTag: "wam-synth-acid-controls", sequenced: true,
-    fx: { reverbWet: 0.15, delayInterval: 0.75, delayFeedback: 0.35, delayMix: 0 },
   },
   {
     id: "bass808", label: "808 Bass", color: "#f04", Instrument: WebAudioSynth808, controlsTag: "wam-synth-808-controls", sequenced: true,
   },
   {
     id: "fm", label: "FM Synth", color: "#4df", Instrument: WebAudioSynthFM, controlsTag: "wam-synth-fm-controls", sequenced: true,
-    fx: { reverbWet: 0.2, delayInterval: 0.5, delayFeedback: 0.4, delayMix: 0.1 },
   },
   { id: "mono", label: "Mono Synth", color: "#6df", Instrument: WebAudioSynthMono, controlsTag: "wam-synth-mono-controls", sequenced: true },
   {
     id: "pad", label: "Pad", color: "#a8f", Instrument: WebAudioSynthPad, controlsTag: "wam-synth-pad-controls", sequenced: true,
-    fx: { reverbWet: 0.3, delayMix: 0.1 },
   },
   {
     id: "poly", label: "Poly Synth", color: "#7cf", Instrument: WebAudioSynthPoly, controlsTag: "wam-synth-poly-controls", sequenced: true,
-    fx: { reverbWet: 0.15, delayMix: 0 },
   },
   {
     id: "blipfx", label: "BlipFX", color: "#fa8", Instrument: WebAudioSynthBlipFX, controlsTag: "wam-synth-blipfx-controls", sequenced: true,

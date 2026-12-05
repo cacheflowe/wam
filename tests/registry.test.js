@@ -18,10 +18,13 @@ describe("instrument registry", () => {
     expect(() => createInstrument("nope", ctx)).toThrow(/Unknown instrument/);
   });
 
-  it("controls options: color, FX defaults + bpm, sample files for sample-based types", () => {
+  it("controls options: color, dry FX defaults + bpm, sample files for sample-based types", () => {
+    for (const d of INSTRUMENTS) {
+      expect(d.fx, `${d.id} default fx`).toBeUndefined();
+    }
     expect(controlsOptions(instrumentDef("acid"), { bpm: 120 })).toEqual({
       color: "#8f0",
-      fx: { bpm: 120, reverbWet: 0.15, delayInterval: 0.75, delayFeedback: 0.35, delayMix: 0 },
+      fx: { bpm: 120 },
     });
     expect(controlsOptions(instrumentDef("sampler-kicks"), { bpm: 90, files: ["a.wav"] })).toEqual({
       color: "#f8a", fx: { bpm: 90 }, files: ["a.wav"], basePath: "",

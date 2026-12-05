@@ -4,6 +4,7 @@ import "../src/web-audio/ui/knob.js";
 import "../src/web-audio/ui/value-hud.js";
 import "../src/web-audio/ui/mixer-panel.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import Kick808 from "../src/web-audio/instruments/perc-kick.js";
 import { Conductor, TrackEvolver } from "../src/web-audio/global/evolver.js";
 import { Events } from "../src/web-audio/global/events.js";
 import { UndoHistory, undoHistory } from "../src/web-audio/global/undo-history.js";
@@ -703,6 +704,60 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     // Undoing returns null (entries invalidated) and does not corrupt loaded state
     expect(panel.seqUndoBtn.click() || undoHistory.undo({ scope: panel })).toBe(null);
     expect(clone(panel.patterns.A.steps)).toEqual(afterLoad);
+  });
+
+  it("shifts active pattern steps left/right cleanly and supports scoped undo/redo", () => {
+    const acid = mkAcid("Acid");
+    const panel = acid._seqPanel;
+    panel.clearActivePattern();
+    panel.seq.updateStep(0, { active: true, note: 36 });
+    panel.seq.updateStep(3, { active: true, note: 43 });
+    flushGestures();
+    undoHistory.clear();
+
+    const initial = clone(panel.patterns.A.steps);
+    panel.shiftRightBtn.click();
+    expect(panel.patterns.A.steps[1]).toMatchObject({ active: true, note: 36 });
+    expect(panel.patterns.A.steps[4]).toMatchObject({ active: true, note: 43 });
+    expect(panel.patterns.A.steps[0].active).toBe(false);
+
+    panel.shiftLeftBtn.click();
+    expect(clone(panel.patterns.A.steps)).toEqual(initial);
+
+    // Scoped undo restores right-shifted state, next undo restores initial
+    panel.seqUndoBtn.click();
+    expect(panel.patterns.A.steps[1]).toMatchObject({ active: true, note: 36 });
+    panel.seqUndoBtn.click();
+    expect(clone(panel.patterns.A.steps)).toEqual(initial);
+    panel.seqRedoBtn.click();
+    expect(panel.patterns.A.steps[1]).toMatchObject({ active: true, note: 36 });
+  });
+
+  it("randomizes notes only on pitched instruments (keeping active steps intact), and hides ♪ on unpitched drums", () => {
+    const acid = mkAcid("Acid");
+    const panel = acid._seqPanel;
+    expect(panel.randNotesBtn).toBeTruthy();
+
+    const activeMask = panel.patterns.A.steps.map((s) => s.active);
+    const meta = acid.randomizeNotes({ seed: 123, rng: () => 0.37 });
+    expect(meta).toBeTruthy();
+    expect(panel.patterns.A.steps.map((s) => s.active)).toEqual(activeMask);
+    expect(panel.seqUndoBtn.disabled).toBe(false);
+
+    // Undo restores previous notes, redo re-applies randomized notes
+    const afterNotes = clone(panel.patterns.A.steps.map((s) => s.note));
+    panel.seqUndoBtn.click();
+    expect(panel.patterns.A.steps.map((s) => s.active)).toEqual(activeMask);
+    panel.seqRedoBtn.click();
+    expect(panel.patterns.A.steps.map((s) => s.note)).toEqual(afterNotes);
+
+    // Unpitched drum hides notes-only randomize button
+    const ctx2 = new AudioContext();
+    const kickCtrl = document.createElement("wam-perc-kick-controls");
+    document.body.appendChild(kickCtrl);
+    kickCtrl.bind(new Kick808(ctx2), ctx2, { title: "Kick", color: "#f44" });
+    expect(kickCtrl._seqPanel.randNotesBtn).toBeNull();
+    expect(kickCtrl.randomizeNotes()).toBeNull();
   });
 });
 

@@ -1,0 +1,158 @@
+/**
+ * WebAudioFxSaturator — warm harmonic saturation (Tape / Tube / Clip).
+ *
+ * Pre-drive gain, auto makeup compensation, post-shaper tone lowpass,
+ * parallel mix blending. Transparent (dry pass-through, zero oversampling CPU)
+ * when mix is 0.
+ *
+ * Usage:
+ *   const sat = new WebAudioFxSaturator(ctx, { amount: 0.35, mode: 0, tone: 12000, wet: 0 });
+ *   synth.connect(sat);
+ *   sat.connect(ctx.destination);
+ *   sat.amount = 0.6;
+ */
+export default class WebAudioFxSaturator {
+  static MODES = Object.freeze(["tape", "tube", "clip"]);
+
+  constructor(ctx, options = {}) {
+    this.ctx = ctx;
+
+    this._in = ctx.createGain();
+    this._dry = ctx.createGain();
+    this._preGain = ctx.createGain();
+    this._shaper = ctx.createWaveShaper();
+    this._shaper.oversample = "4x";
+    this._tone = ctx.createBiquadFilter();
+    this._tone.type = "lowpass";
+    this._compGain = ctx.createGain();
+    this._wetGain = ctx.createGain();
+    this._out = ctx.createGain();
+
+    // in → dry → out
+    // in → preGain → shaper → toneLpf → compGain → wetGain → out (lazy)
+    this._in.connect(this._dry);
+    this._dry.connect(this._out);
+    this._preGain.connect(this._shaper);
+    this._shaper.connect(this._tone);
+    this._tone.connect(this._compGain);
+    this._compGain.connect(this._wetGain);
+    this._wetGain.connect(this._out);
+
+    this._dry.gain.value = 1;
+    this._wetConnected = false;
+
+    this._amount = 0.35;
+    this._toneHz = 12000;
+    this._wet = 0;
+    this._modeIdx = 0;
+
+    this.amount = options.amount ?? 0.35;
+    this.mode = options.mode ?? 0;
+    this.tone = options.tone ?? 12000;
+    this.wet = options.wet ?? 0;
+  }
+
+  _buildCurve(amount, modeIdx) {
+    const n = 1024;
+    const curve = new Float32Array(n);
+    const k = 1 + amount * 5;
+    const mode = WebAudioFxSaturator.MODES[modeIdx] ?? "tape";
+    if (mode === "tape") {
+      const denom = Math.tanh(k);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * k) / denom;
+      }
+    } else if (mode === "tube") {
+      const bias = 0.12 * amount;
+      let maxAbs = 0;
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        const v = Math.tanh((x + bias) * k) - Math.tanh(bias * k);
+        curve[i] = v;
+        if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
+      }
+      if (maxAbs > 0) for (let i = 0; i < n; i++) curve[i] /= maxAbs;
+    } else {
+      // clip
+      const gain = 1 + amount * 6;
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.max(-1, Math.min(1, x * gain));
+      }
+    }
+    for (let i = 0; i < n; i++) curve[i] = Math.max(-1, Math.min(1, curve[i]));
+    return curve;
+  }
+
+  _rebuildCurve() {
+    this._shaper.curve = this._buildCurve(this._amount, this._modeIdx);
+  }
+
+  get amount() {
+    return this._amount;
+  }
+
+  set amount(v) {
+    this._amount = Math.max(0, Math.min(1, v));
+    // Auto-compensation: pre-gain = 1 + amount * 3; comp = 1 / sqrt(preGain)
+    const preGain = 1 + this._amount * 3;
+    const comp = 1 / Math.sqrt(preGain);
+    this._preGain.gain.setTargetAtTime(preGain, this.ctx.currentTime, 0.02);
+    this._compGain.gain.setTargetAtTime(comp, this.ctx.currentTime, 0.02);
+    clearTimeout(this._curveTimer);
+    this._curveTimer = setTimeout(() => this._rebuildCurve(), 60);
+  }
+
+  get mode() {
+    return this._modeIdx;
+  }
+
+  set mode(v) {
+    const idx = typeof v === "string" ? WebAudioFxSaturator.MODES.indexOf(v) : Math.round(v);
+    this._modeIdx = Math.max(0, Math.min(WebAudioFxSaturator.MODES.length - 1, idx < 0 ? 0 : idx));
+    clearTimeout(this._curveTimer);
+    this._curveTimer = setTimeout(() => this._rebuildCurve(), 60);
+  }
+
+  get tone() {
+    return this._toneHz;
+  }
+
+  set tone(v) {
+    this._toneHz = Math.max(1200, Math.min(16000, v));
+    this._tone.frequency.setTargetAtTime(this._toneHz, this.ctx.currentTime, 0.02);
+  }
+
+  get wet() {
+    return this._wet;
+  }
+
+  set wet(v) {
+    const next = Math.max(0, Math.min(1, v));
+    this._wet = next;
+    this._wetGain.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
+    if (next > 0.001 && !this._wetConnected) {
+      this._in.connect(this._preGain);
+      this._wetConnected = true;
+    } else if (next <= 0.001 && this._wetConnected) {
+      this._in.disconnect(this._preGain);
+      this._wetConnected = false;
+    }
+  }
+
+  get input() {
+    return this._in;
+  }
+
+  connect(node) {
+    this._out.connect(node.input ?? node);
+    return this;
+  }
+
+  destroy() {
+    clearTimeout(this._curveTimer);
+    try { this._in.disconnect(); } catch { /* noop */ }
+    try { this._out.disconnect(); } catch { /* noop */ }
+  }
+}

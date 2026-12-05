@@ -9,6 +9,7 @@
  */
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
+import { roleHasNotes } from "../../global/pattern-gen.js";
 import { undoHistory } from "../../global/undo-history.js";
 import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 
@@ -37,6 +38,9 @@ export class SequencerPanel {
     this.seqUndoBtn = null;
     this.seqRedoBtn = null;
     this.randBtn = null;
+    this.randNotesBtn = null;
+    this.shiftLeftBtn = null;
+    this.shiftRightBtn = null;
     this.compactBtn = null;
     this._seqSectionEl = null;
     this._humanizeSectionEl = null;
@@ -178,17 +182,36 @@ export class SequencerPanel {
     if (onRandomize || canEvolve) {
       const { el: genEl, controls: genCtrls } = createSection("Generate");
       if (onRandomize) {
-        const randWrap = createCtrl("Rand", { tooltip: "Randomize the currently selected pattern tab." });
-        const randBtn = document.createElement("button");
+        const role = this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE;
+        const showNotesRand = roleHasNotes(role) && typeof this._host.randomizeNotes === "function";
+        const randWrap = createCtrl("Rand", {
+          tooltip: showNotesRand
+            ? "⚄ Randomize pattern  ·  ♪ Randomize notes only (keep active steps)"
+            : "Randomize the currently selected pattern tab.",
+        });
+        const randBtn = this._makeActionBtn();
         randBtn.textContent = "⚄";
-        randBtn.className = "wam-action-btn";
         randBtn.title = "Randomize the step pattern";
         this.randBtn = randBtn;
         randBtn.addEventListener("click", onRandomize);
-        randWrap.appendChild(randBtn);
+        if (showNotesRand) {
+          const randRow = document.createElement("div");
+          randRow.className = "wam-evolve-row";
+          const notesBtn = this._makeActionBtn();
+          notesBtn.textContent = "♪";
+          notesBtn.title = "Randomize notes only (keep active steps)";
+          notesBtn.addEventListener("click", () => this._host.randomizeNotes?.());
+          this.randNotesBtn = notesBtn;
+          randRow.append(randBtn, notesBtn);
+          randWrap.appendChild(randRow);
+        } else {
+          this.randNotesBtn = null;
+          randWrap.appendChild(randBtn);
+        }
         genCtrls.appendChild(randWrap);
       } else {
         this.randBtn = null;
+        this.randNotesBtn = null;
       }
       if (canEvolve) {
         const evolveWrap = createCtrl("Evolve", {
@@ -227,6 +250,7 @@ export class SequencerPanel {
       seqControls?.appendChild(genEl);
     } else {
       this.randBtn = null;
+      this.randNotesBtn = null;
       this.evolveBtn = null;
       this.keepBtn = null;
       this.homeBtn = null;
@@ -396,6 +420,25 @@ export class SequencerPanel {
     }
     patOpsWrap.appendChild(patOpsCol);
     patSystemCtrls.appendChild(patOpsWrap);
+
+    const shiftWrap = createCtrl("Shift", {
+      tooltip: "← Shift active pattern left  ·  → Shift active pattern right (undoable)",
+    });
+    const shiftCol = document.createElement("div");
+    shiftCol.className = "wam-pattern-ops";
+    const shiftLeftBtn = this._makeActionBtn();
+    shiftLeftBtn.textContent = "\u2190";
+    shiftLeftBtn.title = "Shift pattern steps left";
+    shiftLeftBtn.addEventListener("click", () => this.shiftActivePattern(-1));
+    const shiftRightBtn = this._makeActionBtn();
+    shiftRightBtn.textContent = "\u2192";
+    shiftRightBtn.title = "Shift pattern steps right";
+    shiftRightBtn.addEventListener("click", () => this.shiftActivePattern(1));
+    this.shiftLeftBtn = shiftLeftBtn;
+    this.shiftRightBtn = shiftRightBtn;
+    shiftCol.append(shiftLeftBtn, shiftRightBtn);
+    shiftWrap.appendChild(shiftCol);
+    patSystemCtrls.appendChild(shiftWrap);
 
     const chainOpsWrap = createCtrl("Chain Ops", {
       tooltip: "⇧ Duplicate chain length  ·  ↺ Reset chain to single pattern A",
@@ -793,6 +836,36 @@ export class SequencerPanel {
       undo: () => this._restoreAllPatterns(before),
       redo: () => this._restoreAllPatterns(after),
       valid: () => !!(this.seq?.isConnected && this.patterns && this._restoreEpoch === epoch),
+    });
+  }
+
+  shiftActivePattern(delta = 1) {
+    const activeName = this.editedPatternName();
+    const steps = activeName ? this.patterns?.[activeName]?.steps : null;
+    if (!steps?.length) return;
+    const n = steps.length;
+    const shift = ((delta % n) + n) % n;
+    if (shift === 0) return;
+    const rotated = steps.map((_, i) => ({ ...steps[(i - shift + n) % n] }));
+    const before = this._snapshotPattern(activeName);
+    if (JSON.stringify(before.steps) === JSON.stringify(rotated)) return;
+    const epoch = this._restoreEpoch;
+    this.patterns[activeName].steps = rotated;
+    if (this.seq) this.seq.steps = rotated.map((s) => ({ ...s }));
+    this._host._instrument.steps = rotated.map((s) => ({ ...s }));
+    this._host.__evolver?.userEdited(activeName);
+    this.refreshMiniStrip(activeName);
+    this._refreshEvolveButtons();
+    this._host._emitChange();
+    const after = this._snapshotPattern(activeName);
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}Shift Pat ${activeName} ${delta < 0 ? "\u2190" : "\u2192"}`,
+      display: delta < 0 ? "Shifted \u2190" : "Shifted \u2192",
+      beforeDisplay: "Previous order",
+      undo: () => this._restorePatternState(activeName, before),
+      redo: () => this._restorePatternState(activeName, after),
+      valid: () => !!(this.seq?.isConnected && this.patterns?.[activeName] && this._restoreEpoch === epoch),
     });
   }
 

@@ -7,6 +7,7 @@ const SAMPLE_FX = {
   delayInterval: 0.5, delayFeedback: 0.5, delayMix: 0.25, delayFilterSweep: -0.3, delayModulation: 0.2,
   chorusVoices: 4, chorusRate: 1.5, chorusDepth: 0.6, chorusDelay: 12, chorusFeedback: 0.1, chorusWet: 0.4, chorusSpread: 0.7, chorusShape: 1,
   filterSweep: 0.2, filterQ: 2,
+  driveMix: 0.4, driveAmount: 0.6, driveTone: 5500, driveMode: 1,
   compAmount: 0.5, compAttack: 20, compRelease: 300, compSync: 1, compReleaseBeats: 2, compThreshold: 0.3,
 };
 

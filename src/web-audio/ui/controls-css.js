@@ -445,6 +445,9 @@ export function injectControlsCSS() {
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] {
       border-bottom-color: transparent; border-radius: 5px; position: relative;
     }
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn,
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn,
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }
@@ -522,7 +525,6 @@ export function injectControlsCSS() {
       .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn { width: 26px; flex: 0 0 26px; height: 26px; min-height: 26px; font-size: 0.78rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-move-btn { width: 26px; height: 26px; min-height: 26px; font-size: 0.68rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: none; }
-      [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob[param="pan"],
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group,
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-move-group,
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-drag-handle { display: none; }

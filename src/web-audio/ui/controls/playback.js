@@ -6,7 +6,7 @@
  * state (`this._seq`, `this._patterns`, …) and subclasses can override them
  * as usual. Moved verbatim from controls-base.js (architecture-refactor Phase 3).
  */
-import { describePattern, generatePattern } from "../../global/pattern-gen.js";
+import { describePattern, generateNotesForSteps, generatePattern } from "../../global/pattern-gen.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
 import { markUserGesture } from "../../global/user-gesture.js";
@@ -74,23 +74,59 @@ export class Playback {
       accent: !!Cls?.PATTERN_ACCENTS,
       ...opts,
     });
+    return this._applyGeneratedPattern(steps, meta, {
+      btn: this._seqPanel?.randBtn ?? this._seqRandBtn,
+      titlePrefix: "New pattern",
+      actionLabel: "Randomize",
+      actionVerb: "Rand",
+      display: "Randomized",
+      beforeDisplay: "Previous pattern",
+    });
+  }
+  /**
+   * Randomize only step pitches on the edited pattern while preserving active steps, accents, and trig settings.
+   * Returns null for unpitched roles.
+   */
+  randomizeNotes(opts = {}) {
+    const Cls = this._instrument?.constructor;
+    const role = this._instrument?.patternRole ?? Cls?.PATTERN_ROLE;
+    const name = this._editedPatternName();
+    const currentSteps = (name && this._seqPanel?.patterns?.[name]?.steps) || this._seq?.steps;
+    if (!role || !this._seq || !currentSteps?.length) return null;
+    const result = generateNotesForSteps(role, currentSteps, {
+      root: this._rootMidi ?? 36,
+      scale: this._scaleName ?? "Minor",
+      range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
+      ...opts,
+    });
+    if (!result) return null;
+    return this._applyGeneratedPattern(result.steps, result.meta, {
+      btn: this._seqPanel?.randNotesBtn,
+      titlePrefix: "New notes (keep steps)",
+      actionLabel: "Randomize notes",
+      actionVerb: "Rand Notes",
+      display: "Notes randomized",
+      beforeDisplay: "Previous notes",
+    });
+  }
+  _applyGeneratedPattern(steps, meta, { btn, titlePrefix, actionLabel, actionVerb, display, beforeDisplay }) {
     this._lastPatternMeta = meta;
     const name = this._editedPatternName();
+    const desc = describePattern(meta);
+    if (btn) btn.title = desc ? `${titlePrefix}. Last: ${desc}` : titlePrefix;
     if (this._seqPanel?.patterns && name && this._seqPanel.patterns[name]) {
       const before = this._evolveSnapshot(name);
       const epoch = this._seqPanel._restoreEpoch;
       const prefix = this.trackTitle ? `${this.trackTitle} · ` : "";
-      this._writePatternSteps(name, steps);
-      const evolver = this.evolver;
-      evolver?.userEdited(name);
+      this._seqPanel.setPatternSteps(name, steps);
+      this.evolver?.userEdited(name);
       const after = this._evolveSnapshot(name);
-      if (this._seqPanel?.randBtn) this._seqPanel.randBtn.title = `New pattern. Last: ${describePattern(meta)}`;
       if (JSON.stringify(before) !== JSON.stringify(after)) {
         recordAction({
           scope: this._seqPanel,
-          label: `${prefix}Rand Pat ${name}`,
-          display: "Randomized",
-          beforeDisplay: "Previous pattern",
+          label: `${prefix}${actionVerb} Pat ${name}` || actionLabel,
+          display,
+          beforeDisplay,
           undo: () => this._restoreEvolveState(name, before),
           redo: () => this._restoreEvolveState(name, after),
           valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name] && this._seqPanel._restoreEpoch === epoch),
@@ -100,7 +136,6 @@ export class Playback {
       this._emitChange();
       return meta;
     }
-    if (this._seqRandBtn) this._seqRandBtn.title = `New pattern. Last: ${describePattern(meta)}`;
     this._instrument.steps = steps;
     this.evolver?.userEdited(name);
     this.dispatchEvent(new CustomEvent(Events.PATTERN_GENERATED, { bubbles: true, detail: { meta } }));

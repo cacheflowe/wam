@@ -21,6 +21,7 @@ import WebAudioFxDelay from "./fx-delay.js";
 import WebAudioFxChorus from "./fx-chorus.js";
 import WebAudioFxFilter from "./fx-filter.js";
 import WebAudioFxCompressor from "./fx-compressor.js";
+import WebAudioFxSaturator from "./fx-saturator.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
 
@@ -75,6 +76,12 @@ export class FxChain {
       damping: options.reverbDamping ?? 0.5,
       width: options.reverbWidth ?? 1,
     });
+    this.saturator = new WebAudioFxSaturator(ctx, {
+      wet: options.driveMix ?? 0,
+      amount: options.driveAmount ?? 0.35,
+      tone: options.driveTone ?? 12000,
+      mode: options.driveMode ?? 0,
+    });
     this.compressor = new WebAudioFxCompressor(ctx, {
       amount: options.compAmount ?? 0.7,
       attack: (options.compAttack ?? 10) / 1000,
@@ -87,7 +94,8 @@ export class FxChain {
     this._compReleaseMs = options.compRelease ?? 200;
 
     this._in.connect(this.filter.input);
-    this.filter.connect(this.delay.input);
+    this.filter.connect(this.saturator.input);
+    this.saturator.connect(this.delay.input);
     this.delay.connect(this.chorus.input);
     this.chorus.connect(this.reverb.input);
     this.reverb.connect(this.compressor.input);
@@ -122,6 +130,7 @@ export class FxChain {
 
   destroy() {
     this.compressor?.destroy();
+    this.saturator?.destroy();
   }
 
   // ---- Tempo ----
@@ -174,6 +183,10 @@ export class FxChain {
       case "chorusWet": this.chorus.wet = value; break;
       case "filterSweep": this.filter.sweep = value; break;
       case "filterQ": this.filter.q = value; break;
+      case "driveMix": this.saturator.wet = value; break;
+      case "driveAmount": this.saturator.amount = value; break;
+      case "driveTone": this.saturator.tone = value; break;
+      case "driveMode": this.saturator.mode = value; break;
       case "compAmount": this.compressor.amount = value; break;
       case "compAttack": this.compressor.attack = value / 1000; break;
       case "compRelease": this._compReleaseMs = value; this._applyCompRelease(); break;
@@ -208,6 +221,10 @@ export class FxChain {
       chorusShape: CHORUS_SHAPES.indexOf(this.chorus.shape ?? "sine"),
       filterSweep: this.filter.sweep ?? 0,
       filterQ: this.filter.q ?? 0.7,
+      driveMix: this.saturator.wet ?? 0,
+      driveAmount: this.saturator.amount ?? 0.35,
+      driveTone: this.saturator.tone ?? 12000,
+      driveMode: this.saturator.mode ?? 0,
       compAmount: this.compressor.amount ?? 0.7,
       compAttack: Math.round((this.compressor.attack ?? 0.01) * 1000),
       compRelease: this._compReleaseMs ?? 200,

@@ -283,4 +283,25 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     app.remove();
   });
+
+  it("hides remove, rename, and volume/mix group when collapsed, and shows them when expanded", () => {
+    const ctx = new AudioContext();
+    const kick = new Kick808(ctx);
+    const ctrl = document.createElement("wam-perc-kick-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(kick, ctx, { title: "Kick", color: "#ff5500", onRemove: () => {} });
+
+    const removeBtn = ctrl.querySelector(".wam-strip-remove-btn");
+    const renameBtn = ctrl.querySelector(".wam-strip-rename-btn");
+    const mixGroup = ctrl.querySelector(".wam-strip-mix-group");
+    expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
+    expect(getComputedStyle(removeBtn).display).toBe("none");
+    expect(getComputedStyle(renameBtn).display).toBe("none");
+    expect(getComputedStyle(mixGroup).display).toBe("none");
+
+    ctrl.removeAttribute("data-collapsed");
+    expect(getComputedStyle(removeBtn).display).not.toBe("none");
+    expect(getComputedStyle(renameBtn).display).not.toBe("none");
+    expect(getComputedStyle(mixGroup).display).not.toBe("none");
+  });
 });
