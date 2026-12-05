@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-12-04
+Last reviewed: 2026-12-05
 
 ## Vision
 
@@ -19,7 +19,15 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | Goal | Priority | Notes |
 |---|---|---|
 | **MIDI UI normalization & Launchkey 2-mode redesign** | High | MIDI panel UI normalization shipped; remaining: Packet 1 (`Jam` / `Steps` + live 25-key play, preserving conditional `SLICES` mode for Break Slicer) ([active/midi-ui-and-launchkey.md](active/midi-ui-and-launchkey.md)) |
-| **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | Medium | 5 self-contained `FxChain` + `<wam-fx-unit>` packets (with collapsible stage pills) ([active/new-effects-batch.md](active/new-effects-batch.md)) |
+| **New Effects Batch (EQ, Ping-Pong Delay, Phaser, Tremolo, Auto-Wah)** | Medium | 5 self-contained `FxChain` + `<wam-fx-unit>` packets (with collapsible stage pills) ([active/new-effects-batch.md](active/new-effects-batch.md)). Note: evaluate simplifying Ping-Pong into a simple mode toggle on the existing `Delay` stage instead of a separate control/effect |
+| **Big Sound FX (Drive, Punch Comp, Stereo Width, Limiter Drive)** | Medium | 4 self-contained loudness/punch/width packets (`fx-saturator`, `fx-punch`, `fx-width`, `MasterLimiter` drive) with transparent bypass defaults ([active/big-sound-fx.md](active/big-sound-fx.md)) |
+| **All FX off by default on newly added instruments** | High | Audit default FX presets/options in instrument definitions & playground add-instrument flow so newly added instruments start with every FX stage off/dry; do not modify existing saved song JSON files |
+| **Collapsible `Seq` control tabs** | High | Hide `Sequencer`, `Humanize`, `Generate`, and `Patterns & Chain` behind toggleable pills (matching `.wam-ctrl-bar` / `.wam-fx-bar`, with `All`), keeping the `<wam-step-seq>` step grid visible by default |
+| **Minimal collapsed channel strip (mobile-first)** | High | When collapsed, hide Remove (`×`), Rename edit button, and Volume knob (Volume is in `<wam-mixer>`), leaving **Title · Jam button(s) · Mute / Solo** on mobile; show Remove/Rename/Volume when expanded |
+| **Copy / Paste single instrument JSON across songs** | Medium | Copy/paste an individual instrument's full JSON (params, FX, patterns/chain, name) between songs, mirroring whole-song JSON copy/paste |
+| **Undo coverage audit & architecture consolidation** | Medium | Audit remaining non-undoable actions (song load, instrument add/remove, sample swap, FX reset, Loop Player, Tracker's separate grid history) and evaluate consolidating piecemeal undo code into one clean command/history design |
+| **Revisit 808 Kick/Bass musical note mode (discuss first)** | Medium | Explore true melodic pitch tracking on `synth-808.js` (always pitched vs. drum/bass mode toggle) so it can play basslines like other synths while preserving existing song JSON; discuss design before coding |
+| **Song-writing rethink: Scene / Sequence-Bank combos (Tracker long-term — discuss)** | High | Rethink Tracker as a song-writing & performance tool with a bank of multi-instrument sequence preset combos (enabling/switching per-instrument sequences to progress through song sections); discuss design before coding |
 | **Vocoder polish & testing** | High | Gate threshold added; latency; carrier routing |
 | **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)) |
 | **Revisit global / automated Evolve (`Conductor`)** | Low | Re-evaluate mental model, UI visibility, and how automatic `Energy` / `Drift` variations behave across multi-pattern chains |
@@ -33,6 +41,19 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Multi-section songs** | — | Moved to [active/tracker-mode.md](active/tracker-mode.md) |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |
 | **npm package publication** | Low | Named module exports per instrument |
+
+### Usage Feedback Notes (2026-12-05)
+
+Follow-up topics captured from live Playground use — tackle next / discuss before implementation where noted:
+
+1. **Undo coverage & refactor**: Review where undo is still missing (whole-song load, instrument add/remove, sample swap, FX reset, Loop Player, Tracker's separate stack) and whether consolidating the recorder/history hooks is worthwhile now that Ctrl/Seq/Value HUD undo have grown.
+2. **Ping-Pong Delay simplification**: Consider replacing `delayPingPong` width with a simple **Ping-Pong mode toggle** on the existing `Delay` FX unit to simplify [active/new-effects-batch.md](active/new-effects-batch.md) Packet 2.
+3. **Minimal collapsed strip on mobile**: Move Remove (`×`), Rename edit button, and the strip Volume knob into expanded view only (since `<wam-mixer>` handles mix volumes), keeping collapsed strips focused on Title, Jam button(s), and Mute/Solo.
+4. **808 Kick/Bass musical mode (discuss first)**: Decide between always-pitched note tracking vs. a `Drum / Bass` mode toggle on `synth-808.js`, ensuring existing saved songs remain backward-compatible.
+5. **Tracker & Sequence-Bank combos (discuss first)**: Design a multi-instrument sequence/pattern bank & combo launcher for arranging/performing song sections cleanly in Tracker & Playground.
+6. **Single-instrument JSON Copy/Paste**: Support exporting/importing one instrument track's serialized JSON between songs.
+7. **Collapsible `Seq` control pills**: Mirror `.wam-ctrl-bar` / `.wam-fx-bar` for `Sequencer`, `Humanize`, `Generate`, and `Patterns & Chain`, while leaving `<wam-step-seq>` steps visible by default.
+8. **All FX dry/off by default**: Ensure adding a fresh instrument starts all FX bypassed without altering existing saved songs.
 
 ### Humanization (remaining)
 

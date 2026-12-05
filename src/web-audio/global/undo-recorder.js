@@ -40,14 +40,23 @@ function closeGesture(key) {
   if (!g) return;
   gestures.delete(key);
   clearTimeout(g.timer);
-  if (g.same(g.before, g.after)) return;
-  const { before, after, apply, valid } = g;
+  if (g.same(g.before, g.after)) {
+    undoHistory.notifyState();
+    return;
+  }
+  const { before, after, apply, valid, scope = null } = g;
   undoHistory.push({
     label: g.label,
+    scope,
     undo: () => apply(before),
     redo: () => apply(after),
     valid: valid ? (action) => valid(action, before, after) : null,
   });
+}
+
+function discardGestures() {
+  for (const g of gestures.values()) clearTimeout(g.timer);
+  gestures.clear();
 }
 
 /** Close every open gesture into the undo stack right now (runs before each undo / redo). */
@@ -55,6 +64,12 @@ export function flushGestures() {
   for (const key of [...gestures.keys()]) closeGesture(key);
 }
 undoHistory.onBeforeApply(flushGestures);
+undoHistory.onClear(discardGestures);
+undoHistory.onPending(() =>
+  [...gestures.values()]
+    .filter((g) => !g.same(g.before, g.after))
+    .map((g) => ({ label: g.label, scope: g.scope ?? null })),
+);
 
 /**
  * Record a named, non-control action (preset change, sound rand, mutate, track evolve…). Flushing open
@@ -68,17 +83,25 @@ undoHistory.onBeforeApply(flushGestures);
  * @param {() => void} o.undo         revert the action
  * @param {() => void} o.redo         re-apply the action
  * @param {(action: "undo"|"redo") => boolean} [o.valid]  false → skip the entry
+ * @param {?object} [o.scope]         optional local scope (e.g. SequencerPanel) for scoped undo/redo
  */
-export function recordAction({ label, display, beforeDisplay = null, undo, redo, valid = null }) {
+export function recordAction({ label, display, beforeDisplay = null, undo, redo, valid = null, scope = null }) {
   if (undoHistory.suspended || !undo || !redo) return;
   flushGestures();
-  undoHistory.push({ label, undo, redo, valid });
+  const entry = { label, undo, redo, valid, scope };
+  undoHistory.push(entry);
   hud({
     key: `action:${nextId++}`,
     label,
     display,
     startDisplay: beforeDisplay,
-    reset: beforeDisplay != null ? () => undoHistory.undo() : null,
+    reset:
+      beforeDisplay != null
+        ? () => {
+            if (undoHistory.isTop(entry)) undoHistory.undo();
+            else if (scope && undoHistory.isTop(entry, scope)) undoHistory.undo({ scope });
+          }
+        : null,
   });
 }
 
@@ -95,17 +118,19 @@ export function recordAction({ label, display, beforeDisplay = null, undo, redo,
  * @param {(v) => void} o.apply        sets the value (undo / redo / HUD Reset call this)
  * @param {(a, b) => boolean} [o.same] equality (default ===)
  * @param {(action: "undo"|"redo", before, after) => boolean} [o.valid]  false → skip the entry (target gone / changed)
+ * @param {?object} [o.scope]         optional local scope (e.g. SequencerPanel) for scoped undo/redo
  */
-export function recordValueChange({ key, label, before, after, format = String, apply, same = (a, b) => a === b, valid = null, target = null }) {
+export function recordValueChange({ key, label, before, after, format = String, apply, same = (a, b) => a === b, valid = null, target = null, scope = null }) {
   if (undoHistory.suspended || !apply) return;
   let g = gestures.get(key);
   if (!g) {
     g = { key, before, timer: null };
     gestures.set(key, g);
   }
-  Object.assign(g, { label, after, apply, same, valid });
+  Object.assign(g, { label, after, apply, same, valid, scope });
   clearTimeout(g.timer);
   g.timer = setTimeout(() => closeGesture(key), IDLE_MS);
+  undoHistory.notifyState();
   const startValue = g.before;
   hud({
     key: typeof key === "string" ? key : `k${idOf(key)}`,
@@ -121,6 +146,14 @@ export function recordValueChange({ key, label, before, after, format = String, 
 }
 
 // ---- Knobs, sliders, selects & toggles ----
+
+function seqScope(el) {
+  if (!el) return null;
+  if (el._seqPanel) return el._seqPanel;
+  const panel = el.closest?.(".wam-panel");
+  if (!panel?._seqPanel) return null;
+  return el.closest?.(".wam-section-seq, wam-step-seq") ? panel._seqPanel : null;
+}
 
 function trackTitle(el) {
   let n = el;
@@ -159,6 +192,7 @@ function recordNumeric(e, el) {
   recordValueChange({
     key: el,
     target: el,
+    scope: seqScope(el),
     label: title ? `${title} · ${name}` : name,
     before,
     after,
@@ -182,6 +216,7 @@ function recordSelect(e, el, gesture) {
   recordValueChange({
     key: el,
     target: el,
+    scope: seqScope(el),
     label: title ? `${title} · ${name}` : name,
     before,
     after,
@@ -204,6 +239,7 @@ function recordToggle(e, el) {
   recordValueChange({
     key: el,
     target: el,
+    scope: seqScope(el),
     label: title ? `${title} · ${name}` : name,
     before: !after,
     after,
@@ -238,7 +274,7 @@ function onNativeChange(e) {
   if (el.hasAttribute("data-wam-param")) return; // registered select — knob-input already records it
   if (el.closest(".wam-trk-bar, .wam-curator")) return;
   const cls = el.classList;
-  if (cls && ["wass-note", "wass-ratchet", "wass-cond", "wass-prob"].some((c) => cls.contains(c))) return; // step-seq internal inputs — step-change already records them
+  if (cls && ["wass-note", "wass-ratchet", "wass-cond", "wass-conditions", "wass-prob"].some((c) => cls.contains(c))) return; // step-seq internal inputs — step-change already records them
   if (el.tagName !== "SELECT" && !(el.tagName === "INPUT" && el.type === "number")) return;
   const gesture = consumeUserGesture(el);
   if (!gesture) return;
@@ -254,6 +290,7 @@ function onNativeChange(e) {
   recordValueChange({
     key: el,
     target: el,
+    scope: seqScope(el),
     label: title ? `${title} · ${name}` : name,
     before,
     after,
@@ -270,6 +307,8 @@ function onNativeChange(e) {
 
 const canon = (s) => (s ? JSON.stringify(Object.keys(s).sort().map((k) => [k, s[k]])) : "");
 const sameStep = (a, b) => canon(a) === canon(b);
+const matchesStep = (actual, expected) =>
+  Boolean(actual && expected && Object.keys(expected).every((k) => actual[k] === expected[k]));
 
 function noteName(m) {
   return `${NOTE_NAMES[m % 12] ?? "C"}${Math.floor(m / 12) - 1}`;
@@ -287,16 +326,32 @@ function onStepChange(e) {
   if (undoHistory.suspended || !d || d.rotated || d.index == null || !d.before || !seq?.updateStep) return;
   const idx = d.index;
   const title = trackTitle(seq);
+  const host = seq._seqPanel ?? null;
+  const patName = host?.patterns ? host.editedPatternName() : null;
+  const epoch = host?._restoreEpoch ?? 0;
   recordValueChange({
-    key: `step:${idOf(seq)}:${idx}`,
-    label: `${title ? `${title} · ` : ""}Step ${idx + 1}`,
+    key: patName ? `step:${idOf(seq)}:${patName}:${idx}` : `step:${idOf(seq)}:${idx}`,
+    scope: host,
+    label: `${title ? `${title} · ` : ""}${patName ? `Pat ${patName} · ` : ""}Step ${idx + 1}`,
     before: d.before,
     after: d.step,
     format: (s) => formatStep(seq, s),
     same: sameStep,
-    // Skip the entry if the step is no longer what the entry expects (pattern switch, randomize, other edit).
-    valid: (action, before, after) => seq.isConnected && sameStep(seq.steps[idx], action === "undo" ? after : before),
-    apply: (s) => seq.updateStep(idx, s),
+    // Validate against the target pattern's step so edits remain undoable across pattern tab switches.
+    valid: (action, before, after) => {
+      if (!seq.isConnected) return false;
+      const expected = action === "undo" ? after : before;
+      if (patName && host?.patterns?.[patName]) {
+        return host._restoreEpoch === epoch && matchesStep(host.patterns[patName].steps[idx], expected);
+      }
+      return matchesStep(seq.steps[idx], expected);
+    },
+    apply: (s) => {
+      if (patName && host?.patterns?.[patName] && host.editedPatternName() !== patName) {
+        host.selectPattern(patName);
+      }
+      seq.updateStep(idx, s);
+    },
   });
 }
 

@@ -57,6 +57,46 @@ describe("UndoHistory", () => {
     expect(h.undo()).toBe("0→1");
     expect(h.undo()).toBe(null);
   });
+
+  it("supports scoped undo / redo and pending gesture reporting without losing chronological order", () => {
+    const h = new UndoHistory();
+    let seqA = 0;
+    let seqB = 0;
+    let knob = 0;
+    const scopeA = { id: "a" };
+    const scopeB = { id: "b" };
+
+    seqA = 1;
+    h.push({ label: "A · Step 1", scope: scopeA, undo: () => (seqA = 0), redo: () => (seqA = 1) });
+    seqB = 1;
+    h.push({ label: "B · Step 2", scope: scopeB, undo: () => (seqB = 0), redo: () => (seqB = 1) });
+    knob = 5;
+    h.push({ label: "Filter", scope: null, undo: () => (knob = 0), redo: () => (knob = 5) });
+
+    expect(h.canUndoFor(scopeA)).toBe(true);
+    expect(h.nextUndoLabelFor(scopeA)).toBe("A · Step 1");
+    expect(h.canRedoFor(scopeA)).toBe(false);
+
+    // Scoped undo pops only scopeA even when other scopes are on top
+    expect(h.undo({ scope: scopeA })).toBe("A · Step 1");
+    expect(seqA).toBe(0);
+    expect(seqB).toBe(1);
+    expect(knob).toBe(5);
+    expect(h.canUndoFor(scopeA)).toBe(false);
+    expect(h.canRedoFor(scopeA)).toBe(true);
+    expect(h.nextRedoLabelFor(scopeA)).toBe("A · Step 1");
+
+    expect(h.redo({ scope: scopeA })).toBe("A · Step 1");
+    expect(seqA).toBe(1);
+
+    // Pending provider enables undo immediately before flush
+    let pending = [{ label: "A · Pending Step", scope: scopeA }];
+    const unsub = h.onPending(() => pending);
+    expect(h.canUndoFor(scopeA)).toBe(true);
+    expect(h.nextUndoLabelFor(scopeA)).toBe("A · Pending Step");
+    expect(h.nextUndoLabel).toBe("A · Pending Step");
+    unsub();
+  });
 });
 
 describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
@@ -386,6 +426,283 @@ describe("ranged sliders and selects reach undo + HUD", () => {
     expect(select.value).toBe(original);
     undoHistory.redo();
     expect(select.value).toBe(other);
+  });
+});
+
+describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scoping)", () => {
+  const clone = (s) => JSON.parse(JSON.stringify(s));
+  let stop;
+
+  function mkAcid(title = "Bass") {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthAcid(ctx), ctx, { title, color: "#0f0" });
+    return ctrl;
+  }
+
+  beforeEach(() => {
+    undoHistory.clear();
+    stop = startUndoRecording(document);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    flushGestures();
+    stop();
+    undoHistory.clear();
+    document.body.innerHTML = "";
+  });
+
+  it("undoes and redoes clearActivePattern via seqUndoBtn, seqRedoBtn, global undo, HUD Reset, and switches back to cleared pattern tab", () => {
+    const ctrl = mkAcid("Acid");
+    const panel = ctrl._seqPanel;
+    panel.seq.updateStep(0, { active: true, note: 40 });
+    panel.seq.updateStep(4, { active: true, note: 45 });
+    flushGestures();
+    undoHistory.clear();
+
+    const originalA = clone(panel.patterns.A.steps);
+    expect(originalA.filter((s) => s.active).length).toBeGreaterThanOrEqual(2);
+
+    const huds = [];
+    document.addEventListener(Events.VALUE_HUD, (e) => huds.push(e.detail));
+
+    // Clear pattern A
+    panel.clearActivePattern();
+    expect(panel.patterns.A.steps.every((s) => !s.active)).toBe(true);
+    expect(panel.seqUndoBtn.disabled).toBe(false);
+    expect(panel.seqUndoBtn.title).toContain("Clear Pat A");
+
+    // HUD Reset restores immediately
+    const clearHud = huds.at(-1);
+    expect(clearHud.label).toBe("Acid · Clear Pat A");
+    expect(typeof clearHud.reset).toBe("function");
+    clearHud.reset();
+    expect(clone(panel.patterns.A.steps)).toEqual(originalA);
+
+    // Redo re-clears via seqRedoBtn
+    expect(panel.seqRedoBtn.disabled).toBe(false);
+    panel.seqRedoBtn.click();
+    expect(panel.patterns.A.steps.every((s) => !s.active)).toBe(true);
+
+    // Switch to Pattern B, then click seqUndoBtn → switches back to Pattern A and restores steps
+    panel.selectPattern("B");
+    expect(panel.editedPatternName()).toBe("B");
+    panel.seqUndoBtn.click();
+    expect(panel.editedPatternName()).toBe("A");
+    expect(clone(panel.patterns.A.steps)).toEqual(originalA);
+    expect(clone(ctrl._instrument.steps)).toEqual(originalA);
+
+    // Global undoHistory.undo() / redo() works identically
+    panel.clearActivePattern();
+    expect(panel.patterns.A.steps.every((s) => !s.active)).toBe(true);
+    undoHistory.undo();
+    expect(clone(panel.patterns.A.steps)).toEqual(originalA);
+
+    // Clearing an already-empty pattern is a no-op
+    panel.selectPattern("C");
+    panel.patterns.C.steps = panel.patterns.C.steps.map((s) => ({ ...s, active: false }));
+    undoHistory.clear();
+    panel.clearActivePattern();
+    expect(undoHistory.canUndo).toBe(false);
+  });
+
+  it("undoes and redoes copyActivePattern across all 4 patterns A–D", () => {
+    const ctrl = mkAcid("Acid");
+    const panel = ctrl._seqPanel;
+    panel.seq.updateStep(1, { active: true, note: 43 });
+    panel.selectPattern("B");
+    panel.seq.updateStep(2, { active: true, note: 50 });
+    panel.selectPattern("A");
+    flushGestures();
+    undoHistory.clear();
+
+    const beforeAll = {
+      A: clone(panel.patterns.A.steps),
+      B: clone(panel.patterns.B.steps),
+      C: clone(panel.patterns.C.steps),
+      D: clone(panel.patterns.D.steps),
+    };
+
+    panel.copyActivePattern();
+    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.A);
+    expect(clone(panel.patterns.C.steps)).toEqual(beforeAll.A);
+    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.A);
+
+    undoHistory.undo();
+    expect(clone(panel.patterns.A.steps)).toEqual(beforeAll.A);
+    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.B);
+    expect(clone(panel.patterns.C.steps)).toEqual(beforeAll.C);
+    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.D);
+
+    undoHistory.redo();
+    expect(clone(panel.patterns.B.steps)).toEqual(beforeAll.A);
+    expect(clone(panel.patterns.D.steps)).toEqual(beforeAll.A);
+  });
+
+  it("undoes and redoes all chain operations (add, cycle, remove, duplicate, reset)", () => {
+    const ctrl = mkAcid("Acid");
+    const panel = ctrl._seqPanel;
+
+    panel.addChainEntry();
+    expect(panel.chain).toEqual([0, 0]);
+    panel._cycleChainEntry(1);
+    expect(panel.chain).toEqual([0, 1]);
+    panel.duplicateChain();
+    expect(panel.chain).toEqual([0, 1, 0, 1]);
+    panel.removeChainEntry(2);
+    expect(panel.chain).toEqual([0, 1, 1]);
+    panel.selectPattern("B");
+    panel.resetChain();
+    expect(panel.chain).toEqual([0]);
+    expect(panel.editedPatternName()).toBe("A");
+
+    undoHistory.undo(); // undo reset
+    expect(panel.chain).toEqual([0, 1, 1]);
+    expect(panel.editedPatternName()).toBe("B");
+
+    undoHistory.undo(); // undo remove
+    expect(panel.chain).toEqual([0, 1, 0, 1]);
+
+    undoHistory.undo(); // undo duplicate
+    expect(panel.chain).toEqual([0, 1]);
+
+    undoHistory.undo(); // undo cycle
+    expect(panel.chain).toEqual([0, 0]);
+
+    undoHistory.undo(); // undo add
+    expect(panel.chain).toEqual([0]);
+
+    // Redo back up
+    undoHistory.redo();
+    expect(panel.chain).toEqual([0, 0]);
+    undoHistory.redo();
+    expect(panel.chain).toEqual([0, 1]);
+    undoHistory.redo();
+    expect(panel.chain).toEqual([0, 1, 0, 1]);
+    undoHistory.redo();
+    expect(panel.chain).toEqual([0, 1, 1]);
+    undoHistory.redo();
+    expect(panel.chain).toEqual([0]);
+  });
+
+  it("undoes a step edit after switching pattern tabs and switches back to the edited tab", () => {
+    const ctrl = mkAcid("Acid");
+    const panel = ctrl._seqPanel;
+    const seq = panel.seq;
+
+    seq.updateStep(5, { active: false, note: 48 });
+    flushGestures();
+    undoHistory.clear();
+
+    seq.updateStep(5, { active: true, note: 55 });
+    flushGestures();
+
+    // Switch to Pattern B, capture its initial step 5, edit Step 5 there too so B differs from A
+    panel.selectPattern("B");
+    const initialB5 = clone(panel.patterns.B.steps[5]);
+    seq.updateStep(5, { active: true, note: 60 });
+    flushGestures();
+
+    // Undo B Step 5, then Undo A Step 5 across the tab boundary
+    undoHistory.undo();
+    expect(panel.patterns.B.steps[5]).toMatchObject({ active: initialB5.active, note: initialB5.note });
+
+    undoHistory.undo();
+    expect(panel.editedPatternName()).toBe("A");
+    expect(panel.patterns.A.steps[5]).toMatchObject({ active: false, note: 48 });
+
+    undoHistory.redo();
+    expect(panel.patterns.A.steps[5]).toMatchObject({ active: true, note: 55 });
+  });
+
+  it("enables seqUndoBtn immediately within < 700ms of a step edit and reverts on click", () => {
+    vi.useFakeTimers();
+    const ctrl = mkAcid("Acid");
+    const panel = ctrl._seqPanel;
+    const seq = panel.seq;
+
+    seq.updateStep(2, { active: false, note: 48 });
+    flushGestures();
+    undoHistory.clear();
+
+    expect(panel.seqUndoBtn.disabled).toBe(true);
+    seq.updateStep(2, { active: true, note: 52 });
+    // Before IDLE_MS (700ms) elapses, the button must already be enabled
+    vi.advanceTimersByTime(100);
+    expect(panel.seqUndoBtn.disabled).toBe(false);
+
+    panel.seqUndoBtn.click();
+    expect(panel.patterns.A.steps[2]).toMatchObject({ active: false, note: 48 });
+    expect(seq.steps[2]).toMatchObject({ active: false, note: 48 });
+  });
+
+  it("scopes sequencer Undo to its own instrument even after knobs on another instrument move", () => {
+    const acid = mkAcid("Acid");
+    const other = mkAcid("Lead");
+
+    const originalAcid = clone(acid._seqPanel.patterns.A.steps);
+    acid._seqPanel.clearActivePattern();
+    expect(acid._seqPanel.patterns.A.steps.every((s) => !s.active)).toBe(true);
+
+    // Tweak a cutoff knob on the second instrument
+    const cutoffKnob = other.querySelector('wam-knob[param="cutoff"]');
+    expect(cutoffKnob).toBeTruthy();
+    const origCutoff = cutoffKnob.value;
+    moveLikeHardware(cutoffKnob, 1500);
+    flushGestures();
+    expect(cutoffKnob.value).toBeCloseTo(1500, 1);
+
+    // Acid's sequencer Undo restores Acid's pattern without reverting Lead's knob
+    expect(acid._seqPanel.seqUndoBtn.disabled).toBe(false);
+    acid._seqPanel.seqUndoBtn.click();
+    expect(clone(acid._seqPanel.patterns.A.steps)).toEqual(originalAcid);
+    expect(cutoffKnob.value).toBeCloseTo(1500, 1);
+
+    // Global undo still holds Lead's knob change
+    expect(undoHistory.canUndo).toBe(true);
+    undoHistory.undo();
+    expect(cutoffKnob.value).toBeCloseTo(origCutoff, 1);
+  });
+
+  it("records a Humanize Swing knob move once and scopes it to that sequencer", () => {
+    const acid = mkAcid("Acid");
+    const swing = acid._seqPanel.swingKnob;
+    expect(swing).toBeTruthy();
+    expect(swing.value).toBe(0);
+
+    markUserGesture(swing);
+    swing.value = 35;
+    swing.dispatchEvent(new CustomEvent(Events.KNOB_INPUT, { bubbles: true, detail: { param: "seqSwing", value: 35 } }));
+    flushGestures();
+
+    expect(acid._seqPanel.seq.getPatternParams().swing).toBe(35);
+    expect(acid._seqPanel.seqUndoBtn.disabled).toBe(false);
+
+    // Single click undoes it (no double-record)
+    acid._seqPanel.seqUndoBtn.click();
+    expect(acid._seqPanel.seq.getPatternParams().swing).toBe(0);
+    expect(acid._seqPanel.seqUndoBtn.disabled).toBe(true);
+    expect(undoHistory.canUndo).toBe(false);
+  });
+
+  it("invalidates pre-restore pattern undo entries after fromJSON()", () => {
+    const acid = mkAcid("Acid");
+    const panel = acid._seqPanel;
+    const saved = acid.toJSON();
+
+    panel.seq.updateStep(3, { active: true, note: 48 });
+    flushGestures();
+    panel.clearActivePattern();
+    expect(undoHistory.canUndoFor(panel)).toBe(true);
+
+    acid.fromJSON(saved);
+    const afterLoad = clone(panel.patterns.A.steps);
+
+    // Undoing returns null (entries invalidated) and does not corrupt loaded state
+    expect(panel.seqUndoBtn.click() || undoHistory.undo({ scope: panel })).toBe(null);
+    expect(clone(panel.patterns.A.steps)).toEqual(afterLoad);
   });
 });
 

@@ -69,19 +69,25 @@ export class EvolveControls {
     if (!ev) return;
     if (state.variation) ev.variation = { ...state.variation };
     else if (ev.variation?.name === name) ev.variation = null;
-    this._writePatternSteps(name, state.steps);
+    this._seqPanel.setPatternSteps(name, state.steps);
+    if (this._seqPanel.editedPatternName() !== name) this._seqPanel.selectPattern(name);
     ev.setHome(name, state.home);
+    this._seqPanel._refreshEvolveButtons();
+    this._emitChange();
   }
   /** Record a evolve-family action with the global undo history. No-op when nothing changed. */
   _recordEvolveAction(name, before, after, label, display) {
     if (snapshotEqual(before, after)) return;
+    const epoch = this._seqPanel?._restoreEpoch ?? 0;
+    const prefix = this.trackTitle ? `${this.trackTitle} · ` : "";
     recordAction({
-      label,
+      scope: this._seqPanel,
+      label: `${prefix}${label}`,
       display,
-      beforeDisplay: null,
+      beforeDisplay: "Previous pattern",
       undo: () => this._restoreEvolveState(name, before),
       redo: () => this._restoreEvolveState(name, after),
-      valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name]),
+      valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name] && this._seqPanel._restoreEpoch === epoch),
     });
   }
   /** Performance API: one permanent evolution step of the playing pattern. */

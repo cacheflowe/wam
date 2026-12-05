@@ -78,6 +78,8 @@ export class Playback {
     const name = this._editedPatternName();
     if (this._seqPanel?.patterns && name && this._seqPanel.patterns[name]) {
       const before = this._evolveSnapshot(name);
+      const epoch = this._seqPanel._restoreEpoch;
+      const prefix = this.trackTitle ? `${this.trackTitle} · ` : "";
       this._writePatternSteps(name, steps);
       const evolver = this.evolver;
       evolver?.userEdited(name);
@@ -85,11 +87,13 @@ export class Playback {
       if (this._seqPanel?.randBtn) this._seqPanel.randBtn.title = `New pattern. Last: ${describePattern(meta)}`;
       if (JSON.stringify(before) !== JSON.stringify(after)) {
         recordAction({
-          label: "Randomize",
+          scope: this._seqPanel,
+          label: `${prefix}Rand Pat ${name}`,
           display: "Randomized",
+          beforeDisplay: "Previous pattern",
           undo: () => this._restoreEvolveState(name, before),
           redo: () => this._restoreEvolveState(name, after),
-          valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name]),
+          valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name] && this._seqPanel._restoreEpoch === epoch),
         });
       }
       this.dispatchEvent(new CustomEvent(Events.PATTERN_GENERATED, { bubbles: true, detail: { meta } }));

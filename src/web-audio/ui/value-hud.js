@@ -220,8 +220,14 @@ export class WamValueHud extends HTMLElement {
 
   _syncButtons(d = null) {
     if (!this._built) return;
-    this._undoBtn.disabled = !(d ? d.canUndo : undoHistory.canUndo);
-    this._redoBtn.disabled = !(d ? d.canRedo : undoHistory.canRedo);
+    const canUndo = !!(d ? d.canUndo : undoHistory.canUndo);
+    const canRedo = !!(d ? d.canRedo : undoHistory.canRedo);
+    const nextUndo = d && "nextUndo" in d ? d.nextUndo : undoHistory.nextUndoLabel;
+    const nextRedo = d && "nextRedo" in d ? d.nextRedo : undoHistory.nextRedoLabel;
+    this._undoBtn.disabled = !canUndo;
+    this._redoBtn.disabled = !canRedo;
+    this._undoBtn.title = nextUndo ? `Undo: ${nextUndo} (Ctrl/Cmd+Z)` : "Undo (Ctrl/Cmd+Z)";
+    this._redoBtn.title = nextRedo ? `Redo: ${nextRedo} (Ctrl/Cmd+Shift+Z)` : "Redo (Ctrl/Cmd+Shift+Z)";
   }
 
   _reveal() {

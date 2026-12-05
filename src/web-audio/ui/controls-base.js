@@ -85,6 +85,7 @@ export class WebAudioControlsBase extends HTMLElement {
   disconnectedCallback() {
     if (this._suppressDisconnect) return;
     this._masonry.disconnect();
+    this._seqPanel?.disconnect();
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
     this._teardownInputLearn();

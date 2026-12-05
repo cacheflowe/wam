@@ -287,6 +287,21 @@ export function injectControlsCSS() {
     .wam-action-btn:hover,
     .wam-jam-btn:hover,
     .wam-play-btn:hover { background: var(--slider-accent, #0f0); color: #000; }
+    .wam-action-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+      pointer-events: none;
+    }
+    .wam-action-btn-danger {
+      background: color-mix(in srgb, #c00 10%, #111);
+      color: #e66;
+      border-color: #6f2f2f;
+    }
+    .wam-action-btn-danger:hover {
+      background: #b22;
+      border-color: #e55;
+      color: #fff;
+    }
     .wam-jam-btn.wam-jam-learning {
       background: var(--slider-accent, #0f0);
       color: #000;

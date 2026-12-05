@@ -10,7 +10,7 @@
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
 import { undoHistory } from "../../global/undo-history.js";
-import { recordAction, recordValueChange } from "../../global/undo-recorder.js";
+import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 
 const PATTERN_NAMES = ["A", "B", "C", "D"];
 
@@ -35,17 +35,30 @@ export class SequencerPanel {
     this.jitterKnob = null;
     this.velVarKnob = null;
     this.seqUndoBtn = null;
+    this.seqRedoBtn = null;
     this.randBtn = null;
     this.compactBtn = null;
     this._seqSectionEl = null;
     this._humanizeSectionEl = null;
     this._generateSectionEl = null;
     this._miniPlayheadPattern = null;
+    this._restoreEpoch = 0;
     this.evolveBtn = null;
     this.keepBtn = null;
     this.homeBtn = null;
     this._undoChangeHandler = null;
     this._evolveChangeHandler = null;
+  }
+
+  disconnect() {
+    if (this._undoChangeHandler) {
+      document.removeEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
+      this._undoChangeHandler = null;
+    }
+    if (this._evolveChangeHandler) {
+      this._host.removeEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
+      this._evolveChangeHandler = null;
+    }
   }
 
   /** Pattern names this panel currently holds (empty when unmounted). */
@@ -156,15 +169,11 @@ export class SequencerPanel {
     this._humanizeSectionEl = humanizeEl;
     seqControls?.appendChild(humanizeEl);
 
-    // --- Generate section — Rand / Evolve / Keep / Return / Undo ---
-    if (this._evolveChangeHandler) {
-      this._host.removeEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
-      this._evolveChangeHandler = null;
-    }
-    if (this._undoChangeHandler) {
-      document.removeEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
-      this._undoChangeHandler = null;
-    }
+    // --- Generate section — Rand / Evolve / Keep / Return / Undo+Redo ---
+    this.disconnect();
+    this._undoChangeHandler = () => this._syncUndoButtons();
+    document.addEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
+
     const canEvolve = !!(this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE);
     if (onRandomize || canEvolve) {
       const { el: genEl, controls: genCtrls } = createSection("Generate");
@@ -213,21 +222,7 @@ export class SequencerPanel {
         this.keepBtn = null;
         this.homeBtn = null;
       }
-      const undoWrap = createCtrl("Undo", { tooltip: "Undo last edit (Ctrl/Cmd+Z)" });
-      const undoBtn = this._makeActionBtn();
-      undoBtn.textContent = "↶";
-      undoBtn.title = "Undo last edit (Ctrl/Cmd+Z)";
-      undoBtn.disabled = !undoHistory.canUndo;
-      undoBtn.addEventListener("click", () => {
-        undoHistory.undo();
-      });
-      undoWrap.appendChild(undoBtn);
-      genCtrls.appendChild(undoWrap);
-      this.seqUndoBtn = undoBtn;
-      this._undoChangeHandler = () => {
-        if (this.seqUndoBtn) this.seqUndoBtn.disabled = !undoHistory.canUndo;
-      };
-      document.addEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
+      genCtrls.appendChild(this._buildUndoControls());
       this._generateSectionEl = genEl;
       seqControls?.appendChild(genEl);
     } else {
@@ -236,6 +231,7 @@ export class SequencerPanel {
       this.keepBtn = null;
       this.homeBtn = null;
       this.seqUndoBtn = null;
+      this.seqRedoBtn = null;
       this._generateSectionEl = null;
     }
 
@@ -244,11 +240,49 @@ export class SequencerPanel {
     return { el, controls: seqCtrl };
   }
 
+  /** Build scoped Undo / Redo control pair for this sequencer. */
+  _buildUndoControls() {
+    const undoWrap = createCtrl("Undo", {
+      tooltip: "Undo / Redo this sequencer's edits (steps, clear, copy, chain, rand, evolve)",
+    });
+    const row = document.createElement("div");
+    row.className = "wam-evolve-row";
+    const undoBtn = this._makeActionBtn();
+    undoBtn.textContent = "↶";
+    undoBtn.addEventListener("click", () => undoHistory.undo({ scope: this }));
+    const redoBtn = this._makeActionBtn();
+    redoBtn.textContent = "↷";
+    redoBtn.addEventListener("click", () => undoHistory.redo({ scope: this }));
+    row.append(undoBtn, redoBtn);
+    undoWrap.appendChild(row);
+    this.seqUndoBtn = undoBtn;
+    this.seqRedoBtn = redoBtn;
+    this._syncUndoButtons();
+    return undoWrap;
+  }
+
+  /** Sync scoped Undo / Redo button disabled state and tooltips from `undoHistory`. */
+  _syncUndoButtons() {
+    if (this.seqUndoBtn) {
+      const can = undoHistory.canUndoFor(this);
+      const next = can ? undoHistory.nextUndoLabelFor(this) : null;
+      this.seqUndoBtn.disabled = !can;
+      this.seqUndoBtn.title = next ? `Undo: ${next}` : "Nothing to undo in this sequencer";
+    }
+    if (this.seqRedoBtn) {
+      const can = undoHistory.canRedoFor(this);
+      const next = can ? undoHistory.nextRedoLabelFor(this) : null;
+      this.seqRedoBtn.disabled = !can;
+      this.seqRedoBtn.title = next ? `Redo: ${next}` : "Nothing to redo in this sequencer";
+    }
+  }
+
   /** Create and wire `<wam-step-seq>`, pattern tabs A–D, mini-strips, and chain bar. */
   mount(expanded, color, baseOpts = {}, onRandomize = null) {
     const instrument = this._host._instrument;
     this.seq = document.createElement("wam-step-seq");
     this.seq._instrument = instrument;
+    this.seq._seqPanel = this;
     if (!instrument.steps.length) {
       instrument.steps = baseOpts.steps ?? [];
     }
@@ -344,18 +378,19 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainWrap);
 
     const patOpsWrap = createCtrl("Pattern", {
-      tooltip: "◉ Copy active pattern to B–D  ·  ✕ Clear active pattern",
+      tooltip: "⧉ Copy active pattern to all tabs  ·  ✕ Clear active pattern (undoable)",
     });
     patOpsWrap.classList.add("wam-subgroup-sep");
     const patOpsCol = document.createElement("div");
     patOpsCol.className = "wam-pattern-ops";
-    for (const [text, title, fn] of [
-      ["\u25c9", "Copy to others", () => this.copyActivePattern()],
-      ["\u2715", "Clear pattern", () => this.clearActivePattern()],
+    for (const [text, title, extraClass, fn] of [
+      ["\u29c9", "Copy active pattern to all tabs (A–D) — undoable", null, () => this.copyActivePattern()],
+      ["\u2715", "Clear active pattern — undoable", "wam-action-btn-danger", () => this.clearActivePattern()],
     ]) {
       const btn = this._makeActionBtn();
       btn.textContent = text;
       btn.title = title;
+      if (extraClass) btn.classList.add(extraClass);
       btn.addEventListener("click", fn);
       patOpsCol.appendChild(btn);
     }
@@ -379,6 +414,12 @@ export class SequencerPanel {
     }
     chainOpsWrap.appendChild(chainOpsCol);
     patSystemCtrls.appendChild(chainOpsWrap);
+
+    if (!this._generateSectionEl) {
+      const fallbackUndo = this._buildUndoControls();
+      fallbackUndo.classList.add("wam-subgroup-sep");
+      patSystemCtrls.appendChild(fallbackUndo);
+    }
 
     patternRow.appendChild(patSystemEl);
 
@@ -494,16 +535,9 @@ export class SequencerPanel {
         this._cycleChainEntry(pos);
       });
 
-      const removeEntry = () => {
-        if (this.chain.length <= 1) return;
-        this.chain.splice(pos, 1);
-        if (this.chainPosition >= this.chain.length) this.chainPosition = this.chain.length - 1;
-        this.updateChainBar(color);
-        this._host._emitChange();
-      };
       pill.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-        removeEntry();
+        this.removeChainEntry(pos);
       });
       if (this.chain.length > 1) {
         const removeBtn = document.createElement("span");
@@ -512,7 +546,7 @@ export class SequencerPanel {
         removeBtn.title = "Remove from chain";
         removeBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          removeEntry();
+          this.removeChainEntry(pos);
         });
         pill.appendChild(removeBtn);
       }
@@ -524,17 +558,12 @@ export class SequencerPanel {
     addBtn.className += " wam-chain-add-btn";
     addBtn.textContent = "+";
     addBtn.title = "Add chain entry";
-    addBtn.addEventListener("click", () => {
-      if (this.chain.length < 16) {
-        this.chain.push(0);
-        this.updateChainBar(color);
-        this._host._emitChange();
-      }
-    });
+    addBtn.addEventListener("click", () => this.addChainEntry());
     chainBar.appendChild(addBtn);
   }
 
   selectPattern(name) {
+    if (!undoHistory.suspended) flushGestures();
     Object.entries(this.patternTabs).forEach(([n, tab]) => {
       this._stylePatternTab(tab, n === name, this.playingPattern === n);
     });
@@ -570,21 +599,9 @@ export class SequencerPanel {
 
   /** Set a Humanize knob value (swing/jitter/velVar) and sync the knob DOM. */
   setHumanizeParam(paramKey, value) {
-    const before = this.seq?.patternParams?.[paramKey] ?? 0;
     this.seq?.setPatternParams({ [paramKey]: value });
     const knob = (this._humanizeKnobs ?? {})[paramKey];
     if (knob) knob.value = value;
-    const after = this.seq?.patternParams?.[paramKey] ?? value;
-    if (before === after) return;
-    const label = paramKey === "velVar" ? "Vel±" : paramKey.charAt(0).toUpperCase() + paramKey.slice(1);
-    recordValueChange({
-      key: `seq:${paramKey}`,
-      label,
-      before,
-      after,
-      apply: (n) => this.setHumanizeParam(paramKey, n),
-      same: (a, b) => a === b,
-    });
   }
 
   /** Set a pattern's steps from an undo/redo record and keep grid + strip + instrument in sync. */
@@ -610,42 +627,213 @@ export class SequencerPanel {
     if (changed) this.refreshMiniStrip(patternName);
   }
 
+  _trackPrefix() {
+    const title = this._host?.trackTitle;
+    return title ? `${title} · ` : "";
+  }
+
+  _cloneSteps(steps) {
+    return (steps ?? []).map((s) => ({ ...s }));
+  }
+
+  _snapshotPattern(name) {
+    const ev = this._host?.__evolver ?? null;
+    return {
+      steps: this._cloneSteps(this.patterns?.[name]?.steps),
+      home: ev ? this._cloneSteps(ev.home(name)) : null,
+      variation: ev?.variation?.name === name ? { ...ev.variation } : null,
+    };
+  }
+
+  _restorePatternState(name, snap, { emit = true } = {}) {
+    if (!this.patterns?.[name] || !snap) return;
+    this.patterns[name].steps = this._cloneSteps(snap.steps);
+    if (this.editedPatternName() !== name) {
+      this.selectPattern(name);
+    } else {
+      if (this.seq) this.seq.steps = this._cloneSteps(snap.steps);
+      if (this._host?._instrument) this._host._instrument.steps = this._cloneSteps(snap.steps);
+    }
+    const ev = this._host?.__evolver ?? null;
+    if (ev && snap.home) {
+      if (snap.variation) ev.variation = { ...snap.variation };
+      else if (ev.variation?.name === name) ev.variation = null;
+      ev.setHome(name, snap.home);
+    }
+    this.refreshMiniStrip(name);
+    this._refreshEvolveButtons();
+    if (emit) this._host?._emitChange?.();
+  }
+
+  _snapshotAllPatterns() {
+    const patterns = {};
+    for (const name of PATTERN_NAMES) {
+      if (this.patterns?.[name]) patterns[name] = this._snapshotPattern(name);
+    }
+    return { activeName: this.editedPatternName(), patterns };
+  }
+
+  _restoreAllPatterns(snap) {
+    if (!this.patterns || !snap?.patterns) return;
+    for (const name of PATTERN_NAMES) {
+      const entry = snap.patterns[name];
+      if (!entry || !this.patterns[name]) continue;
+      this.patterns[name].steps = this._cloneSteps(entry.steps);
+      const ev = this._host?.__evolver ?? null;
+      if (ev && entry.home) {
+        if (entry.variation) ev.variation = { ...entry.variation };
+        else if (ev.variation?.name === name) ev.variation = null;
+        ev.setHome(name, entry.home);
+      }
+    }
+    this.selectPattern(snap.activeName);
+    this.refreshAllMiniStrips();
+    this._refreshEvolveButtons();
+    this._host?._emitChange?.();
+  }
+
+  _snapshotChain() {
+    return {
+      chain: [...this.chain],
+      chainPosition: this.chainPosition,
+      playingPattern: this.playingPattern,
+      edited: this.editedPatternName(),
+    };
+  }
+
+  _restoreChainState(snap, { restoreEdited = false } = {}) {
+    if (!snap) return;
+    this.chain = [...snap.chain];
+    this.chainPosition = Math.max(0, Math.min(snap.chainPosition ?? 0, Math.max(0, this.chain.length - 1)));
+    this.playingPattern = snap.playingPattern;
+    const color = this._host._defaultColor?.() || "#0f0";
+    this.updateChainBar(color);
+    this.updateTabPlayingIndicators(color);
+    if (restoreEdited && snap.edited && this.editedPatternName() !== snap.edited) {
+      this.selectPattern(snap.edited);
+    }
+    this._host?._emitChange?.();
+  }
+
+  _formatChain(chain) {
+    const seq = chain.map((i) => PATTERN_NAMES[i] ?? "A").join("·");
+    return `${seq} (${chain.length} bar${chain.length === 1 ? "" : "s"})`;
+  }
+
+  _recordChainAction(before, after, label, display, beforeDisplay, { restoreEdited = false } = {}) {
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const epoch = this._restoreEpoch;
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}${label}`,
+      display,
+      beforeDisplay,
+      undo: () => this._restoreChainState(before, { restoreEdited }),
+      redo: () => this._restoreChainState(after, { restoreEdited }),
+      valid: () => !!(this.seq?.isConnected && this.chainBarEl?.isConnected && this._restoreEpoch === epoch),
+    });
+  }
+
   _cycleChainEntry(pos) {
+    if (pos < 0 || pos >= this.chain.length) return;
+    const before = this._snapshotChain();
+    const prevName = PATTERN_NAMES[this.chain[pos]] ?? "A";
     this.chain[pos] = (this.chain[pos] + 1) % 4;
+    const nextName = PATTERN_NAMES[this.chain[pos]] ?? "A";
     this.updateChainBar(this._host._defaultColor?.() || "#0f0");
     this._host._emitChange();
+    const after = this._snapshotChain();
+    this._recordChainAction(before, after, `Chain Bar ${pos + 1}`, `Bar ${pos + 1}: ${nextName}`, `Bar ${pos + 1}: ${prevName}`);
+  }
+
+  addChainEntry() {
+    if (this.chain.length >= 16) return;
+    const before = this._snapshotChain();
+    this.chain.push(0);
+    this.updateChainBar(this._host._defaultColor?.() || "#0f0");
+    this._host._emitChange();
+    const after = this._snapshotChain();
+    this._recordChainAction(before, after, "Chain +1", this._formatChain(after.chain), this._formatChain(before.chain));
+  }
+
+  removeChainEntry(pos) {
+    if (this.chain.length <= 1 || pos < 0 || pos >= this.chain.length) return;
+    const before = this._snapshotChain();
+    this.chain.splice(pos, 1);
+    if (this.chainPosition >= this.chain.length) this.chainPosition = this.chain.length - 1;
+    this.updateChainBar(this._host._defaultColor?.() || "#0f0");
+    this._host._emitChange();
+    const after = this._snapshotChain();
+    this._recordChainAction(before, after, `Chain Remove ${pos + 1}`, this._formatChain(after.chain), this._formatChain(before.chain));
   }
 
   copyActivePattern() {
     const activeName = this.editedPatternName();
     if (!activeName || !this.patterns) return;
+    const before = this._snapshotAllPatterns();
+    const epoch = this._restoreEpoch;
     const sourceSteps = this.patterns[activeName].steps.slice();
     for (const name of PATTERN_NAMES) {
-      if (name !== activeName) this.patterns[name].steps = sourceSteps.map((s) => ({ ...s }));
+      if (name !== activeName) {
+        this.patterns[name].steps = sourceSteps.map((s) => ({ ...s }));
+        this._host.__evolver?.userEdited(name);
+      }
     }
     if (this.seq) this.seq.steps = sourceSteps;
     this.refreshAllMiniStrips();
+    this._refreshEvolveButtons();
     this._host._emitChange();
+    const after = this._snapshotAllPatterns();
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}Copy Pat ${activeName} → All`,
+      display: `Copied Pat ${activeName}`,
+      beforeDisplay: "Previous patterns",
+      undo: () => this._restoreAllPatterns(before),
+      redo: () => this._restoreAllPatterns(after),
+      valid: () => !!(this.seq?.isConnected && this.patterns && this._restoreEpoch === epoch),
+    });
   }
 
   clearActivePattern() {
     const activeName = this.editedPatternName();
-    if (!activeName || !this.patterns) return;
+    if (!activeName || !this.patterns?.[activeName]) return;
+    const activeCount = this.patterns[activeName].steps.filter((s) => s.active).length;
+    if (activeCount === 0) return;
+    const before = this._snapshotPattern(activeName);
+    const epoch = this._restoreEpoch;
     this.patterns[activeName].steps = this.patterns[activeName].steps.map((s) => ({ ...s, active: false }));
     if (this.seq) this.seq.steps = this.patterns[activeName].steps;
     this._host._instrument.steps = this.patterns[activeName].steps.map((s) => ({ ...s }));
+    this._host.__evolver?.userEdited(activeName);
     this.refreshMiniStrip(activeName);
+    this._refreshEvolveButtons();
     this._host._emitChange();
+    const after = this._snapshotPattern(activeName);
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}Clear Pat ${activeName}`,
+      display: "Cleared",
+      beforeDisplay: `${activeCount} step${activeCount === 1 ? "" : "s"}`,
+      undo: () => this._restorePatternState(activeName, before),
+      redo: () => this._restorePatternState(activeName, after),
+      valid: () => !!(this.seq?.isConnected && this.patterns?.[activeName] && this._restoreEpoch === epoch),
+    });
   }
 
   duplicateChain() {
     if (this.chain.length * 2 > 16) return;
+    const before = this._snapshotChain();
     this.chain = this.chain.concat([...this.chain]);
     this.updateChainBar(this._host._defaultColor?.() || "#0f0");
     this._host._emitChange();
+    const after = this._snapshotChain();
+    this._recordChainAction(before, after, "Dup Chain", this._formatChain(after.chain), this._formatChain(before.chain));
   }
 
   resetChain() {
+    const before = this._snapshotChain();
     this.chain = [0];
     this.chainPosition = 0;
     this.playingPattern = "A";
@@ -654,6 +842,8 @@ export class SequencerPanel {
     this.updateTabPlayingIndicators(color);
     this.selectPattern("A");
     this._host._emitChange();
+    const after = this._snapshotChain();
+    this._recordChainAction(before, after, "Reset Chain", this._formatChain(after.chain), this._formatChain(before.chain), { restoreEdited: true });
   }
 
   updateTabPlayingIndicators() {
@@ -680,6 +870,7 @@ export class SequencerPanel {
     if (!this.seq) return;
     const instrument = this._host._instrument;
     if (obj.patterns) {
+      this._restoreEpoch++;
       this.patterns = obj.patterns;
       this.chain = obj.chain ?? [0];
       const activeName = PATTERN_NAMES[this.chain[this.chainPosition] ?? 0];
@@ -693,6 +884,7 @@ export class SequencerPanel {
       instrument.steps = activeSteps.map((s) => ({ ...s }));
       this.refreshAllMiniStrips();
     } else if (obj.steps) {
+      this._restoreEpoch++;
       if (this.patterns) {
         this.patterns.A.steps = obj.steps;
         this.chain = [0];
