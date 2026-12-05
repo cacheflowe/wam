@@ -327,12 +327,10 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       driver.setScaleSnap(true);
       driver.start();
 
-      // Non-slicer keeps 3-mode cycle (JAM -> STEPS -> GLOBAL -> JAM)
+      // Non-slicer keeps 2-mode cycle (JAM -> STEPS -> JAM)
       expect(driver.mode).toBe(LK_MODES.JAM);
       driver.pressButton("sceneLaunch");
       expect(driver.mode).toBe(LK_MODES.STEPS);
-      driver.pressButton("sceneLaunch");
-      expect(driver.mode).toBe(LK_MODES.GLOBAL);
       driver.pressButton("sceneLaunch");
       expect(driver.mode).toBe(LK_MODES.JAM);
 

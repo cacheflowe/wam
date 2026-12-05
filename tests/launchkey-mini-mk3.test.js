@@ -10,6 +10,8 @@ import Kick808 from "../src/web-audio/instruments/perc-kick.js";
 import { Conductor } from "../src/web-audio/global/evolver.js";
 import {
   DAW_BUTTONS,
+  DRUM_PADS_TOP,
+  DRUM_PADS_BOTTOM,
   PADS_TOP,
   PADS_BOTTOM,
   dawModeMessage,
@@ -47,7 +49,13 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     expect(dawModeMessage(false)).toEqual([0x9f, 0x0c, 0x00]);
 
     expect(parseLaunchkeyMidiMessage([0x90, 60, 100])).toMatchObject({ kind: "key", note: 60, pressed: true });
-    expect(parseLaunchkeyMidiMessage([0x99, 36, 110])).toMatchObject({ kind: "drumPad", index: 0, pressed: true });
+    expect(parseLaunchkeyMidiMessage([0x99, 40, 110])).toMatchObject({ kind: "drumPad", row: 0, col: 0, index: 0, pressed: true });
+    expect(parseLaunchkeyMidiMessage([0x99, 48, 110])).toMatchObject({ kind: "drumPad", row: 0, col: 4, index: 4, pressed: true });
+    expect(parseLaunchkeyMidiMessage([0x99, 51, 110])).toMatchObject({ kind: "drumPad", row: 0, col: 7, index: 7, pressed: true });
+    expect(parseLaunchkeyMidiMessage([0x99, 36, 110])).toMatchObject({ kind: "drumPad", row: 1, col: 0, index: 8, pressed: true });
+    expect(parseLaunchkeyMidiMessage([0x99, 47, 110])).toMatchObject({ kind: "drumPad", row: 1, col: 7, index: 15, pressed: true });
+    expect(DRUM_PADS_TOP).toEqual([40, 41, 42, 43, 48, 49, 50, 51]);
+    expect(DRUM_PADS_BOTTOM).toEqual([36, 37, 38, 39, 44, 45, 46, 47]);
     expect(parseLaunchkeyMidiMessage([0xb0, 21, 64]).kind).toBe("knob");
 
     expect(parseLaunchkeyDawMessage([0x90, PADS_TOP[1], 127])).toMatchObject({ kind: "pad", row: 0, col: 1, pressed: true });
@@ -56,7 +64,7 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     expect(parseLaunchkeyDawMessage([0xb0, 28, 127])).toEqual({ kind: "knob", index: 7, value: 1 });
   });
 
-  it("defaults to Jam pads tracking Launchpad window, cycles Jam -> Steps -> Global, and edits step pitch on pad-hold + key", () => {
+  it("defaults to Jam pads tracking Launchpad window, cycles Jam <-> Steps, toggles Steps on press, and edits pitch on hold+key", () => {
     const ctx = new AudioContext();
     const synth = new WebAudioSynthAcid(ctx);
     const ctrl = document.createElement("wam-synth-acid-controls");
@@ -156,32 +164,39 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     expect(tracker.cursorRow).toBe(5);
 
     // Scene Launch cycles JAM -> STEPS (Active Sequence Editor)
+    expect(LK_MODES.GLOBAL).toBeUndefined();
     dawIn.onmidimessage({ data: [0xbf, DAW_BUTTONS.SCENE_LAUNCH, 127] });
     expect(driver.mode).toBe(LK_MODES.STEPS);
 
-    // Tap step 3 (row 0, col 2) without hitting a key -> toggles step on/off
+    // Tap step 3 (row 0, col 2) toggles immediately on PRESS (not release)
     const initialActive = ctrl.sequencer.steps[2].active;
     dawIn.onmidimessage({ data: [0x90, PADS_TOP[2], 127] });
+    expect(ctrl.sequencer.steps[2].active).toBe(!initialActive);
     dawIn.onmidimessage({ data: [0x80, PADS_TOP[2], 0] });
     expect(ctrl.sequencer.steps[2].active).toBe(!initialActive);
 
-    // Hold step 7 (row 0, col 6) and press MIDI key 62 (with Scale Snap off) -> activates step 7, sets note=62, release keeps it active, and does NOT write to tracker cursor!
+    // Standalone Ch 10 Drum-mode pad note 40 maps to row 0, col 0 (step 1) and toggles immediately on press
+    const step0Before = ctrl.sequencer.steps[0].active;
+    midiIn.onmidimessage({ data: [0x99, 40, 115] });
+    expect(ctrl.sequencer.steps[0].active).toBe(!step0Before);
+    midiIn.onmidimessage({ data: [0x89, 40, 0] });
+    expect(ctrl.sequencer.steps[0].active).toBe(!step0Before);
+
+    // Hold an already-active step 7 (press toggles it off temporarily) and press MIDI key 62 -> forces step 7 active with note=62, release leaves it active!
     driver.setScaleSnap(false);
-    ctrl.sequencer.updateStep(6, { active: false, note: 48 });
+    ctrl.sequencer.updateStep(6, { active: true, note: 48 });
     tracker.setCursor(1, 0);
     dawIn.onmidimessage({ data: [0x90, PADS_TOP[6], 127] });
+    expect(ctrl.sequencer.steps[6].active).toBe(false); // immediate press toggle
     midiIn.onmidimessage({ data: [0x90, 62, 100] });
+    expect(ctrl.sequencer.steps[6].active).toBe(true);
+    expect(ctrl.sequencer.steps[6].note).toBe(62);
     dawIn.onmidimessage({ data: [0x80, PADS_TOP[6], 0] });
     expect(ctrl.sequencer.steps[6].active).toBe(true);
     expect(ctrl.sequencer.steps[6].note).toBe(62);
     expect(tracker.cursorRow).toBe(0); // tracker ignored consumedByStepHold note
 
-    // Scene Launch again cycles STEPS -> GLOBAL -> JAM
-    dawIn.onmidimessage({ data: [0xbf, DAW_BUTTONS.SCENE_LAUNCH, 127] });
-    expect(driver.mode).toBe(LK_MODES.GLOBAL);
-    dawIn.onmidimessage({ data: [0x90, PADS_BOTTOM[6], 127] }); // Global pad 15 = Mute focused
-    expect(ctrl.muted).toBe(true);
-
+    // Scene Launch again cycles STEPS -> JAM
     dawIn.onmidimessage({ data: [0xbf, DAW_BUTTONS.SCENE_LAUNCH, 127] });
     expect(driver.mode).toBe(LK_MODES.JAM);
 
@@ -311,7 +326,7 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     driver.stop();
   });
 
-  it("matches Windows LKMK3 port names, isolates Launchkey from <wam-midi-input-picker>, and never toggles transport or plays when idle", async () => {
+  it("matches Windows LKMK3 port names, isolates Launchkey from <wam-midi-input-picker>, plays 25 keys live, and guards Tracker recording", async () => {
     const winPicked = pickLaunchkeyPorts(
       [
         { id: "k1", name: "LKMK3 MIDI" },
@@ -346,7 +361,7 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     expect(localStorage.getItem(WamMidiInputPicker.STORAGE_KEY)).toBeNull();
     navigator.requestMIDIAccess = origReq;
 
-    // Keys do NOT trigger playNote/jams/transport when idle in Rack view, and DO edit visible Tracker without DOM focus
+    // Keys play focused instrument live (even stopped in Rack view) without triggering transport commands!
     const ctx = new AudioContext();
     const synth = new WebAudioSynthAcid(ctx);
     const ctrl = document.createElement("wam-synth-acid-controls");
@@ -369,17 +384,24 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     lkPort.onmidimessage({ data: [0x90, 96, 100] });
     lkPort.onmidimessage({ data: [0x9c, 105, 127] });
     expect(transport.playing).toBe(false);
-    expect(playSpy).not.toHaveBeenCalled();
+    expect(playSpy).toHaveBeenCalledTimes(3);
 
-    // Open <wam-tracker> (without focusing .wam-trk-grid): key press immediately sets cursor step note
+    // Mount <wam-tracker> UNFOCUSED and NOT armed: live keys do NOT overwrite Tracker cells!
     const tracker = document.createElement("wam-tracker");
     tracker.setInstrumentsProvider(() => [ctrl]);
     document.body.appendChild(tracker);
+    ctrl.sequencer.updateStep(3, { active: false, note: 48 });
     tracker.setCursor(0, 3);
-    lkPort.onmidimessage({ data: [0x90, 66, 100] }); // F#4 (chromatic, outside F minor)
+    lkPort.onmidimessage({ data: [0x90, 66, 100] }); // F#4
+    expect(ctrl.sequencer.steps[3].active).toBe(false);
+    expect(playSpy).toHaveBeenCalledTimes(4);
+
+    // Focus Tracker grid: key press writes cursor step AND does NOT double-trigger ctrl.playNote (detail.playedLive = true)
+    tracker.querySelector(".wam-trk-grid").focus();
+    lkPort.onmidimessage({ data: [0x90, 66, 100] });
     expect(ctrl.sequencer.steps[3].active).toBe(true);
     expect(ctrl.sequencer.steps[3].note).toBe(66);
-    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(playSpy).toHaveBeenCalledTimes(5);
 
     driver.stop();
   });

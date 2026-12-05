@@ -7,6 +7,8 @@
 
 export const PADS_TOP = Object.freeze([96, 97, 98, 99, 100, 101, 102, 103]);
 export const PADS_BOTTOM = Object.freeze([112, 113, 114, 115, 116, 117, 118, 119]);
+export const DRUM_PADS_TOP = Object.freeze([40, 41, 42, 43, 48, 49, 50, 51]);
+export const DRUM_PADS_BOTTOM = Object.freeze([36, 37, 38, 39, 44, 45, 46, 47]);
 export const KNOB_CCS = Object.freeze([21, 22, 23, 24, 25, 26, 27, 28]);
 
 export const DAW_BUTTONS = Object.freeze({
@@ -136,7 +138,7 @@ export function parseLaunchkeyDawMessage(data) {
 /**
  * Parse a raw MIDI message arriving on the primary MIDI port (keys, standalone pads, pots).
  * Returns `{ kind: "key", note, velocity, pressed, channel }`,
- * `{ kind: "drumPad", index, note, velocity, pressed }`, or `{ kind: "knob", index, value }`.
+ * `{ kind: "drumPad", row, col, index, note, velocity, pressed }`, or `{ kind: "knob", index, value }`.
  */
 export function parseLaunchkeyMidiMessage(data) {
   if (!data || data.length < 3) return null;
@@ -146,9 +148,16 @@ export function parseLaunchkeyMidiMessage(data) {
 
   if (cmd === 0x90 || cmd === 0x80) {
     const pressed = cmd === 0x90 && d2 > 0;
-    // Channel 10 pads in Drum mode send notes 36–51
-    if (channel === 10 && d1 >= 36 && d1 <= 51) {
-      return { kind: "drumPad", index: d1 - 36, note: d1, velocity: d2 / 127, pressed };
+    // Channel 10 pads in Drum mode send two 4x2 MPC banks (top: 40-43,48-51 / bottom: 36-39,44-47)
+    if (channel === 10) {
+      const topCol = DRUM_PADS_TOP.indexOf(d1);
+      if (topCol >= 0) {
+        return { kind: "drumPad", row: 0, col: topCol, index: topCol, note: d1, velocity: d2 / 127, pressed };
+      }
+      const botCol = DRUM_PADS_BOTTOM.indexOf(d1);
+      if (botCol >= 0) {
+        return { kind: "drumPad", row: 1, col: botCol, index: 8 + botCol, note: d1, velocity: d2 / 127, pressed };
+      }
     }
     return { kind: "key", note: d1, velocity: d2 / 127, pressed, channel };
   }

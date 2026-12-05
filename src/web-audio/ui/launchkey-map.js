@@ -91,7 +91,6 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       [LK_MODES.JAM, "Jam"],
       ...(LK_MODES.SLICES ? [[LK_MODES.SLICES, "Slices"]] : []),
       [LK_MODES.STEPS, "Steps"],
-      ...(LK_MODES.GLOBAL ? [[LK_MODES.GLOBAL, "Global"]] : []),
     ];
     this._modeBtns = modeEntries.map(([m, lbl]) => {
       const b = document.createElement("button");
@@ -348,10 +347,8 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       }
     } else if (state.mode === LK_MODES.SLICES) {
       this._hintEl.innerHTML = `Slices · <b>${target}</b> · Tap pads or keys to chop${state.recordArmed ? " (Rec armed)" : ""}`;
-    } else if (state.mode === LK_MODES.STEPS) {
-      this._hintEl.innerHTML = `Steps · <b>${target}</b> · Hold/right-click + key = pitch`;
     } else {
-      this._hintEl.innerHTML = `Global · <b>${target}</b>`;
+      this._hintEl.innerHTML = `Steps · <b>${target}</b> · Tap = toggle · Hold/right-click + key = pitch`;
     }
 
     state.knobs.forEach((k, i) => {

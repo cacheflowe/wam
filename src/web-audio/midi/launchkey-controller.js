@@ -5,15 +5,16 @@
  * alongside LCXL and Launchpad Mini MK3 without competing for the main picker dropdown.
  *
  * Division of labor:
- *   - 25 Keys: play focused instrument live + send `Events.MIDI_NOTE` to Tracker/Sequencer;
- *              while holding a step pad in STEPS mode, pressing a key sets that step's pitch.
+ *   - 25 Keys: always play focused instrument live + dispatch `Events.MIDI_NOTE`;
+ *              while holding/latching a step pad in STEPS mode, pressing a key forces
+ *              that step active with the chosen pitch & auditions it.
  *   - 8 Knobs: shared/global bus (Master Vol, Master FX Filter/Delay/Reverb/Chorus,
  *              Evolve Energy/Drift, Focused Track Swing).
- *   - 16 Pads (3 modes cycled via Scene Launch / Mode button):
+ *   - 16 Pads (cycled via Scene Launch / Mode button):
  *       * JAM (default): Jam pads following Launchpad's active instrument window.
- *       * STEPS: Active Sequence Editor for the focused instrument (tap = toggle step;
- *                hold step pad + press key = set exact step pitch & keep active).
- *       * GLOBAL: Shared perform/transport actions + focused preset/pattern/mute/solo.
+ *       * SLICES (conditional, when a Break Slicer track is focused): triggers slices.
+ *       * STEPS: Active Sequence Editor for the focused instrument (press = immediate
+ *                toggle; hold step pad + press key = force step active with that pitch).
  *   - Transport / Nav buttons: Play, Record Arm, Track ◀▶, Mode cycle, Mute.
  */
 import {
@@ -45,11 +46,10 @@ export const LK_MODES = Object.freeze({
   JAM: "jam",
   SLICES: "slices",
   STEPS: "steps",
-  GLOBAL: "global",
 });
 
-const MODE_ORDER = [LK_MODES.JAM, LK_MODES.SLICES, LK_MODES.STEPS, LK_MODES.GLOBAL];
-const STANDARD_MODE_ORDER = [LK_MODES.JAM, LK_MODES.STEPS, LK_MODES.GLOBAL];
+const MODE_ORDER = [LK_MODES.JAM, LK_MODES.SLICES, LK_MODES.STEPS];
+const STANDARD_MODE_ORDER = [LK_MODES.JAM, LK_MODES.STEPS];
 
 export const LK_KNOBS = Object.freeze([
   { id: "masterVol", label: "Master" },
@@ -60,28 +60,6 @@ export const LK_KNOBS = Object.freeze([
   { id: "evolveEnergy", label: "Energy" },
   { id: "evolveDrift", label: "Drift" },
   { id: "focusedSwing", label: "Swing" },
-]);
-
-const GLOBAL_TOP_PADS = Object.freeze([
-  { id: "play", label: "Play", led: (s) => (s.playing ? PALETTE.GREEN : PALETTE.GREEN_DIM), color: "#22c55e" },
-  { id: "rec", label: "Rec", led: (s) => (s.recordArmed ? PALETTE.RED : PALETTE.RED_DIM), color: "#ef4444" },
-  { id: "snap", label: "Snap", led: (s) => (s.scaleSnap ? PALETTE.CYAN : PALETTE.OFF), color: "#06b6d4" },
-  { id: "view", label: "View", led: () => PALETTE.BLUE, color: "#3b82f6" },
-  { id: "evolve", label: "Evolve", led: () => PALETTE.PURPLE, color: "#a855f7" },
-  { id: "mutate", label: "Mutate", led: () => PALETTE.ORANGE, color: "#f97316" },
-  { id: "randPat", label: "RandPat", led: () => PALETTE.YELLOW, color: "#eab308" },
-  { id: "undoSound", label: "UndoSnd", led: (s) => (s.focused?.canUndoSound ? PALETTE.WHITE : PALETTE.OFF), color: "#e2e8f0" },
-]);
-
-const GLOBAL_BOTTOM_PADS = Object.freeze([
-  { id: "prevPreset", label: "◀ Prs", led: () => PALETTE.CYAN, color: "#38bdf8" },
-  { id: "nextPreset", label: "Prs ▶", led: () => PALETTE.CYAN, color: "#38bdf8" },
-  { id: "patA", label: "Pat A", pat: "A", led: (s) => (s.playingPat === "A" ? PALETTE.GREEN : PALETTE.GREEN_DIM), color: "#22c55e" },
-  { id: "patB", label: "Pat B", pat: "B", led: (s) => (s.playingPat === "B" ? PALETTE.GREEN : PALETTE.GREEN_DIM), color: "#22c55e" },
-  { id: "patC", label: "Pat C", pat: "C", led: (s) => (s.playingPat === "C" ? PALETTE.GREEN : PALETTE.GREEN_DIM), color: "#22c55e" },
-  { id: "patD", label: "Pat D", pat: "D", led: (s) => (s.playingPat === "D" ? PALETTE.GREEN : PALETTE.GREEN_DIM), color: "#22c55e" },
-  { id: "mute", label: "Mute", led: (s) => (s.focused?.muted ? PALETTE.RED : PALETTE.RED_DIM), color: "#ef4444" },
-  { id: "solo", label: "Solo", led: (s) => (s.focused?.soloed ? PALETTE.YELLOW : PALETTE.ORANGE), color: "#eab308" },
 ]);
 
 const CONTROLLER_EVENTS = [
@@ -431,48 +409,6 @@ export class LaunchkeyController {
       return pads;
     }
 
-    // GLOBAL perform mode
-    const ctx = {
-      playing,
-      recordArmed: this._recordArmed,
-      scaleSnap: this._scaleSnap,
-      focused,
-      playingPat: focused?.playingPattern ?? focused?.editedPattern ?? null,
-    };
-    const allDesc = [...GLOBAL_TOP_PADS, ...GLOBAL_BOTTOM_PADS];
-    allDesc.forEach((d, i) => {
-      const row = i < 8 ? 0 : 1;
-      const col = i % 8;
-      let active = false;
-      if (d.id === "play") active = ctx.playing;
-      else if (d.id === "rec") active = ctx.recordArmed;
-      else if (d.id === "snap") active = ctx.scaleSnap;
-      else if (d.id === "undoSound") active = !!focused?.canUndoSound;
-      else if (d.pat) active = ctx.playingPat === d.pat;
-      else if (d.id === "mute") active = !!focused?.muted;
-      else if (d.id === "solo") active = !!focused?.soloed;
-      else active = true;
-
-      pads.push({
-        index: i,
-        row,
-        col,
-        kind: "global",
-        action: d.id,
-        label: d.label,
-        sublabel: d.pat && focused?.patternHasSteps?.(d.pat) ? "•" : "",
-        color: d.color,
-        active,
-        focused: false,
-        muted: false,
-        soloed: false,
-        playing: false,
-        held: false,
-        latched: false,
-        inWindow: false,
-        empty: false,
-      });
-    });
     return pads;
   }
 
@@ -605,7 +541,15 @@ export class LaunchkeyController {
     if (idx < 0 || idx >= 16) return;
 
     if (this._mode === LK_MODES.STEPS) {
+      if (idx === this._latchedStep) {
+        this._latchedStep = null;
+        this._emitState();
+        this.requestRefresh();
+        return;
+      }
+      this._latchedStep = null;
       this._heldSteps.add(idx);
+      this._focusedCtrl()?.sequencer?.toggleStep?.(idx);
       this._emitState();
       this.requestRefresh();
       return;
@@ -636,10 +580,7 @@ export class LaunchkeyController {
       if (ctrl) this._focusAndJam(ctrl, { keepCollapsed: true });
       this._emitState();
       this.requestRefresh();
-      return;
     }
-
-    this._runGlobalPad(r, c);
   }
 
   releasePad(row, col) {
@@ -649,11 +590,8 @@ export class LaunchkeyController {
     if (idx < 0 || idx >= 16) return;
 
     if (this._mode === LK_MODES.STEPS) {
-      const wasHeld = this._heldSteps.delete(idx);
-      const wasEdited = this._heldStepEdited.delete(idx);
-      if (wasHeld && !wasEdited) {
-        this._focusedCtrl()?.sequencer?.toggleStep?.(idx);
-      }
+      this._heldSteps.delete(idx);
+      this._heldStepEdited.delete(idx);
       this._emitState();
       this.requestRefresh();
     }
@@ -703,10 +641,8 @@ export class LaunchkeyController {
       return;
     }
     if (msg.kind === "drumPad") {
-      const row = Math.floor(msg.index / 8);
-      const col = msg.index % 8;
-      if (msg.pressed) this.pressPad(row, col);
-      else this.releasePad(row, col);
+      if (msg.pressed) this.pressPad(msg.row, msg.col);
+      else this.releasePad(msg.row, msg.col);
       return;
     }
     if (msg.kind === "knob") {
@@ -758,19 +694,11 @@ export class LaunchkeyController {
     return targetMidi;
   }
 
-  _auditionPitchedStep(ctrl, midi, velocity) {
-    if (this._transport()?.playing) return;
-    if (typeof ctrl?._instrument?.triggerSequenceStep === "function") {
-      ctrl.playNote?.(midi, { velocity, snapToScale: false });
-    }
-  }
-
   /**
-   * 25-key input strictly changes notes in a sequencer or tracker:
-   *   1) Held/latched step pad in STEPS mode -> sets that step's pitch.
-   *   2) Rec Armed while playing -> live-records pitch into the playing step.
-   *   3) Visible <wam-tracker> -> sets pitch at the Tracker cursor / playing step.
-   * Never fires transport commands, LCXL buttons, or stray jams when idle.
+   * 25-key input:
+   *   1) Held/latched step pad in STEPS mode -> forces step active with chosen pitch + auditions.
+   *   2) Otherwise -> always plays focused instrument live (and records playingStep when Rec armed).
+   *   3) Dispatches `Events.MIDI_NOTE` with `playedLive: true` (and `consumedByStepHold` / `recordedLiveStep`).
    */
   _handleNoteInput(rawNote, velocity = 0.85) {
     const focused = this._focusedCtrl();
@@ -778,29 +706,38 @@ export class LaunchkeyController {
     this._lastNote = playedNote;
 
     let consumedByStepHold = false;
+    let recordedLiveStep = false;
+    let playedLive = false;
+
     if (focused && this._mode === LK_MODES.STEPS && (this._heldSteps.size > 0 || this._latchedStep != null)) {
       const targets = this._heldSteps.size > 0 ? [...this._heldSteps] : [this._latchedStep];
       this._writeNoteSteps(focused, targets, playedNote, velocity);
       for (const stepIdx of targets) {
         if (this._heldSteps.has(stepIdx)) this._heldStepEdited.add(stepIdx);
       }
-      this._auditionPitchedStep(focused, playedNote, velocity);
+      focused.playNote?.(playedNote, { velocity, snapToScale: false });
+      this._flashTrack(focused);
       consumedByStepHold = true;
-    }
-
-    let recordedLiveStep = false;
-    if (focused && !consumedByStepHold && this._recordArmed) {
-      const playingStep = focused.sequencer?.activeStep ?? -1;
-      if (playingStep >= 0) {
-        this._writeNoteSteps(focused, [playingStep], playedNote, velocity);
-        recordedLiveStep = true;
+      playedLive = true;
+    } else if (focused) {
+      if (focused.sliceCount > 0 && this._mode === LK_MODES.SLICES && typeof focused.triggerSlice === "function") {
+        const sliceIdx = focused._instrument?.midiToSlice?.(playedNote) ?? 0;
+        focused.triggerSlice(sliceIdx, velocity);
+        this._triggerSliceFlash(sliceIdx);
+        playedLive = true;
+      } else {
+        focused.playNote?.(playedNote, { velocity, snapToScale: false });
+        this._flashTrack(focused);
+        playedLive = true;
       }
-    }
 
-    if (focused?.sliceCount > 0 && this._mode === LK_MODES.SLICES && !consumedByStepHold && typeof focused.triggerSlice === "function") {
-      const sliceIdx = focused._instrument?.midiToSlice?.(playedNote) ?? 0;
-      focused.triggerSlice(sliceIdx, velocity);
-      this._triggerSliceFlash(sliceIdx);
+      if (this._recordArmed) {
+        const playingStep = focused.sequencer?.activeStep ?? -1;
+        if (playingStep >= 0) {
+          this._writeNoteSteps(focused, [playingStep], playedNote, velocity);
+          recordedLiveStep = true;
+        }
+      }
     }
 
     this._target.dispatchEvent(
@@ -815,6 +752,7 @@ export class LaunchkeyController {
           scaleSnap: this._scaleSnap,
           consumedByStepHold,
           recordedLiveStep,
+          playedLive,
         },
       }),
     );
@@ -827,60 +765,6 @@ export class LaunchkeyController {
     ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl, keepCollapsed } }));
     ctrl.jam?.();
     this._flashTrack(ctrl);
-  }
-
-  _runGlobalPad(row, col) {
-    const focused = this._focusedCtrl();
-    const conductor = this._conductor();
-    const desc = row === 0 ? GLOBAL_TOP_PADS[col] : GLOBAL_BOTTOM_PADS[col];
-    if (!desc) return;
-
-    switch (desc.id) {
-      case "play":
-        dispatchCommand(COMMANDS.PLAY_STOP, {}, this._target);
-        break;
-      case "rec":
-        this.toggleRecordArm();
-        return;
-      case "snap":
-        this.toggleScaleSnap();
-        return;
-      case "view":
-        this._onCycleView?.();
-        break;
-      case "evolve":
-        focused?.evolveNow?.(conductor?.energy ?? 0.5);
-        break;
-      case "mutate":
-        focused?.mutate?.();
-        break;
-      case "randPat":
-        focused?.randomizePattern?.();
-        break;
-      case "undoSound":
-        focused?.undoSound?.();
-        break;
-      case "prevPreset":
-        focused?.stepPreset?.(-1);
-        break;
-      case "nextPreset":
-        focused?.stepPreset?.(1);
-        break;
-      case "patA":
-      case "patB":
-      case "patC":
-      case "patD":
-        focused?.launchPattern?.(desc.pat);
-        break;
-      case "mute":
-        focused?.toggleMute?.();
-        break;
-      case "solo":
-        focused?.toggleSolo?.();
-        break;
-    }
-    this._emitState();
-    this.requestRefresh();
   }
 
   _handleHardwareButton(id) {
@@ -1010,26 +894,15 @@ export class LaunchkeyController {
       });
     }
 
-    if (this._mode === LK_MODES.STEPS) {
-      const seq = focused?.sequencer ?? null;
-      const steps = seq?.steps ?? [];
-      const playhead = seq?.activeStep ?? -1;
-      return Array.from({ length: 16 }, (_, i) => {
-        if (this._heldSteps.has(i) || this._latchedStep === i) return PALETTE.WHITE;
-        if (playhead === i) return steps[i]?.active ? PALETTE.YELLOW : PALETTE.ORANGE;
-        if (steps[i]?.active) return PALETTE.CYAN;
-        return seq ? PALETTE.BLUE : PALETTE.OFF;
-      });
-    }
-
-    const ctx = {
-      playing,
-      recordArmed: this._recordArmed,
-      scaleSnap: this._scaleSnap,
-      focused,
-      playingPat: focused?.playingPattern ?? focused?.editedPattern ?? null,
-    };
-    return [...GLOBAL_TOP_PADS, ...GLOBAL_BOTTOM_PADS].map((d) => d.led(ctx));
+    const seq = focused?.sequencer ?? null;
+    const steps = seq?.steps ?? [];
+    const playhead = seq?.activeStep ?? -1;
+    return Array.from({ length: 16 }, (_, i) => {
+      if (this._heldSteps.has(i) || this._latchedStep === i) return PALETTE.WHITE;
+      if (playhead === i) return steps[i]?.active ? PALETTE.YELLOW : PALETTE.ORANGE;
+      if (steps[i]?.active) return PALETTE.CYAN;
+      return seq ? PALETTE.BLUE : PALETTE.OFF;
+    });
   }
 
   refresh() {
@@ -1055,9 +928,7 @@ export class LaunchkeyController {
         ? PALETTE.PURPLE
         : this._mode === LK_MODES.STEPS
           ? PALETTE.CYAN
-          : this._mode === LK_MODES.GLOBAL
-            ? PALETTE.ORANGE
-            : PALETTE.GREEN;
+          : PALETTE.GREEN;
     const btnPairs = [
       [DAW_BUTTONS.PLAY, playing ? PALETTE.GREEN : PALETTE.GREEN_DIM],
       [DAW_BUTTONS.RECORD, this._recordArmed ? PALETTE.RED : PALETTE.RED_DIM],

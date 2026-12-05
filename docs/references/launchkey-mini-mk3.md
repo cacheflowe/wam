@@ -4,7 +4,7 @@ Pure byte builders, port selectors, and message parsers live in [src/web-audio/m
 
 ## Ports
 
-- **MIDI port** (`Launchkey Mini MK3 MIDI` on macOS/Linux, **`LKMK3 MIDI`** or **`Launchkey Mini [MK3]`** on Windows): 25 velocity keys (`Note On/Off`), Channel 10 standalone Drum pads (`36–51`), and pots (`CC 21–28`).
+- **MIDI port** (`Launchkey Mini MK3 MIDI` on macOS/Linux, **`LKMK3 MIDI`** or **`Launchkey Mini [MK3]`** on Windows): 25 velocity keys (`Note On/Off`), Channel 10 standalone Drum pads in two 4×2 MPC banks (top row `[40, 41, 42, 43, 48, 49, 50, 51]`, bottom row `[36, 37, 38, 39, 44, 45, 46, 47]`), and pots (`CC 21–28`).
 - **DAW port** (`Launchkey Mini MK3 DAW` on macOS, **`MIDIIN2 (LKMK3 MIDI)`** / **`MIDIOUT2 (LKMK3 MIDI)`** on Windows, `MIDI 2` on Linux): DAW/InControl handshake, 16 RGB Session pads, 8 DAW pots, transport/nav buttons, and pad LED feedback.
 - **Picker isolation**: `<wam-midi-input-picker>` excludes dedicated Launchkey Mini MK3 and Launchpad Mini MK3 ports (`isDedicatedControllerPort`) so their keys/pads never enter the generic `wam-midi-message` / LCXL channel-button / `PLAY_STOP` command pipeline.
 
@@ -15,7 +15,7 @@ Pure byte builders, port selectors, and message parsers live in [src/web-audio/m
 
 | Controller | Owns | Why |
 |---|---|---|
-| **Launchkey Mini MK3** | **Global Bus + Sequencer/Tracker Note Input + Active Window Jam** | 25 keys strictly edit step pitches in `<wam-tracker>` or the focused step sequencer (`Steps` pad hold/latch or live **● Rec**); 8 knobs control Master Vol, Master Filter, Master Delay, Master Reverb, Master Chorus, Evolve Energy, Evolve Drift, and Focused Track Swing; 16 pads default to **Jam** (following Launchpad's active instrument window) and cycle through **Steps** and **Global** perform actions. |
+| **Launchkey Mini MK3** | **Global Bus + Live Keys + Sequencer/Tracker Input + Active Window Jam** | 25 keys always play the focused instrument live (`playNote`), write step pitches in `Steps` mode (pad hold/latch + key), and record into `<wam-tracker>` when **● Rec** is armed or the Tracker grid is focused; 8 knobs control Master Vol, Master Filter, Master Delay, Master Reverb, Master Chorus, Evolve Energy, Evolve Drift, and Focused Track Swing; 16 pads switch between **Jam** (default, following Launchpad's active instrument window), **Steps**, and conditional **Slices** (when a Break Slicer track is focused). |
 | **Launch Control XL** | **Focused Instrument + Per-Track Mix** | Leaves all 24 LCXL knobs free for `AutoMap` sculpting of the focused instrument and 8 faders for track volumes (unchanged). |
 | **Launchpad Mini MK3** | **Multi-Track Grid** | Displays 4 sequenced tracks × 16 steps (or 4×4 Jam grid) and provides the active instrument window tracked by Launchkey's Jam pads (unchanged). |
 
@@ -23,13 +23,13 @@ Pure byte builders, port selectors, and message parsers live in [src/web-audio/m
 
 | Control | Message | Action in WAM |
 |---|---|---|
-| **25 Keys** | MIDI port `0x90`/`0x80` | **Sequencer / Tracker note entry only** (never triggers transport commands, LCXL buttons, or idle jams): sets held/latched step pitches in `Steps` mode, live-records into the focused track's `activeStep` when **● Rec** is armed while playing, or sets notes directly at `<wam-tracker>`'s cursor whenever Tracker/Split view is visible |
+| **25 Keys** | MIDI port `0x90`/`0x80` | **Always plays focused instrument live** (`playNote`, never triggers transport/LCXL buttons); in `Steps` mode while holding/latching a step pad, forces that step `{ active: true, note }` and auditions; when **● Rec** is armed while playing, records into `activeStep`; records into `<wam-tracker>` only when **● Rec** is armed or `.wam-trk-grid` is focused |
 | **Knobs 1–5** | `CC 21–25` | Master Volume, Master Filter Sweep, Master Delay Mix, Master Reverb Wet, Master Chorus Wet |
 | **Knobs 6–7** | `CC 26–27` | Evolve Conductor Energy, Evolve Drift |
 | **Knob 8** | `CC 28` | Focused Track `Swing%` (`0–75%`) |
-| **16 Pads — `JAM` (default)** | DAW Notes `96–103`, `112–119` | Focuses & jams tracks starting at Launchpad's current active window `offset` (highlighting Launchpad's active window tracks) |
-| **16 Pads — `STEPS`** | DAW Notes `96–103`, `112–119` | Active Sequence Editor for the focused instrument's 16 steps: tap toggles active; **hold step pad + hit key** sets step pitch & activates it |
-| **16 Pads — `GLOBAL`** | DAW Notes `96–103`, `112–119` | Top: Play/Stop, Rec Arm, Scale Snap, View Cycle, Evolve, Mutate, Rand Pat, Undo Sound · Bottom: Prev/Next Preset, Pat A–D, Mute, Solo |
+| **16 Pads — `JAM` (default)** | DAW Notes `96–103`, `112–119` (or Ch 10 Drum banks) | Focuses & jams tracks starting at Launchpad's current active window `offset` (highlighting Launchpad's active window tracks) |
+| **16 Pads — `SLICES` (Break Slicer)** | DAW Notes `96–103`, `112–119` | Conditional mode shown only when a Break Slicer track is focused; pads trigger slices `S1..S16` (and live-record when **● Rec** is armed) |
+| **16 Pads — `STEPS`** | DAW Notes `96–103`, `112–119` (or Ch 10 Drum banks) | Active Sequence Editor for the focused instrument's 16 steps: press immediately toggles active; **hold step pad + hit key** forces `{ active: true, note }` and auditions |
 | **Transport / Nav** | DAW `CC 115, 117, 102–105` | Play (`115`), Rec Arm (`117`), Track ◀/▶ (`103`/`102`), Cycle Pad Mode (`104` Scene Launch), Mute Focused (`105`) |
 
 ## On-Screen Mirror (`<wam-launchkey-map>`)

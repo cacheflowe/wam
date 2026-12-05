@@ -502,9 +502,11 @@ export class WamTracker extends HTMLElement {
   _handleMidiNote(detail) {
     if (!detail?.note || detail.consumedByStepHold || detail.recordedLiveStep || !this.isConnected) return;
     if (this.closest("[hidden]")) return;
+    const armed = !!(detail.recordArmed || this.recordArmed);
+    const gridFocused = this.contains(document.activeElement);
+    if (!armed && !gridFocused) return;
     const tracks = this.tracks();
     if (!tracks.length) return;
-    const armed = detail.recordArmed || this.recordArmed;
     let col = this.cursorCol;
     if (armed && detail.controls) {
       const idx = tracks.indexOf(detail.controls);
@@ -521,7 +523,7 @@ export class WamTracker extends HTMLElement {
       note,
       ...(ctrl.sequencer?.capabilities?.accent ? { accent: (detail.velocity ?? 0.8) >= 0.9 } : {}),
     });
-    if (playingStep < 0 && typeof ctrl._instrument?.triggerSequenceStep === "function") {
+    if (!detail.playedLive && playingStep < 0 && typeof ctrl._instrument?.triggerSequenceStep === "function") {
       ctrl.playNote?.(note, { velocity: detail.velocity ?? 0.85, snapToScale: false });
     }
     if (!(armed && playingStep >= 0) && this.editStep > 0) {
