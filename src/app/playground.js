@@ -431,7 +431,7 @@ export default class PlaygroundApp extends HTMLElement {
     const style = document.createElement("style");
     style.textContent = /* css */ `
       playground-app {
-        display: flex; flex-direction: row; height: 100vh; overflow: hidden;
+        display: flex; flex-direction: row; height: 100vh; overflow: hidden; box-sizing: border-box; padding-top: 30px;
         --wam-footer-offset: 0px;
         background: #0d0d14; color: #cfcff0;
         font-family: "IBM Plex Mono", monospace; font-size: 0.9rem; line-height: 1.4rem;
