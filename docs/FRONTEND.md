@@ -271,7 +271,7 @@ Key CSS classes:
 - `.wam-title` — section label (also used for channel strip title)
 - `.wam-section-controls` — flex row for sliders, selects, and buttons
 - `.wam-ctrl` — labeled wrapper for any non-slider control (see above)
-- `.wam-select` — styled `<select>` (max-width: 160px for instrument controls; 120px inside FX unit)
+- `.wam-select` — styled `<select>` (max-width: 160px for instrument controls; 120px inside FX unit); `installSelectTouchScrub()` in `ui/drag-control.js` adds delegated vertical touch-scrubbing (`>= 10px` vertical slide steps options with `<wam-value-hud>` feedback and suppresses the trailing click, while short taps still open the native OS picker normally; opt out via `[data-no-scrub]`)
 
 Do not use `.wam-controls` as a section container — use `createSection()` instead.
 
@@ -287,7 +287,7 @@ Opt-in per-step controls (enabled via the `init` options `accent` / `probability
 - **Ratchet** (selector, 1/2/3): subdivides the step into repeats
 - **Trig condition** (dropdown): Elektron-style `X:Y` bar-cycle gate — the step fires only on pass X of every Y bars. Options are built from `CONDITION_GROUPS` in [src/web-audio/global/sequencer-conditions.js](../src/web-audio/global/sequencer-conditions.js) into grouped `<optgroup>`s; that module is the single source of truth shared with the playback evaluator (see [docs/BACKEND.md](BACKEND.md#step-trig-conditions-gate-by-bar-cycle)).
 
-The component fires `step-change` events. Controls serialize/restore step state via `toJSON()`/`fromJSON()`.
+The component fires `step-change` events. Controls serialize/restore step state via `toJSON()`/`fromJSON()`. `<wam-piano-roll>` renders an alternate note/slice piano roll over the same steps with a selected-step inspector (`+ Ctrl Lock…` for per-step instrument params and `+ FX Lock…` for `FX_LOCK_PARAMS`, shown as `CTRL` / `FX` badged chips with Shift-drag sliders and `Clear`).
 
 ## Waveform Visualizer
 

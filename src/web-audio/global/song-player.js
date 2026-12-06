@@ -165,6 +165,7 @@ export class SongPlayer {
 
   stop() {
     this.clock.stop();
+    for (const tr of this.tracks) tr.fx?.clearStepLocks?.();
   }
 
   /**
@@ -179,7 +180,10 @@ export class SongPlayer {
   /** Back to the top without starting (before an offline render). */
   rewind() {
     this.clock.rewind();
-    for (const tr of this.tracks) tr.track.reset();
+    for (const tr of this.tracks) {
+      tr.fx?.clearStepLocks?.();
+      tr.track.reset();
+    }
   }
 
   /** Advance every track to this clock position and trigger what fires. */
@@ -188,6 +192,7 @@ export class SongPlayer {
       tr.instrument.onTick(step);
       const r = tr.track.tick(tick, time, dur);
       for (const slot of r.slots) {
+        tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
         if (slot.fires) tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
       }
     }

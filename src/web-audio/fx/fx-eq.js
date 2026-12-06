@@ -87,6 +87,14 @@ export default class WebAudioFxEq {
     this._smooth(this._high.frequency, this._highFreq);
   }
 
+  /** Schedule an EQ band gain lock (`"low" | "mid" | "high"`) without mutating baseline. */
+  scheduleBandGain(band, v, time, tc = 0.008) {
+    const gainDb = clamp(v, -15, 15);
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    const node = band === "low" ? this._low : band === "mid" ? this._mid : band === "high" ? this._high : null;
+    if (node) node.gain.setTargetAtTime(gainDb, t, tc);
+  }
+
   get input() { return this._in; }
 
   connect(node) {

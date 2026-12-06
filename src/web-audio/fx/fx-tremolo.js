@@ -145,6 +145,27 @@ export default class WebAudioFxTremolo {
     this._applyMod(false);
   }
 
+  /** Schedule tremolo depth lock via AudioParams without mutating `this._depth`. */
+  scheduleDepth(v, time, tc = 0.008) {
+    const d = clamp(v, 0, 1);
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (d > 0.001 && !this._lfo) {
+      const lfo = this.ctx.createOscillator();
+      lfo.type = WebAudioFxTremolo.SHAPES[this._shape];
+      lfo.frequency.value = this._computeRateHz();
+      lfo.connect(this._ampModGain);
+      lfo.connect(this._panModGain);
+      lfo.start();
+      this._lfo = lfo;
+    }
+    const baseGain = 1 - d * 0.5 * (1 - this._spread);
+    const ampMod = d * 0.5 * (1 - this._spread);
+    const panMod = d * this._spread;
+    this._ampGain.gain.setTargetAtTime(baseGain, t, tc);
+    this._ampModGain.gain.setTargetAtTime(ampMod, t, tc);
+    this._panModGain.gain.setTargetAtTime(panMod, t, tc);
+  }
+
   get input() { return this._in; }
 
   connect(node) {

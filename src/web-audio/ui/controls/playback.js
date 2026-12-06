@@ -252,7 +252,10 @@ export class Playback {
     if (isManual) {
       this._seqPanel.seq.setActiveStep(index);
       const s = this._instrument.steps[index];
-      if (s) this._instrument.triggerSequenceStep(index, s, time, stepDurationSec);
+      if (s) {
+        this._fxUnit?.chain?.applyStepLocks?.(s, time, stepDurationSec);
+        this._instrument.triggerSequenceStep(index, s, time, stepDurationSec);
+      }
       return;
     }
 
@@ -282,6 +285,7 @@ export class Playback {
   }
   /** Execute one PatternTrack slot; returns true if the instrument fired. */
   _runStepSlot(slot, _result) {
+    this._fxUnit?.chain?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
     if (!slot.fires) return false;
     this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
     return true;
@@ -316,6 +320,7 @@ export class Playback {
   resetSequencer() {
     this._tick = 0;
     this._lastPlayedIndex = -1;
+    this._fxUnit?.chain?.clearStepLocks?.();
     this._seqPanel.reset(this._track);
   }
 }

@@ -6,6 +6,10 @@ import Kick808 from "../src/web-audio/instruments/perc-kick.js";
 import WebAudioBreakSlicer from "../src/web-audio/instruments/sample-slicer.js";
 import { undoHistory } from "../src/web-audio/global/undo-history.js";
 import { flushGestures, startUndoRecording } from "../src/web-audio/global/undo-recorder.js";
+import { FxChain, FX_LOCK_PARAMS } from "../src/web-audio/fx/fx-chain.js";
+import WebAudioFxSaturator from "../src/web-audio/fx/fx-saturator.js";
+import WebAudioFxReverb from "../src/web-audio/fx/fx-reverb.js";
+import { SongPlayer } from "../src/web-audio/global/song-player.js";
 
 describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
   afterEach(() => {
@@ -286,6 +290,164 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
       flushGestures();
       expect(ctrl.sequencer.steps[0].locks).toBeUndefined();
       expect(lockedCell.hasAttribute("data-locked")).toBe(false);
+    } finally {
+      stopUndo();
+    }
+  });
+
+  it("supports separate Ctrl vs FX step locks in Piano Roll with safe AudioParam-only scheduling & SongPlayer parity", async () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      mono.detune = 0;
+
+      // Safety allowlist excludes expensive IR/graph-rebuild FX params and namespaces keys with fx:
+      const fxKeys = FX_LOCK_PARAMS.map((d) => d.fxParam);
+      expect(FX_LOCK_PARAMS.every((d) => d.param.startsWith("fx:"))).toBe(true);
+      expect(fxKeys).toContain("filterQ");
+      expect(fxKeys).toContain("delayMix");
+      expect(fxKeys).toContain("reverbWet");
+      expect(fxKeys).not.toContain("reverbDecay");
+      expect(fxKeys).not.toContain("reverbDamping");
+      expect(fxKeys).not.toContain("reverbWidth");
+      expect(fxKeys).not.toContain("chorusVoices");
+      expect(fxKeys).not.toContain("driveMode");
+      expect(fxKeys).not.toContain("compSourceId");
+
+      const fx = new FxChain(ctx, { delayMix: 0.1, filterSweep: 0, driveMix: 0, reverbWet: 0 });
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+
+      const note = ctrl.sequencer.noteOptions[2][1];
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      ctrl.updateStep(0, { active: true, note, length: 2 });
+      flushGestures();
+      undoHistory.clear();
+
+      // Opening via Controls auto-discovers ctrl._fxUnit.chain -> shows both Ctrl and FX dropdowns
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl.querySelector("wam-piano-roll");
+      expect(roll.querySelector('[data-pr-lock-add="ctrl"]')).toBeTruthy();
+      expect(roll.querySelector('[data-pr-lock-add="fx"]')).toBeTruthy();
+
+      // Re-binding explicitly with fxChain: null omits + FX Lock...
+      roll.bind(ctrl.sequencer, { instrument: mono, fxChain: null, color: "#0cf" });
+      expect(roll.querySelector('[data-pr-lock-add="fx"]')).toBeNull();
+
+      // Bind with explicit FxChain -> renders separate + FX Lock... selector with <optgroup>s
+      roll.bind(ctrl.sequencer, { instrument: mono, fxChain: fx, color: "#0cf" });
+      roll.selectStep(0);
+
+      const ctrlAdd = roll.querySelector('[data-pr-lock-add="ctrl"]');
+      const fxAdd = roll.querySelector('[data-pr-lock-add="fx"]');
+      expect(ctrlAdd).toBeTruthy();
+      expect(fxAdd).toBeTruthy();
+      expect(fxAdd.querySelectorAll("optgroup").length).toBeGreaterThanOrEqual(5);
+
+      // Add a Ctrl lock AND an FX lock -> distinct CTRL and FX badges, seeded from live FX baseline
+      ctrlAdd.value = "detune";
+      ctrlAdd.dispatchEvent(new Event("change", { bubbles: true }));
+      fxAdd.value = "fx:delayMix";
+      fxAdd.dispatchEvent(new Event("change", { bubbles: true }));
+      flushGestures();
+
+      expect(ctrl.sequencer.steps[0].locks).toEqual({ detune: 0, "fx:delayMix": 0.1 });
+      const ctrlChip = roll.querySelector('[data-pr-lock-chip="detune"]');
+      const fxChip = roll.querySelector('[data-pr-lock-chip="fx:delayMix"]');
+      expect(ctrlChip.dataset.kind).toBe("ctrl");
+      expect(fxChip.dataset.kind).toBe("fx");
+      expect(ctrlChip.querySelector(".wam-pr-lock-kind")?.textContent).toBe("CTRL");
+      expect(fxChip.querySelector(".wam-pr-lock-kind")?.textContent).toBe("FX");
+      expect(roll.querySelector(".wam-pr-locks-count")?.textContent).toBe("2");
+
+      const cell0 = roll.querySelector(`.wam-pr-cell[data-pr-step="0"][data-pr-note="${note}"]`);
+      expect(cell0.hasAttribute("data-locked")).toBe(true);
+      expect(cell0.hasAttribute("data-has-fx-locks")).toBe(true);
+
+      // Clear button clears all locks in one step + Undo restores both
+      const clearBtn = roll.querySelector("[data-pr-locks-clear]");
+      expect(clearBtn).toBeTruthy();
+      clearBtn.click();
+      flushGestures();
+      expect(ctrl.sequencer.steps[0].locks).toBeUndefined();
+      expect(undoHistory.undo()).toBeTruthy();
+      expect(ctrl.sequencer.steps[0].locks).toEqual({ detune: 0, "fx:delayMix": 0.1 });
+
+      // FxChain.applyStepLocks schedules AudioParam ramp at subTime, holds across length=2,
+      // never mutates baseline toJSON(), and reverts cleanly once expired
+      const wetSpy = vi.spyOn(fx.delay._wetGain.gain, "setTargetAtTime");
+      fx.applyStepLocks({ active: true, length: 2, locks: { "fx:delayMix": 0.75, "fx:reverbDecay": 9 } }, 1.0, 0.125);
+      expect(wetSpy).toHaveBeenCalledWith(0.75, 1.0, 0.008);
+      expect(fx.toJSON().delayMix).toBeCloseTo(0.1, 4); // baseline untouched!
+      expect(fx.reverb.decay).toBe(2.5); // unsafe param completely ignored!
+
+      // Step 1 at t=1.125 is still inside length=2 hold window (expires at 1.25) -> no revert yet
+      wetSpy.mockClear();
+      fx.applyStepLocks(null, 1.125, 0.125);
+      expect(wetSpy).not.toHaveBeenCalled();
+
+      // Step 2 at t=1.25 reaches expiration -> smoothly reverts back to baseline 0.1
+      fx.applyStepLocks(null, 1.25, 0.125);
+      expect(wetSpy).toHaveBeenCalledWith(0.1, 1.25, 0.008);
+
+      // clearStepLocks() immediately restores baseline on Stop
+      fx.applyStepLocks({ active: true, length: 4, locks: { "fx:delayMix": 0.9 } }, 2.0, 0.125);
+      wetSpy.mockClear();
+      fx.clearStepLocks(2.1);
+      expect(wetSpy).toHaveBeenCalledWith(0.1, 2.1, 0.015);
+
+      // Safety checks: Saturator.scheduleAmount never rebuilds curve; Reverb.scheduleWet never disconnects on revert
+      const sat = new WebAudioFxSaturator(ctx, { wet: 0, amount: 0.2 });
+      const curveSpy = vi.spyOn(sat, "_rebuildCurve");
+      sat.scheduleMix(0.8, 3.0);
+      sat.scheduleAmount(0.95, 3.0);
+      expect(curveSpy).not.toHaveBeenCalled();
+      sat.scheduleMix(0, 3.2);
+      expect(sat._wetConnected).toBe(true); // never hard-disconnects mid-playback!
+
+      const rev = new WebAudioFxReverb(ctx, { wet: 0, decay: 2 });
+      rev.scheduleWet(0.6, 4.0);
+      expect(rev._wetConnected).toBe(true);
+      const irSpy = vi.spyOn(rev, "_getOrBuildImpulse");
+      rev.scheduleWet(0, 4.2);
+      expect(rev._wetConnected).toBe(true);
+      expect(irSpy).not.toHaveBeenCalled();
+
+      // Headless SongPlayer triggers & reverts fx:* step locks during tick() and clears on stop()
+      const song = {
+        transport: { bpm: 120 },
+        instruments: [
+          {
+            id: "mono",
+            state: {
+              params: { detune: 0 },
+              fx: { delayMix: 0.15 },
+              patterns: {
+                A: {
+                  steps: [
+                    { active: true, note, locks: { "fx:delayMix": 0.85 } },
+                    ...Array.from({ length: 15 }, () => ({ active: false, note })),
+                  ],
+                },
+              },
+              chain: [0],
+            },
+          },
+        ],
+      };
+      const player = new SongPlayer(ctx);
+      await player.load(song);
+      const trFx = player.tracks[0].fx;
+      const spWetSpy = vi.spyOn(trFx.delay._wetGain.gain, "setTargetAtTime");
+      player.tick(0, 10.0);
+      expect(spWetSpy).toHaveBeenCalledWith(0.85, 10.0, 0.008);
+      spWetSpy.mockClear();
+      player.tick(1, 10.125);
+      expect(spWetSpy).toHaveBeenCalledWith(0.15, 10.125, 0.008);
+      player.stop();
+      expect(trFx._fxLockUntil.size).toBe(0);
     } finally {
       stopUndo();
     }

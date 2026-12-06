@@ -268,6 +268,21 @@ export default class WebAudioFxReverb {
     this._rebuild();
   }
 
+  /** Schedule wet send lock (reuses cached IR, never rebakes or disconnects mid-playback). */
+  scheduleWet(v, time, tc = 0.008) {
+    const next = Math.max(0, Math.min(1, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (next > 0.001 && !this._wetConnected) {
+      if (this._irDirty) {
+        this._convolver.buffer = this._getOrBuildImpulse();
+        this._irDirty = false;
+      }
+      this._in.connect(this._preDelay);
+      this._wetConnected = true;
+    }
+    this._wetGain.gain.setTargetAtTime(next, t, tc);
+  }
+
   /** Entry point — upstream sources connect here. */
   get input() {
     return this._in;

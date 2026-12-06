@@ -79,6 +79,22 @@ export default class WebAudioFxFilter {
     this._hp.Q.setTargetAtTime(v, t, 0.02);
   }
 
+  /** Schedule a click-free sweep lock without mutating user baseline `this._sweep`. */
+  scheduleSweep(v, time, tc = 0.008) {
+    const s = Math.max(-1, Math.min(1, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    this._lp.frequency.setTargetAtTime(sweepToLpFreq(s), t, tc);
+    this._hp.frequency.setTargetAtTime(sweepToHpFreq(s), t, tc);
+  }
+
+  /** Schedule a click-free resonance lock without mutating stored UI state. */
+  scheduleQ(v, time, tc = 0.008) {
+    const q = Math.max(0.5, Math.min(12, Number(v) || 0.7));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    this._lp.Q.setTargetAtTime(q, t, tc);
+    this._hp.Q.setTargetAtTime(q, t, tc);
+  }
+
   get input() {
     return this._hp;
   }

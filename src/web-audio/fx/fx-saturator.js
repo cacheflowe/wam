@@ -142,6 +142,27 @@ export default class WebAudioFxSaturator {
     }
   }
 
+  /** Schedule parallel wet gain lock safely without disconnecting wet path on revert. */
+  scheduleMix(v, time, tc = 0.008) {
+    const next = Math.max(0, Math.min(1, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (next > 0.001 && !this._wetConnected) {
+      this._in.connect(this._preGain);
+      this._wetConnected = true;
+    }
+    this._wetGain.gain.setTargetAtTime(next, t, tc);
+  }
+
+  /** Schedule drive pre/makeup gain lock only (zero waveshaper LUT rebuilds or timeouts). */
+  scheduleAmount(v, time, tc = 0.008) {
+    const a = Math.max(0, Math.min(1, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    const preGain = 1 + a * 3;
+    const comp = 1 / Math.sqrt(preGain);
+    this._preGain.gain.setTargetAtTime(preGain, t, tc);
+    this._compGain.gain.setTargetAtTime(comp, t, tc);
+  }
+
   get input() {
     return this._in;
   }

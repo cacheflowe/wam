@@ -255,6 +255,26 @@ export default class WebAudioFxDelay {
     this._syncLfo();
   }
 
+  /** Schedule wet send lock without mutating baseline or disconnecting active tails. */
+  scheduleWet(v, time, tc = 0.008) {
+    const next = Math.max(0, Math.min(1, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (next > 0.001 && !this._wetConnected) {
+      this._in.connect(this._delay);
+      this._wetConnected = true;
+      this._syncLfo();
+    }
+    this._wetGain.gain.setTargetAtTime(next, t, tc);
+  }
+
+  /** Schedule feedback gain lock without mutating baseline `this._feedbackVal`. */
+  scheduleFeedback(v, time, tc = 0.008) {
+    const fb = Math.min(0.95, Math.max(0, Number(v) || 0));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    this._feedback.gain.setTargetAtTime(fb, t, tc);
+    this._feedbackR.gain.setTargetAtTime(fb, t, tc);
+  }
+
   // ---- Routing ----
 
   get input() {

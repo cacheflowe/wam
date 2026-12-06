@@ -408,6 +408,7 @@ export class SequencerPanel {
         roll.bind(this.seq, {
           color: this._host?._color || this._host?._defaultColor?.() || "#4f8",
           instrument: this._host?._instrument ?? null,
+          fxChain: () => this._host?._fxUnit?.chain ?? null,
           onAudition: (midi) => this._host?.playNote?.(midi, { velocity: 0.85, snapToScale: false }),
         });
         this.pianoRoll = roll;

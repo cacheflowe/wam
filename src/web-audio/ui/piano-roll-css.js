@@ -1,10 +1,15 @@
 /**
  * Styles for `<wam-piano-roll>` (injected once per page).
- * Matches `<wam-step-seq>` `--seq-color` token and 28px interactive ergonomics.
+ * Matches `<wam-step-seq>` `--seq-color` + `--wam-*` design tokens.
  */
+import { injectThemeCSS } from "./theme-css.js";
+import { installSelectTouchScrub } from "./drag-control.js";
+
 let injected = false;
 
 export function injectPianoRollCSS() {
+  injectThemeCSS();
+  installSelectTouchScrub();
   if (injected) return;
   injected = true;
   const s = document.createElement("style");
@@ -141,6 +146,9 @@ export function injectPianoRollCSS() {
     .wam-pr-cell[data-active][data-locked] {
       border-bottom: 2px solid #fff;
     }
+    .wam-pr-cell[data-active][data-has-fx-locks] {
+      border-bottom-color: #6cb6ff;
+    }
     .wam-pr-cell[data-tail] {
       background: color-mix(in srgb, var(--seq-color, #4f8) 42%, #141824) !important;
       border-radius: 0 2px 2px 0;
@@ -158,9 +166,9 @@ export function injectPianoRollCSS() {
       gap: 6px 10px;
       margin-top: 6px;
       padding: 6px 8px;
-      background: #141824;
-      border: 1px solid #2b3040;
-      border-radius: 4px;
+      background: var(--wam-bg-panel, #141824);
+      border: 1px solid var(--wam-border-panel, #2b3040);
+      border-radius: var(--wam-radius-panel, 6px);
     }
     .wam-pr-step-tag {
       font-weight: bold;
@@ -173,15 +181,24 @@ export function injectPianoRollCSS() {
       align-items: center;
       gap: 4px;
       font-size: 0.7rem;
-      color: #9ba5ba;
+      color: var(--wam-text-ctrl, #9ba5ba);
     }
     .wam-pr-props .wam-toggle-btn,
     .wam-pr-props .wam-select {
-      height: 24px;
-      min-height: 24px;
-      padding: 0 6px;
+      height: var(--wam-ctrl-h-compact, 26px);
+      min-height: var(--wam-ctrl-h-compact, 26px);
+      padding: 0 7px;
       font-size: 0.7rem;
       margin: 0;
+    }
+    .wam-pr-lock-add[data-kind="ctrl"] {
+      border-color: color-mix(in srgb, var(--seq-color, #4f8) 40%, var(--wam-border-ctrl, #333));
+      color: color-mix(in srgb, var(--seq-color, #4f8) 80%, #eef);
+    }
+    .wam-pr-lock-add[data-kind="fx"] {
+      border-color: color-mix(in srgb, #6cb6ff 42%, var(--wam-border-ctrl, #333));
+      color: #93c9ff;
+      background: var(--wam-bg-section-fx, rgba(15, 20, 35, 0.35));
     }
     .wam-pr-prob-range {
       width: 68px;
@@ -190,34 +207,116 @@ export function injectPianoRollCSS() {
     }
     .wam-pr-prob-val {
       min-width: 30px;
-      color: #d7dfef;
+      color: var(--wam-text-primary, #d7dfef);
       font-size: 0.68rem;
     }
     .wam-pr-locks {
       flex: 1 1 100%;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px 8px;
-      padding-top: 5px;
-      border-top: 1px solid #222738;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+      padding: 7px 8px;
+      background: var(--wam-bg-well, #0d1018);
+      border: 1px solid var(--wam-border-section, #262b3c);
+      border-radius: var(--wam-radius-section, 5px);
     }
     .wam-pr-locks[hidden] {
       display: none !important;
+    }
+    .wam-pr-locks-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .wam-pr-locks-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--wam-text-muted, #8892a8);
+      font-weight: 700;
+    }
+    .wam-pr-locks-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #202636;
+      color: #c8d3ea;
+      font-size: 0.62rem;
+      line-height: 1;
+    }
+    .wam-pr-locks-clear {
+      all: unset;
+      cursor: pointer;
+      padding: 1px 6px;
+      border-radius: 3px;
+      border: 1px solid #3a2b30;
+      background: #1d1418;
+      color: #d98888;
+      font-size: 0.62rem;
+      line-height: 1.3;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .wam-pr-locks-clear:hover {
+      border-color: #a64a54;
+      color: #ffb3ba;
+      background: #2d181e;
+    }
+    .wam-pr-locks-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 8px;
     }
     .wam-pr-lock-chip {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      min-height: 24px;
       padding: 2px 6px;
-      border-radius: 4px;
-      background: #191f30;
-      border: 1px solid color-mix(in srgb, var(--seq-color, #4f8) 45%, #2b3040);
+      border-radius: var(--wam-radius-ctrl, 4px);
+      background: #161b29;
+      border: 1px solid color-mix(in srgb, var(--seq-color, #4f8) 42%, #2b3040);
       font-size: 0.68rem;
-      color: #d7dfef;
+      color: var(--wam-text-primary, #d7dfef);
+    }
+    .wam-pr-lock-chip[data-kind="fx"] {
+      background: var(--wam-bg-section-fx, rgba(16, 24, 42, 0.72));
+      border-color: color-mix(in srgb, #6cb6ff 45%, var(--wam-border-section-fx, #2a2a3a));
+    }
+    .wam-pr-lock-kind {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 14px;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1;
+    }
+    .wam-pr-lock-kind[data-kind="ctrl"] {
+      background: color-mix(in srgb, var(--seq-color, #4f8) 20%, transparent);
+      color: var(--seq-color, #4f8);
+      border: 1px solid color-mix(in srgb, var(--seq-color, #4f8) 45%, transparent);
+    }
+    .wam-pr-lock-kind[data-kind="fx"] {
+      background: rgba(108, 182, 255, 0.16);
+      color: #7dc4ff;
+      border: 1px solid rgba(108, 182, 255, 0.45);
     }
     .wam-pr-lock-name {
-      color: var(--seq-color, #4f8);
+      color: #dbe4f6;
       font-weight: 600;
     }
     .wam-pr-lock-range {
@@ -225,20 +324,26 @@ export function injectPianoRollCSS() {
       margin: 0;
       accent-color: var(--seq-color, #4f8);
     }
+    .wam-pr-lock-chip[data-kind="fx"] .wam-pr-lock-range {
+      accent-color: #6cb6ff;
+    }
     .wam-pr-lock-val {
-      min-width: 28px;
+      min-width: 34px;
       color: #9fb0c9;
       font-variant-numeric: tabular-nums;
+      text-align: right;
     }
     .wam-pr-lock-rm {
       all: unset;
       cursor: pointer;
       color: #8892a8;
-      padding: 0 2px;
+      padding: 0 3px;
       line-height: 1;
+      border-radius: 2px;
     }
     .wam-pr-lock-rm:hover {
       color: #ff7a7a;
+      background: rgba(255, 90, 90, 0.12);
     }
   `;
   document.head.appendChild(s);

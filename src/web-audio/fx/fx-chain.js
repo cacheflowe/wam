@@ -32,6 +32,34 @@ import WebAudioFxWidth from "./fx-width.js";
 const CHORUS_SHAPES = ["sine", "triangle"];
 const TREMOLO_SHAPES = WebAudioFxTremolo.SHAPES;
 
+/** Namespace prefix for FX step locks in `step.locks` (avoids collisions like `filterQ`). */
+export const FX_LOCK_PREFIX = "fx:";
+
+/**
+ * Curated allowlist of performance-safe FX parameters for per-step automation.
+ * Strictly `AudioParam`-only (ramped via `setTargetAtTime`): excludes any parameter
+ * that rebakes convolution IRs (`reverbDecay`, `reverbDamping`, `reverbWidth`),
+ * rebuilds graphs (`chorusVoices`, `driveMode`), or mutates routing (`compSourceId`).
+ */
+export const FX_LOCK_PARAMS = Object.freeze([
+  Object.freeze({ param: "fx:filterSweep", fxParam: "filterSweep", stage: "filter", group: "Filter", label: "Sweep", min: -1, max: 1, step: 0.01 }),
+  Object.freeze({ param: "fx:filterQ", fxParam: "filterQ", stage: "filter", group: "Filter", label: "Filter Res", min: 0.5, max: 12, step: 0.1 }),
+  Object.freeze({ param: "fx:driveMix", fxParam: "driveMix", stage: "drive", group: "Drive", label: "Drive Mix", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:driveAmount", fxParam: "driveAmount", stage: "drive", group: "Drive", label: "Drive Amt", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:delayMix", fxParam: "delayMix", stage: "delay", group: "Delay", label: "Delay Mix", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:delayFeedback", fxParam: "delayFeedback", stage: "delay", group: "Delay", label: "Delay Fbk", min: 0, max: 0.95, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:reverbWet", fxParam: "reverbWet", stage: "reverb", group: "Reverb", label: "Reverb Mix", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:eqLowGain", fxParam: "eqLowGain", stage: "eq", group: "EQ", label: "EQ Low", min: -15, max: 15, step: 0.5, unit: "dB" }),
+  Object.freeze({ param: "fx:eqMidGain", fxParam: "eqMidGain", stage: "eq", group: "EQ", label: "EQ Mid", min: -15, max: 15, step: 0.5, unit: "dB" }),
+  Object.freeze({ param: "fx:eqHighGain", fxParam: "eqHighGain", stage: "eq", group: "EQ", label: "EQ High", min: -15, max: 15, step: 0.5, unit: "dB" }),
+  Object.freeze({ param: "fx:phaserWet", fxParam: "phaserWet", stage: "phaser", group: "Mod & Space", label: "Phaser Mix", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:tremoloDepth", fxParam: "tremoloDepth", stage: "tremolo", group: "Mod & Space", label: "Trem Depth", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:wahWet", fxParam: "wahWet", stage: "wah", group: "Mod & Space", label: "Wah Mix", min: 0, max: 1, step: 0.01, unit: "%" }),
+  Object.freeze({ param: "fx:widthAmount", fxParam: "widthAmount", stage: "width", group: "Mod & Space", label: "Width", min: 0, max: 2, step: 0.01, unit: "%" }),
+]);
+
+export const FX_LOCK_BY_KEY = new Map(FX_LOCK_PARAMS.map((d) => [d.param, d]));
+
 export class FxChain {
   /** Tempo-sync release divisions, indexed by `compReleaseBeats`. `beats` = quarter-note beats. */
   static RELEASE_DIVISIONS = [
@@ -148,6 +176,7 @@ export class FxChain {
     this._compSync = (options.compSync ?? 0) >= 0.5;
     this._compReleaseBeats = options.compReleaseBeats ?? 3;
     this._compReleaseMs = options.compRelease ?? 200;
+    this._fxLockUntil = new Map();
 
     this._in.connect(this.eq.input);
     this.eq.connect(this.wah.input);
@@ -191,6 +220,7 @@ export class FxChain {
   }
 
   destroy() {
+    this._fxLockUntil?.clear();
     this.eq?.destroy();
     this.wah?.destroy();
     this.phaser?.destroy();
@@ -302,6 +332,95 @@ export class FxChain {
       case "compReleaseBeats": this._compReleaseBeats = Math.round(value); this._applyCompRelease(); break;
       case "compThreshold": this.compressor.threshold = value; break;
     }
+  }
+
+  /** Zero-allocation read of current baseline value for an allowlisted FX lock param. */
+  get(fxParam) {
+    switch (fxParam) {
+      case "filterSweep": return this.filter.sweep ?? 0;
+      case "filterQ": return this.filter.q ?? 0.7;
+      case "driveMix": return this.saturator.wet ?? 0;
+      case "driveAmount": return this.saturator.amount ?? 0.35;
+      case "delayMix": return this.delay.wet ?? 0;
+      case "delayFeedback": return this.delay.feedback ?? 0.35;
+      case "reverbWet": return this.reverb.wet ?? 0;
+      case "eqLowGain": return this.eq.lowGain ?? 0;
+      case "eqMidGain": return this.eq.midGain ?? 0;
+      case "eqHighGain": return this.eq.highGain ?? 0;
+      case "phaserWet": return this.phaser.wet ?? 0;
+      case "tremoloDepth": return this.tremolo.depth ?? 0;
+      case "wahWet": return this.wah.wet ?? 0;
+      case "widthAmount": return this.width.width ?? 1;
+      default: return undefined;
+    }
+  }
+
+  /**
+   * Schedule an AudioParam-only FX automation point at `time` without mutating
+   * stored baseline state or triggering IR rebakes / graph rebuilds.
+   */
+  scheduleParam(fxParam, value, time = this.ctx.currentTime, tc = 0.008) {
+    switch (fxParam) {
+      case "filterSweep": this.filter.scheduleSweep(value, time, tc); return true;
+      case "filterQ": this.filter.scheduleQ(value, time, tc); return true;
+      case "driveMix": this.saturator.scheduleMix(value, time, tc); return true;
+      case "driveAmount": this.saturator.scheduleAmount(value, time, tc); return true;
+      case "delayMix": this.delay.scheduleWet(value, time, tc); return true;
+      case "delayFeedback": this.delay.scheduleFeedback(value, time, tc); return true;
+      case "reverbWet": this.reverb.scheduleWet(value, time, tc); return true;
+      case "eqLowGain": this.eq.scheduleBandGain("low", value, time, tc); return true;
+      case "eqMidGain": this.eq.scheduleBandGain("mid", value, time, tc); return true;
+      case "eqHighGain": this.eq.scheduleBandGain("high", value, time, tc); return true;
+      case "phaserWet": this.phaser.scheduleWet(value, time, tc); return true;
+      case "tremoloDepth": this.tremolo.scheduleDepth(value, time, tc); return true;
+      case "wahWet": this.wah.scheduleWet(value, time, tc); return true;
+      case "widthAmount": this.width.scheduleWidth(value, time, tc); return true;
+      default: return false;
+    }
+  }
+
+  /**
+   * Apply any safe `fx:*` locks on `step` at `time` (holding across `step.length * stepDur`),
+   * and smoothly revert any previously active FX locks whose hold window has elapsed.
+   */
+  applyStepLocks(step, time = this.ctx.currentTime, stepDur = 0.125) {
+    const hasLocks = step?.locks && typeof step.locks === "object";
+    if (!hasLocks && this._fxLockUntil.size === 0) return;
+
+    const applied = hasLocks ? new Set() : null;
+    if (hasLocks) {
+      const stepLen = Math.max(1, Math.min(16, Math.round(Number(step.length) || 1)));
+      const expireAt = time + stepLen * (Number.isFinite(stepDur) && stepDur > 0 ? stepDur : 0.125);
+      for (const [key, rawVal] of Object.entries(step.locks)) {
+        const def = FX_LOCK_BY_KEY.get(key);
+        if (!def) continue;
+        const v = Number(rawVal);
+        if (!Number.isFinite(v)) continue;
+        if (this.scheduleParam(def.fxParam, v, time)) {
+          this._fxLockUntil.set(def.fxParam, expireAt);
+          applied.add(def.fxParam);
+        }
+      }
+    }
+
+    for (const [fxParam, until] of this._fxLockUntil.entries()) {
+      if (applied?.has(fxParam)) continue;
+      if (time >= until - 1e-4) {
+        const base = this.get(fxParam);
+        if (base != null) this.scheduleParam(fxParam, base, time);
+        this._fxLockUntil.delete(fxParam);
+      }
+    }
+  }
+
+  /** Smoothly restore all currently active FX step locks back to their user baselines. */
+  clearStepLocks(time = this.ctx.currentTime) {
+    if (this._fxLockUntil.size === 0) return;
+    for (const fxParam of this._fxLockUntil.keys()) {
+      const base = this.get(fxParam);
+      if (base != null) this.scheduleParam(fxParam, base, time, 0.015);
+    }
+    this._fxLockUntil.clear();
   }
 
   /** All params as a flat object — the `fx` section of the song format. */

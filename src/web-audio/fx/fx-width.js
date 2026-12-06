@@ -177,6 +177,28 @@ export default class WebAudioFxWidth {
     this._smooth(this._lpFilter.frequency, hz);
   }
 
+  /** Schedule stereo width lock via matrix gains without disconnecting active matrix. */
+  scheduleWidth(v, time, tc = 0.008) {
+    const w = Math.max(0, Math.min(2, Number.isFinite(v) ? v : 1));
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (Math.abs(w - 1) > 0.001 && !this._activeConnected) {
+      this._in.connect(this._fullGain);
+      this._in.connect(this._hpFilter);
+      this._in.connect(this._lpFilter);
+      this._activeConnected = true;
+      if (this._bypassConnected) {
+        try { this._in.disconnect(this._bypass); } catch {}
+        this._bypassConnected = false;
+      }
+    }
+    const same = (1 + w) / 2;
+    const cross = (1 - w) / 2;
+    this._ll.gain.setTargetAtTime(same, t, tc);
+    this._rr.gain.setTargetAtTime(same, t, tc);
+    this._lr.gain.setTargetAtTime(cross, t, tc);
+    this._rl.gain.setTargetAtTime(cross, t, tc);
+  }
+
   get input() {
     return this._in;
   }

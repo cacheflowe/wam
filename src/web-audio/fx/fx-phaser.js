@@ -170,6 +170,18 @@ export default class WebAudioFxPhaser {
     this._applyFrequencies(false);
   }
 
+  /** Schedule wet send lock without mutating baseline or disconnecting active path. */
+  scheduleWet(v, time, tc = 0.008) {
+    const next = clamp(v, 0, 1);
+    const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
+    if (next > 0.001 && !this._wetConnected) {
+      this._in.connect(this._wetIn);
+      this._wetConnected = true;
+      this._syncLfo();
+    }
+    this._wetGain.gain.setTargetAtTime(next, t, tc);
+  }
+
   get input() { return this._in; }
 
   connect(node) {
