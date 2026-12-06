@@ -277,6 +277,10 @@ export default class PlaygroundApp extends HTMLElement {
           entry.ctrl.setAllPanels?.(expand);
           if (entry.ctrl) entry.ctrl.collapsed = !expand;
         }
+        if (ctrl && !keepCollapsed && this._isLcxlActive() && autoMap.enabled && autoMap.focused === ctrl) {
+          const mapped = Object.values(autoMap.assignments ?? {}).map((a) => a.param);
+          ctrl.revealMappedControls?.(mapped, { scope: autoMap.pageKind });
+        }
         if (idx >= 0 && !keepCollapsed) this._scrollInstrumentIntoView(this._instruments[idx].row);
       }
       this._syncFooterState?.();
@@ -285,8 +289,26 @@ export default class PlaygroundApp extends HTMLElement {
       ctrl.ensureJamBinding(idx >= 0 && idx < 9 ? String(idx + 1) : null);
     };
     document.addEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
+    this._onAutoMapChange = (e) => {
+      if (e.detail?.reason !== "page") return;
+      const ctrl = e.detail?.controls;
+      if (!ctrl?.revealMappedControls) return;
+      const mapped = Object.values(e.detail.assignments ?? {}).map((a) => a.param);
+      if (ctrl.revealMappedControls(mapped, { scope: e.detail?.pageKind ?? "auto" })) this._syncFooterState?.();
+    };
+    document.addEventListener(Events.AUTOMAP_CHANGE, this._onAutoMapChange);
     this._onCommand = (e) => this._handleCommand(e);
     document.addEventListener(Events.COMMAND, this._onCommand);
+  }
+
+  _isLcxlActive() {
+    if (ledFeedback.connected) return true;
+    const map = this._hardwareMap;
+    if (!map?.isConnected || map.hidden) return false;
+    if (map.parentNode === this._hwColumn) return true;
+    if (!this._dockSheet?.hidden && map.closest(".wam-dock-sheet")) return true;
+    if (this._drawer?.openId === "midi") return true;
+    return false;
   }
 
   _handleCommand(e) {
@@ -415,6 +437,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownAudioFileDrop?.();
     this.removeEventListener("controls-change", this._onControlsChange);
     document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
+    document.removeEventListener(Events.AUTOMAP_CHANGE, this._onAutoMapChange);
     document.removeEventListener(Events.COMMAND, this._onCommand);
     if (this._onSyncChange) syncManager.removeEventListener("change", this._onSyncChange);
     this._syncFooterState?.();

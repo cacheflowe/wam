@@ -124,6 +124,7 @@ export class AutoMap {
     this._current = null; // controls instance currently auto-mapped
     this._page = 0;
     this._pages = [];
+    this._instrumentPageCount = 1;
     this._started = false;
     this._onFocus = (e) => this.focus(e.detail?.controls ?? null);
   }
@@ -158,6 +159,11 @@ export class AutoMap {
     return this._pages.length || 1;
   }
 
+  /** Whether the active page maps instrument Ctrl params (`"ctrl"`) or FX params (`"fx"`). */
+  get pageKind() {
+    return this._page >= (this._instrumentPageCount ?? this._pages.length) ? "fx" : "ctrl";
+  }
+
   /** The focused controls instance (even when auto-map is disabled). */
   get focused() {
     return this._focused ?? null;
@@ -166,7 +172,7 @@ export class AutoMap {
   focus(controls) {
     this._focused = controls;
     this._page = 0;
-    this._apply();
+    this._apply("focus");
   }
 
   /** Move to another knob page (wraps). */
@@ -174,7 +180,7 @@ export class AutoMap {
     if (!this._current) return;
     const n = this.pageCount;
     this._page = ((page % n) + n) % n;
-    this._apply();
+    this._apply("page");
   }
 
   stepPage(dir) {
@@ -204,11 +210,11 @@ export class AutoMap {
     return out;
   }
 
-  _apply() {
+  _apply(reason = "focus") {
     this._clearCurrent();
     const controls = this._focused;
     if (!this._enabled || typeof controls?.setAutoBindings !== "function") {
-      this._emit();
+      this._emit(reason);
       return;
     }
     this._pages = this._layout(controls);
@@ -216,7 +222,7 @@ export class AutoMap {
     this._map = this.computeMap(controls);
     controls.setAutoBindings(this._map);
     this._current = controls;
-    this._emit();
+    this._emit(reason);
   }
 
   _clearCurrent() {
@@ -225,10 +231,17 @@ export class AutoMap {
     this._map = null;
   }
 
-  _emit() {
+  _emit(reason = "focus") {
     this._target.dispatchEvent(
       new CustomEvent(Events.AUTOMAP_CHANGE, {
-        detail: { controls: this._current, page: this._page, pageCount: this.pageCount, assignments: this.assignments },
+        detail: {
+          controls: this._current,
+          page: this._page,
+          pageCount: this.pageCount,
+          pageKind: this.pageKind,
+          assignments: this.assignments,
+          reason,
+        },
       }),
     );
   }
@@ -247,6 +260,7 @@ export class AutoMap {
   _layout(controls) {
     const blocked = this._blockedKnobs(controls);
     const instrumentPages = layoutKnobs(this._layoutDefs(controls), blocked);
+    this._instrumentPageCount = instrumentPages.length;
     const effects = fxDefs(controls).filter((d) => !controls.hasManualBinding?.(d.param));
     return effects.length ? [...instrumentPages, ...layoutKnobs(effects, blocked)] : instrumentPages;
   }

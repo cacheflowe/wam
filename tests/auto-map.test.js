@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { AutoMap, layoutKnobs, ROLE_SLOTS } from "../src/web-audio/midi/auto-map.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { autoMap, AutoMap, layoutKnobs, ROLE_SLOTS } from "../src/web-audio/midi/auto-map.js";
 import { bindingFor } from "../src/web-audio/midi/launch-control-xl.js";
+import { ledFeedback } from "../src/web-audio/midi/led-feedback.js";
+import "../src/app/playground.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import WebAudioSynthPoly, { WebAudioSynthPolyControls } from "../src/web-audio/instruments/synth-poly.js";
 import { mountTrack } from "./helpers/track-harness.js";
@@ -178,6 +180,10 @@ describe("AutoMap focus lifecycle", () => {
 });
 
 describe("AutoMap with a real panel (Poly)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
   const knobInput = (binding, value) =>
     document.dispatchEvent(new CustomEvent("wam-control-input", { detail: { binding: { source: "midi", ...binding }, value, kind: "absolute" } }));
 
@@ -216,5 +222,106 @@ describe("AutoMap with a real panel (Poly)", () => {
     expect(ctrl._instrument.oscAType).toBe(sel.options[0].value);
     const a = Object.values(am.assignments).find((x) => x.param === "oscAType");
     expect(a).toMatchObject({ choice: true, value: 0, display: sel.options[0].text });
+  });
+
+  it("emits reason='focus' on focus() and reason='page' on stepPage()", () => {
+    const target = new EventTarget();
+    const am = new AutoMap(target);
+    const reasons = [];
+    target.addEventListener("wam-automap-change", (e) => reasons.push(e.detail.reason));
+    const params = Array.from({ length: 28 }, (_, i) => `p${i}`);
+    am.focus(fakeControls(params));
+    am.stepPage(1);
+    expect(reasons).toEqual(["focus", "page"]);
+  });
+
+  it("revealMappedControls opens matching Ctrl or FX sections while hiding the inactive half", () => {
+    const ctx = new AudioContext();
+    const synth = new WebAudioSynthPoly(ctx);
+    const ctrl = document.createElement("wam-synth-poly-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(synth, ctx, { title: "Poly Synth", color: "#0cf" });
+
+    // Ctrl page: reveals only Ctrl sections containing the mapped params
+    expect(ctrl.revealMappedControls(["filterFreq", "attack"])).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-ctrl")).toBe(false);
+    expect(ctrl._topSection.hasAttribute("data-hide-fx")).toBe(true);
+    const ctrlStages = [...ctrl.querySelectorAll(".wam-section[data-ctrl-stage]")];
+    const openCtrl = ctrlStages.filter((s) => !s.hidden).map((s) => s.dataset.ctrlStage);
+    expect(openCtrl).toContain("filter-drive");
+    expect(openCtrl).toContain("amp-pitch");
+    expect(openCtrl).not.toContain("lfo-1");
+
+    // FX page: switches top panel to FX and reveals only the mapped FX stage sections
+    expect(ctrl.revealMappedControls(["reverbWet", "delayMix"])).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-ctrl")).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-fx")).toBe(false);
+    expect(ctrl._fxUnit.isStageOpen("reverb")).toBe(true);
+    expect(ctrl._fxUnit.isStageOpen("delay")).toBe(true);
+    expect(ctrl._fxUnit.isStageOpen("chorus")).toBe(false);
+
+    // Colliding param names (`filterQ` exists on both Poly Ctrl and FX) respect explicit scope
+    expect(ctrl.revealMappedControls(["filterQ"], { scope: "ctrl" })).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-ctrl")).toBe(false);
+    expect(ctrl._topSection.hasAttribute("data-hide-fx")).toBe(true);
+    expect(ctrl.querySelector('.wam-section[data-ctrl-stage="filter-drive"]').hidden).toBe(false);
+    expect(ctrl.revealMappedControls(["filterQ"], { scope: "fx" })).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-ctrl")).toBe(true);
+    expect(ctrl._topSection.hasAttribute("data-hide-fx")).toBe(false);
+    expect(ctrl._fxUnit.isStageOpen("filter")).toBe(true);
+  });
+
+  it("auto-opens matching Ctrl/FX sections in Playground when LCXL is active on focus and page step", async () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    await app._applyState(
+      {
+        songName: "LCXL Reveal Test",
+        transport: { bpm: 120 },
+        instruments: [
+          { id: "kick", state: { volume: 0.8 } },
+          { id: "poly", state: { volume: 0.7 } },
+        ],
+      },
+      { save: false },
+    );
+
+    // Activate LCXL view in the MIDI drawer so _isLcxlActive() is true even without Web MIDI hardware
+    app._drawer.open("midi");
+    expect(ledFeedback.connected || app._isLcxlActive()).toBe(true);
+
+    // Ensure focus moves from Kick -> Poly Synth so the switch fires wam-instrument-focus-change
+    const kick = app._instruments[0].ctrl;
+    const poly = app._instruments[1].ctrl;
+    kick.dispatchEvent(new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: kick } }));
+    poly.dispatchEvent(new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: poly } }));
+    expect(autoMap.focused).toBe(poly);
+    expect(autoMap.pageKind).toBe("ctrl");
+    expect(poly._topSection.hasAttribute("data-hide-ctrl")).toBe(false);
+    expect(poly._topSection.hasAttribute("data-hide-fx")).toBe(true);
+    expect(poly.querySelector('.wam-section[data-ctrl-stage="filter-drive"]').hidden).toBe(false);
+
+    // Find an FX page on autoMap and step to it -> switches panel to FX and opens only that page's stages
+    let fxPage = -1;
+    for (let p = 1; p < autoMap.pageCount; p++) {
+      autoMap.setPage(p);
+      if (autoMap.pageKind === "fx") {
+        fxPage = p;
+        break;
+      }
+    }
+    expect(fxPage).toBeGreaterThan(0);
+    expect(poly._topSection.hasAttribute("data-hide-ctrl")).toBe(true);
+    expect(poly._topSection.hasAttribute("data-hide-fx")).toBe(false);
+
+    const expectedFxStages = new Set(
+      Object.values(autoMap.assignments)
+        .map((a) => poly._fxUnit?._learnRegistry?.[a.param]?.closest?.(".wam-section[data-fx-stage]")?.dataset.fxStage)
+        .filter(Boolean),
+    );
+    expect(expectedFxStages.size).toBeGreaterThan(0);
+    for (const [id] of poly._fxUnit._stages) {
+      expect(poly._fxUnit.isStageOpen(id)).toBe(expectedFxStages.has(id));
+    }
   });
 });

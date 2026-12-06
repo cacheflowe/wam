@@ -794,6 +794,56 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   /**
+   * Reveal only the Ctrl / FX sections containing `params` (e.g. the active LCXL auto-map page).
+   * Switches between the Ctrl and FX halves of the top panel and toggles individual section pills
+   * without altering Seq visibility.
+   */
+  revealMappedControls(params, { scope = "auto" } = {}) {
+    if (!params) return false;
+    const ctrlIds = new Set();
+    const fxIds = new Set();
+    const resolveCtrlEl = (param) =>
+      this._sliders?.[param] ?? this._selects?.[param]?.el ?? this._toggles?.[param]?.el ?? null;
+    const resolveFxEl = (param) => this._fxUnit?._learnRegistry?.[param] ?? null;
+
+    for (const param of params) {
+      let el = null;
+      if (scope === "ctrl") {
+        el = resolveCtrlEl(param);
+      } else if (scope === "fx") {
+        el = resolveFxEl(param);
+      } else {
+        el = resolveCtrlEl(param) ?? resolveFxEl(param) ?? this._learnRegistry?.[param] ?? null;
+      }
+      const sec = el?.closest?.(".wam-section[data-ctrl-stage], .wam-section[data-fx-stage]");
+      if (!sec) continue;
+      if (sec.dataset.ctrlStage && scope !== "fx") ctrlIds.add(sec.dataset.ctrlStage);
+      if (sec.dataset.fxStage && scope !== "ctrl") fxIds.add(sec.dataset.fxStage);
+    }
+    if (!ctrlIds.size && !fxIds.size) return false;
+
+    const showCtrl = ctrlIds.size > 0;
+    const showFx = fxIds.size > 0;
+    this._applyTopSectionPart("ctrl", showCtrl);
+    this._applyTopSectionPart("fx", showFx);
+    this.collapsed = false;
+
+    if (showCtrl && this._ctrlStages?.size) {
+      for (const id of this._ctrlStages.keys()) {
+        this.setCtrlSectionOpen(id, ctrlIds.has(id));
+      }
+    }
+    if (showFx && this._fxUnit?._stages?.size) {
+      for (const id of this._fxUnit._stages.keys()) {
+        this._fxUnit.setStageOpen(id, fxIds.has(id));
+      }
+      this._fxUnit._syncStageIndicators();
+    }
+    this._masonry?.schedule?.();
+    return true;
+  }
+
+  /**
    * Channel-strip collapse state. Setting it keeps the collapse layer
    * (`data-collapsed`) in sync with focus-driven expansion, so the strip click
    * and the app's focus handler never disagree about whether a panel is open.
