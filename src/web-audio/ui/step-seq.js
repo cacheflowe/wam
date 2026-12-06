@@ -56,6 +56,7 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._hasProbability = false;
     this._hasRatchet = false;
     this._hasConditions = false;
+    this._notesVisible = false;
     this._stepClass = "wass-step";
     this._initialized = false;
 
@@ -128,6 +129,7 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._patternControls = patternControls;
     if (color) this.style.setProperty("--seq-color", color);
     this._noteOptions = noteOptions;
+    this._notesVisible = noteOptions.length > 0;
     if (stepClass) this._stepClass = stepClass;
     this._initialized = true;
     this._lastSnapshot = this._steps.map((s) => ({ ...s }));
@@ -394,12 +396,15 @@ export default class WebAudioStepSeq extends HTMLElement {
    */
   setNoteOptions(opts) {
     if (!opts || !opts.length) {
-      // Hide note selects when no options (e.g. drum mode)
+      // Hide note selects when no options (e.g. drum / non-melodic sampler mode)
+      this._notesVisible = false;
       this._noteSelects.forEach((sel) => {
         sel.style.display = "none";
       });
+      this.dispatchEvent(new CustomEvent("note-options-change", { bubbles: true, detail: { noteOptions: [], visible: false } }));
       return;
     }
+    this._notesVisible = true;
     this._noteOptions = opts;
     const vals = opts.map(([, m]) => m);
     this._noteSelects.forEach((sel, i) => {
@@ -417,6 +422,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       sel.value = nearest;
       this._steps[i].note = nearest;
     });
+    this.dispatchEvent(new CustomEvent("note-options-change", { bubbles: true, detail: { noteOptions: opts, visible: true } }));
   }
 
   /** Available `[label, midi]` note options for melodic tracks (empty for drum/perc). */
@@ -427,7 +433,7 @@ export default class WebAudioStepSeq extends HTMLElement {
   /** Per-step feature flags configured on this sequencer. */
   get capabilities() {
     return {
-      notes: this._noteOptions.length > 0,
+      notes: this._notesVisible && this._noteOptions.length > 0,
       accent: this._hasAccent,
       probability: this._hasProbability,
       ratchet: this._hasRatchet,

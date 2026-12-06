@@ -8,6 +8,7 @@
  * (like the upcoming tracker) can share without private reach-ins.
  */
 import { createCtrl, createSection } from "../controls-factory.js";
+import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
 import { undoHistory } from "../../global/undo-history.js";
@@ -42,6 +43,9 @@ export class SequencerPanel {
     this.shiftLeftBtn = null;
     this.shiftRightBtn = null;
     this.compactBtn = null;
+    this.pianoRollBtn = null;
+    this.pianoRoll = null;
+    this._pianoRollActive = false;
     this._stepsSectionEl = null;
     this._seqSectionEl = null;
     this._humanizeSectionEl = null;
@@ -102,8 +106,22 @@ export class SequencerPanel {
       compactBtn.toggleAttribute("data-active", this.seq.compact);
       this._host._emitChange();
     });
-    stepsTitleRow.append(stepsTitleText, compactBtn);
+
+    const pianoRollBtn = document.createElement("button");
+    pianoRollBtn.type = "button";
+    pianoRollBtn.textContent = "Roll";
+    pianoRollBtn.className = "wam-toggle-btn wam-title-toggle";
+    pianoRollBtn.setAttribute("data-piano-roll-toggle", "");
+    pianoRollBtn.title = "Toggle Piano Roll / Slice Lane sequencer view";
+    pianoRollBtn.hidden = true;
+    pianoRollBtn.addEventListener("click", () => this.setPianoRollOpen(!this._pianoRollActive));
+
+    const toggleGroup = document.createElement("div");
+    toggleGroup.className = "wam-evolve-row";
+    toggleGroup.append(compactBtn, pianoRollBtn);
+    stepsTitleRow.append(stepsTitleText, toggleGroup);
     this.compactBtn = compactBtn;
+    this.pianoRollBtn = pianoRollBtn;
     this._stepsSectionEl = stepsEl;
     seqControls?.appendChild(stepsEl);
 
@@ -342,19 +360,65 @@ export class SequencerPanel {
 
     this._stepsSectionEl.appendChild(this.seq);
     this.compactBtn?.toggleAttribute("data-active", true);
+    this._syncPianoRollAvailability();
     this._buildPatternSelector(expanded, color);
     this.refreshAllMiniStrips();
 
     this.seq.addEventListener(Events.STEP_CHANGE, () => {
       this.syncPatternEdit();
+      this.pianoRoll?.sync();
       this._host.__evolver?.userEdited(this.editedPatternName());
       this._host._emitChange();
+    });
+    this.seq.addEventListener(Events.STEP_ACTIVE, (e) => {
+      this.pianoRoll?.setActiveStep(e.detail?.index ?? -1);
+    });
+    this.seq.addEventListener("note-options-change", () => {
+      this._syncPianoRollAvailability();
+      if (this._pianoRollActive) this.pianoRoll?.sync();
     });
     this.seq.addEventListener(Events.PATTERN_CHANGE, () => {
       this._host._emitChange();
     });
     this._refreshEvolveButtons();
     return this.seq;
+  }
+
+  _syncPianoRollAvailability() {
+    const canRoll = Boolean(this.seq?.capabilities?.notes);
+    if (this.pianoRollBtn) this.pianoRollBtn.hidden = !canRoll;
+    if (!canRoll && this._pianoRollActive) {
+      this.setPianoRollOpen(false);
+    }
+  }
+
+  /** Toggle between `<wam-step-seq>` grid and `<wam-piano-roll>` over the exact same steps. */
+  setPianoRollOpen(open) {
+    if (!this.seq || !this._stepsSectionEl) return;
+    const canRoll = Boolean(this.seq.capabilities?.notes);
+    const next = !!open && canRoll;
+    this._pianoRollActive = next;
+    this.pianoRollBtn?.toggleAttribute("data-active", next);
+    if (this.compactBtn) this.compactBtn.hidden = next;
+
+    if (next) {
+      if (!this.pianoRoll) {
+        const roll = document.createElement("wam-piano-roll");
+        this._stepsSectionEl.appendChild(roll);
+        roll.bind(this.seq, {
+          color: this._host?._color || this._host?._defaultColor?.() || "#4f8",
+          onAudition: (midi) => this._host?.playNote?.(midi, { velocity: 0.85, snapToScale: false }),
+        });
+        this.pianoRoll = roll;
+      } else {
+        this.pianoRoll.sync();
+      }
+      this.pianoRoll.hidden = false;
+      this.seq.hidden = true;
+    } else {
+      if (this.pianoRoll) this.pianoRoll.hidden = true;
+      this.seq.hidden = false;
+    }
   }
 
   _buildPatternSelector(container, color) {
@@ -606,6 +670,7 @@ export class SequencerPanel {
     if (this.seq && this.patterns?.[name]) {
       this.seq.steps = this.patterns[name].steps;
       this._host._instrument.steps = this.patterns[name].steps.map((s) => ({ ...s }));
+      this.pianoRoll?.sync();
     }
     this._refreshEvolveButtons();
   }
@@ -697,6 +762,7 @@ export class SequencerPanel {
       ev.setHome(name, snap.home);
     }
     this.refreshMiniStrip(name);
+    this.pianoRoll?.sync();
     this._refreshEvolveButtons();
     if (emit) this._host?._emitChange?.();
   }
@@ -927,6 +993,7 @@ export class SequencerPanel {
       this.seq.steps = activeSteps;
       instrument.steps = activeSteps.map((s) => ({ ...s }));
       this.refreshAllMiniStrips();
+      this.pianoRoll?.sync();
     } else if (obj.steps) {
       this._restoreEpoch++;
       if (this.patterns) {
@@ -935,9 +1002,11 @@ export class SequencerPanel {
         this.seq.steps = obj.steps;
         instrument.steps = obj.steps.map((s) => ({ ...s }));
         this.refreshAllMiniStrips();
+        this.pianoRoll?.sync();
       } else {
         this.seq.steps = obj.steps;
         instrument.steps = obj.steps.map((s) => ({ ...s }));
+        this.pianoRoll?.sync();
       }
     }
   }
