@@ -23,6 +23,7 @@
 
 import "../ui/slider.js";
 import "../ui/filter-sweep.js";
+import { injectThemeCSS } from "../ui/theme-css.js";
 import "../ui/instrument-source-picker.js";
 import { FxChain } from "./fx-chain.js";
 import { undoHistory } from "../global/undo-history.js";
@@ -1120,13 +1121,14 @@ export default class WebAudioFxUnit extends HTMLElement {
   // ---- CSS (injected once per page) ----
 
   static _injectCSS() {
+    injectThemeCSS();
     if (WebAudioFxUnit.#cssInjected) return;
     WebAudioFxUnit.#cssInjected = true;
     const style = document.createElement("style");
     style.textContent = `
       wam-fx-unit {
         display: contents; /* let child .wam-sections flow into the parent grid */
-        --slider-accent: var(--fx-accent, #0f0);
+        --slider-accent: var(--fx-accent, var(--wam-accent-default, #0f0));
       }
       wam-fx-unit .wam-section[hidden] {
         display: none !important;
@@ -1138,11 +1140,11 @@ export default class WebAudioFxUnit extends HTMLElement {
       }
       wam-fx-unit .wam-fx-bar-controls {
         align-items: center;
-        gap: 4px 6px;
+        gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
       }
       wam-fx-unit .wam-fx-bar-label {
-        font-size: 0.68em;
-        color: var(--fx-accent, #0f0);
+        font-size: var(--wam-font-size-label, 0.68em);
+        color: var(--fx-accent, var(--wam-accent-default, #0f0));
         text-transform: uppercase;
         letter-spacing: 0.08em;
         opacity: 0.85;
@@ -1152,18 +1154,18 @@ export default class WebAudioFxUnit extends HTMLElement {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 22px;
-        min-height: 22px;
+        height: var(--wam-ctrl-h-strip, 22px);
+        min-height: var(--wam-ctrl-h-strip, 22px);
         margin: 0;
         padding: 0 8px;
-        font-family: monospace;
+        font-family: var(--wam-font-mono, monospace);
         font-size: 0.74em;
         line-height: 1;
         box-sizing: border-box;
-        border-radius: 3px;
-        border: 1px solid #333;
-        background: #14161e;
-        color: #7c8499;
+        border-radius: var(--wam-radius-ctrl, 3px);
+        border: 1px solid var(--wam-border-ctrl, #333);
+        background: var(--wam-bg-pill, #14161e);
+        color: var(--wam-text-pill, #7c8499);
         cursor: pointer;
         white-space: nowrap;
         touch-action: manipulation;
@@ -1177,17 +1179,17 @@ export default class WebAudioFxUnit extends HTMLElement {
         flex: 0 0 auto;
       }
       wam-fx-unit .wam-fx-pill[data-engaged]::before {
-        background: var(--fx-accent, #0f0);
-        box-shadow: 0 0 4px var(--fx-accent, #0f0);
+        background: var(--fx-accent, var(--wam-accent-default, #0f0));
+        box-shadow: 0 0 4px var(--fx-accent, var(--wam-accent-default, #0f0));
       }
       wam-fx-unit .wam-fx-pill:hover {
-        border-color: #556;
-        color: #cfd6e8;
+        border-color: var(--wam-border-ctrl-hover, #556);
+        color: var(--wam-text-pill-hover, #cfd6e8);
       }
       wam-fx-unit .wam-fx-pill[data-open] {
-        border-color: var(--fx-accent, #0f0);
-        color: var(--fx-accent, #0f0);
-        background: color-mix(in srgb, var(--fx-accent, #0f0) 14%, #111);
+        border-color: var(--fx-accent, var(--wam-accent-default, #0f0));
+        color: var(--fx-accent, var(--wam-accent-default, #0f0));
+        background: color-mix(in srgb, var(--fx-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
       }
       wam-fx-unit .wam-fx-reset::before {
         display: none;
@@ -1198,8 +1200,8 @@ export default class WebAudioFxUnit extends HTMLElement {
       }
       @media (pointer: coarse), (max-width: 640px) {
         wam-fx-unit .wam-fx-pill {
-          height: 28px;
-          min-height: 28px;
+          height: var(--wam-ctrl-h-compact, 28px);
+          min-height: var(--wam-ctrl-h-compact, 28px);
           padding: 0 9px;
           font-size: 0.76em;
         }
@@ -1213,12 +1215,12 @@ export default class WebAudioFxUnit extends HTMLElement {
       wam-fx-unit .wam-eq-graph {
         flex: 0 0 140px;
         width: 140px;
-        height: 54px;
-        align-self: center;
+        height: var(--wam-slot-h-std, 58px);
+        align-self: flex-start;
         display: block;
         border-radius: 4px;
-        background: #0e1017;
-        border: 1px solid #262a38;
+        background: var(--wam-bg-well, #0e1017);
+        border: 1px solid var(--wam-border-section-fx, #262a38);
       }
       wam-fx-unit wam-instrument-source-picker {
         display: block;
@@ -1228,22 +1230,28 @@ export default class WebAudioFxUnit extends HTMLElement {
         width: 100%;
         max-width: 132px;
       }
+      wam-fx-unit .wam-enum-stack wam-instrument-source-picker .wam-select {
+        max-width: none;
+      }
       wam-fx-unit .wam-gr-meter {
         position: relative;
         width: 100%;
         height: 14px;
         margin-top: 2px;
-        background: #222;
-        border: 1px solid #333;
-        border-radius: 3px;
+        background: var(--wam-bg-meter, #222);
+        border: 1px solid var(--wam-border-ctrl, #333);
+        border-radius: var(--wam-radius-ctrl, 3px);
         overflow: hidden;
+      }
+      wam-fx-unit .wam-enum-stack .wam-gr-meter {
+        margin-top: 0;
       }
       wam-fx-unit .wam-gr-fill {
         position: absolute;
         inset: 0 auto 0 0;
         width: 0%;
         max-width: 100%;
-        background: var(--fx-accent, #0f0);
+        background: var(--fx-accent, var(--wam-accent-default, #0f0));
         transition: width 60ms linear;
       }
     `;

@@ -119,16 +119,25 @@ static _injectCSS() {
 `injectControlsCSS()` (exported from `controls-factory.js`) injects shared `.wam-*` class styles used by all controls components.
 
 
-### Theming
+### Theming & Control Height Tokens (`theme-css.js`)
 
-Accent colors are set as CSS custom properties on the parent wrapper or the component itself:
+Global design tokens live in [`ui/theme-css.js`](../src/web-audio/ui/theme-css.js) (`injectThemeCSS()`, re-exported from `controls-factory.js` and automatically called by `injectControlsCSS()`, `<wam-knob>`, `<wam-slider>`, and `<wam-fx-unit>`). Tokens are injected once inside `:where(:root)` (zero specificity) and **prepended** to `document.head` so any host stylesheet or `[data-wam-theme]` override wins cleanly without `!important`.
+
+- **Surfaces, borders, text & typography tokens (`--wam-bg-*`, `--wam-border-*`, `--wam-text-*`, `--wam-font-*`, `--wam-radius-*`)**: define the base dark palette and typography for `.wam-panel`, `.wam-section`, inputs/selects/pills, and meters.
+- **2-Tier Control Height Grid (Option A)**:
+  - Section headers (`.wam-section > .wam-title`): fixed `min-height: var(--wam-section-title-h)` (`18px`), aligning plain titles, `.wam-title-row` toggles, and `.wam-title-lockable` buttons identically.
+  - Control labels (`.wam-section-controls .wam-ctrl > label` & `.wam-knob-label`): `var(--wam-label-h)` (`12px`) + `var(--wam-label-gap)` (`2px`).
+  - **Compact tier (`42px` total = `12px` label + `2px` gap + `28px` `--wam-ctrl-h-compact`)**: used in `.wam-pattern-row`, `.wam-preset-section`, and `[data-density="compact"]` so `Humanize` `xs` knobs (`28px` dial), sequencer selects/num-inputs/action buttons (`28px`), and `Patterns` tab + mini-strip (`19px + 2px + 7px = 28px`) share the exact same height.
+  - **Standard tier (`58px` total = `12px` label + `2px` gap + `44px` `--wam-ctrl-h-std`)**: default in `Ctrl` & `FX` sections so standard knobs (`32px` SVG + `2px` gap + `10px` value readout = `44px` body), full-height buttons/selects/sliders (`44px`), EQ graph canvas (`58px`), and 2-row horizontal `.wam-enum-stack` dropdowns (`2 × 27px + 4px = 58px`) align cleanly.
+
+Per-instrument accent colors still cascade via CSS custom properties on the panel element (`--slider-accent`, `--fx-accent`) falling back to `var(--wam-accent-default)`:
 
 ```js
 this.style.setProperty("--slider-accent", options.color || "#0f0");
 this.style.setProperty("--fx-accent", options.color);
 ```
 
-All child elements (sliders, step buttons, waveform borders) read `--slider-accent` or `--fx-accent`. Changing the parent property themes the entire instrument panel.
+All child elements (knobs, sliders, step buttons, active pills, waveform borders) read `--slider-accent` or `--fx-accent`. Changing global `--wam-*` tokens re-themes the chrome without losing per-instrument accent cascades.
 
 ### PicoCSS
 

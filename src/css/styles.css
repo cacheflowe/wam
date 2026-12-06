@@ -159,8 +159,8 @@ small {
 
 /* Active pattern tab: bright fill (overrides injected wam-action-btn) */
 .wam-pattern-tab[data-active] {
-  background: var(--slider-accent, #0f0) !important;
-  color: #000 !important;
+  background: var(--slider-accent, var(--wam-accent-default, #0f0)) !important;
+  color: var(--wam-accent-contrast, #000) !important;
 }
 
 /* Playing indicator dot on pattern tab */
@@ -175,12 +175,12 @@ small {
   background: currentColor;
 }
 
-/* Pattern column: tab button + its always-visible mini step-strip preview */
+/* Pattern column: tab button + its always-visible mini step-strip preview (19 + 2 + 7 = 28px compact tier) */
 .wam-pattern-col {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
+  gap: var(--wam-pattern-strip-gap, 2px);
 }
 
 .wam-mini-strip {
@@ -191,14 +191,14 @@ small {
 
 .wam-mini-dot {
   width: 3px;
-  height: 9px;
+  height: var(--wam-pattern-dot-h, 7px);
   border-radius: 1px;
   background: var(--pico-muted-border-color, #444);
 }
 
 /* Active step in this pattern: filled with the instrument's accent color */
 .wam-mini-dot[data-on] {
-  background: var(--slider-accent, #0f0);
+  background: var(--slider-accent, var(--wam-accent-default, #0f0));
 }
 
 /* Live playhead — only lit on whichever pattern is actually chain-playing,
@@ -220,9 +220,9 @@ small {
 
 /* Chain pill: playing state gets bright fill + glow */
 .wam-chain-pill[data-playing] {
-  background: var(--slider-accent, #0f0) !important;
-  color: #000 !important;
-  box-shadow: 0 0 4px var(--slider-accent, #0f0);
+  background: var(--slider-accent, var(--wam-accent-default, #0f0)) !important;
+  color: var(--wam-accent-contrast, #000) !important;
+  box-shadow: 0 0 4px var(--slider-accent, var(--wam-accent-default, #0f0));
 }
 
 /* Bar number, inline inside the pill before the pattern letter */
@@ -260,15 +260,20 @@ small {
   margin-left: 4px;
 }
 
-/* Keep all Generate + Patterns & Chain buttons identical in height */
+/* Keep all Generate + Patterns & Chain buttons aligned to the compact tier */
 .wam-pattern-row .wam-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  min-height: 22px;
+  height: var(--wam-ctrl-h-compact, 28px);
+  min-height: var(--wam-ctrl-h-compact, 28px);
   box-sizing: border-box;
   line-height: 1;
+}
+
+.wam-pattern-row .wam-pattern-tab {
+  height: var(--wam-pattern-tab-h, 19px);
+  min-height: var(--wam-pattern-tab-h, 19px);
 }
 
 @media (pointer: coarse), (max-width: 640px) {

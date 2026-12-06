@@ -1,5 +1,6 @@
 import { FINE_DRAG_FACTOR, clamp01, roundToStep, startRelativeDrag } from "./drag-control.js";
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
+import { injectThemeCSS } from "./theme-css.js";
 
 /**
  * <wam-knob> — compact rotary knob control for audio parameters.
@@ -377,6 +378,7 @@ export default class WebAudioKnob extends HTMLElement {
   // ---- CSS (injected once) ----
 
   static _injectCSS() {
+    injectThemeCSS();
     if (WebAudioKnob.#cssInjected) return;
     WebAudioKnob.#cssInjected = true;
     const s = document.createElement("style");
@@ -385,9 +387,9 @@ export default class WebAudioKnob extends HTMLElement {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 2px;
+        gap: var(--wam-label-gap, 2px);
         min-width: 48px;
-        font-family: monospace;
+        font-family: var(--wam-font-mono, monospace);
         user-select: none;
         cursor: grab;
       }
@@ -397,24 +399,32 @@ export default class WebAudioKnob extends HTMLElement {
       .wam-knob-dial {
         display: contents;
       }
-      wam-knob[data-size="xs"] { min-width: 32px; gap: 2px; }
-      wam-knob[data-size="xs"] .wam-knob-label { font-size: 0.68em; line-height: 1; margin: 0; }
+      wam-knob[data-size="xs"] { min-width: 32px; gap: var(--wam-label-gap, 2px); }
+      wam-knob[data-size="xs"] .wam-knob-label {
+        font-size: var(--wam-font-size-label, 0.68em);
+        line-height: 1;
+        margin: 0;
+      }
       wam-knob[data-size="xs"] .wam-knob-dial {
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 28px;
-        height: 28px;
+        width: var(--wam-knob-svg-xs, 28px);
+        height: var(--wam-knob-svg-xs, 28px);
       }
-      wam-knob[data-size="xs"] .wam-knob-svg { width: 28px; height: 28px; display: block; }
+      wam-knob[data-size="xs"] .wam-knob-svg {
+        width: var(--wam-knob-svg-xs, 28px);
+        height: var(--wam-knob-svg-xs, 28px);
+        display: block;
+      }
       wam-knob[data-size="xs"] .wam-knob-value {
         position: absolute;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.56em;
+        font-size: var(--wam-font-size-xs-val, 0.56em);
         line-height: 1;
         pointer-events: none;
       }
@@ -424,7 +434,7 @@ export default class WebAudioKnob extends HTMLElement {
       wam-knob[data-size="lg"] .wam-knob-svg { width: 56px; height: 56px; }
       .wam-knob-label {
         font-size: 0.7em;
-        color: #555;
+        color: var(--wam-text-muted, #555);
         text-transform: uppercase;
         letter-spacing: 0.05em;
         text-align: center;
@@ -439,7 +449,7 @@ export default class WebAudioKnob extends HTMLElement {
         min-width: 130px;
         max-width: 240px;
         font-size: 0.5rem;
-        font-family: monospace;
+        font-family: var(--wam-font-mono, monospace);
         text-align: left;
         line-height: 1;
         overflow: visible;
@@ -450,18 +460,18 @@ export default class WebAudioKnob extends HTMLElement {
         touch-action: none;
       }
       .wam-knob-track {
-        stroke: #222;
+        stroke: var(--wam-knob-track, #222);
       }
       .wam-knob-fill {
-        stroke: var(--slider-accent, #0f0);
+        stroke: var(--slider-accent, var(--wam-accent-default, #0f0));
       }
       .wam-knob-dot {
-        fill: var(--slider-accent, #0f0);
+        fill: var(--slider-accent, var(--wam-accent-default, #0f0));
       }
       .wam-knob-value {
-        font-size: 0.65em;
-        color: var(--slider-accent, #0f0);
-        font-family: monospace;
+        font-size: var(--wam-font-size-val, 0.65em);
+        color: var(--slider-accent, var(--wam-accent-default, #0f0));
+        font-family: var(--wam-font-mono, monospace);
         text-align: center;
       }
     `;

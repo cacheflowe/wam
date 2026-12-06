@@ -5,6 +5,7 @@ import "./knob.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
 import { attachRangeFineDrag, roundToStep } from "./drag-control.js";
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
+import { injectThemeCSS } from "./theme-css.js";
 
 /**
  * WebAudioSlider — shared range-input web component for audio parameter controls.
@@ -231,6 +232,7 @@ export default class WebAudioSlider extends HTMLElement {
   // ---- CSS (injected once) ----
 
   static _injectCSS() {
+    injectThemeCSS();
     if (WebAudioSlider.#cssInjected) return;
     WebAudioSlider.#cssInjected = true;
     const s = document.createElement("style");
@@ -240,7 +242,7 @@ export default class WebAudioSlider extends HTMLElement {
         flex-direction: column;
         gap: 4px;
         min-width: 80px;
-        font-family: monospace;
+        font-family: var(--wam-font-mono, monospace);
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
@@ -253,13 +255,13 @@ export default class WebAudioSlider extends HTMLElement {
       }
       .wam-label {
         font-size: 0.7em;
-        color: #555;
+        color: var(--wam-text-muted, #555);
         text-transform: uppercase;
         letter-spacing: 0.05em;
       }
       .wam-val {
-        color: var(--slider-accent, #0f0);
-        font-family: monospace;
+        color: var(--slider-accent, var(--wam-accent-default, #0f0));
+        font-family: var(--wam-font-mono, monospace);
       }
       .wam-hint {
         font-size: 0.6em;
@@ -268,9 +270,9 @@ export default class WebAudioSlider extends HTMLElement {
       }
       .wam-range {
         width: 100%;
-        height: 22px;
+        height: var(--wam-ctrl-h-strip, 22px);
         box-sizing: border-box;
-        accent-color: var(--slider-accent, #0f0);
+        accent-color: var(--slider-accent, var(--wam-accent-default, #0f0));
         touch-action: none;
       }
     `;

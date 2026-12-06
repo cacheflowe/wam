@@ -6,6 +6,7 @@ import "./knob.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
 import { recordAction } from "../global/undo-recorder.js";
 export { injectControlsCSS } from "./controls-css.js";
+export { injectThemeCSS } from "./theme-css.js";
 
 // Set to false to start all channel strips expanded by default.
 export const CHANNEL_STRIP_COLLAPSED_DEFAULT = true;

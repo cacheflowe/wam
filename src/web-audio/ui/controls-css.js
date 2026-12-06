@@ -1,3 +1,5 @@
+import { injectThemeCSS } from "./theme-css.js";
+
 let _controlsCSSInjected = false;
 
 /**
@@ -5,16 +7,17 @@ let _controlsCSSInjected = false;
  * Call from any controls component's bind() — only injects once.
  */
 export function injectControlsCSS() {
+  injectThemeCSS();
   if (_controlsCSSInjected) return;
   _controlsCSSInjected = true;
   const s = document.createElement("style");
   s.textContent = /* css */ `
     .wam-panel {
       display: block;
-      background: #141414;
-      border: 1px solid #222;
-      border-radius: 6px;
-      font-family: monospace;
+      background: var(--wam-bg-panel, #141414);
+      border: 1px solid var(--wam-border-panel, #222);
+      border-radius: var(--wam-radius-panel, 6px);
+      font-family: var(--wam-font-mono, monospace);
       -webkit-user-select: none;
       user-select: none;
     }
@@ -34,8 +37,8 @@ export function injectControlsCSS() {
     .wam-strip-scale-group .wam-select { max-width: 90px; }
     /* ---- Nav group label ---- */
     .wam-title {
-      font-size: 0.7em;
-      color: var(--slider-accent, #555);
+      font-size: var(--wam-font-size-title, 0.7em);
+      color: var(--slider-accent, var(--wam-text-muted, #555));
       text-transform: uppercase;
       letter-spacing: 0.1em;
       padding: 10px 14px 0;
@@ -60,18 +63,18 @@ export function injectControlsCSS() {
     .wam-section-top > .wam-controls[data-masonry] { display: block; position: relative; padding: 0; }
     .wam-section-top > .wam-controls[data-masonry][data-fx-divider]::before {
       content: ""; position: absolute; left: 8px; right: 8px;
-      top: var(--wam-fx-divider-y, 0px); height: 1px; background: #23263a; pointer-events: none;
+      top: var(--wam-fx-divider-y, 0px); height: 1px; background: var(--wam-border-fx-divider, #23263a); pointer-events: none;
     }
     .wam-section-top:not([data-hide-fx]) > .wam-controls:not([data-masonry]) > wam-fx-unit {
       display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; flex: 1 1 100%; width: 100%;
     }
     .wam-section-top:not([data-hide-ctrl]):not([data-hide-fx]) > .wam-controls:not([data-masonry]) > wam-fx-unit {
-      padding-top: 6px; margin-top: 2px; border-top: 1px solid #23263a;
+      padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--wam-border-fx-divider, #23263a);
     }
     wam-time-stretch-controls { display: contents; }
     .wam-controls .wam-section[data-fx-section] {
-      background: rgba(15, 20, 35, 0.3);
-      border-color: #2a2a3a;
+      background: var(--wam-bg-section-fx, rgba(15, 20, 35, 0.3));
+      border-color: var(--wam-border-section-fx, #2a2a3a);
     }
     .wam-section-top[data-hide-ctrl] .wam-controls .wam-section:not([data-fx-section]) { display: none; }
     .wam-section-top[data-hide-fx] .wam-controls .wam-section[data-fx-section] { display: none; }
@@ -82,15 +85,21 @@ export function injectControlsCSS() {
       box-sizing: border-box;
       min-width: 0;
       max-width: 100%;
-      gap: 4px;
-      padding: 5px 7px;
-      border: 1px solid #2a2a2a;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.02);
+      gap: var(--wam-section-gap, 4px);
+      padding: var(--wam-section-pad-y, 5px) var(--wam-section-pad-x, 7px);
+      border: 1px solid var(--wam-border-section, #2a2a2a);
+      border-radius: var(--wam-radius-section, 5px);
+      background: var(--wam-bg-section, rgba(255, 255, 255, 0.02));
     }
     .wam-section[hidden] { display: none !important; }
     .wam-section:has(.wam-curate-panel:not([hidden])) { flex: 1 1 100%; }
-    .wam-section .wam-title { padding: 0; }
+    .wam-section > .wam-title {
+      display: flex;
+      align-items: center;
+      min-height: var(--wam-section-title-h, 18px);
+      line-height: 1;
+      padding: 0;
+    }
     .wam-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .wam-title-toggle {
       height: 17px; min-height: 17px; padding: 0 6px; font-size: 0.62rem; line-height: 1;
@@ -104,10 +113,18 @@ export function injectControlsCSS() {
     .wam-lock-btn[data-locked] { opacity: 1; filter: none; }
     .wam-section[data-locked] { border-style: dashed; }
     .wam-section-controls {
+      --wam-ctrl-h: var(--wam-ctrl-h-std, 44px);
+      --wam-slot-h: var(--wam-slot-h-std, 58px);
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
-      gap: 4px 6px;
+      gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
+    }
+    .wam-pattern-row .wam-section-controls,
+    .wam-preset-section .wam-section-controls,
+    [data-density="compact"] .wam-section-controls {
+      --wam-ctrl-h: var(--wam-ctrl-h-compact, 28px);
+      --wam-slot-h: var(--wam-slot-h-compact, 42px);
     }
     .wam-ctrl-bar {
       flex: 1 1 100%;
@@ -116,11 +133,11 @@ export function injectControlsCSS() {
     }
     .wam-ctrl-bar .wam-ctrl-bar-controls {
       align-items: center;
-      gap: 4px 6px;
+      gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
     }
     .wam-ctrl-bar .wam-ctrl-bar-label {
-      font-size: 0.68em;
-      color: var(--slider-accent, #0f0);
+      font-size: var(--wam-font-size-label, 0.68em);
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
       text-transform: uppercase;
       letter-spacing: 0.08em;
       opacity: 0.85;
@@ -130,39 +147,59 @@ export function injectControlsCSS() {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      height: 22px;
-      min-height: 22px;
+      height: var(--wam-ctrl-h-strip, 22px);
+      min-height: var(--wam-ctrl-h-strip, 22px);
       margin: 0;
       padding: 0 8px;
-      font-family: monospace;
+      font-family: var(--wam-font-mono, monospace);
       font-size: 0.74em;
       line-height: 1;
       box-sizing: border-box;
-      border-radius: 3px;
-      border: 1px solid #333;
-      background: #14161e;
-      color: #7c8499;
+      border-radius: var(--wam-radius-ctrl, 3px);
+      border: 1px solid var(--wam-border-ctrl, #333);
+      background: var(--wam-bg-pill, #14161e);
+      color: var(--wam-text-pill, #7c8499);
       cursor: pointer;
       white-space: nowrap;
       touch-action: manipulation;
     }
     .wam-ctrl-bar .wam-ctrl-pill:hover {
-      border-color: #556;
-      color: #cfd6e8;
+      border-color: var(--wam-border-ctrl-hover, #556);
+      color: var(--wam-text-pill-hover, #cfd6e8);
     }
     .wam-ctrl-bar .wam-ctrl-pill[data-open] {
-      border-color: var(--slider-accent, #0f0);
-      color: var(--slider-accent, #0f0);
-      background: color-mix(in srgb, var(--slider-accent, #0f0) 14%, #111);
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
     }
     .wam-ctrl-bar .wam-ctrl-pill-all:not([data-open]) {
       border-style: dashed;
     }
-    .wam-section-controls wam-knob { min-width: 38px; gap: 1px; }
-    .wam-section-controls wam-knob .wam-knob-svg { width: 32px; height: 32px; }
-    .wam-section-controls wam-knob[data-size="xs"] { min-width: 32px; gap: 2px; }
-    .wam-section-controls wam-knob[data-size="xs"] .wam-knob-svg { width: 28px; height: 28px; }
-    .wam-section-controls wam-slider { flex: 1 1 110px; min-width: 96px; }
+    .wam-section-controls wam-knob { min-width: 38px; gap: var(--wam-label-gap, 2px); }
+    .wam-section-controls wam-knob .wam-knob-label {
+      display: flex; align-items: center; justify-content: center;
+      font-size: var(--wam-font-size-label, 0.68em);
+      height: var(--wam-label-h, 12px); line-height: var(--wam-label-h, 12px); margin: 0;
+    }
+    .wam-section-controls wam-knob .wam-knob-svg {
+      width: var(--wam-knob-svg-std, 32px); height: var(--wam-knob-svg-std, 32px); display: block;
+    }
+    .wam-section-controls wam-knob:not([data-size="xs"]) .wam-knob-value {
+      height: var(--wam-knob-val-h, 10px); line-height: var(--wam-knob-val-h, 10px);
+    }
+    .wam-section-controls wam-knob[data-size="xs"] { min-width: 32px; gap: var(--wam-label-gap, 2px); }
+    .wam-section-controls wam-knob[data-size="xs"] .wam-knob-svg {
+      width: var(--wam-knob-svg-xs, 28px); height: var(--wam-knob-svg-xs, 28px);
+    }
+    .wam-section-controls wam-slider {
+      flex: 1 1 110px; min-width: 96px; gap: var(--wam-label-gap, 2px); min-height: var(--wam-slot-h, 58px);
+    }
+    .wam-section-controls wam-slider .wam-top {
+      height: var(--wam-label-h, 12px); line-height: var(--wam-label-h, 12px); align-items: center;
+    }
+    .wam-section-controls wam-slider .wam-range {
+      height: var(--wam-ctrl-h, 44px); margin: 0;
+    }
     .wam-preset-section > .wam-section-controls {
       flex-direction: column;
       align-items: stretch;
@@ -174,19 +211,38 @@ export function injectControlsCSS() {
     .wam-mutate-row .wam-select { min-width: 58px; }
     .wam-wave-row { display: flex; gap: 4px; flex-wrap: wrap; }
     .wam-evolve-row { display: flex; gap: 3px; }
-    /* Stacked labeled controls (e.g. two enum selects) beside a knob */
+    /* Stacked labeled controls (e.g. two enum selects) beside a knob: horizontal rows matching Standard height */
     .wam-section-controls .wam-enum-stack {
+      --wam-ctrl-h: var(--wam-ctrl-h-stack, 27px);
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: var(--wam-stack-gap, 4px);
       align-items: stretch;
       align-self: flex-start;
-      flex: 1 1 82px;
+      flex: 1 1 110px;
       min-width: 0;
       max-width: 100%;
     }
     .wam-section-controls .wam-enum-stack > [hidden] { display: none; }
-    .wam-section-controls .wam-enum-stack .wam-ctrl { min-width: 0; max-width: 100%; flex: 0 0 auto; }
+    .wam-section-controls .wam-enum-stack .wam-ctrl {
+      flex-direction: row;
+      align-items: center;
+      gap: 4px;
+      height: var(--wam-ctrl-h-stack, 27px);
+      min-width: 0;
+      max-width: 100%;
+      flex: 0 0 auto;
+    }
+    .wam-section-controls .wam-enum-stack .wam-ctrl > label {
+      flex: 0 0 auto;
+      min-width: 6.5ch;
+      height: auto;
+      line-height: 1;
+    }
+    .wam-section-controls .wam-enum-stack .wam-ctrl > :nth-child(2) {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
     .wam-section-controls .wam-enum-stack .wam-select { width: 100%; max-width: 100%; min-width: 0; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
@@ -202,14 +258,14 @@ export function injectControlsCSS() {
     .wam-action-btn,
     .wam-jam-btn,
     .wam-play-btn {
-      font-family: monospace;
-      font-size: 0.8em;
-      height: 22px;
-      min-height: 22px;
+      font-family: var(--wam-font-mono, monospace);
+      font-size: var(--wam-font-size-ctrl, 0.8em);
+      height: var(--wam-ctrl-h-strip, 22px);
+      min-height: var(--wam-ctrl-h-strip, 22px);
       margin: 0;
       line-height: 1;
       box-sizing: border-box;
-      border-radius: 3px;
+      border-radius: var(--wam-radius-ctrl, 3px);
       white-space: nowrap;
       cursor: pointer;
     }
@@ -225,26 +281,26 @@ export function injectControlsCSS() {
       align-items: center;
       justify-content: center;
     }
-    /* Inside expanded Ctrl/FX/Seq panels, controls and icon buttons match the 28px xs-knob dial height */
+    /* Inside expanded Ctrl/FX/Seq panels, controls and action buttons adopt the active tier height */
     .wam-section-controls .wam-select,
     .wam-section-controls input.wam-num-input,
     .wam-section-controls .wam-wave-btn,
     .wam-section-controls .wam-toggle-btn,
     .wam-section-controls .wam-action-btn {
-      height: 28px;
-      min-height: 28px;
+      height: var(--wam-ctrl-h, 44px);
+      min-height: var(--wam-ctrl-h, 44px);
     }
     .wam-pattern-row .wam-action-btn {
-      min-width: 28px;
+      min-width: var(--wam-ctrl-h-compact, 28px);
       padding: 0 6px;
     }
     /* ---- Passive inputs (select, number, wave) ---- */
     .wam-select,
     input.wam-num-input,
     .wam-wave-btn {
-      background: #1a1a1a;
-      color: #888;
-      border: 1px solid #333;
+      background: var(--wam-bg-input, #1a1a1a);
+      color: var(--wam-text-ctrl, #888);
+      border: 1px solid var(--wam-border-ctrl, #333);
     }
     .wam-select { 
       padding: 0 5px; 
@@ -261,8 +317,8 @@ export function injectControlsCSS() {
     input.wam-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .wam-wave-btn { padding: 0 10px; }
     .wam-wave-btn.wam-wave-active {
-      color: var(--slider-accent, #0f0);
-      border-color: var(--slider-accent, #0f0);
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
     }
     /* ---- Neutral toggle buttons (Ctrl / Seq / FX / Mute / Solo) ---- */
     .wam-toggle-btn,
@@ -270,19 +326,19 @@ export function injectControlsCSS() {
     .wam-solo-btn {
       padding: 0 10px;
       background: transparent;
-      color: #555;
-      border: 1px solid #333;
+      color: var(--wam-text-muted, #555);
+      border: 1px solid var(--wam-border-ctrl, #333);
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
     .wam-toggle-btn[data-active] {
-      background: color-mix(in srgb, var(--slider-accent, #0f0) 15%, transparent);
-      color: var(--slider-accent, #0f0);
-      border-color: var(--slider-accent, #0f0);
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 15%, transparent);
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
     }
-    .wam-toggle-btn:hover { color: #888; border-color: #555; }
+    .wam-toggle-btn:hover { color: var(--wam-text-ctrl, #888); border-color: var(--wam-border-ctrl-hover, #555); }
     .wam-toggle-btn[data-active]:hover {
-      background: color-mix(in srgb, var(--slider-accent, #0f0) 25%, transparent);
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 25%, transparent);
     }
     .wam-mute-btn.wam-muted { background: #a00; color: #fff; border-color: #a00; }
     .wam-solo-btn.wam-soloed { background: #c90; color: #fff; border-color: #c90; }
@@ -290,9 +346,9 @@ export function injectControlsCSS() {
     .wam-action-btn,
     .wam-jam-btn,
     .wam-play-btn {
-      background: color-mix(in srgb, var(--slider-accent, #0f0) 10%, #111);
-      color: var(--slider-accent, #0f0);
-      border: 1px solid var(--slider-accent, #0f0);
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 10%, var(--wam-bg-panel, #111));
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      border: 1px solid var(--slider-accent, var(--wam-accent-default, #0f0));
       white-space: nowrap;
     }
     .wam-action-btn { padding: 0 12px; }
@@ -302,16 +358,16 @@ export function injectControlsCSS() {
     .wam-play-btn   { padding: 0 14px; letter-spacing: 0.04em; }
     .wam-action-btn:hover,
     .wam-jam-btn:hover,
-    .wam-play-btn:hover { background: var(--slider-accent, #0f0); color: #000; }
+    .wam-play-btn:hover { background: var(--slider-accent, var(--wam-accent-default, #0f0)); color: var(--wam-accent-contrast, #000); }
     .wam-action-btn:disabled {
       opacity: 0.35;
       cursor: default;
       pointer-events: none;
     }
     .wam-action-btn-danger {
-      background: color-mix(in srgb, #c00 10%, #111);
-      color: #e66;
-      border-color: #6f2f2f;
+      background: color-mix(in srgb, var(--wam-danger, #c00) 10%, var(--wam-bg-panel, #111));
+      color: var(--wam-danger-text, #e66);
+      border-color: var(--wam-danger-border, #6f2f2f);
     }
     .wam-action-btn-danger:hover {
       background: #b22;
@@ -379,17 +435,24 @@ export function injectControlsCSS() {
     .wam-ctrl {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--wam-label-gap, 2px);
       min-width: 0;
       flex: 0 1 auto;
     }
     .wam-ctrl-wide { flex: 1 1 170px; min-width: 140px; }
     .wam-ctrl label {
-      font-size: 0.68em;
-      color: #555;
+      font-size: var(--wam-font-size-label, 0.68em);
+      color: var(--wam-text-muted, #555);
       text-transform: uppercase;
       letter-spacing: 0.05em;
       margin: 0;
+    }
+    .wam-section-controls .wam-ctrl > label {
+      display: flex;
+      align-items: center;
+      height: var(--wam-label-h, 12px);
+      line-height: var(--wam-label-h, 12px);
+      white-space: nowrap;
     }
     .wam-ctrl > :nth-child(2) {
       margin-bottom: 0;
@@ -401,17 +464,17 @@ export function injectControlsCSS() {
       flex-wrap: wrap;
       gap: 6px;
       padding: 6px 10px;
-      border-top: 1px solid #1e1e1e;
+      border-top: 1px solid var(--wam-border-divider, #1e1e1e);
     }
     /* ---- Section visibility ---- */
     [data-hidden] { display: none !important; }
-    .wam-section-seq { border-top: 1px solid #1d1d1d; }
+    .wam-section-seq { border-top: 1px solid var(--wam-border-divider, #1d1d1d); }
     .wam-section-top[data-hidden] + .wam-section-seq { border-top: none; }
     /* ---- Channel strip (base used by <wam-transport>; instruments add [data-instrument-strip]) ---- */
     .wam-channel-strip {
       display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; padding: 4px 10px;
-      border-bottom: 1px solid #1d1d1d; border-radius: 5px 5px 0 0; overflow: visible;
-      position: sticky; top: 0; z-index: 10; background: #141414;
+      border-bottom: 1px solid var(--wam-border-divider, #1d1d1d); border-radius: 5px 5px 0 0; overflow: visible;
+      position: sticky; top: 0; z-index: 10; background: var(--wam-bg-panel, #141414);
     }
     .wam-strip-name-group { display: flex; align-items: center; gap: 5px; flex: 0 1 150px; min-width: 72px; overflow: hidden; }
     .wam-strip-name {
@@ -553,14 +616,13 @@ export function injectControlsCSS() {
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-move-group,
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-drag-handle { display: none; }
       .wam-preset-actions .wam-action-btn,
-      .wam-preset-row .wam-action-btn,
-      .wam-wave-row .wam-wave-btn {
-        height: 28px;
-        min-height: 28px;
+      .wam-preset-row .wam-action-btn {
+        height: var(--wam-ctrl-h-compact, 28px);
+        min-height: var(--wam-ctrl-h-compact, 28px);
       }
       .wam-ctrl-bar .wam-ctrl-pill {
-        height: 28px;
-        min-height: 28px;
+        height: var(--wam-ctrl-h-compact, 28px);
+        min-height: var(--wam-ctrl-h-compact, 28px);
         padding: 0 9px;
         font-size: 0.76em;
       }
@@ -593,8 +655,8 @@ export function injectControlsCSS() {
     }
     /* ---- Preset Curation Workbench (ui/controls/preset-curator.js) ---- */
     .wam-action-btn[data-active] {
-      border-color: var(--slider-accent, #0f0);
-      color: var(--slider-accent, #0f0);
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
       background: #1a241a;
     }
     .wam-curate-panel {
@@ -602,8 +664,8 @@ export function injectControlsCSS() {
       width: 100%;
       margin-top: 0.35rem;
       padding: 0.45rem 0.55rem;
-      background: #0d0d0d;
-      border: 1px solid #262626;
+      background: var(--wam-bg-well, #0d0d0d);
+      border: 1px solid var(--wam-border-section, #262626);
       border-radius: 4px;
       display: flex;
       flex-direction: column;
