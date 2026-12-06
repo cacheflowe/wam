@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-12-05
+Last reviewed: 2026-12-06
 
 ## Vision
 
@@ -26,12 +26,18 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Revisit sequence randomizing & evolving (discuss)** | Medium | Shift (`←`/`→`) & Notes-only Randomize (`♪`) shipped; hold a dedicated conversation later on how pattern randomize & evolve should work together |
 | **Copy / Paste single instrument JSON across songs** | — | *Done (2026-12-05)* — expanded strip `⧉` Copy JSON button + `+ Add` → `📋 Paste Instrument JSON` via [instrument-clip.js](../../src/web-audio/global/instrument-clip.js) |
 | **Alternate Sequencer View: Piano Roll + Step Properties Bar** | — | *Done (2026-12-05)* — shipped toggleable `<wam-piano-roll>` `Roll` view for pitched instruments (`synth-*`, Sampler) and Break Slicer (`S1..S16` slice lanes) with a selected-note step-properties strip underneath (accent, slide, probability, ratchet, trig conditions) ([piano-roll.js](../../src/web-audio/ui/piano-roll.js)) |
+| **Piano Roll auto-scroll to active notes** | High | Quick polish on `<wam-piano-roll>` ([piano-roll.js](../../src/web-audio/ui/piano-roll.js)): auto-center vertical scroll around active notes when opening the roll or switching patterns/tracks instead of starting at the top |
+| **Parametric EQ frequency-response graph** | High | Compact `<canvas>` curve inside `<wam-fx-unit>`'s EQ stage using native `BiquadFilterNode.getFrequencyResponse()` across `_low`/`_mid`/`_high` (20 Hz–20 kHz log scale), redrawing only when EQ opens or an EQ knob changes (0% idle CPU) |
 | **Zero-Glitch Live Performance Loading (Background Song Staging & Caches)** | — | *Done (2026-12-05)* — shipped per-`AudioContext` `AudioBuffer` + `WeakMap` reverse-buffer caches ([sample-utils.js](../../src/web-audio/global/sample-utils.js)), static `<wam-knob>` SVG template cloning ([knob.js](../../src/web-audio/ui/knob.js)), and 2-track/frame background song staging with bar-downbeat atomic swap & epoch cancellation ([playground.js](../../src/app/playground.js)); optional collapsed-strip DOM deferral remains available if ever needed |
 | **Undo coverage audit & architecture consolidation** | — | *Done (2026-12-05)* — unified `<wam-tracker>` undo/redo into global `undoHistory` (`scope: this`), added undoable FX `Reset` pill in `<wam-fx-unit>`, and added undo/redo for Playground track add, remove, paste JSON, and song load |
+| **Piano Roll note length / gate & ADSR sustain** | Medium | Optional per-step `length` (in steps, default `1`, drag note right edge in Piano Roll) scaling `durationSec` so `applyADSR(..., { releaseAt: t + durationSec })` naturally holds `Sustain` across multi-step notes without needing full live Note-On/Note-Off voice tracking; discuss live MIDI Note-Off separately if desired |
+| **Per-step parameter locks (trigger-time automation)** | Medium | Elektron-style sparse per-step param overrides (`step.locks = { cutoff: 4200, ... }`) driven by `static PARAMS`, editable in the Piano Roll selected-step properties bar (and Tracker), applied per-trigger so unlocked steps snap back to baseline knob values (discuss scope before coding) |
+| **Global CSS token & theming system** | Medium | Sweep embedded CSS across all instruments and Web Components, extract semantic surface/border/text/control tokens (`--wam-*`) for clean global re-theming while preserving layout and per-instrument `--slider-accent` / `--fx-accent` color cascade |
 | **Revisit 808 Kick/Bass musical note mode (discuss first)** | Medium | Explore true melodic pitch tracking on `synth-808.js` (always pitched vs. drum/bass mode toggle) so it can play basslines like other synths while preserving existing song JSON; discuss design before coding |
 | **Song-writing rethink: Scene / Sequence-Bank combos (Tracker long-term — discuss)** | High | Rethink Tracker as a song-writing & performance tool with a bank of multi-instrument sequence preset combos (enabling/switching per-instrument sequences to progress through song sections); discuss design before coding |
 | **Vocoder polish & testing** | Low | Deprioritized specialty item; gate threshold added, remaining: latency & carrier routing |
 | **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)) |
+| **Audio/Visual 4-bar loop renderer & exporter** | Future | Render a seamless 4-bar looping audio + visual export of the active Playground arrangement (offline/real-time A/V capture paired with a visual component) |
 | **Revisit global / automated Evolve (`Conductor`)** | Low | Re-evaluate mental model, UI visibility, and how automatic `Energy` / `Drift` variations behave across multi-pattern chains |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock (note input & step recording shipped via `launchkey-controller.js` + `Playback.playNote()`) |
 | **Inline Sampler file picker** | Low | Page-level audio drop → embedded base64 Sampler shipped; remaining: optional inline file-picker button inside Sampler controls (like Loop Player `loadByFile`) |
