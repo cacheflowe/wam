@@ -239,6 +239,7 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
       startY: t.clientY ?? 0,
       enabled,
       startPos: curPos >= 0 ? curPos : 0,
+      startIdx: select.selectedIndex,
       stepPx: (select.options?.length ?? 0) > 16 ? STEP_PX_LONG : STEP_PX_DEFAULT,
       scrubbed: false,
       aborted: false,
@@ -269,15 +270,30 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
     const nextPos = Math.max(0, Math.min(active.enabled.length - 1, active.startPos + delta));
     const nextIdx = active.enabled[nextPos];
     if (active.select.selectedIndex !== nextIdx) {
-      active.select.selectedIndex = nextIdx;
-      active.select.dispatchEvent(new Event("change", { bubbles: true }));
-      const display = active.select.options[nextIdx]?.textContent?.trim() ?? "";
+      const target = active.select;
+      const hudKey = `select-scrub:${active.label}`;
+      const label = active.label;
+      const startIdx = active.startIdx;
+      const startDisplay = active.startDisplay;
+      target.selectedIndex = nextIdx;
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+      const display = target.options[nextIdx]?.textContent?.trim() ?? "";
+      const reset = () => {
+        if (target.selectedIndex === startIdx) return;
+        target.selectedIndex = startIdx;
+        target.dispatchEvent(new Event("change", { bubbles: true }));
+        document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
+          detail: { key: hudKey, label, display: startDisplay, startDisplay },
+        }));
+      };
       document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
         detail: {
-          key: `select-scrub:${active.label}`,
-          label: active.label,
+          key: hudKey,
+          label,
           display,
-          startDisplay: active.startDisplay,
+          startDisplay,
+          note: "↕ slide to scrub · tap for list",
+          reset,
         },
       }));
     }

@@ -80,6 +80,8 @@ export function injectThemeCSS() {
       --wam-danger: #c00;
       --wam-danger-text: #e66;
       --wam-danger-border: #6f2f2f;
+      --wam-select-scrub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%238892a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.2L6 3.5l2.5 2.7'/%3E%3Cpath d='M3.5 9.8L6 12.5l2.5-2.7'/%3E%3C/svg%3E");
+      --wam-select-scrub-icon-active: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.2L6 3.5l2.5 2.7'/%3E%3Cpath d='M3.5 9.8L6 12.5l2.5-2.7'/%3E%3C/svg%3E");
     }
   `;
   (document.head ?? document.documentElement).prepend(s);

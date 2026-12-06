@@ -323,12 +323,25 @@ export function injectControlsCSS() {
       min-width: 64px; 
       max-width: 150px; 
     }
+    .wam-select:not([data-no-scrub]):not(:disabled) {
+      background-image: var(--wam-select-scrub-icon);
+      background-repeat: no-repeat;
+      background-position: right 4px center;
+      background-size: 10px 14px;
+      padding-right: 17px;
+    }
     .wam-select[data-scrubbing] {
       border-color: var(--slider-accent, var(--wam-accent-default, #0f0)) !important;
       box-shadow: 0 0 0 1px var(--slider-accent, var(--wam-accent-default, #0f0));
+      background-image: var(--wam-select-scrub-icon-active);
+      color: var(--wam-text-primary, #eef);
     }
     @media (pointer: coarse) {
       .wam-select:not([data-no-scrub]) { touch-action: pan-x; }
+      .wam-select:not([data-no-scrub]):not(:disabled) {
+        background-size: 11px 15px;
+        padding-right: 19px;
+      }
     }
     .wam-preset-row .wam-select { min-width: 0; max-width: none; }
     input.wam-num-input {

@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { Events } from "../src/web-audio/global/events.js";
 import { installSelectTouchScrub } from "../src/web-audio/ui/drag-control.js";
+import { injectControlsCSS } from "../src/web-audio/ui/controls-css.js";
+import "../src/web-audio/ui/value-hud.js";
 import "../src/web-audio/instruments/registry.js";
 import "../src/web-audio/ui/knob.js";
 import "../src/web-audio/ui/slider.js";
@@ -302,8 +304,11 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
     expect(select.hasAttribute("data-scrubbing")).toBe(false);
   });
 
-  it("scrubs options on vertical touch slide, emits VALUE_HUD, and suppresses synthetic click", () => {
+  it("scrubs options on vertical touch slide, emits VALUE_HUD with hint & reset, and suppresses synthetic click", () => {
+    injectControlsCSS();
     installSelectTouchScrub();
+    const hud = document.createElement("wam-value-hud");
+    document.body.appendChild(hud);
     const select = makeWrappedSelect({ values: ["sine", "tri", "saw", "sq"] });
     const changes = [];
     const hudEvents = [];
@@ -314,6 +319,10 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
     document.addEventListener(Events.VALUE_HUD, onHud);
 
     try {
+      const styleText = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+      expect(styleText).toContain(".wam-select:not([data-no-scrub]):not(:disabled)");
+      expect(styleText).toContain("--wam-select-scrub-icon");
+
       select.dispatchEvent(touchEvt("touchstart", [{ identifier: 7, clientX: 50, clientY: 100 }]));
       const move1 = touchEvt("touchmove", [{ identifier: 7, clientX: 50, clientY: 74 }]); // -26px -> +1 option
       select.dispatchEvent(move1);
@@ -321,12 +330,17 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
       expect(select.hasAttribute("data-scrubbing")).toBe(true);
       expect(select.selectedIndex).toBe(1);
       expect(changes).toEqual(["tri"]);
-      expect(hudEvents.at(-1)).toEqual({
+      const hudDetail = hudEvents.at(-1);
+      expect(hudDetail).toMatchObject({
         key: "select-scrub:Wave",
         label: "Wave",
         display: "TRI",
         startDisplay: "SINE",
+        note: "↕ slide to scrub · tap for list",
       });
+      expect(typeof hudDetail.reset).toBe("function");
+      expect(hud.querySelector(".wam-vh-note")?.hidden).toBe(false);
+      expect(hud.querySelector(".wam-vh-note")?.textContent).toBe("↕ slide to scrub · tap for list");
 
       const move2 = touchEvt("touchmove", [{ identifier: 7, clientX: 50, clientY: 50 }]); // -50px -> +2 options
       select.dispatchEvent(move2);
@@ -342,6 +356,11 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
       select.dispatchEvent(click);
       expect(click.defaultPrevented).toBe(true);
       expect(clickSpy).not.toHaveBeenCalled();
+
+      // HUD reset callback reverts selectedIndex back to startDisplay
+      hudEvents.at(-1).reset();
+      expect(select.selectedIndex).toBe(0);
+      expect(changes).toEqual(["tri", "saw", "sine"]);
     } finally {
       document.removeEventListener(Events.VALUE_HUD, onHud);
     }
