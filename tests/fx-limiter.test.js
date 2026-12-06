@@ -30,6 +30,14 @@ describe("MasterLimiter", () => {
     l.drive = -5; // clamped to 0
     expect(l.drive).toBe(0);
 
+    expect(l.threshold).toBe(-1.5);
+    l.threshold = -12;
+    expect(l.threshold).toBe(-12);
+    l.threshold = -50; // clamped to -24
+    expect(l.threshold).toBe(-24);
+    l.threshold = 6; // clamped to 0
+    expect(l.threshold).toBe(0);
+
     l.drive = 6;
     l.enabled = false;
     expect(l.enabled).toBe(false);
@@ -89,9 +97,16 @@ describe("MasterLimiter", () => {
     const masterStage = t._fxUnit.querySelector('[data-fx-stage="limiter"].wam-section');
     expect(masterStage).toBeTruthy();
     const masterToggle = masterStage.querySelector('[param="limiterEnabled"]');
+    const masterThresh = masterStage.querySelector('wam-knob[param="limiterThreshold"]');
     const masterGain = masterStage.querySelector('wam-knob[param="limiterDrive"]');
     expect(masterToggle.value).toBe(1);
+    expect(Number(masterThresh.value)).toBe(-1.5);
     expect(Number(masterGain.value)).toBe(0);
+
+    masterThresh.value = -8.5;
+    masterThresh.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "limiterThreshold", value: -8.5 } }));
+    expect(t._limiter.threshold).toBe(-8.5);
+    expect(t.toJSON().fx.limiterThreshold).toBe(-8.5);
 
     masterGain.value = 6.5;
     masterGain.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "limiterDrive", value: 6.5 } }));
@@ -109,6 +124,12 @@ describe("MasterLimiter", () => {
     expect(chFx.chain.limiter.enabled).toBe(false);
     const chStage = chFx.querySelector('[data-fx-stage="limiter"].wam-section');
     expect(chStage).toBeTruthy();
+    const chThresh = chStage.querySelector('wam-knob[param="limiterThreshold"]');
+    expect(Number(chThresh.value)).toBe(-1.5);
+    chThresh.value = -10;
+    chThresh.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "limiterThreshold", value: -10 } }));
+    expect(chFx.chain.limiter.threshold).toBe(-10);
+    expect(chFx.toJSON().limiterThreshold).toBe(-10);
     chStage.querySelector('[param="limiterEnabled"]').click();
     expect(chFx.chain.limiter.enabled).toBe(true);
     expect(chFx.toJSON().limiterEnabled).toBe(1);

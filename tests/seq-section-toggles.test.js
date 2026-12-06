@@ -65,4 +65,14 @@ describe("Seq section toggles", () => {
     ctrl.querySelector("[data-seq-all]").click();
     expect(sections.every((s) => s.hidden)).toBe(true);
   });
+
+  it("standardizes [data-seq-bar] as a .wam-section card and aligns .wam-section-seq > .wam-controls spacing", () => {
+    const ctrl = mount();
+    const bar = ctrl.querySelector("[data-seq-bar]");
+    expect(bar.classList.contains("wam-section")).toBe(true);
+    expect(bar.classList.contains("wam-ctrl-bar")).toBe(true);
+
+    const stylesText = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(stylesText).toMatch(/\.wam-section-seq > \.wam-controls\s*\{[^}]*gap:\s*6px;[^}]*padding:\s*6px 8px 8px;/s);
+  });
 });

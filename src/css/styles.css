@@ -104,7 +104,10 @@ small {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 6px;
-  padding: 2px 0 6px;
+  padding: 0;
+}
+.wam-pattern-row:not(:has(.wam-section:not([hidden]))) {
+  display: none;
 }
 
 .wam-pattern-row > .wam-section {

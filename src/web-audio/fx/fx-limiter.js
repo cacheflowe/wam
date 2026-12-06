@@ -41,13 +41,14 @@ function getSharedCeilingCurve() {
 export class MasterLimiter {
   /**
    * @param {AudioContext} ctx
-   * @param {{ enabled?: boolean, drive?: number }} [o]
+   * @param {{ enabled?: boolean, drive?: number, threshold?: number }} [o]
    */
-  constructor(ctx, { enabled = true, drive = 0 } = {}) {
+  constructor(ctx, { enabled = true, drive = 0, threshold = -1.5 } = {}) {
     this.ctx = ctx;
     this.input = ctx.createGain();
     this._out = ctx.createGain();
     this._driveDb = 0;
+    this._thresholdDb = -1.5;
 
     this._comp = ctx.createDynamicsCompressor();
     const set = (param, v) => {
@@ -67,8 +68,12 @@ export class MasterLimiter {
     this._enabled = null;
     this.enabled = enabled;
     this.drive = drive;
+    this.threshold = threshold;
     if (this.input.gain) {
       this.input.gain.value = this._enabled ? Math.pow(10, this._driveDb / 20) : 1;
+    }
+    if (this._comp.threshold && "value" in this._comp.threshold) {
+      this._comp.threshold.value = this._thresholdDb;
     }
   }
 
@@ -96,6 +101,16 @@ export class MasterLimiter {
   set drive(db) {
     this._driveDb = Math.max(0, Math.min(12, Number.isFinite(db) ? db : 0));
     this._updateInputGain();
+  }
+
+  /** Brickwall compressor threshold in dB (`-24..0`). */
+  get threshold() {
+    return this._thresholdDb;
+  }
+
+  set threshold(db) {
+    this._thresholdDb = Math.max(-24, Math.min(0, Number.isFinite(db) ? db : -1.5));
+    this._comp?.threshold?.setTargetAtTime?.(this._thresholdDb, this.ctx.currentTime, 0.02);
   }
 
   _updateInputGain() {

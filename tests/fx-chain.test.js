@@ -16,7 +16,7 @@ const SAMPLE_FX = {
   driveMix: 0.4, driveAmount: 0.6, driveTone: 5500, driveMode: 1,
   widthAmount: 1.5, widthHaas: 6, widthMonoBass: 1, widthMonoFreq: 140,
   compAmount: 0.5, compAttack: 20, compRelease: 300, compSync: 1, compReleaseBeats: 2, compThreshold: 0.3,
-  limiterEnabled: 1, limiterDrive: 4.5,
+  limiterEnabled: 1, limiterThreshold: -9, limiterDrive: 4.5,
 };
 
 describe("FxChain (headless)", () => {
@@ -29,7 +29,7 @@ describe("FxChain (headless)", () => {
 
   it("constructor options seed the params; defaults otherwise", () => {
     const fx = new FxChain(new AudioContext(), { bpm: 128, reverbWet: 0.15, delayInterval: 0.75 });
-    expect(fx.toJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3, limiterEnabled: 0, limiterDrive: 0 });
+    expect(fx.toJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3, limiterEnabled: 0, limiterThreshold: -1.5, limiterDrive: 0 });
     expect(fx.limiter.enabled).toBe(false);
     expect(fx.bpm).toBe(128);
   });

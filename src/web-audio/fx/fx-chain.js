@@ -176,6 +176,7 @@ export class FxChain {
     this.limiter = new MasterLimiter(ctx, {
       enabled: Number(options.limiterEnabled ?? 0) >= 0.5,
       drive: options.limiterDrive ?? 0,
+      threshold: options.limiterThreshold ?? -1.5,
     });
     this._bpm = options.bpm ?? 120;
     this._compSync = (options.compSync ?? 0) >= 0.5;
@@ -340,6 +341,7 @@ export class FxChain {
       case "compThreshold": this.compressor.threshold = value; break;
       case "limiterEnabled": this.limiter.enabled = Number(value) >= 0.5; break;
       case "limiterDrive": this.limiter.drive = value; break;
+      case "limiterThreshold": this.limiter.threshold = value; break;
     }
   }
 
@@ -505,6 +507,7 @@ export class FxChain {
       compThreshold: this.compressor.threshold ?? 0.1,
       limiterEnabled: this.limiter.enabled ? 1 : 0,
       limiterDrive: this.limiter.drive ?? 0,
+      limiterThreshold: this.limiter.threshold ?? -1.5,
     };
   }
 

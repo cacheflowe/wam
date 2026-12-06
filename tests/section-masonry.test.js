@@ -97,11 +97,12 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const patternRow = ctrl.querySelector(".wam-pattern-row");
     expect(patternRow).toBeTruthy();
     expect(patternRow.querySelectorAll(":scope > .wam-section").length).toBe(4);
-    expect(ctrl._seqControls.querySelectorAll(":scope > .wam-section").length).toBe(1);
+    expect(ctrl._seqControls.querySelectorAll(":scope > .wam-section:not([data-seq-bar])").length).toBe(1);
+    expect(ctrl._seqControls.querySelector(":scope > [data-seq-bar].wam-section")).toBeTruthy();
 
     // Steps section stays as a direct .wam-section child of _seqControls (top);
     // compact toggle lives in its header, not inside a controls row
-    const stepsSec = ctrl._seqControls.querySelector(":scope > .wam-section");
+    const stepsSec = ctrl._seqControls.querySelector(":scope > .wam-section:not([data-seq-bar])");
     expect(stepsSec).toBe(ctrl._seqPanel._stepsSectionEl);
     expect(stepsSec.querySelector(":scope > .wam-title .wam-title-toggle")).toBe(ctrl._seqPanel.compactBtn);
     expect(stepsSec.querySelector(".wam-section-controls .wam-toggle-btn")).toBeNull();

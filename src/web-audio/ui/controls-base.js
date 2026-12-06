@@ -426,7 +426,6 @@ export class WebAudioControlsBase extends HTMLElement {
     if (sections.length === 0) return;
 
     const { el: bar, controls: barCtrl } = createSection("Seq");
-    bar.classList.remove("wam-section");
     bar.classList.add("wam-ctrl-bar");
     bar.setAttribute("data-seq-bar", "");
     const titleEl = bar.querySelector(".wam-title");

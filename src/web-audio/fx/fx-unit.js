@@ -133,6 +133,7 @@ const STAGE_DEFAULTS = {
   },
   limiter: {
     limiterEnabled: 0,
+    limiterThreshold: -1.5,
     limiterDrive: 0,
   },
 };
@@ -375,6 +376,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("compReleaseBeats", obj.compReleaseBeats);
     restore("compThreshold", obj.compThreshold);
     restore("limiterEnabled", obj.limiterEnabled, '[param="limiterEnabled"]');
+    restore("limiterThreshold", obj.limiterThreshold);
     restore("limiterDrive", obj.limiterDrive);
     if ("compSourceId" in saved && !obj.compSourceId) {
       if (this._sidechainPicker) this._sidechainPicker.value = "";
@@ -1104,6 +1106,11 @@ export default class WebAudioFxUnit extends HTMLElement {
     limCtrl.appendChild(
       this._addToggle("limiterEnabled", "Limit", options.limiterEnabled ?? 0, {
         tooltip: "Safety brickwall limiter (~-0.1 dBFS ceiling) — prevents clipping and normalizes hot or quiet tracks.",
+      }),
+    );
+    limCtrl.appendChild(
+      this._addSlider("limiterThreshold", "Thresh dB", -24, 0, 0.5, options.limiterThreshold ?? -1.5, {
+        tooltip: "Brickwall threshold in dB (-24 to 0 dB) — lower to tame spiky peaks without boosting volume.",
       }),
     );
     limCtrl.appendChild(

@@ -505,6 +505,16 @@ export function injectControlsCSS() {
     /* ---- Section visibility ---- */
     [data-hidden] { display: none !important; }
     .wam-section-seq { border-top: 1px solid var(--wam-border-divider, #1d1d1d); }
+    .wam-section-seq > .wam-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 8px 8px;
+    }
+    .wam-section-seq > .wam-controls > .wam-ctrl-bar[data-seq-bar] {
+      flex: 0 0 auto;
+      width: 100%;
+    }
     .wam-section-top[data-hidden] + .wam-section-seq { border-top: none; }
     /* ---- Channel strip (base used by <wam-transport>; instruments add [data-instrument-strip]) ---- */
     .wam-channel-strip {
