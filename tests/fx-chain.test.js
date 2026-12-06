@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { FxChain } from "../src/web-audio/fx/fx-chain.js";
 import "../src/web-audio/fx/fx-unit.js";
+import "../src/web-audio/ui/transport.js";
 
 const SAMPLE_FX = {
   eqLowGain: 3.5, eqLowFreq: 140, eqMidGain: -4.5, eqMidFreq: 1200, eqMidQ: 1.8, eqHighGain: 2.5, eqHighFreq: 7500,
@@ -235,5 +236,44 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     // Moving non-EQ knob even while EQ is open skips unnecessary EQ redraw
     delKnob.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "delayMix", value: 0.2 } }));
     expect(el._eqDrawCount).toBe(2);
+    document.body.innerHTML = "";
+  });
+
+  it("supports a stages allowlist (used by Transport Master FX) while preserving full FxChain serialization", () => {
+    const el = mount({ stages: ["eq", "filter", "delay", "reverb"] });
+    const stageIds = [...el.querySelectorAll(".wam-section[data-fx-stage]")].map((s) => s.dataset.fxStage);
+    const pillIds = [...el.querySelectorAll(".wam-fx-pill[data-fx-stage]")].map((p) => p.dataset.fxStage);
+    expect(stageIds).toEqual(["eq", "filter", "delay", "reverb"]);
+    expect(pillIds).toEqual(["eq", "filter", "delay", "reverb"]);
+
+    // All pill toggles only the 4 allowed stages
+    const allBtn = el.querySelector("[data-fx-all]");
+    allBtn.click();
+    expect(stageIds.every((id) => el.isStageOpen(id))).toBe(true);
+    allBtn.click();
+    expect(stageIds.every((id) => !el.isStageOpen(id))).toBe(true);
+
+    // Hidden FxChain params still apply via fromJSON and round-trip cleanly via toJSON
+    el.fromJSON({ chorusWet: 0.42, driveMix: 0.25, reverbWet: 0.3 });
+    const out = el.toJSON();
+    expect(out.chorusWet).toBeCloseTo(0.42, 4);
+    expect(out.driveMix).toBeCloseTo(0.25, 4);
+    expect(out.reverbWet).toBeCloseTo(0.3, 4);
+    expect(el.isStageOpen("reverb")).toBe(true);
+
+    // Default <wam-fx-unit> without stages still mounts all 12 stages
+    const full = mount();
+    expect(full.querySelectorAll(".wam-section[data-fx-stage]").length).toBe(12);
+
+    // <wam-transport> uses only EQ, Filter, Delay, Reverb for Master FX
+    const ctx = new AudioContext();
+    const transport = document.createElement("wam-transport");
+    document.body.appendChild(transport);
+    transport.init(ctx, { bpm: 120 });
+    const masterStages = [...transport._fxUnit.querySelectorAll(".wam-section[data-fx-stage]")].map(
+      (s) => s.dataset.fxStage,
+    );
+    expect(masterStages).toEqual(["eq", "filter", "delay", "reverb"]);
+    document.body.innerHTML = "";
   });
 });

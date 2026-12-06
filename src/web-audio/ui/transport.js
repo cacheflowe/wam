@@ -121,6 +121,9 @@ function injectTransportCSS() {
  *   controls-change       bubbles on any parameter change (matches instrument convention)
  */
 export class WebAudioTransportControls extends HTMLElement {
+  /** Master-bus FX stages exposed in Transport UI (full FxChain remains active for song compatibility). */
+  static MASTER_FX_STAGES = ["eq", "filter", "delay", "reverb"];
+
   constructor() {
     super();
     this._ctx = null;
@@ -378,7 +381,12 @@ export class WebAudioTransportControls extends HTMLElement {
   }
 
   _setupRouting(ctx, waveform, color, bpm, fxOptions) {
-    this._fxUnit.init(ctx, { title: "Master FX", bpm, ...fxOptions });
+    this._fxUnit.init(ctx, {
+      title: "Master FX",
+      bpm,
+      stages: WebAudioTransportControls.MASTER_FX_STAGES,
+      ...fxOptions,
+    });
     this._masterGain.connect(this._fxUnit.input);
 
     // Safety limiter at the very end: everything downstream (meters, recorder, output) hears it.

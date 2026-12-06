@@ -148,6 +148,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.chain = null;
     this._sidechainPicker = null;
     this._stages = new Map(); // id → { el, btn, label, resetBtn }
+    this._allowedStages = null;
     this._fxBar = null;
     this._fxAllBtn = null;
     this._eqCanvas = null;
@@ -210,6 +211,7 @@ export default class WebAudioFxUnit extends HTMLElement {
    */
   init(ctx, options = {}) {
     this._ctx = ctx;
+    this._allowedStages = Array.isArray(options.stages) ? new Set(options.stages) : null;
     this.chain = new FxChain(ctx, options);
 
     // ---- UI ----
@@ -261,15 +263,18 @@ export default class WebAudioFxUnit extends HTMLElement {
     /** Set a knob/toggle value and dispatch its event so handleFxInput applies the change. */
     const restore = (param, value, selector) => {
       if (value == null) return;
+      const numVal = typeof value === "number" ? value : parseFloat(value);
       const s = this.querySelector(selector || `wam-knob[param="${param}"]`);
       if (s) {
         s.value = value;
         s.dispatchEvent(
           new CustomEvent("knob-input", {
             bubbles: true,
-            detail: { param, value: typeof value === "number" ? value : parseFloat(value) },
+            detail: { param, value: numVal },
           }),
         );
+      } else if (Number.isFinite(numVal)) {
+        this.chain.set(param, numVal);
       }
     };
 
@@ -588,6 +593,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.appendChild(bar);
 
     const mkFxSection = (id, label) => {
+      const allowed = !this._allowedStages || this._allowedStages.has(id);
       const { el, controls } = createSection(label);
       el.setAttribute("data-fx-section", "");
       el.setAttribute("data-fx-stage", id);
@@ -609,30 +615,39 @@ export default class WebAudioFxUnit extends HTMLElement {
         resetBtn.addEventListener("click", () => this.resetStage(id, { recordUndo: true }));
         titleRow.append(titleText, resetBtn);
       }
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "wam-fx-pill";
-      btn.dataset.fxStage = id;
-      btn.textContent = label;
-      btn.title = `Show / hide ${label} FX controls`;
-      btn.addEventListener("click", () => {
-        this.setStageOpen(id, !this.isStageOpen(id));
-        this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
-      });
-      barCtrls.appendChild(btn);
-      this._stages.set(id, { el, btn, label, resetBtn });
-      return { el, controls };
+      if (allowed) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "wam-fx-pill";
+        btn.dataset.fxStage = id;
+        btn.textContent = label;
+        btn.title = `Show / hide ${label} FX controls`;
+        btn.addEventListener("click", () => {
+          this.setStageOpen(id, !this.isStageOpen(id));
+          this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
+        });
+        barCtrls.appendChild(btn);
+        this._stages.set(id, { el, btn, label, resetBtn });
+      }
+      return { el, controls, allowed };
+    };
+    const mountStage = (el, allowed) => {
+      if (allowed) this.appendChild(el);
     };
     // ---- 3-Band EQ ----
-    const { el: eqEl, controls: eqCtrl } = mkFxSection("eq", "EQ");
-    const eqCanvas = document.createElement("canvas");
-    eqCanvas.className = "wam-eq-graph";
-    eqCanvas.setAttribute("data-eq-graph", "");
-    eqCanvas.width = 140;
-    eqCanvas.height = 54;
-    eqCanvas.setAttribute("aria-label", "EQ frequency response curve");
-    this._eqCanvas = eqCanvas;
-    eqCtrl.appendChild(eqCanvas);
+    const { el: eqEl, controls: eqCtrl, allowed: eqAllowed } = mkFxSection("eq", "EQ");
+    if (eqAllowed) {
+      const eqCanvas = document.createElement("canvas");
+      eqCanvas.className = "wam-eq-graph";
+      eqCanvas.setAttribute("data-eq-graph", "");
+      eqCanvas.width = 140;
+      eqCanvas.height = 54;
+      eqCanvas.setAttribute("aria-label", "EQ frequency response curve");
+      this._eqCanvas = eqCanvas;
+      eqCtrl.appendChild(eqCanvas);
+    } else {
+      this._eqCanvas = null;
+    }
     eqCtrl.appendChild(
       this._addSlider("eqLowGain", "Low dB", -15, 15, 0.5, options.eqLowGain ?? 0, {
         tooltip: "Low shelf gain in dB (-15 to +15 dB).",
@@ -671,10 +686,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "High shelf corner frequency in Hz.",
       }),
     );
-    this.appendChild(eqEl);
+    mountStage(eqEl, eqAllowed);
 
     // ---- Auto-Wah ----
-    const { el: wahEl, controls: wahCtrl } = mkFxSection("wah", "Auto-Wah");
+    const { el: wahEl, controls: wahCtrl, allowed: wahAllowed } = mkFxSection("wah", "Auto-Wah");
     wahCtrl.appendChild(
       this._addSlider("wahWet", "Wet", 0, 1, 0.01, options.wahWet ?? 0, {
         tooltip: "Auto-Wah mix. 0 = dry bypass, 1 = full envelope + LFO swept bandpass.",
@@ -707,10 +722,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Auto-Wah LFO rate in Hz.",
       }),
     );
-    this.appendChild(wahEl);
+    mountStage(wahEl, wahAllowed);
 
     // ---- Filter ----
-    const { el: filtEl, controls: filtCtrl } = mkFxSection("filter", "Filter");
+    const { el: filtEl, controls: filtCtrl, allowed: filtAllowed } = mkFxSection("filter", "Filter");
     const sweep = document.createElement("wam-filter-sweep");
     sweep.setAttribute("param", "filterSweep");
     sweep.setAttribute("label", "Sweep");
@@ -725,10 +740,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Filter resonance. Higher values add a peak at the cutoff, creating a sharper, more nasal tone.",
       }),
     );
-    this.appendChild(filtEl);
+    mountStage(filtEl, filtAllowed);
 
     // ---- Drive ----
-    const { el: drvEl, controls: drvCtrl } = mkFxSection("drive", "Drive");
+    const { el: drvEl, controls: drvCtrl, allowed: drvAllowed } = mkFxSection("drive", "Drive");
     drvCtrl.appendChild(
       this._addSlider("driveMix", "Mix", 0, 1, 0.01, options.driveMix ?? 0, {
         tooltip: "Parallel mix of the saturation stage. 0 = dry, 1 = full waveshaping.",
@@ -750,10 +765,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Saturation mode: 0 = Tape, 1 = Tube, 2 = Clip.",
       }),
     );
-    this.appendChild(drvEl);
+    mountStage(drvEl, drvAllowed);
 
     // ---- Punch ----
-    const { el: punchEl, controls: punchCtrl } = mkFxSection("punch", "Punch");
+    const { el: punchEl, controls: punchCtrl, allowed: punchAllowed } = mkFxSection("punch", "Punch");
     punchCtrl.appendChild(
       this._addSlider("punchMix", "Mix", 0, 1, 0.01, options.punchMix ?? 0, {
         tooltip: "Parallel compressor mix. 0 = dry, 1 = full dynamics stage.",
@@ -784,10 +799,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Post-compressor gain boost in dB.",
       }),
     );
-    this.appendChild(punchEl);
+    mountStage(punchEl, punchAllowed);
 
     // ---- Phaser ----
-    const { el: phaserEl, controls: phaserCtrl } = mkFxSection("phaser", "Phaser");
+    const { el: phaserEl, controls: phaserCtrl, allowed: phaserAllowed } = mkFxSection("phaser", "Phaser");
     phaserCtrl.appendChild(
       this._addSlider("phaserWet", "Wet", 0, 1, 0.01, options.phaserWet ?? 0, {
         tooltip: "Phaser wet mix. 0 = dry bypass.",
@@ -820,10 +835,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Stereo L/R phase offset and panning spread.",
       }),
     );
-    this.appendChild(phaserEl);
+    mountStage(phaserEl, phaserAllowed);
 
     // ---- Tremolo / Auto-Pan ----
-    const { el: tremEl, controls: tremCtrl } = mkFxSection("tremolo", "Tremolo");
+    const { el: tremEl, controls: tremCtrl, allowed: tremAllowed } = mkFxSection("tremolo", "Tremolo");
     tremCtrl.appendChild(
       this._addSlider("tremoloDepth", "Depth", 0, 1, 0.01, options.tremoloDepth ?? 0, {
         tooltip: "Amplitude modulation / auto-pan depth. 0 = bypassed.",
@@ -855,10 +870,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Morphs between mono amplitude tremolo (0) and stereo auto-pan (1).",
       }),
     );
-    this.appendChild(tremEl);
+    mountStage(tremEl, tremAllowed);
 
     // ---- Delay ----
-    const { el: delEl, controls: delCtrl } = mkFxSection("delay", "Delay");
+    const { el: delEl, controls: delCtrl, allowed: delAllowed } = mkFxSection("delay", "Delay");
     delCtrl.appendChild(
       this._addSlider("delayMix", "Mix", 0, 1, 0.01, options.delayMix ?? 0, {
         tooltip: "Delay wet/dry mix. 0 = dry only, 1 = delay only.",
@@ -893,10 +908,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Alternate delay repeats left and right in stereo.",
       }),
     );
-    this.appendChild(delEl);
+    mountStage(delEl, delAllowed);
 
     // ---- Chorus ----
-    const { el: chorEl, controls: chorCtrl } = mkFxSection("chorus", "Chorus");
+    const { el: chorEl, controls: chorCtrl, allowed: chorAllowed } = mkFxSection("chorus", "Chorus");
     chorCtrl.appendChild(
       this._addSlider("chorusWet", "Wet", 0, 1, 0.01, options.chorusWet ?? 0, {
         tooltip: "Chorus wet/dry mix. 0 = dry, 1 = full chorus effect.",
@@ -940,10 +955,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Stereo spread of chorus voices. 0 = mono, 1 = full stereo width.",
       }),
     );
-    this.appendChild(chorEl);
+    mountStage(chorEl, chorAllowed);
 
     // ---- Reverb ----
-    const { el: revEl, controls: revCtrl } = mkFxSection("reverb", "Reverb");
+    const { el: revEl, controls: revCtrl, allowed: revAllowed } = mkFxSection("reverb", "Reverb");
     revCtrl.appendChild(
       this._addSlider("reverbWet", "Wet", 0, 1, 0.01, options.reverbWet ?? 0, {
         tooltip: "Reverb wet/dry mix. 0 = dry, 1 = reverb only.",
@@ -981,10 +996,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Low-pass filter on the reverb output. Lower = darker, warmer tail.",
       }),
     );
-    this.appendChild(revEl);
+    mountStage(revEl, revAllowed);
 
     // ---- Stereo Width ----
-    const { el: widthEl, controls: widthCtrl } = mkFxSection("width", "Width");
+    const { el: widthEl, controls: widthCtrl, allowed: widthAllowed } = mkFxSection("width", "Width");
     widthCtrl.appendChild(
       this._addSlider("widthAmount", "Width", 0, 2, 0.01, options.widthAmount ?? 1, {
         tooltip: "Stereo spread (0 = mono, 1 = normal, 2 = ultra-wide Mid/Side).",
@@ -1006,68 +1021,74 @@ export default class WebAudioFxUnit extends HTMLElement {
         tooltip: "Crossover frequency in Hz below which bass is summed to mono.",
       }),
     );
-    this.appendChild(widthEl);
+    mountStage(widthEl, widthAllowed);
 
     // ---- Sidechain compressor ----
-    const { el: scEl, controls: scCtrl } = mkFxSection("sidechain", "Sidechain");
-    const srcWrap = createCtrl("Source", {
-      tooltip: "Track whose level ducks this channel. Off until a source is selected — pick a kick for a classic pump.",
-    });
-    this._sidechainPicker = document.createElement("wam-instrument-source-picker");
-    srcWrap.appendChild(this._sidechainPicker);
-    // Live gain-reduction meter
-    const grWrap = createCtrl("Reduction", {
-      tooltip: "Live gain reduction — how much this channel is currently ducking.",
-    });
-    this._grMeter = document.createElement("div");
-    this._grMeter.className = "wam-gr-meter";
-    this._grFill = document.createElement("div");
-    this._grFill.className = "wam-gr-fill";
-    this._grMeter.appendChild(this._grFill);
-    grWrap.appendChild(this._grMeter);
-    scCtrl.appendChild(enumStack(srcWrap, grWrap));
-    scCtrl.appendChild(
-      this._addSlider("compAmount", "Amount", 0, 1, 0.01, options.compAmount ?? 0.7, {
-        tooltip: "How much the volume ducks. 0 = no effect, 1 = full duck to silence.",
-      }),
-    );
-    scCtrl.appendChild(
-      this._addSlider("compAttack", "Attack", 1, 200, 1, options.compAttack ?? 10, {
-        scale: "log",
-        tooltip: "How fast the duck engages, in ms. Short = snappy pump.",
-      }),
-    );
-    scCtrl.appendChild(
-      this._addSlider("compRelease", "Release", 10, 1500, 1, options.compRelease ?? 200, {
-        scale: "log",
-        tooltip: "How fast the volume returns, in ms. Used when Sync is off. Longer = smoother pump.",
-      }),
-    );
-    scCtrl.appendChild(
-      this._addSlider("compSync", "Sync", 0, 1, 1, options.compSync ?? 0, {
-        tooltip: "Tempo-sync the release. 0 = free (Release ms), 1 = locked to the Div beat division.",
-      }),
-    );
-    scCtrl.appendChild(
-      this._addSlider("compReleaseBeats", "Div", 0, 5, 1, options.compReleaseBeats ?? 3, {
-        tooltip: "Release as a beat division when Sync is on: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/8T, 5=1/16.",
-      }),
-    );
-    scCtrl.appendChild(
-      this._addSlider("compThreshold", "Thresh", 0, 1, 0.01, options.compThreshold ?? 0.1, {
-        tooltip: "Source level at which ducking begins. Lower = ducks on quieter hits.",
-      }),
-    );
+    const { el: scEl, controls: scCtrl, allowed: scAllowed } = mkFxSection("sidechain", "Sidechain");
+    if (scAllowed) {
+      const srcWrap = createCtrl("Source", {
+        tooltip: "Track whose level ducks this channel. Off until a source is selected — pick a kick for a classic pump.",
+      });
+      this._sidechainPicker = document.createElement("wam-instrument-source-picker");
+      srcWrap.appendChild(this._sidechainPicker);
+      // Live gain-reduction meter
+      const grWrap = createCtrl("Reduction", {
+        tooltip: "Live gain reduction — how much this channel is currently ducking.",
+      });
+      this._grMeter = document.createElement("div");
+      this._grMeter.className = "wam-gr-meter";
+      this._grFill = document.createElement("div");
+      this._grFill.className = "wam-gr-fill";
+      this._grMeter.appendChild(this._grFill);
+      grWrap.appendChild(this._grMeter);
+      scCtrl.appendChild(enumStack(srcWrap, grWrap));
+      scCtrl.appendChild(
+        this._addSlider("compAmount", "Amount", 0, 1, 0.01, options.compAmount ?? 0.7, {
+          tooltip: "How much the volume ducks. 0 = no effect, 1 = full duck to silence.",
+        }),
+      );
+      scCtrl.appendChild(
+        this._addSlider("compAttack", "Attack", 1, 200, 1, options.compAttack ?? 10, {
+          scale: "log",
+          tooltip: "How fast the duck engages, in ms. Short = snappy pump.",
+        }),
+      );
+      scCtrl.appendChild(
+        this._addSlider("compRelease", "Release", 10, 1500, 1, options.compRelease ?? 200, {
+          scale: "log",
+          tooltip: "How fast the volume returns, in ms. Used when Sync is off. Longer = smoother pump.",
+        }),
+      );
+      scCtrl.appendChild(
+        this._addSlider("compSync", "Sync", 0, 1, 1, options.compSync ?? 0, {
+          tooltip: "Tempo-sync the release. 0 = free (Release ms), 1 = locked to the Div beat division.",
+        }),
+      );
+      scCtrl.appendChild(
+        this._addSlider("compReleaseBeats", "Div", 0, 5, 1, options.compReleaseBeats ?? 3, {
+          tooltip: "Release as a beat division when Sync is on: 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/8T, 5=1/16.",
+        }),
+      );
+      scCtrl.appendChild(
+        this._addSlider("compThreshold", "Thresh", 0, 1, 0.01, options.compThreshold ?? 0.1, {
+          tooltip: "Source level at which ducking begins. Lower = ducks on quieter hits.",
+        }),
+      );
 
-    this.appendChild(scEl);
+      mountStage(scEl, true);
 
-    this._compressor.onReduction = (gr) => {
-      if (this._grFill) this._grFill.style.width = `${Math.min(100, gr * 100)}%`;
-    };
-    this._sidechainPicker.addEventListener("source-change", (e) => {
-      this._compressor?.setSidechainSource(e.detail.tapNode);
-      this._syncStageIndicators();
-    });
+      this._compressor.onReduction = (gr) => {
+        if (this._grFill) this._grFill.style.width = `${Math.min(100, gr * 100)}%`;
+      };
+      this._sidechainPicker.addEventListener("source-change", (e) => {
+        this._compressor?.setSidechainSource(e.detail.tapNode);
+        this._syncStageIndicators();
+      });
+    } else {
+      this._sidechainPicker = null;
+      this._grMeter = null;
+      this._grFill = null;
+    }
 
     // Delegated listener for all knobs, sliders, and toggles -> the chain
     const handleFxInput = (e) => {
