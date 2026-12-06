@@ -1,0 +1,105 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { Events } from "../src/web-audio/global/events.js";
+import {
+  THEME_STORAGE_KEY,
+  WAM_THEMES,
+  applyTheme,
+  getTheme,
+  initTheme,
+  injectThemeCSS,
+} from "../src/web-audio/ui/theme-css.js";
+import "../src/web-audio/ui/mixer-panel.js";
+import "../src/web-audio/ui/tracker-view.js";
+import "../src/web-audio/ui/step-seq.js";
+import "../src/web-audio/ui/drawer.js";
+import "../src/web-audio/ui/value-hud.js";
+import "../src/web-audio/ui/piano-roll.js";
+import "../src/app/playground.js";
+
+describe("Global theming & theme switcher (theme-css.js)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+    delete document.documentElement.dataset.wamTheme;
+    try { localStorage.removeItem(THEME_STORAGE_KEY); } catch {}
+  });
+
+  it("exposes 5 built-in theme presets and injects base + theme override CSS blocks", () => {
+    injectThemeCSS();
+    const ids = WAM_THEMES.map((t) => t.id);
+    expect(ids).toEqual(["obsidian", "slate", "analog", "terminal", "contrast"]);
+
+    const style = document.getElementById("wam-theme-tokens");
+    expect(style).toBeTruthy();
+    expect(style.textContent).toContain(":where(:root)");
+    expect(style.textContent).toContain("--wam-bg-app:");
+    expect(style.textContent).toContain("--wam-select-scrub-icon:");
+    for (const id of ["slate", "analog", "terminal", "contrast"]) {
+      expect(style.textContent).toContain(`[data-wam-theme="${id}"]`);
+    }
+  });
+
+  it("applyTheme & initTheme update dataset.wamTheme, persist to localStorage, and fire THEME_CHANGE", () => {
+    const events = [];
+    const onTheme = (e) => events.push(e.detail.theme);
+    document.addEventListener(Events.THEME_CHANGE, onTheme);
+
+    try {
+      expect(applyTheme("analog")).toBe("analog");
+      expect(document.documentElement.dataset.wamTheme).toBe("analog");
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("analog");
+      expect(events).toEqual(["analog"]);
+
+      // Invalid id safely falls back to obsidian
+      expect(applyTheme("nonexistent-theme")).toBe("obsidian");
+      expect(document.documentElement.dataset.wamTheme).toBe("obsidian");
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("obsidian");
+
+      // initTheme() restores persisted selection from localStorage
+      delete document.documentElement.dataset.wamTheme;
+      localStorage.setItem(THEME_STORAGE_KEY, "terminal");
+      expect(initTheme()).toBe("terminal");
+      expect(document.documentElement.dataset.wamTheme).toBe("terminal");
+    } finally {
+      document.removeEventListener(Events.THEME_CHANGE, onTheme);
+    }
+  });
+
+  it("standalone panels inject CSS using --wam-* tokens while keeping track accents", () => {
+    const mixer = document.createElement("wam-mixer");
+    const tracker = document.createElement("wam-tracker");
+    const seq = document.createElement("wam-step-seq");
+    const drawer = document.createElement("wam-drawer");
+    const hud = document.createElement("wam-value-hud");
+    const roll = document.createElement("wam-piano-roll");
+    document.body.append(mixer, tracker, seq, drawer, hud, roll);
+
+    const css = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(css).toContain("var(--wam-bg-surface");
+    expect(css).toContain("var(--wam-bg-elevated");
+    expect(css).toContain("var(--wam-bg-overlay");
+    expect(css).toContain("var(--wam-border-panel");
+    expect(css).toContain("var(--seq-color");
+  });
+
+  it("<playground-app> mounts [data-theme-select] switcher and syncs bidirectionally with applyTheme()", () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "slate");
+    const pg = document.createElement("playground-app");
+    document.body.appendChild(pg);
+
+    const sel = pg.querySelector("[data-theme-select]");
+    expect(sel).toBeTruthy();
+    expect([...sel.options].map((o) => o.value)).toEqual(WAM_THEMES.map((t) => t.id));
+    expect(sel.value).toBe("slate");
+    expect(getTheme()).toBe("slate");
+
+    // User switches theme in UI -> updates <html data-wam-theme> & localStorage
+    sel.value = "contrast";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.documentElement.dataset.wamTheme).toBe("contrast");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("contrast");
+
+    // Programmatic applyTheme() keeps selector in sync
+    applyTheme("analog");
+    expect(sel.value).toBe("analog");
+  });
+});

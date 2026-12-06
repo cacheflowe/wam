@@ -1,10 +1,71 @@
+import { Events } from "../global/events.js";
+
+export const THEME_STORAGE_KEY = "wam_theme";
+
+export const WAM_THEMES = Object.freeze([
+  Object.freeze({ id: "obsidian", label: "Obsidian" }),
+  Object.freeze({ id: "slate", label: "Studio Slate" }),
+  Object.freeze({ id: "analog", label: "Warm Analog" }),
+  Object.freeze({ id: "terminal", label: "Phosphor" }),
+  Object.freeze({ id: "contrast", label: "High Contrast" }),
+]);
+
+const VALID_THEME_IDS = new Set(WAM_THEMES.map((t) => t.id));
 let _themeCSSInjected = false;
+
+function scrubIconSvg(strokeHex, strokeWidth = "1.6") {
+  const encoded = encodeURIComponent(strokeHex);
+  return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='${encoded}' stroke-width='${strokeWidth}' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.2L6 3.5l2.5 2.7'/%3E%3Cpath d='M3.5 9.8L6 12.5l2.5-2.7'/%3E%3C/svg%3E")`;
+}
+
+/**
+ * Resolve the currently active or saved global WAM theme id (defaults to `"obsidian"`).
+ */
+export function getTheme() {
+  const fromDom = typeof document !== "undefined" ? document.documentElement?.dataset?.wamTheme : null;
+  if (fromDom && VALID_THEME_IDS.has(fromDom)) return fromDom;
+  try {
+    const saved = globalThis.localStorage?.getItem?.(THEME_STORAGE_KEY);
+    if (saved && VALID_THEME_IDS.has(saved)) return saved;
+  } catch {}
+  return "obsidian";
+}
+
+/**
+ * Apply a global WAM theme by id (`[data-wam-theme]` on `<html>`), persist it to
+ * `localStorage` (when `persist` is true), and broadcast `Events.THEME_CHANGE`.
+ * Invalid ids gracefully fall back to `"obsidian"`.
+ */
+export function applyTheme(id, { persist = true } = {}) {
+  const next = VALID_THEME_IDS.has(id) ? id : "obsidian";
+  injectThemeCSS();
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.dataset.wamTheme = next;
+  }
+  if (persist) {
+    try {
+      globalThis.localStorage?.setItem?.(THEME_STORAGE_KEY, next);
+    } catch {}
+  }
+  if (typeof document !== "undefined") {
+    document.dispatchEvent(new CustomEvent(Events.THEME_CHANGE, { detail: { theme: next } }));
+  }
+  return next;
+}
+
+/**
+ * Inject theme CSS tokens and activate the stored (or default `"obsidian"`) theme.
+ */
+export function initTheme() {
+  injectThemeCSS();
+  return applyTheme(getTheme(), { persist: false });
+}
 
 /**
  * Inject global `--wam-*` design tokens once per document.
- * Prepended inside `:where(:root)` (zero specificity) so any host app
- * stylesheet or `[data-wam-theme]` override wins cleanly without `!important`.
- * Preserves per-instrument `--slider-accent` / `--fx-accent` overrides.
+ * Base tokens live inside `:where(:root)` (zero specificity) and preset overrides
+ * inside `[data-wam-theme="..."]`, while preserving per-instrument `--slider-accent` /
+ * `--fx-accent` / `--seq-color` cascades.
  */
 export function injectThemeCSS() {
   if (typeof document === "undefined") return;
@@ -55,7 +116,12 @@ export function injectThemeCSS() {
       --wam-pattern-strip-gap: 2px;
       --wam-pattern-dot-h: 7px;
 
-      /* Surfaces, Borders, Text & Accents (base dark theme; override to re-theme globally) */
+      /* Semantic Surfaces, Borders, Text & Chrome Accents (Obsidian base) */
+      --wam-bg-app: #0d0d14;
+      --wam-bg-surface: #12131c;
+      --wam-bg-elevated: #1a1b2a;
+      --wam-bg-overlay: rgba(22, 22, 36, 0.96);
+      --wam-bg-dock: rgba(13, 13, 22, 0.97);
       --wam-bg-panel: #141414;
       --wam-bg-section: rgba(255, 255, 255, 0.02);
       --wam-bg-section-fx: rgba(15, 20, 35, 0.3);
@@ -63,6 +129,10 @@ export function injectThemeCSS() {
       --wam-bg-well: #0d0d0d;
       --wam-bg-pill: #14161e;
       --wam-bg-meter: #222;
+      --wam-bg-hover: #25283d;
+      --wam-bg-active: #2a2060;
+
+      --wam-border-app: #24243a;
       --wam-border-panel: #222;
       --wam-border-section: #2a2a2a;
       --wam-border-section-fx: #2a2a3a;
@@ -70,18 +140,187 @@ export function injectThemeCSS() {
       --wam-border-fx-divider: #23263a;
       --wam-border-ctrl: #333;
       --wam-border-ctrl-hover: #555;
+      --wam-border-active: #9b8dff;
       --wam-knob-track: #222;
+
+      --wam-text-primary: #dbe2f4;
+      --wam-text-secondary: #9aa3c2;
       --wam-text-muted: #555;
       --wam-text-ctrl: #888;
       --wam-text-pill: #7c8499;
       --wam-text-pill-hover: #cfd6e8;
+
+      --wam-ui-accent: #818cf8;
+      --wam-ui-accent-bg: #2a2060;
+      --wam-ui-accent-border: #9b8dff;
+
       --wam-accent-default: #0f0;
       --wam-accent-contrast: #000;
       --wam-danger: #c00;
       --wam-danger-text: #e66;
       --wam-danger-border: #6f2f2f;
-      --wam-select-scrub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%238892a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.2L6 3.5l2.5 2.7'/%3E%3Cpath d='M3.5 9.8L6 12.5l2.5-2.7'/%3E%3C/svg%3E");
-      --wam-select-scrub-icon-active: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.2L6 3.5l2.5 2.7'/%3E%3Cpath d='M3.5 9.8L6 12.5l2.5-2.7'/%3E%3C/svg%3E");
+
+      --wam-shadow-panel: 0 4px 16px rgba(0, 0, 0, 0.35);
+      --wam-shadow-overlay: 0 6px 24px rgba(0, 0, 0, 0.45);
+      --wam-select-scrub-icon: ${scrubIconSvg("#8892a8", "1.6")};
+      --wam-select-scrub-icon-active: ${scrubIconSvg("#ffffff", "1.8")};
+    }
+
+    [data-wam-theme] {
+      --pico-background-color: var(--wam-bg-app);
+      --pico-color: var(--wam-text-primary);
+    }
+
+    /* Studio Slate: cool steel console palette */
+    [data-wam-theme="slate"] {
+      --wam-bg-app: #111824;
+      --wam-bg-surface: #182131;
+      --wam-bg-elevated: #222e42;
+      --wam-bg-overlay: rgba(24, 33, 49, 0.97);
+      --wam-bg-dock: rgba(17, 24, 36, 0.97);
+      --wam-bg-panel: #192232;
+      --wam-bg-section: rgba(186, 210, 245, 0.035);
+      --wam-bg-section-fx: rgba(20, 38, 62, 0.45);
+      --wam-bg-input: #141c29;
+      --wam-bg-well: #0e141f;
+      --wam-bg-pill: #1b2537;
+      --wam-bg-meter: #253145;
+      --wam-bg-hover: #29384f;
+      --wam-bg-active: #1f3c5c;
+      --wam-border-app: #2b3a52;
+      --wam-border-panel: #2d3c54;
+      --wam-border-section: #33435e;
+      --wam-border-section-fx: #355074;
+      --wam-border-divider: #263348;
+      --wam-border-fx-divider: #2f4768;
+      --wam-border-ctrl: #3b4c68;
+      --wam-border-ctrl-hover: #5e779e;
+      --wam-border-active: #60a5fa;
+      --wam-knob-track: #263348;
+      --wam-text-primary: #e2ecf8;
+      --wam-text-secondary: #a2b5cf;
+      --wam-text-muted: #6f829e;
+      --wam-text-ctrl: #9cb0cb;
+      --wam-text-pill: #94a8c4;
+      --wam-text-pill-hover: #eef5ff;
+      --wam-ui-accent: #60a5fa;
+      --wam-ui-accent-bg: #1d3b5f;
+      --wam-ui-accent-border: #60a5fa;
+      --wam-select-scrub-icon: ${scrubIconSvg("#94a8c4", "1.6")};
+    }
+
+    /* Warm Analog: espresso charcoal + amber studio console */
+    [data-wam-theme="analog"] {
+      --wam-bg-app: #171310;
+      --wam-bg-surface: #1f1914;
+      --wam-bg-elevated: #2a211a;
+      --wam-bg-overlay: rgba(31, 25, 20, 0.97);
+      --wam-bg-dock: rgba(23, 19, 16, 0.97);
+      --wam-bg-panel: #1e1814;
+      --wam-bg-section: rgba(255, 228, 196, 0.025);
+      --wam-bg-section-fx: rgba(48, 32, 18, 0.36);
+      --wam-bg-input: #17120e;
+      --wam-bg-well: #110d0a;
+      --wam-bg-pill: #231c17;
+      --wam-bg-meter: #2c221b;
+      --wam-bg-hover: #352920;
+      --wam-bg-active: #4b2d12;
+      --wam-border-app: #352a22;
+      --wam-border-panel: #362b23;
+      --wam-border-section: #3d3027;
+      --wam-border-section-fx: #4e3927;
+      --wam-border-divider: #2b221b;
+      --wam-border-fx-divider: #473525;
+      --wam-border-ctrl: #47392e;
+      --wam-border-ctrl-hover: #735c49;
+      --wam-border-active: #f59e0b;
+      --wam-knob-track: #2d241c;
+      --wam-text-primary: #f3eadf;
+      --wam-text-secondary: #bfa994;
+      --wam-text-muted: #826f5e;
+      --wam-text-ctrl: #b59e88;
+      --wam-text-pill: #b09882;
+      --wam-text-pill-hover: #fff4e6;
+      --wam-ui-accent: #f59e0b;
+      --wam-ui-accent-bg: #4b2d12;
+      --wam-ui-accent-border: #f59e0b;
+      --wam-select-scrub-icon: ${scrubIconSvg("#bfa994", "1.6")};
+    }
+
+    /* Phosphor: deep emerald CRT hardware rack */
+    [data-wam-theme="terminal"] {
+      --wam-bg-app: #07100c;
+      --wam-bg-surface: #0b1711;
+      --wam-bg-elevated: #11221a;
+      --wam-bg-overlay: rgba(9, 20, 15, 0.97);
+      --wam-bg-dock: rgba(7, 16, 12, 0.97);
+      --wam-bg-panel: #0c1712;
+      --wam-bg-section: rgba(52, 211, 153, 0.025);
+      --wam-bg-section-fx: rgba(12, 36, 30, 0.42);
+      --wam-bg-input: #08120e;
+      --wam-bg-well: #050b08;
+      --wam-bg-pill: #0d1c15;
+      --wam-bg-meter: #13281e;
+      --wam-bg-hover: #163124;
+      --wam-bg-active: #12422d;
+      --wam-border-app: #183427;
+      --wam-border-panel: #193528;
+      --wam-border-section: #1e3f30;
+      --wam-border-section-fx: #214e41;
+      --wam-border-divider: #13291f;
+      --wam-border-fx-divider: #1d4237;
+      --wam-border-ctrl: #234937;
+      --wam-border-ctrl-hover: #387558;
+      --wam-border-active: #34d399;
+      --wam-knob-track: #142b20;
+      --wam-text-primary: #d9f7e8;
+      --wam-text-secondary: #86bfa2;
+      --wam-text-muted: #4b8066;
+      --wam-text-ctrl: #7fb89b;
+      --wam-text-pill: #76b092;
+      --wam-text-pill-hover: #ecfff5;
+      --wam-ui-accent: #34d399;
+      --wam-ui-accent-bg: #12422d;
+      --wam-ui-accent-border: #34d399;
+      --wam-select-scrub-icon: ${scrubIconSvg("#86bfa2", "1.6")};
+    }
+
+    /* High Contrast: pure black + razor borders for live stage / clarity */
+    [data-wam-theme="contrast"] {
+      --wam-bg-app: #000000;
+      --wam-bg-surface: #070709;
+      --wam-bg-elevated: #141418;
+      --wam-bg-overlay: rgba(5, 5, 8, 0.99);
+      --wam-bg-dock: rgba(0, 0, 0, 0.99);
+      --wam-bg-panel: #08080b;
+      --wam-bg-section: rgba(255, 255, 255, 0.03);
+      --wam-bg-section-fx: rgba(24, 38, 68, 0.45);
+      --wam-bg-input: #000000;
+      --wam-bg-well: #000000;
+      --wam-bg-pill: #0f1014;
+      --wam-bg-meter: #18181f;
+      --wam-bg-hover: #22232c;
+      --wam-bg-active: #1a2d5a;
+      --wam-border-app: #52586a;
+      --wam-border-panel: #565c70;
+      --wam-border-section: #62687c;
+      --wam-border-section-fx: #5f86c2;
+      --wam-border-divider: #3c4152;
+      --wam-border-fx-divider: #5578ad;
+      --wam-border-ctrl: #788098;
+      --wam-border-ctrl-hover: #ffffff;
+      --wam-border-active: #ffffff;
+      --wam-knob-track: #262934;
+      --wam-text-primary: #ffffff;
+      --wam-text-secondary: #d4daf0;
+      --wam-text-muted: #98a2be;
+      --wam-text-ctrl: #e2e8ff;
+      --wam-text-pill: #d0d8ee;
+      --wam-text-pill-hover: #ffffff;
+      --wam-ui-accent: #7dd3fc;
+      --wam-ui-accent-bg: #1e3a8a;
+      --wam-ui-accent-border: #7dd3fc;
+      --wam-select-scrub-icon: ${scrubIconSvg("#ffffff", "1.8")};
     }
   `;
   (document.head ?? document.documentElement).prepend(s);

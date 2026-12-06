@@ -54,6 +54,7 @@ import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountP
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
+import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
 
 import electroBreakState from "../data/songs/electro-break.json" with { type: "json" };
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
@@ -159,6 +160,7 @@ export default class PlaygroundApp extends HTMLElement {
   static STORAGE_KEY = "wam_playground_settings";
 
   connectedCallback() {
+    initTheme();
     this._ctx = null;
     this._transport = null;
     this._seq = null; // the Clock (sequencer-compatible) — see _initAudio
@@ -452,6 +454,7 @@ export default class PlaygroundApp extends HTMLElement {
     focusManager.stop();
     this._teardownHardwareMap?.();
     this._teardownLaunchkeyUi?.();
+    this._teardownThemeSync?.();
     this._unmountPlayFab?.();
   }
 
@@ -463,13 +466,13 @@ export default class PlaygroundApp extends HTMLElement {
       playground-app {
         display: flex; flex-direction: row; height: 100vh; overflow: hidden; box-sizing: border-box; padding-top: 30px;
         --wam-footer-offset: 0px;
-        background: #0d0d14; color: #cfcff0;
-        font-family: "IBM Plex Mono", monospace; font-size: 0.9rem; line-height: 1.4rem;
+        background: var(--wam-bg-app, #0d0d14); color: var(--wam-text-primary, #cfcff0);
+        font-family: "IBM Plex Mono", var(--wam-font-mono, monospace); font-size: 0.9rem; line-height: 1.4rem;
       }
       body {
-        background: #0d0d14;
-        color: #cfcff0;
-        font-family: "IBM Plex Mono", monospace;
+        background: var(--wam-bg-app, #0d0d14);
+        color: var(--wam-text-primary, #cfcff0);
+        font-family: "IBM Plex Mono", var(--wam-font-mono, monospace);
         font-size: 0.9rem;
         line-height: 1.4rem;
       }
@@ -494,19 +497,19 @@ export default class PlaygroundApp extends HTMLElement {
       }
       /* Drawer launchers (top bar). */
       .wam-topbar {
-        position: relative; z-index: 50; background: #0d0d14;
-        padding: 0.4rem 0 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid #24243a;
+        position: relative; z-index: 50; background: var(--wam-bg-app, #0d0d14);
+        padding: 0.4rem 0 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--wam-border-app, #24243a);
       }
       .wam-topbar[data-compact] { padding-top: 0; margin-bottom: 0.75rem; }
       .wam-topbar-tools {
         display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center;
       }
       .wam-launcher {
-        background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0; padding: .35rem .75rem;
+        background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0); padding: .35rem .75rem;
         border-radius: 4px; cursor: pointer; font-size: .8rem; margin: 0; width: auto;
       }
-      .wam-launcher[data-active] { background: #2a2060; border-color: #9b8dff; }
-      .wam-launcher-primary { background: #6366f1; border-color: #8b8dff; color: #fff; font-weight: 600; }
+      .wam-launcher[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
+      .wam-launcher-primary { background: var(--wam-ui-accent, #6366f1); border-color: var(--wam-ui-accent-border, #8b8dff); color: #fff; font-weight: 600; }
       .wam-song-label { opacity: 0.85; margin-left: 0.5rem; font-size: 0.8rem; color: #4f8; }
       .wam-save-status { margin-left: 0.75rem; font-size: 0.78rem; color: #ff7a59; cursor: help; }
       /* Compact top bar in the right column: launchers in a balanced 3-column grid. */
@@ -563,9 +566,9 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-col-toggles { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
       .wam-col-chip {
         font-family: inherit; font-size: .7rem; line-height: 1.3; padding: 2px 8px; margin: 0; width: auto;
-        border-radius: 4px; cursor: pointer; background: #181826; border: 1px solid #33334c; color: #b8b8d8;
+        border-radius: 4px; cursor: pointer; background: var(--wam-bg-elevated, #181826); border: 1px solid var(--wam-border-ctrl, #33334c); color: var(--wam-text-secondary, #b8b8d8);
       }
-      .wam-col-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; }
+      .wam-col-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-view-bar {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
         gap: 6px 10px; margin: 4px 0 8px;
@@ -574,17 +577,23 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-view-chip {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
         padding: 0 9px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
-        background: #171726; border: 1px solid #30304d; color: #bcbce0; white-space: nowrap;
+        background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap;
       }
-      .wam-view-chip:hover { border-color: #5b5b8f; color: #fff; }
-      .wam-view-chip[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; font-weight: 600; }
+      .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      .wam-view-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600; }
+      .wam-theme-select {
+        font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
+        min-width: 0; max-width: 145px; width: auto; padding: 0 18px 0 7px; margin: 0; border-radius: 4px;
+        background-color: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d);
+        color: var(--wam-text-primary, #cfcff0);
+      }
       .wam-main-tracker-slot { margin-bottom: 8px; }
       /* Slim bottom footer bar + docked hardware/sequencer sheet */
       .wam-footer-bar {
         position: fixed; left: 0; right: 0; bottom: 0; height: 34px; z-index: 60;
         margin: 0; box-sizing: border-box;
         display: flex; align-items: center; gap: 5px; padding: 0 8px;
-        background: rgba(13, 13, 22, 0.97); border-top: 1px solid #282840;
+        background: var(--wam-bg-dock, rgba(13, 13, 22, 0.97)); border-top: 1px solid var(--wam-border-app, #282840);
         backdrop-filter: blur(6px);
       }
       playground-app.wam-hw-column-open .wam-footer-bar,
@@ -594,15 +603,15 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-footer-btn {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
         padding: 0 8px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
-        background: #19192b; border: 1px solid #343454; color: #cfcff0;
+        background: var(--wam-bg-elevated, #19192b); border: 1px solid var(--wam-border-ctrl, #343454); color: var(--wam-text-primary, #cfcff0);
         display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto;
         touch-action: manipulation;
       }
-      .wam-footer-btn[data-active] { background: #2a2060; border-color: #9b8dff; color: #fff; }
+      .wam-footer-btn[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-footer-play[data-playing] { background: #193824; border-color: #3cb54f; color: #8ef5a2; }
       .wam-footer-focus {
         flex: 1 1 60px; min-width: 0; overflow: hidden; justify-content: flex-start;
-        background: transparent; border-color: transparent; color: #9a9ab8; padding: 0 4px;
+        background: transparent; border-color: transparent; color: var(--wam-text-secondary, #9a9ab8); padding: 0 4px;
       }
       .wam-footer-focus-dot {
         width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c, #555);
@@ -614,26 +623,27 @@ export default class PlaygroundApp extends HTMLElement {
         position: fixed; left: 0; right: 0; bottom: var(--wam-footer-offset, 0px); z-index: 55;
         margin: 0; box-sizing: border-box;
         max-height: 45vh; overflow-y: auto; overflow-x: hidden;
-        background: rgba(13, 13, 20, 0.98); border-top: 1px solid #2e2e48;
+        background: var(--wam-bg-dock, rgba(13, 13, 20, 0.98)); border-top: 1px solid var(--wam-border-app, #2e2e48);
         box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5); padding: 6px 10px 8px;
       }
       .wam-dock-sheet[hidden], .wam-footer-bar[hidden] { display: none !important; }
       .wam-dock-sheet wam-sequencer-overview { margin-top: 0; }
       .wam-dock-head {
         display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
-        font-size: .7rem; color: #9a9ab8;
+        font-size: .7rem; color: var(--wam-text-secondary, #9a9ab8);
       }
       .wam-dock-close {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 20px; min-height: 20px;
         padding: 0 6px; margin: 0; width: auto; border-radius: 3px; cursor: pointer;
-        background: transparent; border: 1px solid #343454; color: #9a9ab8;
+        background: transparent; border: 1px solid var(--wam-border-ctrl, #343454); color: var(--wam-text-secondary, #9a9ab8);
       }
       @media (pointer: coarse), (max-width: 640px) {
         playground-app.wam-footer-open { --wam-footer-offset: 42px; }
         .wam-footer-bar { height: 42px; padding: 0 6px; gap: 6px; }
         .wam-footer-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: .78rem; }
         .wam-dock-close { height: 28px; min-height: 28px; padding: 0 10px; }
-        .wam-view-chip { height: 32px; min-height: 32px; padding: 0 11px; font-size: .76rem; }
+        .wam-view-chip, .wam-theme-select { height: 32px; min-height: 32px; font-size: .76rem; }
+        .wam-view-chip { padding: 0 11px; }
       }
       /* Evolve & recover panels */
       .wam-evolve-panel {
@@ -1329,6 +1339,27 @@ export default class PlaygroundApp extends HTMLElement {
 
     const viewRight = document.createElement("div");
     viewRight.className = "wam-view-group";
+    const themeSel = document.createElement("select");
+    themeSel.className = "wam-select wam-theme-select";
+    themeSel.dataset.themeSelect = "";
+    themeSel.setAttribute("aria-label", "Theme");
+    themeSel.title = "Switch global UI theme (slide vertically on touch)";
+    for (const t of WAM_THEMES) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = `🎨 ${t.label}`;
+      themeSel.appendChild(opt);
+    }
+    themeSel.value = getTheme();
+    themeSel.addEventListener("change", () => applyTheme(themeSel.value));
+    const onThemeSync = (e) => {
+      const next = e.detail?.theme ?? getTheme();
+      if (themeSel.value !== next) themeSel.value = next;
+    };
+    document.addEventListener(Events.THEME_CHANGE, onThemeSync);
+    this._teardownThemeSync = () => document.removeEventListener(Events.THEME_CHANGE, onThemeSync);
+    viewRight.appendChild(themeSel);
+
     this._mixerToggleBtn = document.createElement("button");
     this._mixerToggleBtn.type = "button";
     this._mixerToggleBtn.className = "wam-view-chip";

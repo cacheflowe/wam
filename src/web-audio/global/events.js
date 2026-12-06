@@ -53,4 +53,5 @@ export const Events = Object.freeze({
   DRAWER_TOGGLE: "drawer-toggle",
   SOURCE_CHANGE: "source-change",
   INSTRUMENT_BUS_UPDATE: "instrument-bus-update",
+  THEME_CHANGE: "wam-theme-change",
 });

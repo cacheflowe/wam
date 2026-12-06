@@ -18,9 +18,9 @@ export function injectPianoRollCSS() {
       display: block;
       width: 100%;
       margin-top: 6px;
-      font-family: monospace;
+      font-family: var(--wam-font-mono, monospace);
       font-size: 0.74rem;
-      color: #c8d0e0;
+      color: var(--wam-text-primary, #c8d0e0);
       user-select: none;
     }
     wam-piano-roll[hidden] {
@@ -29,24 +29,24 @@ export function injectPianoRollCSS() {
     .wam-pr-scroll {
       overflow: auto;
       max-height: 290px;
-      border: 1px solid #2b3040;
+      border: 1px solid var(--wam-border-panel, #2b3040);
       border-radius: 4px;
-      background: #0f1118;
+      background: var(--wam-bg-well, #0f1118);
     }
     .wam-pr-grid {
       display: grid;
       grid-template-columns: 44px repeat(16, minmax(22px, 1fr));
       min-width: 396px;
       gap: 1px;
-      background: #1b202c;
+      background: var(--wam-border-divider, #1b202c);
     }
     .wam-pr-corner,
     .wam-pr-step-head,
     .wam-pr-row-lbl {
       position: sticky;
       z-index: 1;
-      background: #141824;
-      color: #8892a8;
+      background: var(--wam-bg-panel, #141824);
+      color: var(--wam-text-muted, #8892a8);
       font-size: 0.68rem;
       line-height: 1;
       display: flex;
@@ -69,11 +69,11 @@ export function injectPianoRollCSS() {
       margin: 0;
     }
     .wam-pr-step-head[data-beat] {
-      color: #b7c0d4;
-      background: #181d2b;
+      color: var(--wam-text-secondary, #b7c0d4);
+      background: var(--wam-bg-elevated, #181d2b);
     }
     .wam-pr-step-head[data-selected] {
-      color: #111;
+      color: var(--wam-accent-contrast, #111);
       background: var(--seq-color, #e6c229);
       font-weight: bold;
     }
@@ -90,41 +90,41 @@ export function injectPianoRollCSS() {
       border: 0;
       margin: 0;
       cursor: pointer;
-      background: #161a26;
-      color: #aeb7cb;
+      background: var(--wam-bg-surface, #161a26);
+      color: var(--wam-text-secondary, #aeb7cb);
     }
     .wam-pr-row-lbl:hover {
       color: #fff;
-      background: #202739;
+      background: var(--wam-bg-hover, #202739);
     }
     .wam-pr-row-lbl[data-sharp] {
-      background: #10131c;
-      color: #7c859a;
+      background: var(--wam-bg-well, #10131c);
+      color: var(--wam-text-muted, #7c859a);
     }
     .wam-pr-cell {
       height: 20px;
       padding: 0;
       margin: 0;
       border: 0;
-      background: #141720;
+      background: var(--wam-bg-app, #141720);
       position: relative;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: monospace;
+      font-family: var(--wam-font-mono, monospace);
       font-size: 0.62rem;
       line-height: 1;
-      color: #0b0e14;
+      color: var(--wam-accent-contrast, #0b0e14);
     }
     .wam-pr-cell[data-sharp] {
-      background: #10131b;
+      background: var(--wam-bg-well, #10131b);
     }
     .wam-pr-cell[data-beat] {
-      background: #171b26;
+      background: var(--wam-bg-panel, #171b26);
     }
     .wam-pr-cell[data-sharp][data-beat] {
-      background: #121620;
+      background: var(--wam-bg-surface, #121620);
     }
     .wam-pr-cell[data-selected-col] {
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seq-color, #4f8) 38%, transparent);
@@ -135,7 +135,7 @@ export function injectPianoRollCSS() {
     .wam-pr-cell[data-active] {
       background: var(--seq-color, #4f8) !important;
       opacity: var(--pr-prob, 1);
-      color: #09100b;
+      color: var(--wam-accent-contrast, #09100b);
       font-weight: bold;
       border-radius: 2px;
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
@@ -150,7 +150,7 @@ export function injectPianoRollCSS() {
       border-bottom-color: #6cb6ff;
     }
     .wam-pr-cell[data-tail] {
-      background: color-mix(in srgb, var(--seq-color, #4f8) 42%, #141824) !important;
+      background: color-mix(in srgb, var(--seq-color, #4f8) 42%, var(--wam-bg-panel, #141824)) !important;
       border-radius: 0 2px 2px 0;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }

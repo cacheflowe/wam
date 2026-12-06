@@ -1,7 +1,10 @@
+import { injectThemeCSS } from "./theme-css.js";
+
 let cssInjected = false;
 
 /** Inject shared CSS for `<wam-step-seq>` once per document. */
 export function injectStepSeqCSS() {
+  injectThemeCSS();
   if (cssInjected) return;
   cssInjected = true;
   const style = document.createElement("style");
@@ -42,17 +45,17 @@ export function injectStepSeqCSS() {
       transition: all 0.1s;
     }
     wam-step-seq .wass-on.on {
-      background: var(--seq-color, #0f0);
-      border-color: var(--seq-color, #0f0);
-      color: #111;
+      background: var(--seq-color, var(--wam-accent-default, #0f0));
+      border-color: var(--seq-color, var(--wam-accent-default, #0f0));
+      color: var(--wam-accent-contrast, #111);
     }
     wam-step-seq .wass-note {
       font-size: 0.6rem;
       width: 100%;
       min-width: 0;
-      background: #222;
-      color: #ccc;
-      border: 1px solid #444;
+      background: var(--wam-bg-input, #222);
+      color: var(--wam-text-primary, #ccc);
+      border: 1px solid var(--wam-border-ctrl, #444);
       border-radius: 2px;
       padding: 1px 2px;
     }
@@ -91,9 +94,9 @@ export function injectStepSeqCSS() {
       font-size: 0.55rem;
       width: 100%;
       min-width: 0;
-      background: #222;
-      color: #ccc;
-      border: 1px solid #444;
+      background: var(--wam-bg-input, #222);
+      color: var(--wam-text-primary, #ccc);
+      border: 1px solid var(--wam-border-ctrl, #444);
       border-radius: 2px;
       padding: 1px 2px;
       opacity: 0.7;
@@ -102,9 +105,9 @@ export function injectStepSeqCSS() {
       font-size: 0.55rem;
       width: 100%;
       min-width: 0;
-      background: #222;
-      color: #ccc;
-      border: 1px solid #444;
+      background: var(--wam-bg-input, #222);
+      color: var(--wam-text-primary, #ccc);
+      border: 1px solid var(--wam-border-ctrl, #444);
       border-radius: 2px;
       padding: 1px 2px;
       opacity: 0.7;
@@ -114,7 +117,7 @@ export function injectStepSeqCSS() {
       display: flex;
       gap: 12px;
       padding: 8px 4px;
-      border-top: 1px solid #333;
+      border-top: 1px solid var(--wam-border-divider, #333);
       flex-wrap: wrap;
       align-items: center;
       font-size: 0.65rem;
@@ -133,32 +136,32 @@ export function injectStepSeqCSS() {
     wam-step-seq .wass-pattern-control select {
       font-size: 0.65rem;
       padding: 2px 4px;
-      background: #222;
-      color: #ccc;
-      border: 1px solid #444;
+      background: var(--wam-bg-input, #222);
+      color: var(--wam-text-primary, #ccc);
+      border: 1px solid var(--wam-border-ctrl, #444);
       border-radius: 2px;
     }
     wam-step-seq .wass-rand-btn {
-      font-family: monospace;
+      font-family: var(--wam-font-mono, monospace);
       font-size: 0.65rem;
       padding: 2px 8px;
       height: 20px;
       box-sizing: border-box;
-      background: #222;
-      color: var(--seq-color, #0f0);
-      border: 1px solid var(--seq-color, #0f0);
+      background: var(--wam-bg-input, #222);
+      color: var(--seq-color, var(--wam-accent-default, #0f0));
+      border: 1px solid var(--seq-color, var(--wam-accent-default, #0f0));
       border-radius: 3px;
       cursor: pointer;
     }
     wam-step-seq .wass-rand-btn:hover {
-      background: var(--seq-color, #0f0);
-      color: #000;
+      background: var(--seq-color, var(--wam-accent-default, #0f0));
+      color: var(--wam-accent-contrast, #000);
     }
     wam-step-seq .wass-rand-row {
       grid-column: 1 / -1;
       display: flex;
       padding: 6px 4px;
-      border-top: 1px solid #333;
+      border-top: 1px solid var(--wam-border-divider, #333);
     }
     /* Compact mode: hide everything but the step number + on/off toggle,
        so cells stay legible at 8 (or even 16) per row on a narrow screen. */

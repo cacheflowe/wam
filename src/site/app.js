@@ -1,5 +1,6 @@
 import PicoTheme from "./pico-theme.js";
 import { syncManager } from "./sync-manager.js";
+import { initTheme } from "../web-audio/ui/theme-css.js";
 
 // Global shared-state store (window._store), created before any app/component
 // mounts. Local-only AppStore by default; the playground's Sync drawer (or
@@ -29,6 +30,7 @@ class CustomApp extends HTMLElement {
   }
 
   init() {
+    initTheme();
     this.initServiceWorker();
     this.initHash();
     document.addEventListener("touchstart", function () {}, false); // enable pseudo styles for mobile

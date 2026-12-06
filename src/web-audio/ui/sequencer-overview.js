@@ -11,9 +11,10 @@
  */
 import { MODES } from "../midi/launchpad-sequencer.js";
 import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
+import { injectThemeCSS } from "./theme-css.js";
 
 const CSS = /* css */ `
-  wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: #c8c8e0; }
+  wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: var(--wam-text-primary, #c8c8e0); }
   .wam-so-empty { opacity: .6; padding: 2px 4px; }
 
   /* Steps */
@@ -33,7 +34,7 @@ const CSS = /* css */ `
   .wam-so-noseq { font-size: .6rem; opacity: .45; font-style: italic; padding: 0 4px; }
   .wam-so-steps { display: grid; grid-template-columns: repeat(8, 1fr) 4px repeat(8, 1fr); gap: 2px; }
   .wam-so-cell { height: 12px; border-radius: 2px; cursor: pointer;
-    background: color-mix(in srgb, var(--c) 14%, #15151e); }
+    background: color-mix(in srgb, var(--c) 14%, var(--wam-bg-well, #15151e)); }
   .wam-so-cell:nth-child(4n+1) { box-shadow: inset 1px 0 0 #ffffff14; }
   .wam-so-cell[data-on] { background: var(--c); }
   .wam-so-cell[data-head] { outline: 1px solid #fff; outline-offset: -1px; }
@@ -41,7 +42,7 @@ const CSS = /* css */ `
   .wam-so-row[data-silenced] .wam-so-cell[data-on] { opacity: .35; }
   .wam-so-gap { pointer-events: none; }
   .wam-so-mute { font-size: .62rem; text-align: center; cursor: pointer; border-radius: 3px;
-    border: 1px solid #333345; opacity: .6; user-select: none; -webkit-user-select: none;
+    border: 1px solid var(--wam-border-ctrl, #333345); opacity: .6; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; touch-action: manipulation; }
   .wam-so-row[data-muted] .wam-so-mute { background: #a22; border-color: #c44; color: #fff; opacity: 1; }
   .wam-so-row[data-soloed] .wam-so-mute { background: #c90; border-color: #e6b800; color: #111; opacity: 1; }
@@ -96,6 +97,7 @@ export class WamSequencerOverview extends HTMLElement {
   }
 
   connectedCallback() {
+    injectThemeCSS();
     if (!cssInjected) {
       const style = document.createElement("style");
       style.textContent = MIDI_HEAD_CSS + CSS;

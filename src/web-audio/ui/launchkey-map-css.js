@@ -1,4 +1,5 @@
 import { MIDI_HEAD_CSS } from "./midi-head.js";
+import { injectThemeCSS } from "./theme-css.js";
 /**
  * Injected CSS for `<wam-launchkey-map>`. Kept separate so `launchkey-map.js`
  * stays small and focused on state sync and pointer interaction. Shares header,
@@ -18,7 +19,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-pad {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-height: 34px; padding: 2px 3px; border-radius: 4px;
-    border: 1px solid #333344; background: #1d1d27; color: #c8c8e0;
+    border: 1px solid var(--wam-border-ctrl, #333344); background: var(--wam-bg-elevated, #1d1d27); color: var(--wam-text-primary, #c8c8e0);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; position: relative; overflow: hidden; transition: background 60ms, border-color 60ms;
   }
@@ -44,7 +45,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-height: 24px; padding: 1px 3px; border-radius: 4px;
-    border: 1px solid #333344; background: #1d1d27; color: #c8c8e0;
+    border: 1px solid var(--wam-border-ctrl, #333344); background: var(--wam-bg-elevated, #1d1d27); color: var(--wam-text-primary, #c8c8e0);
     display: flex; align-items: center; justify-content: center; text-align: center;
     font-size: 0.56rem; font-weight: 600;
   }
@@ -80,6 +81,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
 let cssInjected = false;
 
 export function injectLaunchkeyMapCSS() {
+  injectThemeCSS();
   if (cssInjected) return;
   cssInjected = true;
   const style = document.createElement("style");

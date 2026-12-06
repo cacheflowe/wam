@@ -17,9 +17,12 @@
  * Events (bubbling): `drawer-toggle` { id, open } whenever the open panel changes
  * — launcher buttons listen to reflect active state.
  */
+import { injectThemeCSS } from "./theme-css.js";
+
 let _cssInjected = false;
 
 function injectDrawerCSS() {
+  injectThemeCSS();
   if (_cssInjected || typeof document === "undefined") return;
   _cssInjected = true;
   const style = document.createElement("style");
@@ -39,36 +42,36 @@ function injectDrawerCSS() {
     wam-drawer .wam-drawer-panel {
       position: absolute; top: 0; right: 0; height: 100%;
       width: min(460px, 92vw);
-      background: #12121c; border-left: 1px solid #2a2a3a;
+      background: var(--wam-bg-surface, #12121c); border-left: 1px solid var(--wam-border-panel, #2a2a3a);
       transform: translateX(100%); transition: transform 0.22s ease;
       display: flex; flex-direction: column;
     }
     wam-drawer[data-open] .wam-drawer-panel { transform: translateX(0); }
     wam-drawer .wam-drawer-header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0.75rem 1rem; border-bottom: 1px solid #2a2a3a; flex: 0 0 auto;
+      padding: 0.75rem 1rem; border-bottom: 1px solid var(--wam-border-divider, #2a2a3a); flex: 0 0 auto;
     }
     wam-drawer .wam-drawer-title {
-      font: 600 0.95rem/1 system-ui, sans-serif; color: #cfcff0; margin: 0;
+      font: 600 0.95rem/1 system-ui, sans-serif; color: var(--wam-text-primary, #cfcff0); margin: 0;
     }
     wam-drawer .wam-drawer-close {
-      background: none; border: none; color: #9a9ac0; cursor: pointer;
+      background: none; border: none; color: var(--wam-text-secondary, #9a9ac0); cursor: pointer;
       font-size: 1.3rem; line-height: 1; padding: 0 0.3rem;
     }
     wam-drawer .wam-drawer-close:hover { color: #fff; }
     wam-drawer .wam-drawer-tabs { display: none; }
     wam-drawer[tabs] .wam-drawer-tabs {
       display: flex; flex-wrap: wrap; gap: 4px;
-      padding: 0.45rem 0.75rem; border-bottom: 1px solid #222236;
-      background: #10101a; flex: 0 0 auto;
+      padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--wam-border-divider, #222236);
+      background: var(--wam-bg-well, #10101a); flex: 0 0 auto;
     }
     wam-drawer .wam-drawer-tab-btn {
-      background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0;
+      background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
       padding: 0.25rem 0.55rem; border-radius: 4px; cursor: pointer;
       font-size: 0.72rem; line-height: 1.2; margin: 0; width: auto;
     }
     wam-drawer .wam-drawer-tab-btn[data-active] {
-      background: #2a2060; border-color: #9b8dff; color: #fff; font-weight: 600;
+      background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600;
     }
     wam-drawer .wam-drawer-body {
       flex: 1 1 auto; overflow: auto; padding: 1rem;
@@ -80,8 +83,8 @@ function injectDrawerCSS() {
     wam-drawer[inline] .wam-drawer-backdrop { display: none; }
     wam-drawer[inline] .wam-drawer-panel {
       position: static; width: 100%; height: auto; max-height: 55vh;
-      transform: none; border: 1px solid #30304d; border-radius: 8px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      transform: none; border: 1px solid var(--wam-border-panel, #30304d); border-radius: 8px;
+      box-shadow: var(--wam-shadow-panel, 0 4px 16px rgba(0, 0, 0, 0.35));
     }
     wam-drawer[inline] .wam-drawer-header { padding: 0.45rem 0.7rem; }
     wam-drawer[inline] .wam-drawer-body { padding: 0.7rem; }

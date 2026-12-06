@@ -27,14 +27,15 @@ import { Events } from "../global/events.js";
 import { ledFeedback } from "../midi/led-feedback.js";
 import { MIDI_HEAD_CSS, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
 import { startRelativeDrag, startTrackDrag } from "./drag-control.js";
+import { injectThemeCSS } from "./theme-css.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id));
 
 const CSS = /* css */ `
-  wam-hardware-map { display: block; font-size: 0.68rem; line-height: 1.25; color: #c8c8e0; }
+  wam-hardware-map { display: block; font-size: 0.68rem; line-height: 1.25; color: var(--wam-text-primary, #c8c8e0); }
   wam-hardware-map[docked] {
     position: fixed; left: 0; right: 0; bottom: var(--wam-footer-offset, 0px); z-index: 50;
-    background: rgba(13, 13, 20, 0.97); border-top: 1px solid #2a2a3a;
+    background: var(--wam-bg-dock, rgba(13, 13, 20, 0.97)); border-top: 1px solid var(--wam-border-panel, #2a2a3a);
     padding: 6px 10px 8px; max-height: 44vh; overflow: auto;
   }
   wam-hardware-map[docked] .wam-hw-wrap { max-width: 820px; margin: 0 auto; }
@@ -45,7 +46,7 @@ const CSS = /* css */ `
   .wam-hw-column {
     position: relative; z-index: 1; flex: 0 0 auto; height: 100%; box-sizing: border-box;
     width: var(--wam-hw-column-width, 440px);
-    background: rgba(13, 13, 20, 0.98); border-left: 1px solid #2a2a3a;
+    background: var(--wam-bg-dock, rgba(13, 13, 20, 0.98)); border-left: 1px solid var(--wam-border-app, #2a2a3a);
     /* overflow-x hidden: invisible Pico tooltip boxes near the right edge
        (centered on their label) would otherwise add a horizontal scrollbar. */
     padding: 10px 10px 18px; overflow-y: auto; overflow-x: hidden;
@@ -53,7 +54,7 @@ const CSS = /* css */ `
 
   /* Fader: vertical track filled from the bottom, slot name under it. */
   .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; user-select: none; }
-  .wam-hw-track { width: 14px; height: 64px; border-radius: 3px; background: #2a2a35; position: relative; overflow: hidden; border: 1px solid #383848; }
+  .wam-hw-track { width: 14px; height: 64px; border-radius: 3px; background: var(--wam-bg-well, #2a2a35); position: relative; overflow: hidden; border: 1px solid var(--wam-border-ctrl, #383848); }
   .wam-hw-fader[data-fader] .wam-hw-track { cursor: ns-resize; touch-action: none; }
   .wam-hw-fader[data-fader] .wam-hw-track:hover { border-color: #667; }
   .wam-hw-fader[data-fader] .wam-hw-flabel { cursor: pointer; }
@@ -69,7 +70,7 @@ const CSS = /* css */ `
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-height: 30px; padding: 2px;
     display: flex; align-items: center; justify-content: center; text-align: center;
-    border: 1px solid #333344; border-radius: 4px; background: #1d1d27;
+    border: 1px solid var(--wam-border-ctrl, #333344); border-radius: 4px; background: var(--wam-bg-elevated, #1d1d27);
     font-size: 0.6rem; line-height: 1.1; overflow: hidden; word-break: break-word;
   }
   .wam-hw-btn:hover { border-color: #778; }
@@ -124,6 +125,7 @@ export class WamHardwareMap extends HTMLElement {
   }
 
   connectedCallback() {
+    injectThemeCSS();
     if (!cssInjected) {
       const style = document.createElement("style");
       style.textContent = MIDI_HEAD_CSS + CSS;

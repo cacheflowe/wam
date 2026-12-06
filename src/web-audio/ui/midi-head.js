@@ -24,12 +24,12 @@ export const MIDI_HEAD_CSS = /* css */ `
     display: block;
     font-size: 0.68rem;
     line-height: 1.25;
-    color: #c8c8e0;
-    background: #101018;
-    border: 1px solid #27273a;
+    color: var(--wam-text-primary, #c8c8e0);
+    background: var(--wam-bg-surface, #101018);
+    border: 1px solid var(--wam-border-panel, #27273a);
     border-radius: 10px;
     padding: 8px 9px 10px;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--wam-shadow-panel, 0 3px 12px rgba(0, 0, 0, 0.28));
   }
   .wam-hw-column > wam-hardware-map:not([docked]),
   .wam-hw-column > wam-sequencer-overview,
@@ -49,13 +49,13 @@ export const MIDI_HEAD_CSS = /* css */ `
     gap: 8px;
     margin-bottom: 6px;
     padding-bottom: 5px;
-    border-bottom: 1px solid #1e1e2e;
+    border-bottom: 1px solid var(--wam-border-divider, #1e1e2e);
   }
   .wam-midi-head-title {
     font-weight: 700;
     font-size: 0.72rem;
     letter-spacing: 0.01em;
-    color: #f4f4fc;
+    color: var(--wam-text-primary, #f4f4fc);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -70,9 +70,9 @@ export const MIDI_HEAD_CSS = /* css */ `
     font-weight: 600;
     padding: 1px 7px;
     border-radius: 999px;
-    background: #191924;
-    border: 1px solid #303044;
-    color: #8e8eae;
+    background: var(--wam-bg-pill, #191924);
+    border: 1px solid var(--wam-border-ctrl, #303044);
+    color: var(--wam-text-secondary, #8e8eae);
   }
   .wam-midi-status[data-on] {
     color: #7ee787;
@@ -105,9 +105,9 @@ export const MIDI_HEAD_CSS = /* css */ `
     font-weight: 600;
     line-height: 1.2;
     padding: 2px 7px;
-    background: #1b1b28;
-    border: 1px solid #34344a;
-    color: #b8b8d4;
+    background: var(--wam-bg-elevated, #1b1b28);
+    border: 1px solid var(--wam-border-ctrl, #34344a);
+    color: var(--wam-text-secondary, #b8b8d4);
     white-space: nowrap;
     transition: background 80ms, border-color 80ms, color 80ms;
   }
@@ -180,7 +180,7 @@ export const MIDI_HEAD_CSS = /* css */ `
     min-height: 16px;
     margin-bottom: 6px;
     font-size: 0.61rem;
-    color: #9a9ab8;
+    color: var(--wam-text-secondary, #9a9ab8);
   }
   .wam-midi-info {
     min-width: 0;
@@ -190,14 +190,14 @@ export const MIDI_HEAD_CSS = /* css */ `
     flex: 1 1 auto;
   }
   .wam-midi-info b {
-    color: #e4e4f6;
+    color: var(--wam-text-primary, #e4e4f6);
     font-weight: 600;
   }
 
   /* Row 4: Hardware chassis frame + shared 8-col+side grid & mini-knob dials */
   .wam-midi-frame {
-    background: #15151f;
-    border: 1px solid #2a2a3c;
+    background: var(--wam-bg-well, #15151f);
+    border: 1px solid var(--wam-border-panel, #2a2a3c);
     border-radius: 8px;
     padding: 7px 6px;
   }
@@ -243,7 +243,7 @@ export const MIDI_HEAD_CSS = /* css */ `
     background: conic-gradient(
       from 225deg,
       var(--wam-midi-dial, var(--wam-hw-accent, #e6c229)) calc(var(--v, 0) * 270deg),
-      #343442 0 270deg,
+      var(--wam-knob-track, #343442) 0 270deg,
       transparent 0
     );
   }
@@ -252,7 +252,7 @@ export const MIDI_HEAD_CSS = /* css */ `
     position: absolute;
     inset: 4px;
     border-radius: 50%;
-    background: #1c1c27;
+    background: var(--wam-bg-panel, #1c1c27);
   }
   .wam-midi-knob[data-choice] .wam-midi-dial { --wam-midi-dial: #6cf; }
   .wam-midi-knob[data-empty] .wam-midi-dial { opacity: 0.32; }

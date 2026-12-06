@@ -12,6 +12,7 @@
 import { Events } from "../global/events.js";
 import { undoHistory } from "../global/undo-history.js";
 import { startUndoRecording } from "../global/undo-recorder.js";
+import { injectThemeCSS } from "./theme-css.js";
 
 const HIDE_MS = 3000;
 
@@ -39,8 +40,8 @@ const CSS = /* css */ `
   wam-value-hud .wam-vh-card {
     pointer-events: auto; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;
     margin-top: 6px;
-    background: rgba(24, 24, 40, 0.96); color: #fff; border: 1px solid #4a4a7a; border-radius: 10px;
-    padding: 6px 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 0.8rem;
+    background: var(--wam-bg-overlay, rgba(24, 24, 40, 0.96)); color: var(--wam-text-primary, #fff); border: 1px solid var(--wam-border-active, #4a4a7a); border-radius: 10px;
+    padding: 6px 10px; box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0, 0, 0, 0.45)); font-size: 0.8rem;
   }
   wam-value-hud .wam-vh-info {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
@@ -50,25 +51,25 @@ const CSS = /* css */ `
   }
   wam-value-hud .wam-vh-nub {
     pointer-events: auto; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 3px;
-    background: rgba(20, 20, 34, 0.92); border: 1px solid #3a3a5c; border-top: none;
+    background: var(--wam-bg-overlay, rgba(20, 20, 34, 0.92)); border: 1px solid var(--wam-border-ctrl, #3a3a5c); border-top: none;
     border-radius: 0 0 10px 10px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
   }
   wam-value-hud[data-active] .wam-vh-nub {
-    border-color: #4a4a7a;
+    border-color: var(--wam-border-active, #4a4a7a);
   }
-  wam-value-hud .wam-vh-label { color: #b8b8d8; line-height: 1.2; white-space: normal; }
+  wam-value-hud .wam-vh-label { color: var(--wam-text-secondary, #b8b8d8); line-height: 1.2; white-space: normal; }
   wam-value-hud .wam-vh-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  wam-value-hud .wam-vh-was { color: #9a9ab8; font-size: 0.78rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  wam-value-hud .wam-vh-note { width: 100%; text-align: center; color: #8fd; font-size: 0.72rem; }
+  wam-value-hud .wam-vh-was { color: var(--wam-text-muted, #9a9ab8); font-size: 0.78rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  wam-value-hud .wam-vh-note { width: 100%; text-align: center; color: var(--wam-ui-accent, #8fd); font-size: 0.72rem; }
   wam-value-hud .wam-vh-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation; flex: 0 0 auto; white-space: nowrap;
     min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
-    background: #2a2a44; border: 1px solid #44446a; color: #fff; font-size: 0.85rem;
+    background: var(--wam-bg-elevated, #2a2a44); border: 1px solid var(--wam-border-ctrl, #44446a); color: var(--wam-text-primary, #fff); font-size: 0.85rem;
   }
   wam-value-hud .wam-vh-btn.wam-vh-nub-btn {
     min-width: 28px; min-height: 22px; line-height: 22px; padding: 0 6px; font-size: 0.78rem; border-radius: 5px;
   }
-  wam-value-hud .wam-vh-btn:hover { border-color: #88a; }
+  wam-value-hud .wam-vh-btn:hover { border-color: var(--wam-border-ctrl-hover, #88a); }
   wam-value-hud .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }
   wam-value-hud .wam-vh-btn[hidden] { display: none; }
   @media (pointer: coarse), (max-width: 640px) {
@@ -102,6 +103,7 @@ export class WamValueHud extends HTMLElement {
   }
 
   connectedCallback() {
+    injectThemeCSS();
     if (!cssInjected) {
       cssInjected = true;
       const style = document.createElement("style");

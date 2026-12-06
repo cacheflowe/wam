@@ -9,6 +9,7 @@
 import { Clock } from "../web-audio/global/clock.js";
 import { canWritePresets, presetTags } from "../web-audio/global/presets.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
+import { initTheme } from "../web-audio/ui/theme-css.js";
 
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
 
@@ -49,8 +50,8 @@ function injectPresetLabCSS() {
     preset-lab {
       display: block;
       min-height: 100vh;
-      background: #0b0d13;
-      color: #e2e8f0;
+      background: var(--wam-bg-app, #0b0d13);
+      color: var(--wam-text-primary, #e2e8f0);
       font-family: system-ui, -apple-system, sans-serif;
       padding-bottom: 2.5rem;
     }
@@ -69,8 +70,8 @@ function injectPresetLabCSS() {
       justify-content: space-between;
       gap: .5rem .75rem;
       padding: .45rem .65rem;
-      background: #121621;
-      border: 1px solid #232a3b;
+      background: var(--wam-bg-surface, #121621);
+      border: 1px solid var(--wam-border-panel, #232a3b);
       border-radius: 6px;
     }
     .plab-brand {
@@ -344,6 +345,7 @@ function injectPresetLabCSS() {
 
 export default class PresetLabApp extends HTMLElement {
   connectedCallback() {
+    initTheme();
     injectPresetLabCSS();
     this._defs = getCuratableInstruments();
     this._ctx = null;
