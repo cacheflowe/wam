@@ -36,6 +36,36 @@ import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/
 import { injectStepSeqCSS } from "./step-seq-css.js";
 import { attachRangeFineDrag } from "./drag-control.js";
 
+function cleanLength(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 1 ? Math.min(16, n) : null;
+}
+
+function cleanLocks(locks) {
+  if (!locks || typeof locks !== "object") return null;
+  const out = {};
+  for (const [k, v] of Object.entries(locks)) {
+    if (v != null) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function cloneStepObj(s, { accent = false, probability = false, ratchet = false, conditions = false } = {}) {
+  const out = {
+    active: s.active,
+    note: s.note,
+    ...(accent ? { accent: s.accent ?? false } : {}),
+    ...(probability ? { probability: s.probability ?? 1 } : {}),
+    ...(ratchet ? { ratchet: s.ratchet ?? 1 } : {}),
+    ...(conditions ? { conditions: normalizeCondition(s.conditions) } : {}),
+  };
+  const len = cleanLength(s.length);
+  if (len) out.length = len;
+  const locks = cleanLocks(s.locks);
+  if (locks) out.locks = locks;
+  return out;
+}
+
 export default class WebAudioStepSeq extends HTMLElement {
   static #injectCSS() {
     injectStepSeqCSS();
@@ -114,14 +144,8 @@ export default class WebAudioStepSeq extends HTMLElement {
     stepClass,
   } = {}) {
     WebAudioStepSeq.#injectCSS();
-    this._steps = steps.map((s) => ({
-      active: s.active,
-      note: s.note,
-      ...(accent ? { accent: s.accent ?? false } : {}),
-      ...(probability ? { probability: s.probability ?? 1 } : {}),
-      ...(ratchet ? { ratchet: s.ratchet ?? 1 } : {}),
-      ...(conditions ? { conditions: normalizeCondition(s.conditions) } : {}),
-    }));
+    const flags = { accent, probability, ratchet, conditions };
+    this._steps = steps.map((s) => cloneStepObj(s, flags));
     this._hasAccent = accent;
     this._hasProbability = probability;
     this._hasRatchet = ratchet;
@@ -132,7 +156,7 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._notesVisible = noteOptions.length > 0;
     if (stepClass) this._stepClass = stepClass;
     this._initialized = true;
-    this._lastSnapshot = this._steps.map((s) => ({ ...s }));
+    this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
     this._render(noteOptions);
   }
 
@@ -340,12 +364,14 @@ export default class WebAudioStepSeq extends HTMLElement {
 
   _dispatch(stepIndex) {
     // `before` = the step as of the previous edit/load, so undo can restore it.
-    const before = this._lastSnapshot?.[stepIndex] ?? null;
-    if (this._lastSnapshot && this._steps[stepIndex]) this._lastSnapshot[stepIndex] = { ...this._steps[stepIndex] };
+    const clone = (s) => (s ? (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }) : null);
+    const before = clone(this._lastSnapshot?.[stepIndex]);
+    const current = clone(this._steps[stepIndex]);
+    if (this._lastSnapshot && current) this._lastSnapshot[stepIndex] = clone(current);
     this.dispatchEvent(
       new CustomEvent("step-change", {
         bubbles: true,
-        detail: { index: stepIndex, step: { ...this._steps[stepIndex] }, before },
+        detail: { index: stepIndex, step: current, before },
       }),
     );
   }
@@ -363,7 +389,7 @@ export default class WebAudioStepSeq extends HTMLElement {
 
   /** Returns a snapshot copy of all step data. */
   get steps() {
-    return this._steps.map((s) => ({ ...s }));
+    return this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
   }
 
   /** Replace all step data and re-render the UI. */
@@ -372,21 +398,20 @@ export default class WebAudioStepSeq extends HTMLElement {
     const oldLength = this._steps.length;
     const newLength = newSteps.length;
 
-    this._steps = newSteps.map((s) => ({
-      active: s.active,
-      note: s.note,
-      ...(this._hasAccent ? { accent: s.accent ?? false } : {}),
-      ...(this._hasProbability ? { probability: s.probability ?? 1 } : {}),
-      ...(this._hasRatchet ? { ratchet: s.ratchet ?? 1 } : {}),
-      ...(this._hasConditions ? { conditions: normalizeCondition(s.conditions) } : {}),
-    }));
+    const flags = {
+      accent: this._hasAccent,
+      probability: this._hasProbability,
+      ratchet: this._hasRatchet,
+      conditions: this._hasConditions,
+    };
+    this._steps = newSteps.map((s) => cloneStepObj(s, flags));
 
     if (oldLength !== newLength) {
       this._render(this._noteOptions);
     } else {
       this._steps.forEach((_step, i) => this._syncStepCell(i));
     }
-    this._lastSnapshot = this._steps.map((s) => ({ ...s }));
+    this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
   }
 
   /**
@@ -457,6 +482,16 @@ export default class WebAudioStepSeq extends HTMLElement {
     if (this._hasRatchet && "ratchet" in patch) step.ratchet = Number(patch.ratchet) || 1;
     if (this._hasConditions && "conditions" in patch) {
       step.conditions = normalizeCondition(patch.conditions);
+    }
+    if ("length" in patch) {
+      const len = cleanLength(patch.length);
+      if (len) step.length = len;
+      else delete step.length;
+    }
+    if ("locks" in patch) {
+      const locks = cleanLocks(patch.locks);
+      if (locks) step.locks = locks;
+      else delete step.locks;
     }
     this._syncStepCell(i);
     this._dispatch(i);

@@ -557,7 +557,11 @@ export class WebAudioControlsBase extends HTMLElement {
       const { index, step } = e.detail;
       if (index !== undefined && step) {
         const newSteps = [...this._instrument.steps];
-        newSteps[index] = { ...(newSteps[index] ?? {}), ...step };
+        const nextStep = { ...(newSteps[index] ?? {}), ...step };
+        if (!("length" in step)) delete nextStep.length;
+        if (!("locks" in step)) delete nextStep.locks;
+        else if (step.locks) nextStep.locks = { ...step.locks };
+        newSteps[index] = nextStep;
         this._instrument.steps = newSteps;
       }
     });

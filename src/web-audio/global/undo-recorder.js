@@ -305,10 +305,20 @@ function onNativeChange(e) {
 
 // ---- Step sequencer ----
 
-const canon = (s) => (s ? JSON.stringify(Object.keys(s).sort().map((k) => [k, s[k]])) : "");
+const canonVal = (v) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.keys(v).sort().map((k) => [k, v[k]])
+    : v;
+const canon = (s) => (s ? JSON.stringify(Object.keys(s).sort().map((k) => [k, canonVal(s[k])])) : "");
 const sameStep = (a, b) => canon(a) === canon(b);
 const matchesStep = (actual, expected) =>
-  Boolean(actual && expected && Object.keys(expected).every((k) => actual[k] === expected[k]));
+  Boolean(
+    actual &&
+      expected &&
+      Object.keys(expected).every(
+        (k) => actual[k] === expected[k] || JSON.stringify(canonVal(actual[k])) === JSON.stringify(canonVal(expected[k])),
+      ),
+  );
 
 function noteName(m) {
   return `${NOTE_NAMES[m % 12] ?? "C"}${Math.floor(m / 12) - 1}`;

@@ -1,10 +1,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import WebAudioSynthMono from "../src/web-audio/instruments/synth-mono.js";
 import Kick808 from "../src/web-audio/instruments/perc-kick.js";
 import WebAudioBreakSlicer from "../src/web-audio/instruments/sample-slicer.js";
 import { undoHistory } from "../src/web-audio/global/undo-history.js";
-import { flushGestures } from "../src/web-audio/global/undo-recorder.js";
+import { flushGestures, startUndoRecording } from "../src/web-audio/global/undo-recorder.js";
 
 describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
   afterEach(() => {
@@ -146,5 +147,147 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     // Switch back to Pattern A -> re-centers on low note automatically
     ctrl.selectPattern("A");
     expect(scrollEl.scrollTop).toBeGreaterThan(150);
+  });
+
+  it("supports per-step Note length (tail visualization, scaled ADSR duration, serialization & undo)", () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      mono.gate = 1;
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+
+      const opts = ctrl.sequencer.noteOptions;
+      const note = opts[4][1];
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      ctrl.updateStep(2, { active: true, note, length: 1 });
+      flushGestures();
+      undoHistory.clear();
+
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl.querySelector("wam-piano-roll");
+      roll.selectStep(2);
+
+      const lenSel = roll.querySelector('[data-pr-prop="length"]');
+      expect(lenSel).toBeTruthy();
+      expect(lenSel.value).toBe("1");
+
+      // Set length to 4 steps -> steps 3, 4, 5 show [data-tail] bar on the same note row
+      lenSel.value = "4";
+      lenSel.dispatchEvent(new Event("change", { bubbles: true }));
+      flushGestures();
+      expect(ctrl.sequencer.steps[2].length).toBe(4);
+      expect(ctrl._patterns.A.steps[2].length).toBe(4);
+      expect(roll.querySelector(`.wam-pr-cell[data-pr-step="3"][data-pr-note="${note}"]`).hasAttribute("data-tail")).toBe(true);
+      expect(roll.querySelector(`.wam-pr-cell[data-pr-step="5"][data-pr-note="${note}"]`).hasAttribute("data-tail")).toBe(true);
+      expect(roll.querySelector(`.wam-pr-cell[data-pr-step="6"][data-pr-note="${note}"]`).hasAttribute("data-tail")).toBe(false);
+
+      // Trigger duration scales by 4 * stepDur
+      const trigSpy = vi.spyOn(mono, "trigger");
+      mono.triggerSequenceStep(2, ctrl.sequencer.steps[2], 1.0, 0.125);
+      expect(trigSpy).toHaveBeenCalledWith(note, 0.5, 0.8, 1.0);
+
+      // Serialization round-trip preserves length
+      const saved = ctrl.toJSON();
+      expect(saved.patterns.A.steps[2].length).toBe(4);
+      ctrl.updateStep(2, { length: 1 });
+      expect(ctrl.sequencer.steps[2].length).toBeUndefined();
+      ctrl.fromJSON(saved);
+      expect(ctrl.sequencer.steps[2].length).toBe(4);
+
+      // Scoped undo restores prior length when edited cleanly
+      undoHistory.clear();
+      ctrl.updateStep(2, { active: true, note, length: 2 });
+      flushGestures();
+      expect(ctrl.sequencer.steps[2].length).toBe(2);
+      expect(undoHistory.undo()).toBeTruthy();
+      expect(ctrl.sequencer.steps[2].length).toBe(4);
+    } finally {
+      stopUndo();
+    }
+  });
+
+  it("supports per-step Parameter Locks (trigger-time override+restore, allowlist safety, UI chips & undo)", () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      mono.detune = 0;
+      mono.oscType = "sawtooth";
+      mono.volume = 0.7;
+
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+
+      const note = ctrl.sequencer.noteOptions[3][1];
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      ctrl.updateStep(0, { active: true, note });
+      ctrl.updateStep(1, { active: true, note });
+      flushGestures();
+      undoHistory.clear();
+
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl.querySelector("wam-piano-roll");
+      roll.selectStep(0);
+
+      // Unsafe/global params (volume, gate, pan) must not be offered as step locks
+      const lockAdd = roll.querySelector("[data-pr-lock-add]");
+      expect(lockAdd).toBeTruthy();
+      const offered = [...lockAdd.options].map((o) => o.value).filter(Boolean);
+      expect(offered).toContain("detune");
+      expect(offered).toContain("oscType");
+      expect(offered).not.toContain("volume");
+      expect(offered).not.toContain("gate");
+
+      // Add a lock via + Lock selector
+      lockAdd.value = "detune";
+      lockAdd.dispatchEvent(new Event("change", { bubbles: true }));
+      flushGestures();
+      expect(ctrl.sequencer.steps[0].locks).toEqual({ detune: 0 });
+      expect(roll.querySelector('[data-pr-lock-chip="detune"]')).toBeTruthy();
+      const lockedCell = roll.querySelector(`.wam-pr-cell[data-pr-step="0"][data-pr-note="${note}"]`);
+      expect(lockedCell.hasAttribute("data-locked")).toBe(true);
+      expect(lockedCell.textContent).toContain("◆");
+
+      // Add enum lock directly and update values via updateStep
+      ctrl.updateStep(0, { locks: { detune: 35, oscType: "square", volume: 0.1 } });
+      flushGestures();
+
+      const seenDuringTrigger = [];
+      const origTrig = mono.trigger.bind(mono);
+      vi.spyOn(mono, "trigger").mockImplementation((...args) => {
+        seenDuringTrigger.push({ detune: mono.detune, oscType: mono.oscType, volume: mono.volume });
+        return origTrig(...args);
+      });
+
+      // Step 0 uses locked detune/oscType (ignoring non-lockable volume), then restores baseline immediately!
+      mono.triggerSequenceStep(0, ctrl.sequencer.steps[0], 1.0, 0.125);
+      expect(seenDuringTrigger[0]).toEqual({ detune: 35, oscType: "square", volume: 0.7 });
+      expect(mono.detune).toBe(0);
+      expect(mono.oscType).toBe("sawtooth");
+
+      // Next unlocked step 1 plays with baseline knob values
+      mono.triggerSequenceStep(1, ctrl.sequencer.steps[1], 1.125, 0.125);
+      expect(seenDuringTrigger[1]).toEqual({ detune: 0, oscType: "sawtooth", volume: 0.7 });
+
+      // Removing lock chip cleanly clears that lock param and persists undo
+      const rmDetune = roll.querySelector('[data-pr-lock-remove="detune"]');
+      rmDetune.click();
+      flushGestures();
+      expect(ctrl.sequencer.steps[0].locks).toEqual({ oscType: "square", volume: 0.1 });
+      expect(undoHistory.undo()).toBeTruthy();
+      expect(ctrl.sequencer.steps[0].locks).toEqual({ detune: 35, oscType: "square", volume: 0.1 });
+
+      // Clearing all locks drops the locks property and badge
+      ctrl.updateStep(0, { locks: null });
+      flushGestures();
+      expect(ctrl.sequencer.steps[0].locks).toBeUndefined();
+      expect(lockedCell.hasAttribute("data-locked")).toBe(false);
+    } finally {
+      stopUndo();
+    }
   });
 });

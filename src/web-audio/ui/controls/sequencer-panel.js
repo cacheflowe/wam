@@ -407,6 +407,7 @@ export class SequencerPanel {
         this._stepsSectionEl.appendChild(roll);
         roll.bind(this.seq, {
           color: this._host?._color || this._host?._defaultColor?.() || "#4f8",
+          instrument: this._host?._instrument ?? null,
           onAudition: (midi) => this._host?.playNote?.(midi, { velocity: 0.85, snapToScale: false }),
         });
         this.pianoRoll = roll;
@@ -670,7 +671,7 @@ export class SequencerPanel {
     });
     if (this.seq && this.patterns?.[name]) {
       this.seq.steps = this.patterns[name].steps;
-      this._host._instrument.steps = this.patterns[name].steps.map((s) => ({ ...s }));
+      this._host._instrument.steps = this._cloneSteps(this.patterns[name].steps);
       if (this.pianoRoll) {
         this.pianoRoll.sync();
         if (this._pianoRollActive) this.pianoRoll.scrollToActiveNotes();
@@ -684,7 +685,13 @@ export class SequencerPanel {
       if (!tab.hasAttribute("data-active")) continue;
       if (this.seq && this.patterns?.[name]) {
         const full = this._host._instrument?.steps ?? [];
-        this.patterns[name].steps = this.seq.steps.map((s, i) => ({ ...(full[i] ?? {}), ...s }));
+        this.patterns[name].steps = this.seq.steps.map((s, i) => {
+          const merged = { ...(full[i] ?? {}), ...s };
+          if (!("length" in s)) delete merged.length;
+          if (!("locks" in s)) delete merged.locks;
+          else if (s.locks) merged.locks = { ...s.locks };
+          return merged;
+        });
         this.refreshMiniStrip(name);
       }
       break;
@@ -694,11 +701,11 @@ export class SequencerPanel {
   /** Write a pattern's steps from code (e.g. Evolve), keeping playback, grid, and mini-strip synced. */
   writePatternSteps(name, steps) {
     if (!this.patterns?.[name]) return;
-    const copy = steps.map((s) => ({ ...s }));
+    const copy = this._cloneSteps(steps);
     if (this.editedPatternName() === name) {
-      this._host._instrument.steps = copy;
+      this._host._instrument.steps = this._cloneSteps(copy);
     }
-    this.patterns[name].steps = copy.map((s) => ({ ...s }));
+    this.patterns[name].steps = copy;
     this.refreshMiniStrip(name);
   }
 
@@ -712,7 +719,7 @@ export class SequencerPanel {
   /** Set a pattern's steps from an undo/redo record and keep grid + strip + instrument in sync. */
   setPatternSteps(name, steps) {
     this.writePatternSteps(name, steps);
-    if (this.editedPatternName() === name) this.seq.steps = steps.map((s) => ({ ...s }));
+    if (this.editedPatternName() === name) this.seq.steps = this._cloneSteps(steps);
   }
 
   /** Paint or erase a live trail step without triggering autosave (used by BlipFX). */
@@ -738,7 +745,7 @@ export class SequencerPanel {
   }
 
   _cloneSteps(steps) {
-    return (steps ?? []).map((s) => ({ ...s }));
+    return (steps ?? []).map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
   }
 
   _snapshotPattern(name) {
@@ -887,13 +894,16 @@ export class SequencerPanel {
     const n = steps.length;
     const shift = ((delta % n) + n) % n;
     if (shift === 0) return;
-    const rotated = steps.map((_, i) => ({ ...steps[(i - shift + n) % n] }));
+    const rotated = steps.map((_, i) => {
+      const s = steps[(i - shift + n) % n];
+      return s.locks ? { ...s, locks: { ...s.locks } } : { ...s };
+    });
     const before = this._snapshotPattern(activeName);
     if (JSON.stringify(before.steps) === JSON.stringify(rotated)) return;
     const epoch = this._restoreEpoch;
     this.patterns[activeName].steps = rotated;
-    if (this.seq) this.seq.steps = rotated.map((s) => ({ ...s }));
-    this._host._instrument.steps = rotated.map((s) => ({ ...s }));
+    if (this.seq) this.seq.steps = this._cloneSteps(rotated);
+    this._host._instrument.steps = this._cloneSteps(rotated);
     this._host.__evolver?.userEdited(activeName);
     this.refreshMiniStrip(activeName);
     this._refreshEvolveButtons();
@@ -917,9 +927,11 @@ export class SequencerPanel {
     if (activeCount === 0) return;
     const before = this._snapshotPattern(activeName);
     const epoch = this._restoreEpoch;
-    this.patterns[activeName].steps = this.patterns[activeName].steps.map((s) => ({ ...s, active: false }));
+    this.patterns[activeName].steps = this.patterns[activeName].steps.map((s) =>
+      s.locks ? { ...s, active: false, locks: { ...s.locks } } : { ...s, active: false },
+    );
     if (this.seq) this.seq.steps = this.patterns[activeName].steps;
-    this._host._instrument.steps = this.patterns[activeName].steps.map((s) => ({ ...s }));
+    this._host._instrument.steps = this._cloneSteps(this.patterns[activeName].steps);
     this._host.__evolver?.userEdited(activeName);
     this.refreshMiniStrip(activeName);
     this._refreshEvolveButtons();
@@ -969,12 +981,16 @@ export class SequencerPanel {
   serialize(obj, evolver) {
     if (!this.seq) return;
     if (this.patterns) {
-      obj.patterns = this.patterns;
-      const v = evolver?.variation;
-      if (v && this.patterns[v.name]) {
-        obj.patterns = { ...this.patterns, [v.name]: { ...this.patterns[v.name], steps: evolver.savedSteps(v.name) } };
+      const cloned = {};
+      for (const [k, pat] of Object.entries(this.patterns)) {
+        cloned[k] = pat ? { ...pat, steps: this._cloneSteps(pat.steps) } : pat;
       }
-      obj.chain = this.chain;
+      const v = evolver?.variation;
+      if (v && cloned[v.name]) {
+        cloned[v.name] = { ...cloned[v.name], steps: this._cloneSteps(evolver.savedSteps(v.name)) };
+      }
+      obj.patterns = cloned;
+      obj.chain = [...this.chain];
     } else {
       obj.steps = this.seq.steps ?? [];
     }
@@ -985,8 +1001,12 @@ export class SequencerPanel {
     const instrument = this._host._instrument;
     if (obj.patterns) {
       this._restoreEpoch++;
-      this.patterns = obj.patterns;
-      this.chain = obj.chain ?? [0];
+      const nextPatterns = {};
+      for (const [k, pat] of Object.entries(obj.patterns)) {
+        nextPatterns[k] = pat ? { ...pat, steps: this._cloneSteps(pat.steps) } : pat;
+      }
+      this.patterns = nextPatterns;
+      this.chain = [...(obj.chain ?? [0])];
       const activeName = PATTERN_NAMES[this.chain[this.chainPosition] ?? 0];
       const color = this._host._defaultColor?.() || "#0f0";
       this.updateChainBar(color);
@@ -995,21 +1015,21 @@ export class SequencerPanel {
       });
       const activeSteps = this.patterns[activeName]?.steps ?? this.seq.steps;
       this.seq.steps = activeSteps;
-      instrument.steps = activeSteps.map((s) => ({ ...s }));
+      instrument.steps = this._cloneSteps(activeSteps);
       this.refreshAllMiniStrips();
       this.pianoRoll?.sync();
     } else if (obj.steps) {
       this._restoreEpoch++;
       if (this.patterns) {
-        this.patterns.A.steps = obj.steps;
+        this.patterns.A.steps = this._cloneSteps(obj.steps);
         this.chain = [0];
-        this.seq.steps = obj.steps;
-        instrument.steps = obj.steps.map((s) => ({ ...s }));
+        this.seq.steps = this.patterns.A.steps;
+        instrument.steps = this._cloneSteps(obj.steps);
         this.refreshAllMiniStrips();
         this.pianoRoll?.sync();
       } else {
         this.seq.steps = obj.steps;
-        instrument.steps = obj.steps.map((s) => ({ ...s }));
+        instrument.steps = this._cloneSteps(obj.steps);
         this.pianoRoll?.sync();
       }
     }

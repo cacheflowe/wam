@@ -1,3 +1,5 @@
+import { lockableParams } from "./param-schema.js";
+
 /**
  * WebAudioInstrumentBase — shared foundation for all headless audio instruments.
  *
@@ -133,8 +135,9 @@ export default class WebAudioInstrumentBase extends EventTarget {
    */
   _triggerRatcheted(s, subTime, subStepDur, hit) {
     // Instruments with a `gate` param (note length in steps) hold notes for
-    // gate × the (sub)step; others keep the plain step length.
+    // gate × the (sub)step; `s.length` scales sustained step length (1..16 steps).
     const gate = this.gate ?? 1;
+    const stepLen = Math.max(1, Math.min(16, Math.round(Number(s.length) || 1)));
     const ratchet = s.ratchet ?? 1;
     if (s._velScale != null && s._velScale !== 1) {
       this._velScaled = true;
@@ -143,13 +146,32 @@ export default class WebAudioInstrumentBase extends EventTarget {
       this._velScaled = false;
       this._out.gain.setValueAtTime(this._baseVolume, Math.max(0, subTime));
     }
-    if (ratchet > 1) {
-      const ratchetDuration = subStepDur / ratchet;
-      for (let i = 0; i < ratchet; i++) {
-        hit(subTime + i * ratchetDuration, ratchetDuration * 0.9 * gate, i);
+
+    const saved = [];
+    if (s.locks && typeof s.locks === "object") {
+      const allowed = (this._lockableParamSet ??= new Set(
+        lockableParams(this.constructor?.PARAMS).map((d) => d.param),
+      ));
+      for (const [param, val] of Object.entries(s.locks)) {
+        if (!allowed.has(param) || val == null) continue;
+        saved.push([param, this[param]]);
+        this[param] = val;
       }
-    } else {
-      hit(subTime, subStepDur * gate, 0);
+    }
+
+    try {
+      if (ratchet > 1) {
+        const ratchetDuration = subStepDur / ratchet;
+        for (let i = 0; i < ratchet; i++) {
+          hit(subTime + i * ratchetDuration, ratchetDuration * 0.9 * gate, i);
+        }
+      } else {
+        hit(subTime, subStepDur * stepLen * gate, 0);
+      }
+    } finally {
+      for (let i = saved.length - 1; i >= 0; i--) {
+        this[saved[i][0]] = saved[i][1];
+      }
     }
   }
 }

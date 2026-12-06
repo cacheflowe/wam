@@ -156,6 +156,25 @@ export function randRange(def) {
   return { min: def.rand?.min ?? def.min, max: def.rand?.max ?? def.max };
 }
 
+const NON_LOCKABLE_GROUPS = new Set(["fx", "seq"]);
+const NON_LOCKABLE_PARAMS = new Set(["volume", "pan", "bpm", "gate", "mode", "chance"]);
+
+/**
+ * Params safe for trigger-time per-step parameter locks (voice-time synth params only;
+ * excludes persistent channel/FX params, tempo/gate, and params marked `lockable: false`).
+ */
+export function lockableParams(params) {
+  if (!Array.isArray(params)) return [];
+  return params.filter(
+    (d) =>
+      d &&
+      d.lockable !== false &&
+      !NON_LOCKABLE_GROUPS.has(d.group) &&
+      !NON_LOCKABLE_PARAMS.has(d.param) &&
+      (isNumeric(d) || d.type === "enum" || d.type === "bool"),
+  );
+}
+
 /**
  * Validate a PARAMS array. Returns a list of human-readable problems (empty if
  * valid). Used by tests; cheap enough to run in dev.

@@ -9,12 +9,25 @@
  * active state, note/slice, accent, probability, ratchet, and trig condition.
  */
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
+import { lockableParams, isNumeric, optionLabel, toNormalized, fromNormalized } from "../global/param-schema.js";
 import { injectPianoRollCSS } from "./piano-roll-css.js";
+
+function formatLockVal(def, val) {
+  if (!isNumeric(def)) {
+    const idx = def.options?.indexOf(val) ?? -1;
+    return idx >= 0 ? optionLabel(def, idx) : String(val);
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) return String(val);
+  return Math.abs(n) >= 100 ? String(Math.round(n)) : String(Number(n.toFixed(2)));
+}
 
 export default class WebAudioPianoRoll extends HTMLElement {
   constructor() {
     super();
     this._seq = null;
+    this._instrument = null;
+    this._lockableDefs = [];
     this._onAudition = null;
     this._selectedStep = 0;
     this._activeStep = -1;
@@ -56,8 +69,10 @@ export default class WebAudioPianoRoll extends HTMLElement {
     return this._selectedStep;
   }
 
-  bind(seq, { color = null, onAudition = null } = {}) {
+  bind(seq, { color = null, instrument = null, onAudition = null } = {}) {
     this._seq = seq;
+    this._instrument = instrument;
+    this._lockableDefs = lockableParams(instrument?.constructor?.PARAMS ?? []);
     this._onAudition = onAudition;
     if (color) this.style.setProperty("--seq-color", color);
     this._builtKey = "";
@@ -99,6 +114,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
       rows,
       stepCount,
       caps: [caps.accent, caps.probability, caps.ratchet, caps.conditions],
+      lockCount: this._lockableDefs.length,
     });
     if (sig !== this._builtKey) {
       this._builtKey = sig;
@@ -320,6 +336,30 @@ export default class WebAudioPianoRoll extends HTMLElement {
     bar.appendChild(noteWrap);
     this._propsEls.noteSel = noteSel;
 
+    // Step length / gate in steps (omitted for Break Slicer slice mode)
+    if (!this._isSliceMode) {
+      const lenWrap = document.createElement("label");
+      lenWrap.className = "wam-pr-prop";
+      lenWrap.textContent = "Len";
+      lenWrap.title = "Sustained gate length in steps (1–16) — drives ADSR release time";
+      const lenSel = document.createElement("select");
+      lenSel.className = "wam-select";
+      lenSel.dataset.prProp = "length";
+      for (let len = 1; len <= 16; len++) {
+        const opt = document.createElement("option");
+        opt.value = String(len);
+        opt.textContent = String(len);
+        lenSel.appendChild(opt);
+      }
+      lenSel.addEventListener("change", () => {
+        const length = parseInt(lenSel.value, 10) || 1;
+        this._seq?.updateStep(this._selectedStep, { active: true, length });
+      });
+      lenWrap.appendChild(lenSel);
+      bar.appendChild(lenWrap);
+      this._propsEls.lenSel = lenSel;
+    }
+
     if (caps.accent) {
       const accBtn = document.createElement("button");
       accBtn.type = "button";
@@ -407,17 +447,78 @@ export default class WebAudioPianoRoll extends HTMLElement {
       this._propsEls.condSel = condSel;
     }
 
+    if (this._lockableDefs.length > 0) {
+      const lockWrap = document.createElement("label");
+      lockWrap.className = "wam-pr-prop";
+      lockWrap.title = "Lock a synth parameter override onto the selected step";
+      const lockAddSel = document.createElement("select");
+      lockAddSel.className = "wam-select";
+      lockAddSel.dataset.prLockAdd = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "+ Lock…";
+      lockAddSel.appendChild(placeholder);
+      for (const def of this._lockableDefs) {
+        const opt = document.createElement("option");
+        opt.value = def.param;
+        opt.textContent = def.label ?? def.param;
+        lockAddSel.appendChild(opt);
+      }
+      lockAddSel.addEventListener("change", () => {
+        const param = lockAddSel.value;
+        lockAddSel.value = "";
+        if (!param) return;
+        const def = this._lockableDefs.find((d) => d.param === param);
+        if (!def) return;
+        const cur = this._seq?.steps?.[this._selectedStep];
+        const rawCur = this._instrument?.[param];
+        let val = rawCur;
+        if (val == null) {
+          val = isNumeric(def) ? (def.min + def.max) / 2 : (def.type === "enum" ? def.options?.[0] : false);
+        }
+        this._seq?.updateStep(this._selectedStep, {
+          active: true,
+          locks: { ...(cur?.locks ?? {}), [param]: val },
+        });
+      });
+      lockWrap.appendChild(lockAddSel);
+      bar.appendChild(lockWrap);
+      this._propsEls.lockAddSel = lockAddSel;
+
+      const locksEl = document.createElement("div");
+      locksEl.className = "wam-pr-locks";
+      locksEl.dataset.prLocks = "";
+      locksEl.hidden = true;
+      bar.appendChild(locksEl);
+      this._propsEls.locksEl = locksEl;
+    }
+
     return bar;
   }
 
   _paintCells() {
     const steps = this._seq?.steps ?? [];
+    const tailCells = new Set();
+    for (let s = 0; s < steps.length; s++) {
+      const step = steps[s];
+      const len = Math.max(1, Math.min(16, Math.round(Number(step?.length) || 1)));
+      if (step?.active && len > 1 && Number.isFinite(step.note)) {
+        const end = Math.min(steps.length - 1, s + len - 1);
+        for (let t = s + 1; t <= end; t++) {
+          tailCells.add(`${step.note}:${t}`);
+        }
+      }
+    }
+
     for (const cell of this._cellMap.values()) {
       const s = Number(cell.dataset.prStep);
       const midi = Number(cell.dataset.prNote);
       const step = steps[s];
       const isActive = !!(step?.active && step.note === midi);
+      const hasLocks = isActive && Boolean(step.locks && Object.keys(step.locks).length > 0);
       cell.toggleAttribute("data-active", isActive);
+      cell.toggleAttribute("data-tail", !isActive && tailCells.has(`${midi}:${s}`));
+      cell.toggleAttribute("data-locked", hasLocks);
       cell.toggleAttribute("data-accent", isActive && !!step.accent);
       if (isActive && step.probability != null && step.probability < 1) {
         cell.style.setProperty("--pr-prob", String(Math.max(0.28, step.probability)));
@@ -432,6 +533,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
           const parts = [];
           if (step.accent) parts.push("!");
           if ((step.ratchet ?? 1) > 1) parts.push(`${step.ratchet}x`);
+          if (hasLocks) parts.push("◆");
           const cond = normalizeCondition(step.conditions);
           if (cond && cond !== "off") parts.push(conditionLabel(cond));
           badge.textContent = parts.join(" ");
@@ -462,6 +564,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
       p.activeBtn.textContent = step.active ? "On" : "Off";
     }
     if (p.noteSel) p.noteSel.value = String(step.note);
+    if (p.lenSel) p.lenSel.value = String(step.length ?? 1);
     if (p.accBtn) p.accBtn.toggleAttribute("data-active", !!step.accent);
     if (p.probInput && p.probVal) {
       const pct = Math.round((step.probability ?? 1) * 100);
@@ -470,6 +573,107 @@ export default class WebAudioPianoRoll extends HTMLElement {
     }
     if (p.ratSel) p.ratSel.value = String(step.ratchet ?? 1);
     if (p.condSel) p.condSel.value = normalizeCondition(step.conditions);
+    if (p.locksEl) this._syncLockChips(step);
+  }
+
+  _syncLockChips(step) {
+    const locksEl = this._propsEls.locksEl;
+    if (!locksEl) return;
+    const locks = step?.locks && typeof step.locks === "object" ? step.locks : null;
+    const entries = locks ? Object.entries(locks) : [];
+    if (!entries.length) {
+      locksEl.replaceChildren();
+      locksEl.hidden = true;
+      return;
+    }
+    locksEl.hidden = false;
+    locksEl.replaceChildren();
+
+    const commitLock = (param, val) => {
+      const cur = this._seq?.steps?.[this._selectedStep];
+      this._seq?.updateStep(this._selectedStep, {
+        locks: { ...(cur?.locks ?? {}), [param]: val },
+      });
+    };
+    const removeLock = (param) => {
+      const cur = this._seq?.steps?.[this._selectedStep];
+      const next = { ...(cur?.locks ?? {}) };
+      delete next[param];
+      this._seq?.updateStep(this._selectedStep, { locks: Object.keys(next).length ? next : null });
+    };
+
+    for (const [param, val] of entries) {
+      const def = this._lockableDefs.find((d) => d.param === param);
+      if (!def) continue;
+
+      const chip = document.createElement("div");
+      chip.className = "wam-pr-lock-chip";
+      chip.dataset.prLockChip = param;
+
+      const lbl = document.createElement("span");
+      lbl.className = "wam-pr-lock-name";
+      lbl.textContent = def.label ?? param;
+      chip.appendChild(lbl);
+
+      if (isNumeric(def)) {
+        const range = document.createElement("input");
+        range.type = "range";
+        range.className = "wam-pr-lock-range";
+        range.dataset.prLockInput = param;
+        range.min = "0";
+        range.max = "100";
+        range.step = "1";
+        range.value = String(Math.round(toNormalized(def, Number(val)) * 100));
+        const valSpan = document.createElement("span");
+        valSpan.className = "wam-pr-lock-val";
+        valSpan.textContent = formatLockVal(def, val);
+        range.addEventListener("input", () => {
+          const next = fromNormalized(def, parseFloat(range.value) / 100);
+          valSpan.textContent = formatLockVal(def, next);
+        });
+        range.addEventListener("change", () => {
+          const next = fromNormalized(def, parseFloat(range.value) / 100);
+          commitLock(param, next);
+        });
+        chip.append(range, valSpan);
+      } else if (def.type === "enum") {
+        const sel = document.createElement("select");
+        sel.className = "wam-select";
+        sel.dataset.prLockInput = param;
+        (def.options ?? []).forEach((optVal, i) => {
+          const opt = document.createElement("option");
+          opt.value = String(optVal);
+          opt.textContent = optionLabel(def, i);
+          if (String(optVal) === String(val)) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener("change", () => {
+          const matched = (def.options ?? []).find((o) => String(o) === sel.value);
+          commitLock(param, matched !== undefined ? matched : sel.value);
+        });
+        chip.appendChild(sel);
+      } else if (def.type === "bool") {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "wam-toggle-btn";
+        btn.dataset.prLockInput = param;
+        btn.toggleAttribute("data-active", !!val);
+        btn.textContent = val ? "On" : "Off";
+        btn.addEventListener("click", () => commitLock(param, !val));
+        chip.appendChild(btn);
+      }
+
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "wam-pr-lock-rm";
+      rm.dataset.prLockRemove = param;
+      rm.title = `Remove ${def.label ?? param} lock`;
+      rm.textContent = "×";
+      rm.addEventListener("click", () => removeLock(param));
+      chip.appendChild(rm);
+
+      locksEl.appendChild(chip);
+    }
   }
 }
 
