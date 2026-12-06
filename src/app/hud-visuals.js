@@ -157,6 +157,9 @@ function injectHudCSS() {
       gap: 6px;
       grid-template-columns: repeat(3, 1fr);
       grid-auto-rows: minmax(0, 1fr);
+      transition:
+        grid-template-columns 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+        grid-template-rows 0.48s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .hud-tile {
       --hud-accent: var(--hud-palette-accent, #aeb4c0);
@@ -372,6 +375,7 @@ function injectHudCSS() {
       top: 0;
       left: 0;
       will-change: transform, width, height;
+      transition: width 0.6s ease, height 0.6s ease;
     }
   `;
   (document.head ?? document.documentElement).appendChild(s);
@@ -398,7 +402,8 @@ export class HudVisualsApp extends HTMLElement {
 
     this._paletteId = "monolith";
     this._layoutIndex = 0;
-    this._morphMode = "bar";
+    this._morphMode = "2bar";
+    this._slowEnergy = 0;
     this._blendEnabled = true;
     this._controlsHidden = false;
     this._lastMorphStamp = "";
@@ -950,7 +955,9 @@ export class HudVisualsApp extends HTMLElement {
       this._clockBadge.textContent = `BAR ${bStr} : B${clock.beat + 1} : S${sStr} // ${Math.round(clock.bpm)} BPM`;
     }
 
-    this._applyGridTemplate(clock.beatPhase, this.bus.pulses.any);
+    this._slowEnergy += (this.bus.pulses.any - this._slowEnergy) * Math.min(1, dt * 1.4);
+    const gridDriftPhase = elapsed * 0.065;
+    this._applyGridTemplate(gridDriftPhase, this._slowEnergy);
 
     for (const entry of this._tiles.values()) {
       const env = this.bus.getSignalForSlot(entry.key) || {};
@@ -958,10 +965,10 @@ export class HudVisualsApp extends HTMLElement {
       const isHit = energy > 0.28;
       entry.el.dataset.hit = String(isHit);
 
-      // Subtle inner sub-division flex stretch on beat & trigger energy
-      const osc = Math.sin((clock.beatPhase * Math.PI * 2) + (entry.slot.slot ?? 1));
-      const aW = Math.max(0.75, 1.05 + osc * 0.14 + energy * 0.25);
-      const bW = Math.max(0.65, 0.95 - osc * 0.1);
+      // Slow inner subdivision drift (multi-second breathing, not rapid beat strobing)
+      const osc = Math.sin(elapsed * 0.3 + (entry.slot.slot ?? 1) * 1.1);
+      const aW = Math.max(0.75, 1.04 + osc * 0.14 + this._slowEnergy * 0.08);
+      const bW = Math.max(0.65, 0.96 - osc * 0.1);
       entry.el.style.setProperty("--hud-inner-a", `${aW.toFixed(3)}fr`);
       entry.el.style.setProperty("--hud-inner-b", `${bW.toFixed(3)}fr`);
 
@@ -1019,17 +1026,15 @@ export class HudVisualsApp extends HTMLElement {
       }
     }
 
-    // Update mix-blend-mode architectural overlay rectangles
+    // Update mix-blend-mode architectural overlay rectangles (slow architectural drift)
     if (this._blendEnabled && this._blendRects.length) {
-      const kickE = this.bus.evalRule("kick");
-      const acidE = this.bus.evalRule("bass");
       const downE = this.bus.pulses.downbeat;
 
       this._blendRects.forEach((rect, i) => {
-        const phase = elapsed * (0.14 + i * 0.05) + i * 1.3 + clock.bar * 0.4;
-        const wPct = i % 2 === 0 ? 10 + 18 * Math.abs(Math.sin(phase + kickE * 0.4)) : 28 + acidE * 22;
-        const hPct = i % 3 === 0 ? 100 : 12 + 26 * Math.abs(Math.cos(phase * 0.8 + downE * 0.5));
-        const xPct = (50 + 42 * Math.sin(phase * 0.7 + clock.beat * 0.35)) - wPct * 0.5;
+        const phase = elapsed * (0.04 + i * 0.015) + i * 1.3 + Math.floor(clock.bar / 2) * 0.45;
+        const wPct = i % 2 === 0 ? 10 + 18 * Math.abs(Math.sin(phase + this._slowEnergy * 0.25)) : 28 + this._slowEnergy * 18;
+        const hPct = i % 3 === 0 ? 100 : 12 + 26 * Math.abs(Math.cos(phase * 0.8 + downE * 0.2));
+        const xPct = (50 + 42 * Math.sin(phase * 0.7)) - wPct * 0.5;
         const yPct = i % 3 === 0 ? 0 : (50 + 38 * Math.cos(phase * 0.6)) - hPct * 0.5;
 
         rect.style.width = `${wPct.toFixed(1)}%`;

@@ -175,4 +175,43 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(viz3dLink?.nextElementSibling).toBe(hudLink);
     pg.remove();
   });
+
+  it("paces morph presets on 2bar intervals by default and keeps continuous box sizing slow across rapid beats", () => {
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+    expect(hud.querySelector("[data-hud-morph]").value).toBe("2bar");
+
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick" },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare" },
+      { slot: 3, id: 3, instrument: "hihat", name: "Hat" },
+      { slot: 4, id: 4, instrument: "acid", name: "Acid" },
+    ]);
+
+    const t0 = performance.now();
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 0, beat: 0, bar: 0, downbeat: true, bpm: 140 });
+    hud.tickFrame(0.016, t0);
+    const colsA = hud._grid.style.gridTemplateColumns.split(" ").map((s) => parseFloat(s));
+
+    // Rapid beat phase / trigger burst one frame later only nudges tracks subtly
+    hud.bus.clock.beatPhase = 0.75;
+    hud.bus.pulses.any = 1;
+    hud.tickFrame(0.016, t0 + 16);
+    const colsB = hud._grid.style.gridTemplateColumns.split(" ").map((s) => parseFloat(s));
+    const maxDelta = Math.max(...colsA.map((v, i) => Math.abs(v - colsB[i])));
+    expect(maxDelta).toBeLessThan(0.03);
+
+    // Morph preset jumps cleanly every 2 bars (bar 0 -> bar 1 stays ASYM-LEFT, bar 2 switches)
+    expect(hud.querySelector(".hud-layout-tag").textContent).toBe(`[${LAYOUT_PRESETS[0]}]`);
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 0, beat: 0, bar: 1, downbeat: true, bpm: 140 });
+    hud.tickFrame(0.016, t0 + 500);
+    expect(hud.querySelector(".hud-layout-tag").textContent).toBe(`[${LAYOUT_PRESETS[0]}]`);
+
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 0, beat: 0, bar: 2, downbeat: true, bpm: 140 });
+    hud.tickFrame(0.016, t0 + 1000);
+    expect(hud.querySelector(".hud-layout-tag").textContent).toBe(`[${LAYOUT_PRESETS[1]}]`);
+
+    hud.remove();
+  });
 });

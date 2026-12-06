@@ -78,15 +78,17 @@ export const LAYOUT_PRESETS = Object.freeze([
 ]);
 
 /**
- * Compute beat-reactive CSS grid tracks and per-tile spans across any slot count.
+ * Compute architectural CSS grid tracks and per-tile spans across any slot count.
+ * `driftPhase` may advance continuously across multiple seconds/bars without clamping.
  */
-export function computeGridTemplate(count, presetIndex = 0, beatPhase = 0, energy = 0) {
+export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, energy = 0) {
   const n = Math.max(1, Number(count) || 1);
   const idx = ((Number(presetIndex) || 0) % LAYOUT_PRESETS.length + LAYOUT_PRESETS.length) % LAYOUT_PRESETS.length;
   const name = LAYOUT_PRESETS[idx];
-  const osc = Math.sin(clamp(beatPhase, 0, 1) * Math.PI * 2);
-  const pulse = clamp(energy, 0, 1.5);
-  const stretch = 0.08 + pulse * 0.22;
+  const phase = Number.isFinite(Number(driftPhase)) ? Number(driftPhase) : 0;
+  const osc = Math.sin(phase * Math.PI * 2);
+  const pulse = clamp(energy, 0, 1);
+  const stretch = 0.08 + pulse * 0.04;
 
   const colCount = n <= 1 ? 1 : n === 2 ? 2 : name === "BARCODE" ? Math.min(n, 4) : 3;
   const rowCount = Math.max(1, Math.ceil(n / colCount));
