@@ -20,6 +20,62 @@
  */
 export default class WebAudioWaveform extends HTMLElement {
   static #cssInjected = false;
+  static _active = new Set();
+  static _sharedRaf = null;
+  static _frameCount = 0;
+  static _io = null;
+
+  static get activeCount() {
+    return WebAudioWaveform._active.size;
+  }
+
+  static _getObserver() {
+    if (!WebAudioWaveform._io && typeof IntersectionObserver === "function") {
+      WebAudioWaveform._io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            entry.target._inViewport = entry.isIntersecting;
+          }
+        },
+        { threshold: 0 },
+      );
+    }
+    return WebAudioWaveform._io;
+  }
+
+  static _register(wf) {
+    WebAudioWaveform._active.add(wf);
+    if (WebAudioWaveform._sharedRaf == null && typeof requestAnimationFrame === "function") {
+      const tick = () => {
+        if (WebAudioWaveform._active.size === 0) {
+          WebAudioWaveform._sharedRaf = null;
+          return;
+        }
+        WebAudioWaveform._sharedRaf = requestAnimationFrame(tick);
+        WebAudioWaveform._tickAll();
+      };
+      WebAudioWaveform._sharedRaf = requestAnimationFrame(tick);
+    }
+  }
+
+  static _unregister(wf) {
+    WebAudioWaveform._active.delete(wf);
+    if (WebAudioWaveform._active.size === 0 && WebAudioWaveform._sharedRaf != null) {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(WebAudioWaveform._sharedRaf);
+      WebAudioWaveform._sharedRaf = null;
+    }
+  }
+
+  static _tickAll() {
+    WebAudioWaveform._frameCount++;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const probeSilent = WebAudioWaveform._frameCount % 6 === 0;
+    for (const wf of WebAudioWaveform._active) {
+      if (!wf.isConnected || !wf._inViewport || wf.closest?.("[hidden]")) continue;
+      if (wf._silentFrames >= 30 && !probeSilent) continue;
+      wf._draw();
+    }
+  }
 
   constructor() {
     super();
@@ -28,11 +84,17 @@ export default class WebAudioWaveform extends HTMLElement {
     this._freqData = null; // frequency buffer
     this._canvas = null;
     this._ctx2d = null;
-    this._raf = null;
     this._color = "#00ff00";
     this._colorRGB = [0, 255, 0]; // parsed RGB for spectrogram pixel fills
     this._ro = null;
     this._mode = "waveform";
+    this._inViewport = true;
+    this._silentFrames = 0;
+    this._idleDrawn = false;
+  }
+
+  get _raf() {
+    return WebAudioWaveform._active.has(this) ? WebAudioWaveform._sharedRaf : null;
   }
 
   connectedCallback() {
@@ -47,16 +109,18 @@ export default class WebAudioWaveform extends HTMLElement {
       this._ro = new ResizeObserver(() => this._onResize());
       this._ro.observe(this);
     }
+    this._inViewport = true;
+    this._silentFrames = 0;
+    this._idleDrawn = false;
+    WebAudioWaveform._getObserver()?.observe(this);
     this.addEventListener("click", this._onClick);
     if (this._analyser) this._startLoop();
   }
 
   disconnectedCallback() {
     this._ro?.disconnect();
-    if (this._raf) {
-      cancelAnimationFrame(this._raf);
-      this._raf = null;
-    }
+    WebAudioWaveform._getObserver()?.unobserve(this);
+    WebAudioWaveform._unregister(this);
     this.removeEventListener("click", this._onClick);
   }
 
@@ -64,6 +128,8 @@ export default class WebAudioWaveform extends HTMLElement {
     if (!this._canvas) return;
     this._canvas.width = this.clientWidth;
     this._canvas.height = this.clientHeight;
+    this._silentFrames = 0;
+    this._idleDrawn = false;
   }
 
   static MODES = ["waveform", "spectrogram", "bars"];
@@ -77,6 +143,8 @@ export default class WebAudioWaveform extends HTMLElement {
   set mode(m) {
     if (m === this._mode) return;
     this._mode = m;
+    this._silentFrames = 0;
+    this._idleDrawn = false;
     if (this._analyser) {
       this._analyser.fftSize = m === "waveform" ? 512 : 2048;
       this._data = new Uint8Array(this._analyser.frequencyBinCount);
@@ -119,16 +187,16 @@ export default class WebAudioWaveform extends HTMLElement {
     this._analyser.fftSize = this._mode === "waveform" ? 512 : 2048;
     this._data = new Uint8Array(this._analyser.frequencyBinCount);
     this._freqData = new Uint8Array(this._analyser.frequencyBinCount);
+    this._silentFrames = 0;
+    this._idleDrawn = false;
     this._startLoop();
   }
 
   _startLoop() {
-    if (this._raf) return;
-    const loop = () => {
-      this._raf = requestAnimationFrame(loop);
-      this._draw();
-    };
-    loop();
+    this._silentFrames = 0;
+    this._idleDrawn = false;
+    WebAudioWaveform._register(this);
+    this._draw();
   }
 
   _draw() {
@@ -144,6 +212,20 @@ export default class WebAudioWaveform extends HTMLElement {
     if (w === 0 || h === 0) return;
 
     this._analyser.getByteTimeDomainData(this._data);
+    const len = this._data.length;
+    let maxDev = 0;
+    for (let i = 0; i < len; i++) {
+      const d = Math.abs(this._data[i] - 128);
+      if (d > maxDev) maxDev = d;
+    }
+    if (maxDev <= 1) {
+      this._silentFrames++;
+      if (this._idleDrawn) return;
+      this._idleDrawn = true;
+    } else {
+      this._silentFrames = 0;
+      this._idleDrawn = false;
+    }
 
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
     ctx.clearRect(0, 0, w, h);
@@ -151,7 +233,6 @@ export default class WebAudioWaveform extends HTMLElement {
     ctx.strokeStyle = this._color;
     ctx.lineWidth = 1.5;
 
-    const len = this._data.length;
     for (let i = 0; i < len; i++) {
       const x = (i / (len - 1)) * w;
       // positive audio = up on screen (oscilloscope convention)
@@ -168,6 +249,18 @@ export default class WebAudioWaveform extends HTMLElement {
     if (w === 0 || h === 0) return;
 
     this._analyser.getByteFrequencyData(this._freqData);
+    const len = this._freqData.length;
+    let maxBin = 0;
+    for (let i = 0; i < len; i++) {
+      if (this._freqData[i] > maxBin) maxBin = this._freqData[i];
+    }
+    if (maxBin === 0) {
+      this._silentFrames++;
+      if (this._silentFrames > w) return;
+    } else {
+      this._silentFrames = 0;
+      this._idleDrawn = false;
+    }
 
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
 
@@ -177,7 +270,6 @@ export default class WebAudioWaveform extends HTMLElement {
 
     // Draw new frequency column on the right edge
     const [r, g, b] = this._colorRGB;
-    const len = this._freqData.length;
     const col = ctx.createImageData(1, h);
     const pixels = col.data;
 
@@ -202,6 +294,21 @@ export default class WebAudioWaveform extends HTMLElement {
     if (w === 0 || h === 0) return;
 
     this._analyser.getByteFrequencyData(this._freqData);
+    const len = this._freqData.length;
+    let maxBin = 0;
+    for (let i = 0; i < len; i++) {
+      if (this._freqData[i] > maxBin) maxBin = this._freqData[i];
+    }
+    if (maxBin === 0) {
+      this._silentFrames++;
+      if (this._idleDrawn) return;
+      this._idleDrawn = true;
+      const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
+      ctx.clearRect(0, 0, w, h);
+      return;
+    }
+    this._silentFrames = 0;
+    this._idleDrawn = false;
 
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
     ctx.clearRect(0, 0, w, h);
@@ -210,7 +317,6 @@ export default class WebAudioWaveform extends HTMLElement {
     const gap = 1;
     const barWidth = Math.max(2, Math.floor(w / 64) - gap);
     const numBars = Math.floor(w / (barWidth + gap));
-    const len = this._freqData.length;
     const [r, g, b] = this._colorRGB;
 
     for (let i = 0; i < numBars; i++) {

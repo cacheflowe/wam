@@ -1687,7 +1687,7 @@ export default class PlaygroundApp extends HTMLElement {
     ctrl.clock = this._clock; // pattern position comes from the global clock
     ctrl.connect(this._transportEl.masterGain);
     this._transportEl.registerInstrument(ctrl);
-    this._transportEl.broadcastScale();
+    this._transportEl.applyScaleTo(ctrl);
     this._analysisBus.addInstrument(analysisKey, ctrl);
 
     // Tell this track's FX sidechain picker its own id so it can't sidechain off itself.
@@ -1701,7 +1701,7 @@ export default class PlaygroundApp extends HTMLElement {
       ctrl.preFaderOutput.connect(tapNode); // pre-fader tap: post-FX, bypasses mute/volume
       entry.tapNode = tapNode;
       this._instrumentBus.set(instanceId, { label: `${def.label} (${instanceId + 1})`, tapNode });
-      this._dispatchBusUpdate();
+      if (!this._isLoadingState) this._dispatchBusUpdate();
     }
 
     // If the transport is running, hold until the next bar so the pattern starts in phase
@@ -1710,18 +1710,20 @@ export default class PlaygroundApp extends HTMLElement {
     } else {
       this._instruments.push(entry);
     }
-    performanceSurface.requestRefresh();
-    launchpadSequencer.requestRefresh();
-    launchkeyController.requestRefresh();
-    this._mixerEl?.requestRender?.();
-    this._trackerEl?.requestRender?.();
-    this._syncFooterState?.();
-    this._publishInstrumentList();
+    if (!this._isLoadingState) {
+      performanceSurface.requestRefresh();
+      launchpadSequencer.requestRefresh();
+      launchkeyController.requestRefresh();
+      this._mixerEl?.requestRender?.();
+      this._trackerEl?.requestRender?.();
+      this._syncFooterState?.();
+      this._publishInstrumentList();
+    }
 
     row.appendChild(ctrl);
     this._wireRowDrag(entry, row);
-    this._instrumentList.appendChild(row);
-    this._syncReorderButtons();
+    (this._bulkFragment ?? this._instrumentList).appendChild(row);
+    if (!this._isLoadingState) this._syncReorderButtons();
 
     // A freshly-added instrument becomes the focused/hardware-target instrument
     // (same as clicking its title) and expands so its controls are visible.
@@ -2040,8 +2042,10 @@ export default class PlaygroundApp extends HTMLElement {
     }
     if (state.evolve) this._conductor.fromJSON(state.evolve);
 
-    // 3. Load instruments — one bad instrument must not abort the rest.
+    // 3. Load instruments — batch DOM & bus/view notifications once across all loaded tracks.
     if (state.instruments && Array.isArray(state.instruments)) {
+      const frag = document.createDocumentFragment();
+      this._bulkFragment = frag;
       for (const instDef of state.instruments) {
         const typeDef = INSTRUMENT_TYPES.find((t) => t.id === instDef.id);
         if (!typeDef) {
@@ -2059,15 +2063,24 @@ export default class PlaygroundApp extends HTMLElement {
           failures.push(`${instDef.id}: ${err?.message ?? err}`);
         }
       }
+      this._bulkFragment = null;
+      this._instrumentList.appendChild(frag);
     }
 
     if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
       this._emptyMsg.hidden = false;
     }
+    this._dispatchBusUpdate();
+    performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+    launchkeyController.requestRefresh();
+    this._syncFooterState?.();
+    this._publishInstrumentList();
     this._syncReorderButtons();
     this._mixerEl?.requestRender?.();
     this._trackerEl?.requestRender?.();
     } finally {
+      this._bulkFragment = null;
       this._isLoadingState = false;
       this._autosave.suspended = false;
     }

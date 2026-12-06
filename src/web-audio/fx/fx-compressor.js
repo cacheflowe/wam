@@ -5,23 +5,15 @@
  *   input 0 — the channel signal to be ducked  (connect via `get input()`)
  *   input 1 — the sidechain key                 (set via `setSidechainSource()`)
  *
- * Until a sidechain source is selected the envelope stays at 0 and audio passes
- * through unchanged — the effect is effectively disabled. Pick a source (e.g. a
- * kick) and this channel ducks in time with it.
- *
- * The worklet module loads asynchronously. Until it is ready, audio routes
- * through a dry bypass gain so the FX chain works synchronously; once loaded,
- * the worklet is spliced in transparently.
+ * Lazy activation: starts on a dry bypass GainNode with zero AudioWorkletNode
+ * instantiated until `setSidechainSource(tapNode)` receives a non-null source.
+ * Clearing the source (`null`) disconnects the key and returns cleanly to dry
+ * bypass so unused tracks incur zero worklet DSP or postMessage traffic.
  *
  * Standard effect interface: `get input()`, `connect(node)`.
- *
- * Usage:
- *   const comp = new WebAudioFxCompressor(ctx, { amount: 0.8 });
- *   prevStage.connect(comp.input);
- *   comp.connect(ctx.destination);
- *   comp.setSidechainSource(kickTapNode);
- *   comp.attack = 0.005; // seconds
  */
+
+const loadedWorkletCtxs = new WeakMap();
 
 export default class WebAudioFxCompressor {
   /**
@@ -37,12 +29,16 @@ export default class WebAudioFxCompressor {
     this._in = ctx.createGain();
     this._out = ctx.createGain();
 
-    // Dry bypass until the worklet module finishes loading.
+    // Dry bypass until a sidechain source is picked and worklet finishes loading.
     this._bypass = ctx.createGain();
     this._in.connect(this._bypass);
     this._bypass.connect(this._out);
+    this._bypassConnected = true;
 
     this._node = null;
+    this._spliced = false;
+    this._destroyed = false;
+    this._initPromise = null;
     this._sidechainTap = null;
     this._reduction = 0;
     this._onReduction = null;
@@ -52,45 +48,89 @@ export default class WebAudioFxCompressor {
       release: options.release ?? 0.2,
       threshold: options.threshold ?? 0.1,
     };
-
-    this._initPromise = this._init();
   }
 
-  async _init() {
-    const url = new URL("./fx-compressor.worklet.js", import.meta.url);
-    await this.ctx.audioWorklet.addModule(url);
-
-    this._node = new AudioWorkletNode(this.ctx, "sidechain-compressor-processor", {
-      numberOfInputs: 2,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-    });
-
-    // Apply any params set before the worklet was ready.
-    for (const [name, value] of Object.entries(this._params)) {
-      const p = this._node.parameters.get(name);
-      if (p) p.value = value;
+  async _loadWorkletModule() {
+    if (!this.ctx?.audioWorklet?.addModule) return;
+    let p = loadedWorkletCtxs.get(this.ctx);
+    if (!p) {
+      const url = new URL("./fx-compressor.worklet.js", import.meta.url);
+      p = Promise.resolve(this.ctx.audioWorklet.addModule(url)).catch((err) => {
+        loadedWorkletCtxs.delete(this.ctx);
+        throw err;
+      });
+      loadedWorkletCtxs.set(this.ctx, p);
     }
-
-    // Gain-reduction metering messages from the worklet.
-    this._node.port.onmessage = (e) => {
-      this._reduction = e.data?.reduction ?? 0;
-      if (this._onReduction) this._onReduction(this._reduction);
-    };
-
-    // Splice the worklet in: in → node(input 0) → out, drop the dry bypass.
-    this._in.connect(this._node, 0, 0);
-    this._node.connect(this._out);
-    this._in.disconnect(this._bypass);
-    this._bypass.disconnect(this._out);
-
-    // Wire any sidechain source chosen before the worklet was ready.
-    if (this._sidechainTap) this._sidechainTap.connect(this._node, 0, 1);
+    return p;
   }
 
-  /** Resolves when the AudioWorklet module is loaded. */
-  get ready() {
+  _ensureWorklet() {
+    if (this._initPromise) return this._initPromise;
+    this._initPromise = (async () => {
+      try {
+        await this._loadWorkletModule();
+        if (this._destroyed || !this._sidechainTap) return;
+
+        const node = new AudioWorkletNode(this.ctx, "sidechain-compressor-processor", {
+          numberOfInputs: 2,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        });
+        this._node = node;
+
+        for (const [name, value] of Object.entries(this._params)) {
+          const p = node.parameters?.get?.(name);
+          if (p) p.value = value;
+        }
+
+        node.port.onmessage = (e) => {
+          if (!this._spliced) return;
+          this._reduction = e.data?.reduction ?? 0;
+          if (this._onReduction) this._onReduction(this._reduction);
+        };
+
+        this._spliceWorklet();
+      } catch (err) {
+        // Stay cleanly on dry bypass if worklet loading is unsupported or fails.
+        console.warn("[fx-compressor] Worklet unavailable, staying on dry bypass:", err);
+      }
+    })();
     return this._initPromise;
+  }
+
+  _spliceWorklet() {
+    if (this._destroyed || !this._node || !this._sidechainTap) return;
+    if (!this._spliced) {
+      this._in.connect(this._node, 0, 0);
+      this._node.connect(this._out);
+      if (this._bypassConnected) {
+        try { this._in.disconnect(this._bypass); } catch {}
+        try { this._bypass.disconnect(this._out); } catch {}
+        this._bypassConnected = false;
+      }
+      this._spliced = true;
+    }
+    this._sidechainTap.connect(this._node, 0, 1);
+  }
+
+  _revertToBypass() {
+    if (this._node && this._spliced) {
+      try { this._in.disconnect(this._node, 0, 0); } catch {}
+      try { this._node.disconnect(this._out); } catch {}
+      this._spliced = false;
+    }
+    if (!this._destroyed && !this._bypassConnected) {
+      this._in.connect(this._bypass);
+      this._bypass.connect(this._out);
+      this._bypassConnected = true;
+    }
+    this._reduction = 0;
+    if (this._onReduction) this._onReduction(0);
+  }
+
+  /** Resolves when any in-flight AudioWorklet initialization completes (immediate when idle). */
+  get ready() {
+    return this._initPromise ?? Promise.resolve();
   }
 
   get input() {
@@ -102,8 +142,9 @@ export default class WebAudioFxCompressor {
     return this;
   }
 
-  /** Select the sidechain key source (a tap GainNode). Pass null to disable. */
+  /** Select the sidechain key source (a tap GainNode). Pass null to disable & bypass. */
   setSidechainSource(tapNode) {
+    if (this._destroyed) return;
     if (this._sidechainTap && this._node) {
       try {
         this._sidechainTap.disconnect(this._node, 0, 1);
@@ -111,13 +152,23 @@ export default class WebAudioFxCompressor {
         // already disconnected
       }
     }
-    this._sidechainTap = tapNode;
-    if (tapNode && this._node) tapNode.connect(this._node, 0, 1);
+    this._sidechainTap = tapNode ?? null;
+    if (!this._sidechainTap) {
+      this._revertToBypass();
+      return;
+    }
+    if (this._node) {
+      this._spliceWorklet();
+    } else {
+      // Allow immediate retry if an earlier load failed before worklet creation.
+      if (this._initPromise && !this._node) this._initPromise = null;
+      this._ensureWorklet();
+    }
   }
 
   _setParam(name, v) {
     this._params[name] = v;
-    const p = this._node?.parameters.get(name);
+    const p = this._node?.parameters?.get?.(name);
     if (p) p.setValueAtTime(v, this.ctx.currentTime);
   }
 
@@ -133,7 +184,7 @@ export default class WebAudioFxCompressor {
   get threshold() { return this._params.threshold; }
   set threshold(v) { this._setParam("threshold", v); }
 
-  /** Current gain reduction (0..1), updated ~30ms from the worklet. */
+  /** Current gain reduction (0..1), updated ~30ms from the worklet when active. */
   get reduction() { return this._reduction; }
 
   /** Callback invoked with the latest gain reduction (0..1) for live metering. */
@@ -142,11 +193,18 @@ export default class WebAudioFxCompressor {
   reset() {}
 
   destroy() {
-    this.setSidechainSource(null);
+    this._destroyed = true;
+    if (this._sidechainTap && this._node) {
+      try { this._sidechainTap.disconnect(this._node, 0, 1); } catch {}
+    }
+    this._sidechainTap = null;
     this._onReduction = null;
     if (this._node) this._node.port.onmessage = null;
-    this._node?.disconnect();
-    this._in.disconnect();
-    this._out.disconnect();
+    try { this._node?.disconnect(); } catch {}
+    try { this._bypass.disconnect(); } catch {}
+    try { this._in.disconnect(); } catch {}
+    try { this._out.disconnect(); } catch {}
+    this._spliced = false;
+    this._bypassConnected = false;
   }
 }

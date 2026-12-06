@@ -51,11 +51,9 @@ export default class WebAudioFxWah {
     this._smoother.connect(this._envDepth);
     this._envDepth.connect(this._wahFilter.frequency);
 
-    // Optional LFO sweep
-    this._lfo = ctx.createOscillator();
-    this._lfo.type = "sine";
+    // Optional LFO sweep (lazily started only when wet > 0 and lfoAmount > 0)
+    this._lfo = null;
     this._lfoDepth = ctx.createGain();
-    this._lfo.connect(this._lfoDepth);
     this._lfoDepth.connect(this._wahFilter.frequency);
 
     this._wet = clamp(options.wet ?? 0, 0, 1);
@@ -70,16 +68,31 @@ export default class WebAudioFxWah {
     this._wahFilter.frequency.value = this._baseFreq;
     this._wahFilter.Q.value = this._q;
     this._envDepth.gain.value = this._sensitivity * 3500;
-    this._lfo.frequency.value = this._rate;
     this._lfoDepth.gain.value = this._lfoAmount * 1200;
-    this._lfo.start();
 
     this._wetConnected = false;
     this._syncWetConnection();
+    this._syncLfo();
   }
 
   _smooth(param, val) {
     param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+  }
+
+  _syncLfo() {
+    const needLfo = this._wetConnected && this._lfoAmount > 0;
+    if (needLfo && !this._lfo) {
+      const lfo = this.ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = this._rate;
+      lfo.connect(this._lfoDepth);
+      lfo.start();
+      this._lfo = lfo;
+    } else if (!needLfo && this._lfo) {
+      try { this._lfo.stop(); } catch {}
+      try { this._lfo.disconnect(); } catch {}
+      this._lfo = null;
+    }
   }
 
   _syncWetConnection() {
@@ -90,6 +103,7 @@ export default class WebAudioFxWah {
       try { this._in.disconnect(this._wetIn); } catch {}
       this._wetConnected = false;
     }
+    this._syncLfo();
   }
 
   get wet() { return this._wet; }
@@ -122,12 +136,13 @@ export default class WebAudioFxWah {
   set lfoAmount(v) {
     this._lfoAmount = clamp(v, 0, 1);
     this._smooth(this._lfoDepth.gain, this._lfoAmount * 1200);
+    this._syncLfo();
   }
 
   get rate() { return this._rate; }
   set rate(v) {
     this._rate = clamp(v, 0.1, 8);
-    this._smooth(this._lfo.frequency, this._rate);
+    if (this._lfo) this._smooth(this._lfo.frequency, this._rate);
   }
 
   get input() { return this._in; }
@@ -138,7 +153,9 @@ export default class WebAudioFxWah {
   }
 
   destroy() {
-    try { this._lfo.stop(); } catch {}
+    if (this._lfo) {
+      try { this._lfo.stop(); } catch {}
+    }
     for (const n of [
       this._lfo,
       this._lfoDepth,
@@ -153,8 +170,10 @@ export default class WebAudioFxWah {
       this._wetGain,
       this._out,
     ]) {
+      if (!n) continue;
       try { n.disconnect(); } catch {}
     }
+    this._lfo = null;
   }
 }
 

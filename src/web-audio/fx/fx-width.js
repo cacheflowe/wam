@@ -19,7 +19,13 @@ export default class WebAudioFxWidth {
     this._bandIn = ctx.createGain();
     this._out = ctx.createGain();
 
-    // Crossover paths (full-band bypass vs HP+LP mono-bass split)
+    this._bypass = ctx.createGain();
+    this._bypass.gain.value = 1;
+    this._bypass.connect(this._out);
+    this._bypassConnected = false;
+    this._activeConnected = false;
+
+    // Crossover paths (full-band bypass vs HP+LP mono-bass split) — connected only when non-neutral
     this._fullGain = ctx.createGain();
     this._hpFilter = ctx.createBiquadFilter();
     this._hpFilter.type = "highpass";
@@ -35,14 +41,11 @@ export default class WebAudioFxWidth {
     this._lowMerger = ctx.createChannelMerger(2);
     this._lowGain = ctx.createGain();
 
-    this._in.connect(this._fullGain);
     this._fullGain.connect(this._bandIn);
 
-    this._in.connect(this._hpFilter);
     this._hpFilter.connect(this._highGain);
     this._highGain.connect(this._bandIn);
 
-    this._in.connect(this._lpFilter);
     this._lpFilter.connect(this._lowSplitter);
     this._lowSplitter.connect(this._lowMonoSum, 0);
     this._lowSplitter.connect(this._lowMonoSum, 1);
@@ -82,6 +85,34 @@ export default class WebAudioFxWidth {
     this.haasMs = options.haasMs ?? 0;
     this.monoFreq = options.monoFreq ?? 120;
     this.monoBass = options.monoBass ?? 0;
+    this._syncBypass();
+  }
+
+  _syncBypass() {
+    const neutral = Math.abs(this._width - 1) <= 0.001 && this._haasMs <= 0.01 && this._monoBass < 0.5;
+    if (neutral) {
+      if (!this._bypassConnected) {
+        this._in.connect(this._bypass);
+        this._bypassConnected = true;
+      }
+      if (this._activeConnected) {
+        try { this._in.disconnect(this._fullGain); } catch {}
+        try { this._in.disconnect(this._hpFilter); } catch {}
+        try { this._in.disconnect(this._lpFilter); } catch {}
+        this._activeConnected = false;
+      }
+    } else {
+      if (!this._activeConnected) {
+        this._in.connect(this._fullGain);
+        this._in.connect(this._hpFilter);
+        this._in.connect(this._lpFilter);
+        this._activeConnected = true;
+      }
+      if (this._bypassConnected) {
+        try { this._in.disconnect(this._bypass); } catch {}
+        this._bypassConnected = false;
+      }
+    }
   }
 
   _smooth(param, val) {
@@ -101,6 +132,7 @@ export default class WebAudioFxWidth {
     this._smooth(this._rr.gain, same);
     this._smooth(this._lr.gain, cross);
     this._smooth(this._rl.gain, cross);
+    this._syncBypass();
   }
 
   /** Exposed for unit inspection / diagnostics. */
@@ -120,6 +152,7 @@ export default class WebAudioFxWidth {
     const ms = Math.max(0, Math.min(18, Number.isFinite(v) ? v : 0));
     this._haasMs = ms;
     this._smooth(this._haasDelay.delayTime, ms / 1000);
+    this._syncBypass();
   }
 
   get monoBass() {
@@ -131,6 +164,7 @@ export default class WebAudioFxWidth {
     this._smooth(this._fullGain.gain, active ? 0 : 1);
     this._smooth(this._highGain.gain, active ? 1 : 0);
     this._smooth(this._lowGain.gain, active ? 1 : 0);
+    this._syncBypass();
   }
 
   get monoFreq() {

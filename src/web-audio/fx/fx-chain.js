@@ -196,6 +196,8 @@ export class FxChain {
     this.phaser?.destroy();
     this.tremolo?.destroy();
     this.delay?.destroy();
+    this.chorus?.destroy();
+    this.reverb?.destroy();
     this.compressor?.destroy();
     this.saturator?.destroy();
     this.punch?.destroy();

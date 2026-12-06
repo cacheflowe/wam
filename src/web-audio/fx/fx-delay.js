@@ -100,19 +100,30 @@ export default class WebAudioFxDelay {
 
     this._wetConnected = false;
     this._wetVal = 0;
-    this.wet = options.wet ?? 0.2;
-
-    // LFO modulation on delay time (subtle chorus/wobble on repeats)
-    this._lfo = ctx.createOscillator();
-    this._lfo.type = "sine";
-    this._lfo.frequency.value = 0.3;
+    this._lfo = null;
     this._lfoGain = ctx.createGain();
     this._modVal = options.modulation ?? 0;
     this._lfoGain.gain.value = this._modVal * 0.003;
-    this._lfo.connect(this._lfoGain);
     this._lfoGain.connect(this._delay.delayTime);
     this._lfoGain.connect(this._delayR.delayTime);
-    this._lfo.start();
+
+    this.wet = options.wet ?? 0.2;
+  }
+
+  _syncLfo() {
+    const needLfo = this._wetConnected && this._modVal > 0;
+    if (needLfo && !this._lfo) {
+      const lfo = this.ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = 0.3;
+      lfo.connect(this._lfoGain);
+      lfo.start();
+      this._lfo = lfo;
+    } else if (!needLfo && this._lfo) {
+      try { this._lfo.stop(); } catch {}
+      try { this._lfo.disconnect(); } catch {}
+      this._lfo = null;
+    }
   }
 
   _smoothDelayTime(dt) {
@@ -165,6 +176,7 @@ export default class WebAudioFxDelay {
       try { this._in.disconnect(this._delay); } catch {}
       this._wetConnected = false;
     }
+    this._syncLfo();
   }
 
   get feedback() {
@@ -240,6 +252,7 @@ export default class WebAudioFxDelay {
   set modulation(v) {
     this._modVal = Math.max(0, Math.min(1, v));
     this._lfoGain.gain.setTargetAtTime(this._modVal * 0.003, this.ctx.currentTime, 0.02);
+    this._syncLfo();
   }
 
   // ---- Routing ----
@@ -254,7 +267,9 @@ export default class WebAudioFxDelay {
   }
 
   destroy() {
-    try { this._lfo.stop(); } catch {}
+    if (this._lfo) {
+      try { this._lfo.stop(); } catch {}
+    }
     for (const n of [
       this._lfo,
       this._lfoGain,
@@ -271,7 +286,9 @@ export default class WebAudioFxDelay {
       this._wetGain,
       this._out,
     ]) {
+      if (!n) continue;
       try { n.disconnect(); } catch {}
     }
+    this._lfo = null;
   }
 }

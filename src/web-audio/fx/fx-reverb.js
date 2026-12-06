@@ -29,6 +29,9 @@
  *   reverb.connect(ctx.destination);
  *   reverb.wet = 0.6; // update at any time
  */
+const irCacheByCtx = new WeakMap();
+const MAX_IR_CACHE_PER_CTX = 24;
+
 export default class WebAudioFxReverb {
   constructor(ctx, options = {}) {
     this.ctx = ctx;
@@ -52,18 +55,17 @@ export default class WebAudioFxReverb {
     this._lp.frequency.value = options.lpFreq ?? 8000;
     this._lp.Q.value = 0.5;
 
-    this._decay = options.decay ?? 2.5;
-    this._damping = options.damping ?? 0.5;
-    this._width = options.width ?? 1;
-
-    this._convolver.buffer = this._buildImpulse();
+    this._decay = Math.max(0.1, options.decay ?? 2.5);
+    this._damping = Math.max(0, Math.min(1, options.damping ?? 0.5));
+    this._width = Math.max(0, Math.min(1, options.width ?? 1));
+    this._irDirty = true;
 
     // in → dry → out
     this._in.connect(this._dry);
     this._dry.connect(this._out);
     this._dry.gain.value = 1;
 
-    // in → preDelay → convolver → hp → lp → wetGain → out
+    // in → preDelay → convolver → hp → lp → wetGain → out (wet branch & IR deferred until wet > 0)
     this._preDelay.connect(this._convolver);
     this._convolver.connect(this._hp);
     this._hp.connect(this._lp);
@@ -71,7 +73,27 @@ export default class WebAudioFxReverb {
     this._wetGain.connect(this._out);
 
     this._wetConnected = false;
+    this._wetVal = 0;
     this.wet = options.wet ?? 0.3;
+  }
+
+  _getOrBuildImpulse() {
+    const sr = this.ctx.sampleRate;
+    const key = `${sr}|${this._decay.toFixed(2)}|${this._damping.toFixed(2)}|${this._width.toFixed(2)}`;
+    let map = irCacheByCtx.get(this.ctx);
+    if (!map) {
+      map = new Map();
+      irCacheByCtx.set(this.ctx, map);
+    }
+    const cached = map.get(key);
+    if (cached) return cached;
+    const buf = this._buildImpulse();
+    if (map.size >= MAX_IR_CACHE_PER_CTX) {
+      const oldest = map.keys().next().value;
+      map.delete(oldest);
+    }
+    map.set(key, buf);
+    return buf;
   }
 
   // ---- IR synthesis ----
@@ -159,29 +181,38 @@ export default class WebAudioFxReverb {
   }
 
   /** Rebuild the IR (called when decay, damping, or width change).
-   *  Debounced to avoid blocking the main thread during knob drags. */
+   *  Debounced to avoid blocking the main thread during knob drags, and skipped when dry. */
   _rebuild() {
+    this._irDirty = true;
     clearTimeout(this._rebuildTimer);
+    if (!this._wetConnected) return;
     this._rebuildTimer = setTimeout(() => {
-      this._convolver.buffer = this._buildImpulse();
+      if (!this._wetConnected) return;
+      this._convolver.buffer = this._getOrBuildImpulse();
+      this._irDirty = false;
     }, 120);
   }
 
   // ---- Properties ----
 
   get wet() {
-    return this._wetGain.gain.value;
+    return this._wetVal;
   }
   set wet(v) {
     v = Math.max(0, Math.min(1, v));
-    const wasZero = this._wetGain.gain.value === 0;
+    this._wetVal = v;
     this._wetGain.gain.value = v;
-    // Connect/disconnect wet processing chain to save CPU
+    // Connect/disconnect wet processing chain & synthesize/lookup IR lazily to save CPU/RAM
     if (v > 0 && !this._wetConnected) {
+      if (this._irDirty) {
+        this._convolver.buffer = this._getOrBuildImpulse();
+        this._irDirty = false;
+      }
       this._in.connect(this._preDelay);
       this._wetConnected = true;
     } else if (v === 0 && this._wetConnected) {
-      this._in.disconnect(this._preDelay);
+      clearTimeout(this._rebuildTimer);
+      try { this._in.disconnect(this._preDelay); } catch {}
       this._wetConnected = false;
     }
   }
@@ -245,5 +276,12 @@ export default class WebAudioFxReverb {
   connect(node) {
     this._out.connect(node.input ?? node);
     return this;
+  }
+
+  destroy() {
+    clearTimeout(this._rebuildTimer);
+    for (const n of [this._in, this._dry, this._preDelay, this._convolver, this._hp, this._lp, this._wetGain, this._out]) {
+      try { n.disconnect(); } catch {}
+    }
   }
 }

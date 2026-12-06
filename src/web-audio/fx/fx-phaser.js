@@ -55,12 +55,9 @@ export default class WebAudioFxPhaser {
     this._panR.connect(this._wetGain);
     this._wetGain.connect(this._out);
 
-    this._lfo = ctx.createOscillator();
-    this._lfo.type = "sine";
+    this._lfo = null;
     this._lfoGainL = ctx.createGain();
     this._lfoGainR = ctx.createGain();
-    this._lfo.connect(this._lfoGainL);
-    this._lfo.connect(this._lfoGainR);
     for (let i = 0; i < 4; i++) {
       this._lfoGainL.connect(this._stagesL[i].frequency);
       this._lfoGainR.connect(this._stagesR[i].frequency);
@@ -78,16 +75,31 @@ export default class WebAudioFxPhaser {
     this._fbR.gain.value = this._feedback;
     this._panL.pan.value = -this._spread;
     this._panR.pan.value = this._spread;
-    this._lfo.frequency.value = this._rate;
     this._applyFrequencies(true);
-    this._lfo.start();
 
     this._wetConnected = false;
     this._syncWetConnection();
+    this._syncLfo();
   }
 
   _smooth(param, val) {
     param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+  }
+
+  _syncLfo() {
+    if (this._wetConnected && !this._lfo) {
+      const lfo = this.ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = this._rate;
+      lfo.connect(this._lfoGainL);
+      lfo.connect(this._lfoGainR);
+      lfo.start();
+      this._lfo = lfo;
+    } else if (!this._wetConnected && this._lfo) {
+      try { this._lfo.stop(); } catch {}
+      try { this._lfo.disconnect(); } catch {}
+      this._lfo = null;
+    }
   }
 
   _syncWetConnection() {
@@ -98,6 +110,7 @@ export default class WebAudioFxPhaser {
       try { this._in.disconnect(this._wetIn); } catch {}
       this._wetConnected = false;
     }
+    this._syncLfo();
   }
 
   _applyFrequencies(immediate = false) {
@@ -127,7 +140,7 @@ export default class WebAudioFxPhaser {
   get rate() { return this._rate; }
   set rate(v) {
     this._rate = clamp(v, 0.05, 8);
-    this._smooth(this._lfo.frequency, this._rate);
+    if (this._lfo) this._smooth(this._lfo.frequency, this._rate);
   }
 
   get depth() { return this._depth; }
@@ -165,10 +178,14 @@ export default class WebAudioFxPhaser {
   }
 
   destroy() {
-    try { this._lfo.stop(); } catch {}
+    if (this._lfo) {
+      try { this._lfo.stop(); } catch {}
+    }
     for (const n of [this._lfo, this._lfoGainL, this._lfoGainR, this._in, this._dry, this._wetIn, this._wetGain, this._fbL, this._fbR, this._panL, this._panR, this._out, ...this._stagesL, ...this._stagesR]) {
+      if (!n) continue;
       try { n.disconnect(); } catch {}
     }
+    this._lfo = null;
   }
 }
 

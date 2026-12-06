@@ -69,34 +69,37 @@ export default class WebAudioFxChorus {
     this._spread = options.spread ?? 1;
     this._voices = [];
 
-    this._buildVoices();
-
     this._wetConnected = false;
+    this._wetVal = 0;
     this.wet = options.wet ?? 0.5;
     this.feedback = options.feedback ?? 0;
   }
 
   // ---- Voice management ----
 
+  _teardownVoices() {
+    for (const v of this._voices) {
+      try { v.lfo.stop(); } catch {}
+      try { v.lfo.disconnect(); } catch {}
+      try { v.lfoGain.disconnect(); } catch {}
+      try { v.delay.disconnect(); } catch {}
+      try { v.gain.disconnect(); } catch {}
+      try { v.panL?.disconnect(); } catch {}
+      try { v.panR?.disconnect(); } catch {}
+    }
+    this._voices = [];
+  }
+
   _buildVoices() {
     // Tear down existing voices
-    for (const v of this._voices) {
-      v.lfo.stop();
-      v.lfo.disconnect();
-      v.lfoGain.disconnect();
-      v.delay.disconnect();
-      v.gain.disconnect();
-      if (v.panL) v.panL.disconnect();
-      if (v.panR) v.panR.disconnect();
-    }
-    this._wetBus.disconnect(this._feedbackGain);
+    this._teardownVoices();
+    try { this._wetBus.disconnect(this._feedbackGain); } catch {}
     this._monoWet.disconnect();
     try {
       this._merger.disconnect();
     } catch (_) {
       /* not connected */
     }
-    this._voices = [];
 
     const n = this._numVoices;
     const baseDelaySec = this._delayMs / 1000;
@@ -199,7 +202,7 @@ export default class WebAudioFxChorus {
     const clamped = Math.max(1, Math.min(6, Math.round(v)));
     if (clamped === this._numVoices) return;
     this._numVoices = clamped;
-    this._debouncedRebuild();
+    if (this._wetConnected) this._debouncedRebuild();
   }
 
   get rate() {
@@ -252,15 +255,19 @@ export default class WebAudioFxChorus {
   }
 
   get wet() {
-    return this._wetBus.gain.value;
+    return this._wetVal;
   }
   set wet(v) {
     v = Math.max(0, Math.min(1, v));
+    this._wetVal = v;
     this._wetBus.gain.value = v;
-    if (v > 0 && !this._wetConnected) {
-      this._connectVoices();
-    } else if (v === 0 && this._wetConnected) {
-      this._disconnectVoices();
+    if (v > 0) {
+      if (this._voices.length === 0) this._buildVoices();
+      if (!this._wetConnected) this._connectVoices();
+    } else if (this._wetConnected || this._voices.length > 0) {
+      clearTimeout(this._rebuildTimer);
+      if (this._wetConnected) this._disconnectVoices();
+      this._teardownVoices();
     }
   }
 
@@ -277,14 +284,17 @@ export default class WebAudioFxChorus {
   }
   set spread(v) {
     this._spread = Math.max(0, Math.min(1, v));
-    // Spread requires voice rebuild for pan recalculation
-    this._debouncedRebuild();
+    // Spread requires voice rebuild for pan recalculation when active
+    if (this._wetConnected) this._debouncedRebuild();
   }
 
   /** Debounced rebuild to avoid crackling during knob drags. */
   _debouncedRebuild() {
     clearTimeout(this._rebuildTimer);
-    this._rebuildTimer = setTimeout(() => this._buildVoices(), 120);
+    if (!this._wetConnected) return;
+    this._rebuildTimer = setTimeout(() => {
+      if (this._wetConnected) this._buildVoices();
+    }, 120);
   }
 
   // ---- Routing ----
@@ -296,5 +306,14 @@ export default class WebAudioFxChorus {
   connect(node) {
     this._out.connect(node.input ?? node);
     return this;
+  }
+
+  destroy() {
+    clearTimeout(this._rebuildTimer);
+    if (this._wetConnected) this._disconnectVoices();
+    this._teardownVoices();
+    for (const n of [this._in, this._dry, this._wetBus, this._feedbackGain, this._merger, this._monoWet, this._out]) {
+      try { n.disconnect(); } catch {}
+    }
   }
 }

@@ -83,19 +83,71 @@ describe("FxChain (headless)", () => {
     expect(fx.delay.delayTime).toBeCloseTo(0.5, 4);
   });
 
-  it("clamps phaser feedback <= 0.85, syncs tremolo LFO to BPM, and tears down oscillators in destroy()", () => {
-    const fx = new FxChain(new AudioContext(), { bpm: 120, tremoloSync: 1, tremoloDiv: 2 }); // 1/4 = 1 beat -> 2 Hz
+  it("keeps idle FX stages unallocated/bypassed until engaged, shares Reverb IR cache, and tears down cleanly", async () => {
+    const ctx = new AudioContext();
+    const fx = new FxChain(ctx, { bpm: 120, tremoloSync: 1, tremoloDiv: 2 }); // all stages dry/default
+
+    // 1. Everything heavy stays unallocated/bypassed while dry
+    expect(fx.reverb._convolver.buffer).toBeNull();
+    expect(fx.chorus._voices).toHaveLength(0);
+    expect(fx.delay._lfo).toBeNull();
+    expect(fx.phaser._lfo).toBeNull();
+    expect(fx.tremolo._lfo).toBeNull();
+    expect(fx.wah._lfo).toBeNull();
+    expect(fx.width._activeConnected).toBe(false);
+    expect(fx.compressor._node).toBeNull();
+    expect(fx.compressor._spliced).toBe(false);
+    expect(fx.tremolo.effectiveRate).toBeCloseTo(2, 4);
+
+    // 2. Engaging each stage spins up its DSP resources on demand & respects BPM sync
+    fx.set("tremoloDepth", 0.5);
+    expect(fx.tremolo._lfo).toBeTruthy();
     expect(fx.tremolo._lfo.frequency.value).toBeCloseTo(2, 4);
     fx.bpm = 60;
     expect(fx.tremolo._lfo.frequency.value).toBeCloseTo(1, 4);
 
     fx.set("phaserFeedback", 0.99);
     expect(fx.phaser.feedback).toBeCloseTo(0.85, 5);
+    fx.set("phaserWet", 0.4);
+    expect(fx.phaser._lfo).toBeTruthy();
 
-    expect(fx.wah.wet).toBe(0);
     fx.set("wahWet", 0.6);
     expect(fx.wah._wetConnected).toBe(true);
+    expect(fx.wah._lfo).toBeNull(); // still no LFO until wahLfo > 0
+    fx.set("wahLfo", 0.5);
+    expect(fx.wah._lfo).toBeTruthy();
 
+    fx.set("delayMix", 0.3);
+    fx.set("delayModulation", 0.4);
+    expect(fx.delay._lfo).toBeTruthy();
+
+    fx.set("chorusWet", 0.5);
+    expect(fx.chorus._voices.length).toBeGreaterThan(0);
+
+    fx.set("reverbWet", 0.25);
+    expect(fx.reverb._convolver.buffer).toBeTruthy();
+    // Second Reverb on same AudioContext & params shares the cached IR AudioBuffer
+    const fx2 = new FxChain(ctx, { reverbWet: 0.2 });
+    expect(fx2.reverb._convolver.buffer).toBe(fx.reverb._convolver.buffer);
+    fx2.destroy();
+
+    fx.set("widthAmount", 1.5);
+    expect(fx.width._activeConnected).toBe(true);
+    fx.set("widthAmount", 1);
+    expect(fx.width._activeConnected).toBe(false);
+
+    // 3. Lazy Sidechain AudioWorklet splices when source is chosen, and reverts to bypass on clear
+    const tap = ctx.createGain();
+    fx.setSidechainSource(tap);
+    await fx.compressor.ready;
+    expect(fx.compressor._node).toBeTruthy();
+    expect(fx.compressor._spliced).toBe(true);
+    fx.setSidechainSource(null);
+    expect(fx.compressor._spliced).toBe(false);
+
+    // 4. Turning stages back to 0 stops their LFOs; destroy() stops all remaining active oscillators
+    fx.set("chorusWet", 0);
+    expect(fx.chorus._voices).toHaveLength(0);
     const stopPhaser = vi.spyOn(fx.phaser._lfo, "stop");
     const stopTremolo = vi.spyOn(fx.tremolo._lfo, "stop");
     const stopWah = vi.spyOn(fx.wah._lfo, "stop");

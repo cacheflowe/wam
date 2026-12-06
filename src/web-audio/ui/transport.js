@@ -531,6 +531,12 @@ export class WebAudioTransportControls extends HTMLElement {
     this._broadcastScale();
   }
 
+  /** Apply current root & scale to a single newly-added controls panel without O(N) re-broadcast. */
+  applyScaleTo(ctrl) {
+    if (!ctrl || !this._rootSelect || !this._scaleSelect) return;
+    ctrl.setScale?.(parseInt(this._rootSelect.value, 10), this._scaleSelect.value);
+  }
+
   _play() {
     this._playing = true;
     if (this._playBtn) {

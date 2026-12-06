@@ -23,7 +23,7 @@ export default class WebAudioFxTremolo {
     this._out = ctx.createGain();
     this._ampGain = ctx.createGain();
     this._panner = ctx.createStereoPanner();
-    this._lfo = ctx.createOscillator();
+    this._lfo = null;
     this._ampModGain = ctx.createGain();
     this._panModGain = ctx.createGain();
 
@@ -31,8 +31,6 @@ export default class WebAudioFxTremolo {
     this._ampGain.connect(this._panner);
     this._panner.connect(this._out);
 
-    this._lfo.connect(this._ampModGain);
-    this._lfo.connect(this._panModGain);
     this._ampModGain.connect(this._ampGain.gain);
     this._panModGain.connect(this._panner.pan);
 
@@ -44,10 +42,25 @@ export default class WebAudioFxTremolo {
     this._spread = clamp(options.spread ?? 0, 0, 1);
     this._shape = resolveShapeIndex(options.shape);
 
-    this._lfo.type = WebAudioFxTremolo.SHAPES[this._shape];
     this._applyMod(true);
     this._applyRate(true);
-    this._lfo.start();
+    this._syncLfo();
+  }
+
+  _syncLfo() {
+    if (this._depth > 0 && !this._lfo) {
+      const lfo = this.ctx.createOscillator();
+      lfo.type = WebAudioFxTremolo.SHAPES[this._shape];
+      lfo.frequency.value = this._computeRateHz();
+      lfo.connect(this._ampModGain);
+      lfo.connect(this._panModGain);
+      lfo.start();
+      this._lfo = lfo;
+    } else if (this._depth === 0 && this._lfo) {
+      try { this._lfo.stop(); } catch {}
+      try { this._lfo.disconnect(); } catch {}
+      this._lfo = null;
+    }
   }
 
   _smooth(param, val) {
@@ -80,9 +93,12 @@ export default class WebAudioFxTremolo {
 
   _applyRate(immediate = false) {
     const hz = this._computeRateHz();
+    if (!this._lfo) return;
     if (immediate) this._lfo.frequency.value = hz;
     else this._smooth(this._lfo.frequency, hz);
   }
+
+  get effectiveRate() { return this._computeRateHz(); }
 
   get bpm() { return this._bpm; }
   set bpm(v) {
@@ -96,6 +112,7 @@ export default class WebAudioFxTremolo {
   set depth(v) {
     this._depth = clamp(v, 0, 1);
     this._applyMod(false);
+    this._syncLfo();
   }
 
   get rate() { return this._rate; }
@@ -119,7 +136,7 @@ export default class WebAudioFxTremolo {
   get shape() { return this._shape; }
   set shape(v) {
     this._shape = resolveShapeIndex(v);
-    this._lfo.type = WebAudioFxTremolo.SHAPES[this._shape];
+    if (this._lfo) this._lfo.type = WebAudioFxTremolo.SHAPES[this._shape];
   }
 
   get spread() { return this._spread; }
@@ -136,10 +153,14 @@ export default class WebAudioFxTremolo {
   }
 
   destroy() {
-    try { this._lfo.stop(); } catch {}
+    if (this._lfo) {
+      try { this._lfo.stop(); } catch {}
+    }
     for (const n of [this._lfo, this._ampModGain, this._panModGain, this._in, this._ampGain, this._panner, this._out]) {
+      if (!n) continue;
       try { n.disconnect(); } catch {}
     }
+    this._lfo = null;
   }
 }
 
