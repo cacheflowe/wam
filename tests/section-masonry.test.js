@@ -174,7 +174,9 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(polyFilter.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(2);
     const polyLfo1 = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "LFO 1");
     expect(polyLfo1.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
-    const sidechain = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "Sidechain");
+    const sidechain = polySections.find(
+      (s) => (s.querySelector(".wam-title-text") ?? s.querySelector(".wam-title"))?.textContent === "Sidechain",
+    );
     const scStack = sidechain.querySelector(".wam-enum-stack");
     expect(scStack).toBeTruthy();
     expect(scStack.querySelector("wam-instrument-source-picker")).toBeTruthy();

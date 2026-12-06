@@ -37,77 +37,103 @@ const EQ_GRAPH_FREQS = Float32Array.from({ length: 96 }, (_, i) => {
   return EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, t);
 });
 
-const NEUTRAL_FX = {
-  eqLowGain: 0,
-  eqLowFreq: 120,
-  eqMidGain: 0,
-  eqMidFreq: 1000,
-  eqMidQ: 1,
-  eqHighGain: 0,
-  eqHighFreq: 6000,
-  wahWet: 0,
-  wahBaseFreq: 320,
-  wahSensitivity: 0.65,
-  wahQ: 6,
-  wahLfo: 0,
-  wahRate: 1.5,
-  phaserWet: 0,
-  phaserRate: 0.4,
-  phaserDepth: 0.7,
-  phaserFeedback: 0.4,
-  phaserCenter: 900,
-  phaserSpread: 1,
-  tremoloDepth: 0,
-  tremoloRate: 4,
-  tremoloSync: 0,
-  tremoloDiv: 3,
-  tremoloShape: 0,
-  tremoloSpread: 0,
-  reverbWet: 0,
-  reverbDecay: 2.5,
-  reverbPreDelay: 0,
-  reverbHpFreq: 80,
-  reverbLpFreq: 8000,
-  reverbDamping: 0.5,
-  reverbWidth: 1,
-  delayInterval: 0.75,
-  delayFeedback: 0.35,
-  delayMix: 0,
-  delayFilterSweep: 0,
-  delayModulation: 0,
-  delayPingPong: 0,
-  chorusVoices: 3,
-  chorusRate: 0.8,
-  chorusDepth: 0.5,
-  chorusDelay: 10,
-  chorusFeedback: 0,
-  chorusWet: 0,
-  chorusSpread: 1,
-  chorusShape: 0,
-  filterSweep: 0,
-  filterQ: 0.7,
-  driveMix: 0,
-  driveAmount: 0.35,
-  driveTone: 12000,
-  driveMode: 0,
-  punchMix: 0,
-  punchThreshold: -18,
-  punchRatio: 4,
-  punchAttack: 15,
-  punchRelease: 120,
-  punchMakeup: 0,
-  widthAmount: 1,
-  widthHaas: 0,
-  widthMonoBass: 0,
-  widthMonoFreq: 120,
-  compAmount: 0.7,
-  compAttack: 10,
-  compRelease: 200,
-  compSync: 0,
-  compReleaseBeats: 3,
-  compThreshold: 0.1,
-  compSourceId: null,
+const STAGE_DEFAULTS = {
+  eq: {
+    eqLowGain: 0,
+    eqLowFreq: 120,
+    eqMidGain: 0,
+    eqMidFreq: 1000,
+    eqMidQ: 1,
+    eqHighGain: 0,
+    eqHighFreq: 6000,
+  },
+  wah: {
+    wahWet: 0,
+    wahBaseFreq: 320,
+    wahSensitivity: 0.65,
+    wahQ: 6,
+    wahLfo: 0,
+    wahRate: 1.5,
+  },
+  phaser: {
+    phaserWet: 0,
+    phaserRate: 0.4,
+    phaserDepth: 0.7,
+    phaserFeedback: 0.4,
+    phaserCenter: 900,
+    phaserSpread: 1,
+  },
+  tremolo: {
+    tremoloDepth: 0,
+    tremoloRate: 4,
+    tremoloSync: 0,
+    tremoloDiv: 3,
+    tremoloShape: 0,
+    tremoloSpread: 0,
+  },
+  reverb: {
+    reverbWet: 0,
+    reverbDecay: 2.5,
+    reverbPreDelay: 0,
+    reverbHpFreq: 80,
+    reverbLpFreq: 8000,
+    reverbDamping: 0.5,
+    reverbWidth: 1,
+  },
+  delay: {
+    delayInterval: 0.75,
+    delayFeedback: 0.35,
+    delayMix: 0,
+    delayFilterSweep: 0,
+    delayModulation: 0,
+    delayPingPong: 0,
+  },
+  chorus: {
+    chorusVoices: 3,
+    chorusRate: 0.8,
+    chorusDepth: 0.5,
+    chorusDelay: 10,
+    chorusFeedback: 0,
+    chorusWet: 0,
+    chorusSpread: 1,
+    chorusShape: 0,
+  },
+  filter: {
+    filterSweep: 0,
+    filterQ: 0.7,
+  },
+  drive: {
+    driveMix: 0,
+    driveAmount: 0.35,
+    driveTone: 12000,
+    driveMode: 0,
+  },
+  punch: {
+    punchMix: 0,
+    punchThreshold: -18,
+    punchRatio: 4,
+    punchAttack: 15,
+    punchRelease: 120,
+    punchMakeup: 0,
+  },
+  width: {
+    widthAmount: 1,
+    widthHaas: 0,
+    widthMonoBass: 0,
+    widthMonoFreq: 120,
+  },
+  sidechain: {
+    compAmount: 0.7,
+    compAttack: 10,
+    compRelease: 200,
+    compSync: 0,
+    compReleaseBeats: 3,
+    compThreshold: 0.1,
+    compSourceId: null,
+  },
 };
+
+const NEUTRAL_FX = Object.assign({}, ...Object.values(STAGE_DEFAULTS));
 
 export default class WebAudioFxUnit extends HTMLElement {
   static #cssInjected = false;
@@ -121,9 +147,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     /** @type {FxChain|null} the audio; this element is its UI */
     this.chain = null;
     this._sidechainPicker = null;
-    this._stages = new Map(); // id → { el, btn }
+    this._stages = new Map(); // id → { el, btn, label, resetBtn }
     this._fxBar = null;
-    this._resetBtn = null;
     this._eqCanvas = null;
     this._eqDrawCount = 0;
   }
@@ -225,7 +250,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     return { ...this.chain.toJSON(), compSourceId: this._sidechainPicker?.value ?? null };
   }
 
-  fromJSON(saved) {
+  fromJSON(saved, { syncVisibility = true } = {}) {
     if (!saved || !this.chain) return;
     // Legacy names/values → current (see FxChain.normalize); raw legacy values go straight to the chain.
     const { params: obj, legacy } = FxChain.normalize(saved);
@@ -342,18 +367,29 @@ export default class WebAudioFxUnit extends HTMLElement {
       if (this._sidechainPicker) this._sidechainPicker.value = "";
       this._compressor?.setSidechainSource(null);
     }
-    this._syncStagesToEngaged();
+    if (syncVisibility) {
+      this._syncStagesToEngaged();
+    } else {
+      this._syncStageIndicators();
+    }
     if (obj.compSourceId != null && obj.compSourceId !== "") {
-      // Defer: the instrument bus may not be populated yet on load.
-      setTimeout(() => {
-        if (!this._sidechainPicker) return;
+      const applySidechainSource = () => {
+        if (!this._sidechainPicker) return false;
         this._sidechainPicker.value = obj.compSourceId;
         const tap = this._sidechainPicker.tapNode;
-        if (tap) this._compressor?.setSidechainSource(tap);
-        if (obj.compSourceId) this.setStageOpen("sidechain", true);
-        this._syncStageIndicators();
-        this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
-      }, 0);
+        if (tap) {
+          this._compressor?.setSidechainSource(tap);
+          if (syncVisibility) this.setStageOpen("sidechain", true);
+          this._syncStageIndicators();
+          this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
+          return true;
+        }
+        return false;
+      };
+      if (!applySidechainSource()) {
+        // Defer: the instrument bus may not be populated yet on load.
+        setTimeout(() => applySidechainSource(), 0);
+      }
     }
   }
 
@@ -420,6 +456,53 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
   }
 
+  /** True when any parameter in FX stage `id` differs from its neutral default. */
+  isStageDirty(id) {
+    const defaults = STAGE_DEFAULTS[id];
+    const current = this.toJSON();
+    if (!defaults || !current) return false;
+    for (const [key, def] of Object.entries(defaults)) {
+      if (key === "compSourceId") {
+        if (Boolean(current[key]) !== Boolean(def)) return true;
+      } else if (Math.abs(Number(current[key] ?? def) - Number(def)) > 1e-4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Reset a single FX stage back to neutral/dry defaults (optionally recording an undo entry). */
+  resetStage(id, { recordUndo = false } = {}) {
+    const defaults = STAGE_DEFAULTS[id];
+    const entry = this._stages.get(id);
+    if (!this.chain || !defaults || !entry) return;
+    if (recordUndo && !this.isStageDirty(id)) return;
+    const current = this.toJSON() || {};
+    const beforeStage = {};
+    for (const key of Object.keys(defaults)) {
+      beforeStage[key] = key in current ? current[key] : defaults[key];
+    }
+    const applyPatch = (patch) => {
+      const prev = undoHistory.suspended;
+      undoHistory.suspended = true;
+      try {
+        this.fromJSON(patch, { syncVisibility: false });
+      } finally {
+        undoHistory.suspended = prev;
+      }
+    };
+    applyPatch(defaults);
+    if (recordUndo) {
+      recordAction({
+        label: `Reset ${entry.label}`,
+        display: "Dry",
+        beforeDisplay: `Previous ${entry.label}`,
+        undo: () => applyPatch(beforeStage),
+        redo: () => this.resetStage(id, { recordUndo: false }),
+      });
+    }
+  }
+
   /** Reset all FX stages back to neutral/dry defaults (optionally recording an undo entry). */
   resetFx({ recordUndo = false } = {}) {
     if (!this.chain) return;
@@ -456,15 +539,13 @@ export default class WebAudioFxUnit extends HTMLElement {
   }
 
   _syncStageIndicators() {
-    let anyEngaged = false;
     for (const [id, entry] of this._stages) {
       const engaged = this.isStageEngaged(id);
-      if (engaged) anyEngaged = true;
       entry.btn.toggleAttribute("data-engaged", engaged);
       entry.btn.toggleAttribute("data-open", !entry.el.hidden);
       entry.btn.setAttribute("aria-expanded", String(!entry.el.hidden));
+      if (entry.resetBtn) entry.resetBtn.disabled = !this.isStageDirty(id);
     }
-    if (this._resetBtn) this._resetBtn.disabled = !anyEngaged;
   }
 
   _syncStagesToEngaged() {
@@ -500,6 +581,24 @@ export default class WebAudioFxUnit extends HTMLElement {
       const { el, controls } = createSection(label);
       el.setAttribute("data-fx-section", "");
       el.setAttribute("data-fx-stage", id);
+      const titleRow = el.querySelector(".wam-title");
+      let resetBtn = null;
+      if (titleRow) {
+        titleRow.textContent = "";
+        titleRow.classList.add("wam-title-row");
+        const titleText = document.createElement("span");
+        titleText.className = "wam-title-text";
+        titleText.textContent = label;
+        resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "wam-toggle-btn wam-title-toggle wam-fx-stage-reset";
+        resetBtn.setAttribute("data-fx-reset", id);
+        resetBtn.textContent = "Reset";
+        resetBtn.title = `Reset ${label} to default (undoable)`;
+        resetBtn.disabled = true;
+        resetBtn.addEventListener("click", () => this.resetStage(id, { recordUndo: true }));
+        titleRow.append(titleText, resetBtn);
+      }
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "wam-fx-pill";
@@ -511,7 +610,7 @@ export default class WebAudioFxUnit extends HTMLElement {
         this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
       });
       barCtrls.appendChild(btn);
-      this._stages.set(id, { el, btn });
+      this._stages.set(id, { el, btn, label, resetBtn });
       return { el, controls };
     };
     // ---- 3-Band EQ ----
@@ -972,17 +1071,6 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.addEventListener("knob-input", handleFxInput);
     this.addEventListener("slider-input", handleFxInput);
 
-    // Undoable Reset pill at the end of the FX bar
-    const resetBtn = document.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "wam-fx-pill wam-fx-reset";
-    resetBtn.setAttribute("data-fx-reset", "");
-    resetBtn.textContent = "Reset";
-    resetBtn.title = "Reset all FX stages to dry (undoable)";
-    resetBtn.addEventListener("click", () => this.resetFx({ recordUndo: true }));
-    barCtrls.appendChild(resetBtn);
-    this._resetBtn = resetBtn;
-
     // Default: show only stages that already have active/engaged settings
     this._syncStagesToEngaged();
   }
@@ -1191,12 +1279,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         color: var(--fx-accent, var(--wam-accent-default, #0f0));
         background: color-mix(in srgb, var(--fx-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
       }
-      wam-fx-unit .wam-fx-reset::before {
-        display: none;
-      }
-      wam-fx-unit .wam-fx-reset:disabled {
-        opacity: 0.35;
+      wam-fx-unit .wam-fx-stage-reset:disabled {
+        opacity: 0.3;
         cursor: default;
+        pointer-events: none;
       }
       @media (pointer: coarse), (max-width: 640px) {
         wam-fx-unit .wam-fx-pill {

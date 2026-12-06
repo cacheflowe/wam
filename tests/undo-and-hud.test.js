@@ -817,39 +817,49 @@ describe("Tracker, FX Reset & Playground session undo", () => {
     expect(acid.sequencer.steps[0].active).toBe(false);
   });
 
-  it("provides an undoable Reset button on <wam-fx-unit>", () => {
+  it("provides per-stage undoable Reset buttons inside FX sections instead of one global Reset pill", () => {
     const ctx = new AudioContext();
     const fx = document.createElement("wam-fx-unit");
     document.body.appendChild(fx);
     fx.init(ctx, { bpm: 128 });
 
-    const resetBtn = fx.querySelector("[data-fx-reset]");
-    expect(resetBtn).toBeTruthy();
-    expect(resetBtn.disabled).toBe(true); // starts dry
+    expect(fx.querySelector(".wam-fx-bar [data-fx-reset]")).toBeNull();
+    const revReset = fx.querySelector('[data-fx-reset="reverb"]');
+    const delReset = fx.querySelector('[data-fx-reset="delay"]');
+    expect(revReset).toBeTruthy();
+    expect(delReset).toBeTruthy();
+    expect(revReset.disabled).toBe(true);
+    expect(delReset.disabled).toBe(true);
 
     // Engage reverb and delay
     fx.fromJSON({ reverbWet: 0.45, delayMix: 0.35 });
-    expect(resetBtn.disabled).toBe(false);
+    expect(revReset.disabled).toBe(false);
+    expect(delReset.disabled).toBe(false);
     expect(fx.isStageEngaged("reverb")).toBe(true);
     expect(fx.isStageEngaged("delay")).toBe(true);
+    expect(fx.isStageOpen("reverb")).toBe(true);
 
+    // Resetting Reverb resets ONLY reverb, keeps Reverb section open, and leaves Delay intact
     undoHistory.clear();
-    resetBtn.click();
+    revReset.click();
 
     expect(fx.chain.reverb.wet).toBeCloseTo(0, 5);
-    expect(fx.chain.delay.wet).toBeCloseTo(0, 5);
-    expect(resetBtn.disabled).toBe(true);
+    expect(fx.chain.delay.wet).toBeCloseTo(0.35, 5);
+    expect(revReset.disabled).toBe(true);
+    expect(delReset.disabled).toBe(false);
+    expect(fx.isStageOpen("reverb")).toBe(true);
     expect(undoHistory.canUndo).toBe(true);
-    expect(undoHistory.nextUndoLabel).toBe("Reset FX");
+    expect(undoHistory.nextUndoLabel).toBe("Reset Reverb");
 
     undoHistory.undo();
     expect(fx.chain.reverb.wet).toBeCloseTo(0.45, 5);
     expect(fx.chain.delay.wet).toBeCloseTo(0.35, 5);
-    expect(resetBtn.disabled).toBe(false);
+    expect(revReset.disabled).toBe(false);
 
     undoHistory.redo();
     expect(fx.chain.reverb.wet).toBeCloseTo(0, 5);
-    expect(resetBtn.disabled).toBe(true);
+    expect(fx.chain.delay.wet).toBeCloseTo(0.35, 5);
+    expect(revReset.disabled).toBe(true);
   });
 
   it("undoes and redoes Playground track add, remove, and song load cleanly", async () => {
