@@ -1,4 +1,5 @@
 import { injectThemeCSS } from "./theme-css.js";
+import { installSelectTouchScrub } from "./drag-control.js";
 
 let _controlsCSSInjected = false;
 
@@ -8,6 +9,7 @@ let _controlsCSSInjected = false;
  */
 export function injectControlsCSS() {
   injectThemeCSS();
+  installSelectTouchScrub();
   if (_controlsCSSInjected) return;
   _controlsCSSInjected = true;
   const s = document.createElement("style");
@@ -320,6 +322,13 @@ export function injectControlsCSS() {
       padding: 0 5px; 
       min-width: 64px; 
       max-width: 150px; 
+    }
+    .wam-select[data-scrubbing] {
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0)) !important;
+      box-shadow: 0 0 0 1px var(--slider-accent, var(--wam-accent-default, #0f0));
+    }
+    @media (pointer: coarse) {
+      .wam-select:not([data-no-scrub]) { touch-action: pan-x; }
     }
     .wam-preset-row .wam-select { min-width: 0; max-width: none; }
     input.wam-num-input {

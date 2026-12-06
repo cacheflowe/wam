@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { Events } from "../src/web-audio/global/events.js";
+import { installSelectTouchScrub } from "../src/web-audio/ui/drag-control.js";
 import "../src/web-audio/instruments/registry.js";
 import "../src/web-audio/ui/knob.js";
 import "../src/web-audio/ui/slider.js";
@@ -242,3 +244,148 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
 function pointerupEvt(clientX, clientY) {
   return pointerEvt("pointerup", { clientX, clientY });
 }
+
+function touchEvt(type, touches, changedTouches = touches) {
+  const ev = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, "touches", { value: touches });
+  Object.defineProperty(ev, "changedTouches", { value: changedTouches });
+  return ev;
+}
+
+describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  function makeWrappedSelect({ values = ["a", "b", "c", "d"], disabledIndices = [], noScrub = false } = {}) {
+    const wrap = document.createElement("div");
+    wrap.className = "wam-ctrl";
+    const label = document.createElement("label");
+    label.textContent = "Wave";
+    const select = document.createElement("select");
+    select.className = "wam-select";
+    if (noScrub) select.setAttribute("data-no-scrub", "");
+    values.forEach((v, idx) => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v.toUpperCase();
+      if (disabledIndices.includes(idx)) opt.disabled = true;
+      select.appendChild(opt);
+    });
+    select.selectedIndex = 0;
+    wrap.append(label, select);
+    document.body.appendChild(wrap);
+    return select;
+  }
+
+  it("leaves plain taps untouched so native select picker opens normally", () => {
+    installSelectTouchScrub();
+    const select = makeWrappedSelect();
+    const clicks = [];
+    select.addEventListener("click", (e) => clicks.push(e.defaultPrevented));
+
+    const start = touchEvt("touchstart", [{ identifier: 1, clientX: 50, clientY: 100 }]);
+    const move = touchEvt("touchmove", [{ identifier: 1, clientX: 52, clientY: 96 }]); // < 10px slop
+    const end = touchEvt("touchend", [], [{ identifier: 1, clientX: 52, clientY: 96 }]);
+    select.dispatchEvent(start);
+    select.dispatchEvent(move);
+    select.dispatchEvent(end);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    select.dispatchEvent(click);
+
+    expect(start.defaultPrevented).toBe(false);
+    expect(move.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(false);
+    expect(click.defaultPrevented).toBe(false);
+    expect(clicks).toEqual([false]);
+    expect(select.selectedIndex).toBe(0);
+    expect(select.hasAttribute("data-scrubbing")).toBe(false);
+  });
+
+  it("scrubs options on vertical touch slide, emits VALUE_HUD, and suppresses synthetic click", () => {
+    installSelectTouchScrub();
+    const select = makeWrappedSelect({ values: ["sine", "tri", "saw", "sq"] });
+    const changes = [];
+    const hudEvents = [];
+    const clickSpy = vi.fn();
+    select.addEventListener("change", () => changes.push(select.value));
+    select.addEventListener("click", clickSpy);
+    const onHud = (e) => hudEvents.push(e.detail);
+    document.addEventListener(Events.VALUE_HUD, onHud);
+
+    try {
+      select.dispatchEvent(touchEvt("touchstart", [{ identifier: 7, clientX: 50, clientY: 100 }]));
+      const move1 = touchEvt("touchmove", [{ identifier: 7, clientX: 50, clientY: 74 }]); // -26px -> +1 option
+      select.dispatchEvent(move1);
+      expect(move1.defaultPrevented).toBe(true);
+      expect(select.hasAttribute("data-scrubbing")).toBe(true);
+      expect(select.selectedIndex).toBe(1);
+      expect(changes).toEqual(["tri"]);
+      expect(hudEvents.at(-1)).toEqual({
+        key: "select-scrub:Wave",
+        label: "Wave",
+        display: "TRI",
+        startDisplay: "SINE",
+      });
+
+      const move2 = touchEvt("touchmove", [{ identifier: 7, clientX: 50, clientY: 50 }]); // -50px -> +2 options
+      select.dispatchEvent(move2);
+      expect(select.selectedIndex).toBe(2);
+      expect(changes).toEqual(["tri", "saw"]);
+
+      const end = touchEvt("touchend", [], [{ identifier: 7, clientX: 50, clientY: 50 }]);
+      select.dispatchEvent(end);
+      expect(end.defaultPrevented).toBe(true);
+      expect(select.hasAttribute("data-scrubbing")).toBe(false);
+
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+      select.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(true);
+      expect(clickSpy).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener(Events.VALUE_HUD, onHud);
+    }
+  });
+
+  it("skips disabled options and clamps at bounds during vertical scrub", () => {
+    installSelectTouchScrub();
+    const select = makeWrappedSelect({ values: ["a", "b", "c"], disabledIndices: [1] });
+
+    select.dispatchEvent(touchEvt("touchstart", [{ identifier: 2, clientX: 20, clientY: 100 }]));
+    select.dispatchEvent(touchEvt("touchmove", [{ identifier: 2, clientX: 20, clientY: 75 }])); // next enabled is index 2 ("c")
+    expect(select.selectedIndex).toBe(2);
+    select.dispatchEvent(touchEvt("touchmove", [{ identifier: 2, clientX: 20, clientY: -200 }])); // clamp at last enabled
+    expect(select.selectedIndex).toBe(2);
+    select.dispatchEvent(touchEvt("touchend", [], [{ identifier: 2, clientX: 20, clientY: -200 }]));
+  });
+
+  it("aborts scrub on horizontal swipe so horizontal scrolling still works", () => {
+    installSelectTouchScrub();
+    const select = makeWrappedSelect();
+
+    select.dispatchEvent(touchEvt("touchstart", [{ identifier: 3, clientX: 50, clientY: 100 }]));
+    const horizMove = touchEvt("touchmove", [{ identifier: 3, clientX: 80, clientY: 102 }]);
+    select.dispatchEvent(horizMove);
+    const vertAfter = touchEvt("touchmove", [{ identifier: 3, clientX: 80, clientY: 40 }]);
+    select.dispatchEvent(vertAfter);
+    select.dispatchEvent(touchEvt("touchend", [], [{ identifier: 3, clientX: 80, clientY: 40 }]));
+
+    expect(horizMove.defaultPrevented).toBe(false);
+    expect(vertAfter.defaultPrevented).toBe(false);
+    expect(select.selectedIndex).toBe(0);
+    expect(select.hasAttribute("data-scrubbing")).toBe(false);
+  });
+
+  it("respects data-no-scrub attribute opt-out", () => {
+    installSelectTouchScrub();
+    const select = makeWrappedSelect({ noScrub: true });
+
+    select.dispatchEvent(touchEvt("touchstart", [{ identifier: 4, clientX: 50, clientY: 100 }]));
+    const move = touchEvt("touchmove", [{ identifier: 4, clientX: 50, clientY: 40 }]);
+    select.dispatchEvent(move);
+    select.dispatchEvent(touchEvt("touchend", [], [{ identifier: 4, clientX: 50, clientY: 40 }]));
+
+    expect(move.defaultPrevented).toBe(false);
+    expect(select.selectedIndex).toBe(0);
+  });
+});
