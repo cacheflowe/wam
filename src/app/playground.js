@@ -355,9 +355,60 @@ export default class PlaygroundApp extends HTMLElement {
     return [...this._instruments, ...this._pendingInstruments];
   }
 
+  _normalizeParam(entry, param, value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    const params = entry?.def?.InstrumentClass?.PARAMS;
+    const spec = Array.isArray(params) ? params.find((p) => p.param === param) : null;
+    if (!spec || typeof spec.min !== "number" || typeof spec.max !== "number" || spec.max <= spec.min) {
+      return null;
+    }
+    let norm;
+    if (spec.scale === "log" && spec.min > 0 && n > 0) {
+      norm = (Math.log(n) - Math.log(spec.min)) / (Math.log(spec.max) - Math.log(spec.min));
+    } else {
+      norm = (n - spec.min) / (spec.max - spec.min);
+    }
+    return Math.round(Math.max(0, Math.min(1, norm)) * 1000) / 1000;
+  }
+
+  _expressiveParamSnapshot(entry) {
+    const inst = entry?.inst;
+    if (!inst) return null;
+    const keys = ["cutoff", "resonance", "envMod", "decay", "filterFreq", "tone"];
+    const snap = {};
+    let hasAny = false;
+    for (const k of keys) {
+      const v = Number(inst[k]);
+      if (!Number.isFinite(v)) continue;
+      hasAny = true;
+      snap[k] = Math.round(v * 1000) / 1000;
+      const norm = this._normalizeParam(entry, k, v);
+      if (norm != null) snap[`${k}Norm`] = norm;
+    }
+    return hasAny ? snap : null;
+  }
+
+  _streamParam(entry, param, value) {
+    if (!entry || !param) return;
+    const num = Number(value);
+    if (!Number.isFinite(num)) return;
+    const slot = this._slotEntries().indexOf(entry) + 1;
+    const normalized = param.startsWith("fx:") ? null : this._normalizeParam(entry, param, num);
+    performanceStream.param({
+      id: entry.instanceId,
+      slot,
+      instrument: entry.def.id,
+      param,
+      value: Math.round(num * 1000) / 1000,
+      ...(normalized != null ? { normalized } : {}),
+    });
+  }
+
   _streamNote(entry, note) {
     if (entry.ctrl?.audible === false) return;
     const slot = this._slotEntries().indexOf(entry) + 1;
+    const params = this._expressiveParamSnapshot(entry);
     const payload = {
       id: entry.instanceId,
       slot,
@@ -372,6 +423,7 @@ export default class PlaygroundApp extends HTMLElement {
       duration: note.duration == null ? null : Math.round(note.duration * 1000) / 1000,
       step: this._streamPos?.step ?? null,
       bar: this._streamPos?.bar ?? null,
+      ...(params ? { params } : {}),
     };
     if ("open" in note) payload.open = note.open;
     performanceStream.note(payload, note.time, { guard: () => entry.ctrl?.audible !== false });
@@ -381,14 +433,18 @@ export default class PlaygroundApp extends HTMLElement {
   _publishInstrumentList(immediate = false) {
     const send = () => {
       performanceStream.instruments(
-        this._slotEntries().map((e, i) => ({
-          slot: i + 1,
-          id: e.instanceId,
-          instrument: e.def.id,
-          name: e.ctrl.trackTitle,
-          ...(e.ctrl.trackName ? { trackName: e.ctrl.trackName, instrumentName: e.def.label } : {}),
-          color: e.def.color,
-        })),
+        this._slotEntries().map((e, i) => {
+          const params = this._expressiveParamSnapshot(e);
+          return {
+            slot: i + 1,
+            id: e.instanceId,
+            instrument: e.def.id,
+            name: e.ctrl.trackTitle,
+            ...(e.ctrl.trackName ? { trackName: e.ctrl.trackName, instrumentName: e.def.label } : {}),
+            color: e.def.color,
+            ...(params ? { params } : {}),
+          };
+        }),
       );
     };
     clearTimeout(this._instrumentListTimer);
@@ -1396,6 +1452,17 @@ export default class PlaygroundApp extends HTMLElement {
         this._instruments.find((ent) => ent.ctrl === ctrl) || this._pendingInstruments.find((ent) => ent.ctrl === ctrl);
       if (entry) this._analysisBus.trigger(entry.analysisKey, e.detail.velocity);
       if (entry && e.detail.note) this._streamNote(entry, e.detail.note);
+    });
+
+    // Forward live parameter sweeps & FX adjustments to the throttled PerformanceStream
+    this._instrumentList.addEventListener(Events.KNOB_INPUT, (e) => {
+      const detail = e.detail;
+      if (!detail?.param) return;
+      const target = e.target;
+      const entry = this._slotEntries().find((ent) => ent.ctrl?.contains?.(target));
+      if (!entry) return;
+      const isFx = !!target?.closest?.("wam-fx-unit");
+      this._streamParam(entry, isFx ? `fx:${detail.param}` : detail.param, detail.value);
     });
 
     // Empty state

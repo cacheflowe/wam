@@ -52,8 +52,11 @@ export class MockPerformanceSimulator {
     this.running = true;
     this._step = 0;
     this._bar = 0;
-    this.bus.setInstruments(DEFAULT_SIM_SLOTS);
-    this.sync?.recordEvent(StoreKeys.INSTRUMENTS_LIST, [...DEFAULT_SIM_SLOTS], "sim");
+    const seededSlots = DEFAULT_SIM_SLOTS.map((slot) =>
+      slot.instrument === "acid" ? { ...slot, params: { cutoff: 950, cutoffNorm: 0.556, resonance: 18 } } : { ...slot },
+    );
+    this.bus.setInstruments(seededSlots);
+    this.sync?.recordEvent(StoreKeys.INSTRUMENTS_LIST, seededSlots, "sim");
     this.bus.setPlaying(true);
     this.bus.setBpm(this.bpm);
     this._tickStep();
@@ -142,7 +145,23 @@ export class MockPerformanceSimulator {
       this._emitTrigger(hat, { velocity: open ? 0.85 : 0.52, open });
     }
 
-    // Minimal acid sequence
+    // Minimal acid sequence + filter cutoff sweep
+    const acidPhase = ((bar % 4) * 16 + s) / 64;
+    const cutoffNorm = Number((0.12 + 0.82 * (0.5 - 0.5 * Math.cos(acidPhase * Math.PI * 2))).toFixed(3));
+    const cutoff = Math.round(50 * Math.pow(10000 / 50, cutoffNorm));
+    const acidParam = {
+      id: acid.id,
+      slot: acid.slot,
+      instrument: acid.instrument,
+      param: "cutoff",
+      value: cutoff,
+      normalized: cutoffNorm,
+      step: s,
+      bar,
+    };
+    this.bus.pushParam(acidParam);
+    this.sync?.recordEvent(StoreKeys.PARAM_CHANGE, acidParam, "sim");
+
     const acidNote = ACID_NOTES[s];
     if (acidNote != null) {
       this._emitTrigger(acid, {
@@ -151,6 +170,7 @@ export class MockPerformanceSimulator {
         velocity: ACID_ACCENTS.has(s) ? 1 : 0.75,
         accent: ACID_ACCENTS.has(s),
         duration: 0.14,
+        params: { cutoff, cutoffNorm, resonance: 18 },
       });
     }
 

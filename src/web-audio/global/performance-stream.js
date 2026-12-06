@@ -27,6 +27,7 @@ export const STREAM_KEYS = Object.freeze({
   TRIGGER: StoreKeys.TRIGGER,
   BEAT: StoreKeys.TRANSPORT_BEAT,
   INSTRUMENTS: StoreKeys.INSTRUMENTS_LIST,
+  PARAM: StoreKeys.PARAM_CHANGE,
 });
 
 export class PerformanceStream {
@@ -50,6 +51,7 @@ export class PerformanceStream {
     this.disabledKeys = new Set();
     /** Extra visual delay (ms), + or −, to line visuals up with what you hear. */
     this.offsetMs = 0;
+    this._paramThrottle = new Map();
   }
 
   /** AudioContext used to convert scheduled audio times into wall-clock delays. */
@@ -90,6 +92,44 @@ export class PerformanceStream {
   instruments(list) {
     if (this.disabledKeys.has(STREAM_KEYS.INSTRUMENTS)) return;
     this.publish(STREAM_KEYS.INSTRUMENTS, list, { sendOnly: false });
+  }
+
+  /**
+   * Publish a live parameter adjustment (throttled per instrument + param with
+   * leading & trailing edge so smooth knob sweeps stay light over WebSocket
+   * without dropping the final settled value).
+   */
+  param(payload, { throttleMs = 40 } = {}) {
+    if (!this.enabled || !this._canPublish() || this.disabledKeys.has(STREAM_KEYS.PARAM)) return;
+    if (!payload || typeof payload !== "object") return;
+    if (throttleMs <= 0) {
+      this.publish(STREAM_KEYS.PARAM, payload, { sendOnly: true });
+      return;
+    }
+    const key = `${payload.id ?? payload.slot ?? "?"}:${payload.param ?? ""}`;
+    const now = Date.now();
+    let rec = this._paramThrottle.get(key);
+    if (!rec) {
+      rec = { lastSentAt: 0, timerId: null, pending: null };
+      this._paramThrottle.set(key, rec);
+    }
+    const remaining = throttleMs - (now - rec.lastSentAt);
+    if (remaining <= 0 && !rec.timerId) {
+      rec.lastSentAt = now;
+      rec.pending = null;
+      this.publish(STREAM_KEYS.PARAM, payload, { sendOnly: true });
+      return;
+    }
+    rec.pending = payload;
+    if (rec.timerId != null) return;
+    rec.timerId = this._setTimer(() => {
+      rec.timerId = null;
+      const next = rec.pending;
+      rec.pending = null;
+      if (!next || !this.enabled || !this._canPublish() || this.disabledKeys.has(STREAM_KEYS.PARAM)) return;
+      rec.lastSentAt = Date.now();
+      this.publish(STREAM_KEYS.PARAM, next, { sendOnly: true });
+    }, Math.max(1, remaining));
   }
 
   /** Publish the active song name (persisted so late joiners/visualizers get it). */

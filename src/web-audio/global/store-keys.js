@@ -19,4 +19,5 @@ export const StoreKeys = {
   TRIGGER: "trigger",
   TRANSPORT_BEAT: "transport.beat",
   INSTRUMENTS_LIST: "instruments.list",
+  PARAM_CHANGE: "param.change",
 };

@@ -1,0 +1,162 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { StoreKeys } from "../src/web-audio/global/store-keys.js";
+import { VisualBus } from "../src/visuals/engine/visual-bus.js";
+import { VisualSyncAdapter } from "../src/visuals/engine/sync-adapter.js";
+import { MockPerformanceSimulator } from "../src/visuals/engine/mock-simulator.js";
+import { createInstrumentDoodad } from "../src/visuals/hud/instrument-doodads.js";
+import { computeGridTemplate, LAYOUT_PRESETS } from "../src/visuals/hud/hud-layout.js";
+import "../src/app/hud-visuals.js";
+
+describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    localStorage.clear();
+  });
+
+  it("tracks live parameter values & normalized sweeps in VisualBus and VisualSyncAdapter", () => {
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, { search: "" });
+    bus.setInstruments([{ slot: 4, id: 104, instrument: "acid", name: "Acid", color: "#8f0" }]);
+
+    sync.recordEvent(
+      StoreKeys.PARAM_CHANGE,
+      { id: 104, slot: 4, instrument: "acid", param: "cutoff", value: 320, normalized: 0.35 },
+      "ws",
+    );
+
+    const env = bus.getSignalForSlot(104);
+    expect(env.params.cutoff).toBe(320);
+    expect(env.paramNorm.cutoff).toBeCloseTo(0.35, 3);
+    expect(sync.messages[0].key).toBe(StoreKeys.PARAM_CHANGE);
+    expect(sync.messages[0].summary).toContain("acid cutoff=320");
+    sync.dispose();
+  });
+
+  it("MockPerformanceSimulator emits Acid filter sweeps on tick", () => {
+    const bus = new VisualBus();
+    let tickFn = null;
+    const sim = new MockPerformanceSimulator(bus, null, {
+      setTimer: (fn) => {
+        tickFn = fn;
+        return 1;
+      },
+      clearTimer: () => {
+        tickFn = null;
+      },
+    });
+    sim.start();
+    const first = bus.getSignalForSlot(104).params.cutoff;
+    expect(typeof first).toBe("number");
+    for (let i = 0; i < 8; i++) tickFn();
+    const later = bus.getSignalForSlot(104).params.cutoff;
+    expect(later).not.toBe(first);
+    sim.dispose();
+  });
+
+  it("Acid duck doodad quacks on triggers and crouches lower as filter cutoff drops", () => {
+    const duck = createInstrumentDoodad("acid", "#8f0");
+    expect(duck.kind).toBe("duck");
+
+    const legs = duck.el.querySelector("[data-duck-legs]");
+    const body = duck.el.querySelector("[data-duck-body]");
+    const beakTop = duck.el.querySelector("[data-duck-beak-top]");
+    const beakBot = duck.el.querySelector("[data-duck-beak-bot]");
+    expect(legs && body && beakTop && beakBot).toBeTruthy();
+
+    // High cutoff, idle -> tall upright stance, closed beak
+    duck.update({ energy: 0, accentEnergy: 0, paramNorm: { cutoff: 0.9 } }, { beatPhase: 0 }, 1, 0);
+    const highStance = Number(duck.el.dataset.stance);
+    const idleQuack = Number(duck.el.dataset.quack);
+    const highLegsTf = legs.getAttribute("transform");
+
+    // Low cutoff + accented trigger -> crouched stance + open quacking beak
+    duck.update({ energy: 1.0, accentEnergy: 0.9, paramNorm: { cutoff: 0.1 } }, { beatPhase: 0.25 }, 1, 0.2);
+    const lowStance = Number(duck.el.dataset.stance);
+    const hotQuack = Number(duck.el.dataset.quack);
+    const lowLegsTf = legs.getAttribute("transform");
+
+    expect(lowStance).toBeLessThan(highStance);
+    expect(hotQuack).toBeGreaterThan(idleQuack);
+    expect(lowLegsTf).not.toBe(highLegsTf);
+    expect(beakTop.getAttribute("transform")).toContain("rotate(-");
+    expect(beakBot.getAttribute("transform")).toContain("rotate(");
+  });
+
+  it("computeGridTemplate generates distinct architectural subdivisions across presets", () => {
+    const seenNames = new Set();
+    const seenCols = new Set();
+    for (let i = 0; i < LAYOUT_PRESETS.length; i++) {
+      const tpl = computeGridTemplate(6, i, 0.25, 0.4);
+      seenNames.add(tpl.name);
+      seenCols.add(tpl.columns);
+      expect(tpl.spans).toHaveLength(6);
+    }
+    expect(seenNames.size).toBe(LAYOUT_PRESETS.length);
+    expect(seenCols.size).toBeGreaterThan(2);
+  });
+
+  it("<hud-visuals-app> renders per-instrument HUD tiles, bounded stream logs, layout morphing, blend toggle, and cleans up", () => {
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 10, instrument: "kick", name: "Kick", color: "#f44" },
+      { slot: 2, id: 20, instrument: "acid", name: "Acid", color: "#8f0" },
+    ]);
+
+    const tiles = hud.querySelectorAll(".hud-tile");
+    expect(tiles.length).toBe(2);
+    expect(tiles[1].querySelector(".hud-doodad-duck")).toBeTruthy();
+
+    for (let i = 0; i < 14; i++) {
+      hud.pushStreamEvent(StoreKeys.TRIGGER, {
+        id: 20,
+        slot: 2,
+        instrument: "acid",
+        note: 36 + (i % 5),
+        velocity: 0.9,
+        accent: i % 3 === 0,
+        step: i % 16,
+        bar: 0,
+      });
+    }
+    hud.pushStreamEvent(StoreKeys.PARAM_CHANGE, {
+      id: 20,
+      slot: 2,
+      instrument: "acid",
+      param: "cutoff",
+      value: 280,
+      normalized: 0.2,
+    });
+    hud.tickFrame(1, performance.now());
+
+    // Rolling stream stays bounded to 10 entries
+    expect(tiles[1].querySelectorAll(".hud-stream-line").length).toBe(10);
+    expect(tiles[1].querySelector(".hud-doodad-duck").dataset.stance).toBe("0.200");
+
+    // Layout snapping & blend toggle work cleanly
+    const beforeTag = hud.querySelector(".hud-layout-tag").textContent;
+    hud.querySelector("[data-hud-snap]").click();
+    expect(hud.querySelector(".hud-layout-tag").textContent).not.toBe(beforeTag);
+
+    const blendBtn = hud.querySelector("[data-hud-blend]");
+    const blendLayer = hud.querySelector(".hud-blend-layer");
+    expect(blendLayer.hidden).toBe(false);
+    blendBtn.click();
+    expect(blendLayer.hidden).toBe(true);
+
+    // Palette switch updates variables
+    const palSelect = hud.querySelector("[data-hud-palette]");
+    palSelect.value = "phosphor";
+    palSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(hud.style.getPropertyValue("--hud-bg")).toBe("#09110d");
+
+    hud.remove();
+    expect(hud._rafId).toBeNull();
+  });
+});

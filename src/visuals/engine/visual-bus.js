@@ -40,6 +40,9 @@ function makeEnvelope(color = "#ffffff") {
     step: 0,
     bar: 0,
     recentHits: [],
+    params: {},
+    paramNorm: {},
+    recentParams: [],
   };
 }
 
@@ -156,16 +159,37 @@ export class VisualBus {
     this.slots = Array.isArray(list) ? list.map((s) => ({ ...s })) : [];
     for (const slot of this.slots) {
       const key = slot.id ?? `slot:${slot.slot}`;
-      if (!this.slotEnv.has(key)) {
-        this.slotEnv.set(key, makeEnvelope(slot.color || "#ffffff"));
+      let sEnv = this.slotEnv.get(key);
+      if (!sEnv) {
+        sEnv = makeEnvelope(slot.color || "#ffffff");
+        this.slotEnv.set(key, sEnv);
       } else if (slot.color) {
-        this.slotEnv.get(key).color = slot.color;
+        sEnv.color = slot.color;
       }
-      if (slot.instrument && !this.typeEnv.has(slot.instrument)) {
-        this.typeEnv.set(slot.instrument, makeEnvelope(slot.color || "#ffffff"));
+      if (slot.params) this._mergeParams(sEnv, slot.params);
+      if (slot.instrument) {
+        let tEnv = this.typeEnv.get(slot.instrument);
+        if (!tEnv) {
+          tEnv = makeEnvelope(slot.color || "#ffffff");
+          this.typeEnv.set(slot.instrument, tEnv);
+        }
+        if (slot.params) this._mergeParams(tEnv, slot.params);
       }
     }
     this._notifyStructure();
+  }
+
+  _mergeParams(env, paramsObj) {
+    if (!paramsObj || typeof paramsObj !== "object") return;
+    for (const [k, rawVal] of Object.entries(paramsObj)) {
+      const n = Number(rawVal);
+      if (!Number.isFinite(n)) continue;
+      if (k.endsWith("Norm") && k.length > 4) {
+        env.paramNorm[k.slice(0, -4)] = clamp(n, 0, 1);
+      } else {
+        env.params[k] = n;
+      }
+    }
   }
 
   _bumpEnvelope(env, payload, nowMs) {
@@ -189,6 +213,7 @@ export class VisualBus {
     env.lastHitAt = nowMs;
     if (typeof payload.step === "number") env.step = payload.step;
     if (typeof payload.bar === "number") env.bar = payload.bar;
+    if (payload.params) this._mergeParams(env, payload.params);
 
     env.recentHits.push({
       time: nowMs,
@@ -223,6 +248,43 @@ export class VisualBus {
 
     const vel = clamp(Number(payload.velocity ?? 0.8), 0, 1);
     this.pulses.any = Math.max(this.pulses.any, clamp(0.25 + vel * 0.75, 0, 1));
+  }
+
+  /** Record a live parameter change into the matching slot & type envelopes. */
+  pushParam(payload, nowMs = performance.now()) {
+    if (!payload || typeof payload !== "object" || !payload.param) return;
+    const param = String(payload.param);
+    const val = Number(payload.value);
+    if (!Number.isFinite(val)) return;
+    const hasNorm = typeof payload.normalized === "number" && Number.isFinite(payload.normalized);
+    const norm = hasNorm ? clamp(payload.normalized, 0, 1) : null;
+
+    const apply = (env) => {
+      env.params[param] = val;
+      if (norm !== null) env.paramNorm[param] = norm;
+      env.recentParams.push({ time: nowMs, param, value: val, normalized: norm });
+      if (env.recentParams.length > 12) env.recentParams.shift();
+    };
+
+    if (payload.id != null || payload.slot != null) {
+      const slotKey = payload.id ?? `slot:${payload.slot}`;
+      let sEnv = this.slotEnv.get(slotKey);
+      if (!sEnv) {
+        sEnv = makeEnvelope(payload.color || "#ffffff");
+        this.slotEnv.set(slotKey, sEnv);
+      }
+      apply(sEnv);
+    }
+
+    const typeKey = payload.instrument || null;
+    if (typeKey) {
+      let tEnv = this.typeEnv.get(typeKey);
+      if (!tEnv) {
+        tEnv = makeEnvelope(payload.color || "#ffffff");
+        this.typeEnv.set(typeKey, tEnv);
+      }
+      apply(tEnv);
+    }
   }
 
   pushBeat(payload, nowMs = performance.now()) {

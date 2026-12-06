@@ -18,6 +18,7 @@ import "../app/generative-ambient.js";
 import "../app/vocoder.js";
 import "../app/launch-control-xl.js";
 import "../app/visuals-app.js";
+import "../app/hud-visuals.js";
 
 class CustomApp extends HTMLElement {
   connectedCallback() {
@@ -46,7 +47,8 @@ class CustomApp extends HTMLElement {
     const hash = document.location.hash.replace("%26", "&");
     const parts = hash.substring(1).split("&");
     // Legacy playground share links were "#s=<state>" (no route) — send them to the playground.
-    const demoId = parts[0].startsWith("s=") ? "playground-app" : parts[0];
+    const rawId = parts[0].startsWith("s=") ? "playground-app" : parts[0];
+    const demoId = rawId === "hud-visuals" ? "hud-visuals-app" : rawId;
     const isBare = parts.includes("bare");
     if (demoId) {
       document.body.appendChild(document.createElement(demoId));
@@ -83,6 +85,7 @@ class CustomApp extends HTMLElement {
           <div>
             <a href="#playground-app" role="button">Instrument Playground</a><br /><br />
             <a href="#visuals-app" role="button">3D Visuals (R3F Stage)</a><br /><br />
+            <a href="#hud-visuals-app" role="button">Data HUD Visuals (HTML)</a><br /><br />
             <a href="#preset-lab" role="button">Preset Lab (Sound Curator)</a><br /><br />
             <a href="#generative-music" role="button">Generative Music</a><br /><br />
             <a href="#generative-music-plants" role="button">Plantasia</a><br /><br />

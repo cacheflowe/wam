@@ -165,6 +165,43 @@ describe("PerformanceStream", () => {
     const ps = new PerformanceStream({ getStore: () => null });
     expect(() => ps.note({ a: 1 })).not.toThrow();
   });
+
+  it("publishes param.change with per-key toggle and leading/trailing throttling", () => {
+    const store = distributedStore();
+    let timerFn = null;
+    const ps = new PerformanceStream({
+      getStore: () => store,
+      setTimer: (fn) => {
+        timerFn = fn;
+        return 1;
+      },
+    });
+
+    // Immediate unthrottled publish + key toggle
+    ps.param({ id: 2, slot: 2, instrument: "acid", param: "cutoff", value: 400 }, { throttleMs: 0 });
+    expect(store.sent.at(-1)).toEqual({
+      key: STREAM_KEYS.PARAM,
+      value: { id: 2, slot: 2, instrument: "acid", param: "cutoff", value: 400 },
+      receiver: null,
+      sendOnly: true,
+    });
+
+    ps.setKeyEnabled(STREAM_KEYS.PARAM, false);
+    ps.param({ id: 2, slot: 2, instrument: "acid", param: "cutoff", value: 500 }, { throttleMs: 0 });
+    expect(store.sent).toHaveLength(1);
+    ps.setKeyEnabled(STREAM_KEYS.PARAM, true);
+
+    // Throttled leading + trailing flush coalesces intermediate sweeps
+    ps.param({ id: 3, slot: 3, instrument: "acid", param: "cutoff", value: 600 }, { throttleMs: 50 });
+    expect(store.sent).toHaveLength(2);
+    ps.param({ id: 3, slot: 3, instrument: "acid", param: "cutoff", value: 700 }, { throttleMs: 50 });
+    ps.param({ id: 3, slot: 3, instrument: "acid", param: "cutoff", value: 850 }, { throttleMs: 50 });
+    expect(store.sent).toHaveLength(2);
+    expect(typeof timerFn).toBe("function");
+    timerFn();
+    expect(store.sent).toHaveLength(3);
+    expect(store.sent[2].value.value).toBe(850);
+  });
 });
 
 describe("Controls trigger wrapper", () => {

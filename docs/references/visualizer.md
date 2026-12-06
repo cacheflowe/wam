@@ -85,3 +85,10 @@ export default function mySketch(p, bus, ctx, container) {
 - **Sequence Grid** — every instrument's pattern as a row of 16 steps, active steps lit, playhead column highlighted
 
 The external-visualizer wire format (over AppStore sync) is a separate contract: [performance-stream.md](performance-stream.md).
+
+## HTML Glitchy Data HUD (`#hud-visuals-app` / `#hud-visuals`)
+
+Pure HTML/CSS/SVG full-screen telemetry & visual app in [hud-visuals.js](../../src/app/hud-visuals.js) with zero React/Three.js dependencies:
+- **Subdivided beat-morphing grid** ([hud-layout.js](../../src/visuals/hud/hud-layout.js)): sharp-edged instrument tiles stretching smoothly with beat phase and switching architectural subdivision presets on the bar (`ASYM-LEFT`, `PANORAMA`, `BENTO-X`, `BARCODE`, `CROSS-SPLIT`, `FOCUS-LOCK`).
+- **Per-instrument animated doodads** ([instrument-doodads.js](../../src/visuals/hud/instrument-doodads.js)): technical SVG graphics driven by triggers and `param.change` — e.g. the Acid duck (`acid`) opens its beak to quack on hits and crouches lower when filter `cutoff` drops; plus `piston`, `burst`, `cymbal`, `wave`, and `radar` doodads for other instrument families.
+- **`mix-blend-mode` overlay layer & monochrome palettes**: toggleable `difference`/`exclusion`/`screen` geometric overlays plus `monolith`, `phosphor`, `amber`, and `chroma` HUD palettes and built-in `VisualSyncAdapter` / `MockPerformanceSimulator`.

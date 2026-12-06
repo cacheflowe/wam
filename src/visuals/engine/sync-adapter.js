@@ -58,6 +58,10 @@ export function summarizeMessage(key, value) {
   if (key === StoreKeys.INSTRUMENTS_LIST && Array.isArray(value)) {
     return `${value.length} slot(s): ${value.map((s) => s.instrument).join(", ")}`;
   }
+  if (key === StoreKeys.PARAM_CHANGE && value && typeof value === "object") {
+    const val = Number.isFinite(Number(value.value)) ? Number(value.value).toFixed(2).replace(/\.00$/, "") : value.value;
+    return `#${value.slot ?? "?"} ${value.instrument ?? "inst"} ${value.param}=${val}`;
+  }
   if (key === AppStoreDistributed.CONNECTED) return "connected";
   if (key === AppStoreDistributed.DISCONNECTED) return "disconnected";
   return typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -136,6 +140,8 @@ export class VisualSyncAdapter {
         this.bus.setBpm(value);
       } else if (key === StoreKeys.SONG_NAME) {
         this.bus.setSongName(value);
+      } else if (key === StoreKeys.PARAM_CHANGE) {
+        this.bus.pushParam(value);
       }
     }
 
@@ -145,7 +151,8 @@ export class VisualSyncAdapter {
       key === StoreKeys.INSTRUMENTS_LIST ||
       key === StoreKeys.TRANSPORT_PLAYING ||
       key === StoreKeys.TRANSPORT_BPM ||
-      key === StoreKeys.SONG_NAME
+      key === StoreKeys.SONG_NAME ||
+      key === StoreKeys.PARAM_CHANGE
     ) {
       this._pushLog(key, value, source);
     }

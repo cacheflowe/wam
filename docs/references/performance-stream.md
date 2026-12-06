@@ -86,7 +86,22 @@ Without a connection the playground uses a local AppStore and the same keys are 
 
 Build your layout from this (e.g. one visual lane per slot), then animate from `trigger`.
 
-Related session keys you may want: `transport.playing` (bool), `transport.bpm` (number), `song.name` (string) — see [store-keys.js](../../src/web-audio/global/store-keys.js).
+### `param.change`
+
+Throttled live parameter sweeps (`~40 ms` per instrument+param with leading/trailing flush, `sendOnly: true`), emitted from Playground knob/FX edits so visualizers can animate filter sweeps or FX movements smoothly alongside discrete `trigger` hits:
+
+```json
+{
+  "id": 1,
+  "slot": 2,
+  "instrument": "acid",
+  "param": "cutoff",
+  "value": 640,
+  "normalized": 0.481
+}
+```
+
+Related session keys you may want: `transport.playing` (bool), `transport.bpm` (number), `song.name` (string) — see [store-keys.js](../../src/web-audio/global/store-keys.js). Note hits and `instruments.list` slots also include a compact `params` snapshot (`cutoff`, `cutoffNorm`, `resonance`, etc.) when available.
 
 ## Timing
 
