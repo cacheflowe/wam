@@ -518,8 +518,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     const eqCanvas = document.createElement("canvas");
     eqCanvas.className = "wam-eq-graph";
     eqCanvas.setAttribute("data-eq-graph", "");
-    eqCanvas.width = 260;
-    eqCanvas.height = 68;
+    eqCanvas.width = 140;
+    eqCanvas.height = 54;
     eqCanvas.setAttribute("aria-label", "EQ frequency response curve");
     this._eqCanvas = eqCanvas;
     eqCtrl.appendChild(eqCanvas);
@@ -1037,7 +1037,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     const w = canvas.width;
     const h = canvas.height;
     const padX = 4;
-    const padY = 6;
+    const padY = 5;
     const plotW = w - padX * 2;
     const plotH = h - padY * 2;
     const maxDb = 18;
@@ -1064,8 +1064,8 @@ export default class WebAudioFxUnit extends HTMLElement {
       ctx2d.lineTo(x, h - padY);
       ctx2d.stroke();
       ctx2d.fillStyle = "#566078";
-      ctx2d.font = "9px monospace";
-      ctx2d.fillText(label, x + 2, h - 4);
+      ctx2d.font = "8px monospace";
+      ctx2d.fillText(label, x + 2, h - 3);
     }
     ctx2d.strokeStyle = "#2b3245";
     ctx2d.beginPath();
@@ -1211,11 +1211,10 @@ export default class WebAudioFxUnit extends HTMLElement {
         min-width: 0;
       }
       wam-fx-unit .wam-eq-graph {
-        grid-column: 1 / -1;
-        flex: 1 1 100%;
-        width: 100%;
-        max-width: 280px;
-        height: 68px;
+        flex: 0 0 140px;
+        width: 140px;
+        height: 54px;
+        align-self: center;
         display: block;
         border-radius: 4px;
         background: #0e1017;
