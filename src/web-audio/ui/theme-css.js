@@ -8,6 +8,7 @@ export const WAM_THEMES = Object.freeze([
   Object.freeze({ id: "analog", label: "Warm Analog" }),
   Object.freeze({ id: "terminal", label: "Phosphor" }),
   Object.freeze({ id: "contrast", label: "High Contrast" }),
+  Object.freeze({ id: "monolith", label: "Monolith" }),
 ]);
 
 const VALID_THEME_IDS = new Set(WAM_THEMES.map((t) => t.id));
@@ -321,6 +322,61 @@ export function injectThemeCSS() {
       --wam-ui-accent-bg: #1e3a8a;
       --wam-ui-accent-border: #7dd3fc;
       --wam-select-scrub-icon: ${scrubIconSvg("#ffffff", "1.8")};
+    }
+
+    /* Monolith: mid-contrast dark monochrome graphite + zero rounded corners */
+    [data-wam-theme="monolith"] {
+      --wam-radius-panel: 0px;
+      --wam-radius-section: 0px;
+      --wam-radius-ctrl: 0px;
+      --wam-bg-app: #141517;
+      --wam-bg-surface: #1a1b1e;
+      --wam-bg-elevated: #222428;
+      --wam-bg-overlay: rgba(24, 25, 29, 0.97);
+      --wam-bg-dock: rgba(20, 21, 23, 0.97);
+      --wam-bg-panel: #191a1d;
+      --wam-bg-section: rgba(210, 214, 222, 0.025);
+      --wam-bg-section-fx: rgba(210, 214, 222, 0.04);
+      --wam-bg-input: #141518;
+      --wam-bg-well: #101113;
+      --wam-bg-pill: #1d1f23;
+      --wam-bg-meter: #27292f;
+      --wam-bg-hover: #2b2e35;
+      --wam-bg-active: #343840;
+      --wam-border-app: #2d3036;
+      --wam-border-panel: #30333a;
+      --wam-border-section: #353941;
+      --wam-border-section-fx: #3c4049;
+      --wam-border-divider: #26292e;
+      --wam-border-fx-divider: #31343c;
+      --wam-border-ctrl: #3f434d;
+      --wam-border-ctrl-hover: #6c727f;
+      --wam-border-active: #9da4b2;
+      --wam-knob-track: #292c32;
+      --wam-text-primary: #c4c8d0;
+      --wam-text-secondary: #9298a3;
+      --wam-text-muted: #626770;
+      --wam-text-ctrl: #9fa5b0;
+      --wam-text-pill: #8f95a0;
+      --wam-text-pill-hover: #d2d6de;
+      --wam-ui-accent: #aeb4bf;
+      --wam-ui-accent-bg: #2e3138;
+      --wam-ui-accent-border: #8b919d;
+      --wam-select-scrub-icon: ${scrubIconSvg("#8f95a0", "1.6")};
+      --wam-select-scrub-icon-active: ${scrubIconSvg("#d2d6de", "1.8")};
+      --wam-shadow-panel: none;
+      --wam-shadow-overlay: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-wam-theme="monolith"] :is(
+      .wam-panel, .wam-section, .wam-strip, .wam-ctrl-bar,
+      .wam-btn, .wam-toggle-btn, .wam-launcher, .wam-select,
+      .wam-fx-pill, .wam-ctrl-pill, .wam-seq-pill, .wam-pat-tab,
+      .wam-pr-chip, .wam-pr-btn, .wam-step, .wam-step-btn,
+      .wam-drawer-panel, .wam-hud-card, .wam-mixer-ch,
+      button, select, input
+    ) {
+      border-radius: 0 !important;
     }
   `;
   (document.head ?? document.documentElement).prepend(s);

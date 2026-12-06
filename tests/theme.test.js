@@ -23,19 +23,26 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     try { localStorage.removeItem(THEME_STORAGE_KEY); } catch {}
   });
 
-  it("exposes 5 built-in theme presets and injects base + theme override CSS blocks", () => {
+  it("exposes 6 built-in theme presets and injects base + theme override CSS blocks", () => {
     injectThemeCSS();
     const ids = WAM_THEMES.map((t) => t.id);
-    expect(ids).toEqual(["obsidian", "slate", "analog", "terminal", "contrast"]);
+    expect(ids).toEqual(["obsidian", "slate", "analog", "terminal", "contrast", "monolith"]);
 
     const style = document.getElementById("wam-theme-tokens");
     expect(style).toBeTruthy();
     expect(style.textContent).toContain(":where(:root)");
     expect(style.textContent).toContain("--wam-bg-app:");
     expect(style.textContent).toContain("--wam-select-scrub-icon:");
-    for (const id of ["slate", "analog", "terminal", "contrast"]) {
+    for (const id of ["slate", "analog", "terminal", "contrast", "monolith"]) {
       expect(style.textContent).toContain(`[data-wam-theme="${id}"]`);
     }
+
+    const monolithBlock = style.textContent.slice(style.textContent.indexOf('[data-wam-theme="monolith"]'));
+    expect(monolithBlock).toContain("--wam-radius-panel: 0px;");
+    expect(monolithBlock).toContain("--wam-radius-section: 0px;");
+    expect(monolithBlock).toContain("--wam-radius-ctrl: 0px;");
+    expect(monolithBlock).toContain("--wam-text-primary: #c4c8d0;");
+    expect(monolithBlock).not.toContain("--wam-text-primary: #ffffff;");
   });
 
   it("applyTheme & initTheme update dataset.wamTheme, persist to localStorage, and fire THEME_CHANGE", () => {
@@ -109,5 +116,10 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     // Programmatic applyTheme() keeps selector in sync
     applyTheme("analog");
     expect(sel.value).toBe("analog");
+
+    sel.value = "monolith";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.documentElement.dataset.wamTheme).toBe("monolith");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("monolith");
   });
 });
