@@ -26,6 +26,7 @@ describe("Control height standardization & global CSS tokens (Option A)", () => 
     const css = themeStyle.textContent;
     expect(css).toContain(":where(:root)");
     for (const token of [
+      "--wam-font-size-label: 0.62em;",
       "--wam-section-title-h: 18px;",
       "--wam-label-h: 12px;",
       "--wam-label-gap: 2px;",

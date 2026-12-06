@@ -136,7 +136,7 @@ export function injectControlsCSS() {
       gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
     }
     .wam-ctrl-bar .wam-ctrl-bar-label {
-      font-size: var(--wam-font-size-label, 0.68em);
+      font-size: var(--wam-font-size-title, 0.7em);
       color: var(--slider-accent, var(--wam-accent-default, #0f0));
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -178,7 +178,7 @@ export function injectControlsCSS() {
     .wam-section-controls wam-knob { min-width: 38px; gap: var(--wam-label-gap, 2px); }
     .wam-section-controls wam-knob .wam-knob-label {
       display: flex; align-items: center; justify-content: center;
-      font-size: var(--wam-font-size-label, 0.68em);
+      font-size: var(--wam-font-size-label, 0.62em);
       height: var(--wam-label-h, 12px); line-height: var(--wam-label-h, 12px); margin: 0;
     }
     .wam-section-controls wam-knob .wam-knob-svg {
@@ -441,7 +441,7 @@ export function injectControlsCSS() {
     }
     .wam-ctrl-wide { flex: 1 1 170px; min-width: 140px; }
     .wam-ctrl label {
-      font-size: var(--wam-font-size-label, 0.68em);
+      font-size: var(--wam-font-size-label, 0.62em);
       color: var(--wam-text-muted, #555);
       text-transform: uppercase;
       letter-spacing: 0.05em;

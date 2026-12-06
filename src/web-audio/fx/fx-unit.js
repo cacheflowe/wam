@@ -1143,7 +1143,7 @@ export default class WebAudioFxUnit extends HTMLElement {
         gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
       }
       wam-fx-unit .wam-fx-bar-label {
-        font-size: var(--wam-font-size-label, 0.68em);
+        font-size: var(--wam-font-size-title, 0.7em);
         color: var(--fx-accent, var(--wam-accent-default, #0f0));
         text-transform: uppercase;
         letter-spacing: 0.08em;

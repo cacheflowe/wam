@@ -401,7 +401,7 @@ export default class WebAudioKnob extends HTMLElement {
       }
       wam-knob[data-size="xs"] { min-width: 32px; gap: var(--wam-label-gap, 2px); }
       wam-knob[data-size="xs"] .wam-knob-label {
-        font-size: var(--wam-font-size-label, 0.68em);
+        font-size: var(--wam-font-size-label, 0.62em);
         line-height: 1;
         margin: 0;
       }
@@ -433,7 +433,7 @@ export default class WebAudioKnob extends HTMLElement {
       wam-knob[data-size="lg"] { min-width: 64px; }
       wam-knob[data-size="lg"] .wam-knob-svg { width: 56px; height: 56px; }
       .wam-knob-label {
-        font-size: 0.7em;
+        font-size: var(--wam-font-size-label, 0.62em);
         color: var(--wam-text-muted, #555);
         text-transform: uppercase;
         letter-spacing: 0.05em;

@@ -21,7 +21,7 @@ export function injectThemeCSS() {
       /* Typography */
       --wam-font-mono: monospace;
       --wam-font-size-title: 0.7em;
-      --wam-font-size-label: 0.68em;
+      --wam-font-size-label: 0.62em;
       --wam-font-size-ctrl: 0.8em;
       --wam-font-size-val: 0.65em;
       --wam-font-size-xs-val: 0.56em;

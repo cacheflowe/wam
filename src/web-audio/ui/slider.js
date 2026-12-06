@@ -254,7 +254,7 @@ export default class WebAudioSlider extends HTMLElement {
         gap: 6px;
       }
       .wam-label {
-        font-size: 0.7em;
+        font-size: var(--wam-font-size-label, 0.62em);
         color: var(--wam-text-muted, #555);
         text-transform: uppercase;
         letter-spacing: 0.05em;
