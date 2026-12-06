@@ -173,6 +173,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._instanceCounter = 0;
     this._isLoadingState = false;
+    this._loadEpoch = 0;
     this._activeDock = null; // null | "mix" | "grid" | "lcxl"
     this._mixerOpen = false;
     this._dragEntry = null;
@@ -1654,17 +1655,14 @@ export default class PlaygroundApp extends HTMLElement {
 
   // ---- Add / Remove ----
 
-  _addInstrument(def, triggerSave = true) {
+  _buildInstrumentEntry(def, { bpm = null, initialVolume = null } = {}) {
     if (!this._ctx) this._initAudio();
     if (this._ctx.state === "suspended") this._ctx.resume();
 
-    const bpm = this._transportEl.bpm ?? 128;
+    const resolvedBpm = bpm ?? this._transportEl.bpm ?? 128;
     const instrument = def.make(this._ctx);
-
-    // Apply a sensible default volume to prevent a wall of max-gain sound when adding new instruments.
-    // If we're loading state (triggerSave === false), the `ctrl.fromJSON()` later will overwrite this anyway.
-    if (triggerSave) {
-      instrument.volume = 0.25;
+    if (initialVolume != null) {
+      instrument.volume = initialVolume;
     }
 
     const ctrl = document.createElement(def.tag);
@@ -1676,7 +1674,7 @@ export default class PlaygroundApp extends HTMLElement {
     const entry = { def, ctrl, instrument, instanceId, analysisKey, row };
 
     ctrl.bind(instrument, this._ctx, {
-      ...def.bindOpts(bpm),
+      ...def.bindOpts(resolvedBpm),
       onMove: (dir) => this._moveInstrument(entry, dir),
       onCopyJson: () => this.copyInstrumentJSON(entry),
       onRemove: () => {
@@ -1684,17 +1682,21 @@ export default class PlaygroundApp extends HTMLElement {
         this._removeInstrument(entry, row);
       },
     });
+    this._transportEl.applyScaleTo(ctrl);
+    ctrl.setSidechainHostId?.(instanceId);
+    row.appendChild(ctrl);
+    this._wireRowDrag(entry, row);
+    return entry;
+  }
+
+  _attachInstrumentEntry(entry, { triggerSave = true, pushLive = null } = {}) {
+    const { def, ctrl, instanceId, analysisKey, row } = entry;
     ctrl.clock = this._clock; // pattern position comes from the global clock
     ctrl.connect(this._transportEl.masterGain);
     this._transportEl.registerInstrument(ctrl);
-    this._transportEl.applyScaleTo(ctrl);
     this._analysisBus.addInstrument(analysisKey, ctrl);
 
-    // Tell this track's FX sidechain picker its own id so it can't sidechain off itself.
-    ctrl.setSidechainHostId?.(instanceId);
-
     // Tap node for cross-instrument routing (vocoder carrier, sidechain key, etc.)
-    // Routing instruments (vocoder) produce no useful audio output, so skip them.
     const isBusSource = def.id !== "vocoder";
     if (isBusSource) {
       const tapNode = this._ctx.createGain();
@@ -1704,12 +1706,13 @@ export default class PlaygroundApp extends HTMLElement {
       if (!this._isLoadingState) this._dispatchBusUpdate();
     }
 
-    // If the transport is running, hold until the next bar so the pattern starts in phase
-    if (this._transportEl.playing) {
+    const deferToNextBar = pushLive ?? this._transportEl.playing;
+    if (deferToNextBar) {
       this._pendingInstruments.push(entry);
     } else {
       this._instruments.push(entry);
     }
+
     if (!this._isLoadingState) {
       performanceSurface.requestRefresh();
       launchpadSequencer.requestRefresh();
@@ -1720,15 +1723,9 @@ export default class PlaygroundApp extends HTMLElement {
       this._publishInstrumentList();
     }
 
-    row.appendChild(ctrl);
-    this._wireRowDrag(entry, row);
     (this._bulkFragment ?? this._instrumentList).appendChild(row);
     if (!this._isLoadingState) this._syncReorderButtons();
 
-    // A freshly-added instrument becomes the focused/hardware-target instrument
-    // (same as clicking its title) and expands so its controls are visible.
-    // Skip this while restoring a saved song (triggerSave === false) — loading
-    // shouldn't steal focus onto whichever instrument happens to load last.
     if (triggerSave) {
       ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: ctrl } }));
     }
@@ -1737,8 +1734,14 @@ export default class PlaygroundApp extends HTMLElement {
     if (triggerSave && !this._isLoadingState) {
       this._debouncedSave();
     }
-
     return entry;
+  }
+
+  _addInstrument(def, triggerSave = true) {
+    // Apply a sensible default volume to prevent a wall of max-gain sound when adding new instruments.
+    // If we're loading state (triggerSave === false), the `ctrl.fromJSON()` later will overwrite this anyway.
+    const entry = this._buildInstrumentEntry(def, { initialVolume: triggerSave ? 0.25 : null });
+    return this._attachInstrumentEntry(entry, { triggerSave });
   }
 
   /** Serialize a single instrument track as a portable clip JSON and copy it to clipboard. */
@@ -2004,22 +2007,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
-  /**
-   * Replace the session with `state`. Autosaves the result unless `save` is
-   * false (startup restore: the state already IS the save — re-saving it would
-   * make an unchanged refresh look like the newest work across tabs).
-   */
-  async _applyState(state, { save = true } = {}) {
-    this._isLoadingState = true;
-    this._autosave.suspended = true;
-    const failures = [];
-    try {
-
-    if (state.songName !== undefined) {
-      this._setCurrentSongName(state.songName);
-    }
-
-    // 1. Clear existing
+  _clearAllInstruments() {
     for (const entry of [...this._instruments, ...this._pendingInstruments]) {
       this._analysisBus.removeInstrument(entry.analysisKey);
       this._transportEl.unregisterInstrument(entry.ctrl);
@@ -2035,54 +2023,177 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncFooterState?.();
     this._instrumentBus.clear();
     this._dispatchBusUpdate();
+  }
 
-    // 2. Load transport state
-    if (state.transport) {
-      this._transportEl.fromJSON(state.transport);
-    }
-    if (state.evolve) this._conductor.fromJSON(state.evolve);
+  _waitForNextBarDownbeat(epoch) {
+    if (!this._transportEl.playing || !this._clock) return Promise.resolve();
+    return new Promise((resolve) => {
+      let off = null;
+      const done = () => {
+        off?.();
+        off = null;
+        resolve();
+      };
+      off = this._clock.onTick((pos) => {
+        if (epoch !== this._loadEpoch || !this._transportEl.playing || pos.downbeat) done();
+      });
+    });
+  }
 
-    // 3. Load instruments — batch DOM & bus/view notifications once across all loaded tracks.
-    if (state.instruments && Array.isArray(state.instruments)) {
+  /**
+   * Replace the session with `state`. When playing, stages new tracks in 2-track
+   * frame slices while existing tracks keep playing, then swaps cleanly on the next
+   * bar downbeat. When stopped, swaps synchronously via one DocumentFragment.
+   */
+  async _applyState(state, { save = true } = {}) {
+    const epoch = ++this._loadEpoch;
+    const failures = [];
+    const liveSwap =
+      !!this._transportEl?.playing &&
+      typeof requestAnimationFrame === "function" &&
+      Array.isArray(state.instruments) &&
+      state.instruments.length > 0;
+
+    if (liveSwap) {
+      const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+      const targetBpm = state.transport?.bpm ?? this._transportEl.bpm ?? 128;
+      const staged = [];
       const frag = document.createDocumentFragment();
-      this._bulkFragment = frag;
-      for (const instDef of state.instruments) {
+
+      const cleanupStaged = () => {
+        for (const entry of staged) {
+          try { entry.ctrl.disconnect(); } catch {}
+        }
+      };
+
+      const instDefs = state.instruments;
+      for (let i = 0; i < instDefs.length; i++) {
+        if (epoch !== this._loadEpoch) {
+          cleanupStaged();
+          return failures;
+        }
+        const instDef = instDefs[i];
         const typeDef = INSTRUMENT_TYPES.find((t) => t.id === instDef.id);
         if (!typeDef) {
           failures.push(`${instDef.id}: unknown instrument type`);
-          continue;
-        }
-        try {
-          const entry = this._addInstrument(typeDef, false);
-          if (entry && instDef.state) entry.ctrl.fromJSON(instDef.state);
-          if (entry && instDef.trackName && !instDef.state?.trackName) {
-            entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
+        } else {
+          try {
+            const entry = this._buildInstrumentEntry(typeDef, { bpm: targetBpm });
+            if (instDef.state) entry.ctrl.fromJSON(instDef.state);
+            if (instDef.trackName && !instDef.state?.trackName) {
+              entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
+            }
+            staged.push({ entry, compSourceId: instDef.state?.fx?.compSourceId ?? null });
+          } catch (err) {
+            console.error(`[playground] Failed to stage "${instDef.id}":`, err);
+            failures.push(`${instDef.id}: ${err?.message ?? err}`);
           }
-        } catch (err) {
-          console.error(`[playground] Failed to restore "${instDef.id}":`, err);
-          failures.push(`${instDef.id}: ${err?.message ?? err}`);
         }
+        if (i % 2 === 1 && i < instDefs.length - 1) await nextFrame();
       }
-      this._bulkFragment = null;
-      this._instrumentList.appendChild(frag);
-    }
 
-    if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
-      this._emptyMsg.hidden = false;
-    }
-    this._dispatchBusUpdate();
-    performanceSurface.requestRefresh();
-    launchpadSequencer.requestRefresh();
-    launchkeyController.requestRefresh();
-    this._syncFooterState?.();
-    this._publishInstrumentList();
-    this._syncReorderButtons();
-    this._mixerEl?.requestRender?.();
-    this._trackerEl?.requestRender?.();
-    } finally {
-      this._bulkFragment = null;
-      this._isLoadingState = false;
-      this._autosave.suspended = false;
+      if (epoch !== this._loadEpoch) {
+        cleanupStaged();
+        return failures;
+      }
+
+      await this._waitForNextBarDownbeat(epoch);
+      if (epoch !== this._loadEpoch) {
+        cleanupStaged();
+        return failures;
+      }
+
+      this._isLoadingState = true;
+      this._autosave.suspended = true;
+      try {
+        if (state.songName !== undefined) this._setCurrentSongName(state.songName);
+        this._clearAllInstruments();
+        if (state.transport) this._transportEl.fromJSON(state.transport);
+        if (state.evolve) this._conductor.fromJSON(state.evolve);
+
+        this._bulkFragment = frag;
+        for (const item of staged) {
+          this._attachInstrumentEntry(item.entry, { triggerSave: false, pushLive: false });
+        }
+        this._bulkFragment = null;
+        this._instrumentList.appendChild(frag);
+        this._emptyMsg.hidden = this._instruments.length > 0;
+        this._dispatchBusUpdate();
+        for (const item of staged) {
+          if (item.compSourceId != null) item.entry.ctrl._fxUnit?.fromJSON({ compSourceId: item.compSourceId });
+        }
+        performanceSurface.requestRefresh();
+        launchpadSequencer.requestRefresh();
+        launchkeyController.requestRefresh();
+        this._syncFooterState?.();
+        this._publishInstrumentList();
+        this._syncReorderButtons();
+        this._mixerEl?.requestRender?.();
+        this._trackerEl?.requestRender?.();
+      } finally {
+        this._bulkFragment = null;
+        this._isLoadingState = false;
+        this._autosave.suspended = false;
+      }
+    } else {
+      this._isLoadingState = true;
+      this._autosave.suspended = true;
+      try {
+        if (state.songName !== undefined) {
+          this._setCurrentSongName(state.songName);
+        }
+
+        // 1. Clear existing
+        this._clearAllInstruments();
+
+        // 2. Load transport state
+        if (state.transport) {
+          this._transportEl.fromJSON(state.transport);
+        }
+        if (state.evolve) this._conductor.fromJSON(state.evolve);
+
+        // 3. Load instruments — batch DOM & bus/view notifications once across all loaded tracks.
+        if (state.instruments && Array.isArray(state.instruments)) {
+          const frag = document.createDocumentFragment();
+          this._bulkFragment = frag;
+          for (const instDef of state.instruments) {
+            const typeDef = INSTRUMENT_TYPES.find((t) => t.id === instDef.id);
+            if (!typeDef) {
+              failures.push(`${instDef.id}: unknown instrument type`);
+              continue;
+            }
+            try {
+              const entry = this._addInstrument(typeDef, false);
+              if (entry && instDef.state) entry.ctrl.fromJSON(instDef.state);
+              if (entry && instDef.trackName && !instDef.state?.trackName) {
+                entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
+              }
+            } catch (err) {
+              console.error(`[playground] Failed to restore "${instDef.id}":`, err);
+              failures.push(`${instDef.id}: ${err?.message ?? err}`);
+            }
+          }
+          this._bulkFragment = null;
+          this._instrumentList.appendChild(frag);
+        }
+
+        if (this._instruments.length === 0 && this._pendingInstruments.length === 0) {
+          this._emptyMsg.hidden = false;
+        }
+        this._dispatchBusUpdate();
+        performanceSurface.requestRefresh();
+        launchpadSequencer.requestRefresh();
+        launchkeyController.requestRefresh();
+        this._syncFooterState?.();
+        this._publishInstrumentList();
+        this._syncReorderButtons();
+        this._mixerEl?.requestRender?.();
+        this._trackerEl?.requestRender?.();
+      } finally {
+        this._bulkFragment = null;
+        this._isLoadingState = false;
+        this._autosave.suspended = false;
+      }
     }
 
     if (failures.length) {

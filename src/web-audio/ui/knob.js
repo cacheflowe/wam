@@ -20,6 +20,44 @@ import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.j
  *   knob-input  { param: string, value: number }  — bubbles, user-only
  */
 export default class WebAudioKnob extends HTMLElement {
+  static _svgTemplate = null;
+
+  static _getSvgTemplate() {
+    if (WebAudioKnob._svgTemplate) return WebAudioKnob._svgTemplate;
+    const svgSize = 40;
+    const cx = svgSize / 2;
+    const cy = svgSize / 2;
+    const r = 16;
+    const strokeWidth = 3;
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 ${svgSize} ${svgSize}`);
+    svg.setAttribute("class", "wam-knob-svg");
+
+    const track = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    track.setAttribute("class", "wam-knob-track");
+    track.setAttribute("d", WebAudioKnob.prototype._describeArc(cx, cy, r, WebAudioKnob.ARC_START, WebAudioKnob.ARC_END));
+    track.setAttribute("fill", "none");
+    track.setAttribute("stroke-width", strokeWidth);
+    track.setAttribute("stroke-linecap", "round");
+    svg.appendChild(track);
+
+    const arc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    arc.setAttribute("class", "wam-knob-fill");
+    arc.setAttribute("fill", "none");
+    arc.setAttribute("stroke-width", strokeWidth);
+    arc.setAttribute("stroke-linecap", "round");
+    svg.appendChild(arc);
+
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("class", "wam-knob-dot");
+    dot.setAttribute("r", "2.5");
+    svg.appendChild(dot);
+
+    WebAudioKnob._svgTemplate = svg;
+    return svg;
+  }
+
   static #cssInjected = false;
 
   // Arc geometry constants
@@ -137,39 +175,10 @@ export default class WebAudioKnob extends HTMLElement {
     labelEl.appendChild(labelText);
     this.appendChild(labelEl);
 
-    // SVG knob
-    const svgSize = 40;
-    const cx = svgSize / 2;
-    const cy = svgSize / 2;
-    const r = 16; // radius for the arc
-    const strokeWidth = 3;
-
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", `0 0 ${svgSize} ${svgSize}`);
-    svg.setAttribute("class", "wam-knob-svg");
-
-    // Track arc (full 270° background)
-    const track = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    track.setAttribute("class", "wam-knob-track");
-    track.setAttribute("d", this._describeArc(cx, cy, r, WebAudioKnob.ARC_START, WebAudioKnob.ARC_END));
-    track.setAttribute("fill", "none");
-    track.setAttribute("stroke-width", strokeWidth);
-    track.setAttribute("stroke-linecap", "round");
-    svg.appendChild(track);
-
-    // Value arc (filled portion)
-    this._svgArc = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    this._svgArc.setAttribute("class", "wam-knob-fill");
-    this._svgArc.setAttribute("fill", "none");
-    this._svgArc.setAttribute("stroke-width", strokeWidth);
-    this._svgArc.setAttribute("stroke-linecap", "round");
-    svg.appendChild(this._svgArc);
-
-    // Position dot
-    this._svgDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    this._svgDot.setAttribute("class", "wam-knob-dot");
-    this._svgDot.setAttribute("r", "2.5");
-    svg.appendChild(this._svgDot);
+    // Clone prebuilt SVG template so creating dozens of knobs skips repeated SVG DOM/arc math
+    const svg = WebAudioKnob._getSvgTemplate().cloneNode(true);
+    this._svgArc = svg.children[1];
+    this._svgDot = svg.children[2];
 
     // Dial wrapper holds SVG + readout (lets `size="xs"` overlay the readout inside the dial)
     const dial = document.createElement("div");

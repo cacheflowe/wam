@@ -16,6 +16,29 @@
  */
 
 const AUDIO_EXT_RE = /\.(wav|mp3|ogg|flac|m4a|aac|webm|aiff?)$/i;
+const MAX_SAMPLE_CACHE_PER_CTX = 64;
+const sampleBufferCacheByCtx = new WeakMap();
+const reverseBufferCache = new WeakMap();
+
+function fnv1aHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function sampleCacheKey(url) {
+  const s = String(url ?? "");
+  if (s.length <= 256) return s;
+  return `uri:${s.length}:${fnv1aHash(s)}`;
+}
+
+/** Clear cached decoded samples for a given AudioContext (mainly for tests). */
+export function clearSampleCache(ctx) {
+  if (ctx) sampleBufferCacheByCtx.delete(ctx);
+}
 const AUDIO_MIME_BY_EXT = {
   wav: "audio/wav",
   mp3: "audio/mpeg",
@@ -98,25 +121,52 @@ export function decodeDataUri(dataUri) {
 
 /**
  * Fetch (or decode an embedded `data:` URI) and decode audio into an AudioBuffer.
+ * Caches decoded promises per AudioContext to avoid redundant decode spikes across
+ * song switches and tracks using the same sample.
  * @param {AudioContext} ctx
  * @param {string} url
  * @returns {Promise<AudioBuffer>}
  */
 export async function loadSample(ctx, url) {
-  const arrayBuffer =
-    typeof url === "string" && url.startsWith("data:")
-      ? decodeDataUri(url)
-      : await (await fetch(url)).arrayBuffer();
-  return ctx.decodeAudioData(arrayBuffer);
+  let cache = ctx ? sampleBufferCacheByCtx.get(ctx) : null;
+  if (ctx && !cache) {
+    cache = new Map();
+    sampleBufferCacheByCtx.set(ctx, cache);
+  }
+  const key = sampleCacheKey(url);
+  if (cache?.has(key)) return cache.get(key);
+
+  const pending = (async () => {
+    const arrayBuffer =
+      typeof url === "string" && url.startsWith("data:")
+        ? decodeDataUri(url)
+        : await (await fetch(url)).arrayBuffer();
+    return ctx.decodeAudioData(arrayBuffer);
+  })().catch((err) => {
+    cache?.delete(key);
+    throw err;
+  });
+
+  if (cache) {
+    if (cache.size >= MAX_SAMPLE_CACHE_PER_CTX) {
+      cache.delete(cache.keys().next().value);
+    }
+    cache.set(key, pending);
+  }
+  return pending;
 }
 
 /**
- * Create a reversed copy of an AudioBuffer.
+ * Create (or return a cached) reversed copy of an AudioBuffer.
  * @param {AudioContext} ctx
  * @param {AudioBuffer} buffer
  * @returns {AudioBuffer}
  */
 export function buildReverseBuffer(ctx, buffer) {
+  if (buffer && reverseBufferCache.has(buffer)) {
+    const cached = reverseBufferCache.get(buffer);
+    if (cached && cached.sampleRate === buffer.sampleRate) return cached;
+  }
   const numChannels = buffer.numberOfChannels;
   const length = buffer.length;
   const reversed = ctx.createBuffer(numChannels, length, buffer.sampleRate);
@@ -127,6 +177,7 @@ export function buildReverseBuffer(ctx, buffer) {
       dst[i] = src[length - 1 - i];
     }
   }
+  if (buffer) reverseBufferCache.set(buffer, reversed);
   return reversed;
 }
 
