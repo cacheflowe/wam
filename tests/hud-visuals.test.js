@@ -161,11 +161,18 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(hud._rafId).toBeNull();
   });
 
-  it("<playground-app> no longer mounts legacy <wam-visualizer> or ◎ Viz drawer launcher", () => {
+  it("<playground-app> replaces legacy <wam-visualizer> with toolbar links to #visuals-app and #hud-visuals-app", () => {
     const pg = document.createElement("playground-app");
     document.body.appendChild(pg);
     expect(pg.querySelector("wam-visualizer")).toBeNull();
     expect(pg.querySelector('[data-drawer-launcher="viz"]')).toBeNull();
+    const recordBtn = pg.querySelector('.wam-topbar-tools [data-drawer-launcher="record"]');
+    const viz3dLink = pg.querySelector('.wam-topbar-tools a.wam-launcher[href="#visuals-app"][target="_blank"]');
+    const hudLink = pg.querySelector('.wam-topbar-tools a.wam-launcher[href="#hud-visuals-app"][target="_blank"]');
+    expect(viz3dLink).toBeTruthy();
+    expect(hudLink).toBeTruthy();
+    expect(recordBtn?.nextElementSibling).toBe(viz3dLink);
+    expect(viz3dLink?.nextElementSibling).toBe(hudLink);
     pg.remove();
   });
 });

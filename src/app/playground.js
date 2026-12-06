@@ -796,6 +796,20 @@ export default class PlaygroundApp extends HTMLElement {
     mkLauncher("sync", "⇄ Sync");
     mkLauncher("evolve", "∿ Evolve");
     mkLauncher("record", "⏺ Record");
+    const mkVisualsLink = (href, text, title, kind) => {
+      const a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "wam-launcher";
+      a.dataset.vizLink = kind;
+      a.textContent = text;
+      a.title = title;
+      toolbar.appendChild(a);
+      return a;
+    };
+    mkVisualsLink("#visuals-app", "◎ 3D Viz ↗", "Open 3D Visuals stage in a new tab", "3d");
+    mkVisualsLink("#hud-visuals-app", "▦ Data HUD ↗", "Open HTML Glitchy Data HUD visuals in a new tab", "hud");
     const presetLabLink = document.createElement("a");
     presetLabLink.href = "#preset-lab";
     presetLabLink.target = "_blank";
