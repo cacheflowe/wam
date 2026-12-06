@@ -148,6 +148,9 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(topControls.hasAttribute("data-masonry")).toBe(false);
     expect(topControls.hasAttribute("data-fx-divider")).toBe(false);
     expect(topControls.style.height).toBe("");
+    const topStyle = getComputedStyle(topControls);
+    expect(topStyle.flexDirection).toBe("row");
+    expect(topStyle.flexWrap).toBe("wrap");
 
     const ctrlSecs = [...topControls.querySelectorAll(".wam-section:not([data-fx-section])")];
     const fxSecs = [...topControls.querySelectorAll(".wam-section[data-fx-section]")];

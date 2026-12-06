@@ -51,6 +51,7 @@ export function injectControlsCSS() {
     .wam-section-top { padding: 0; }
     .wam-section-top > .wam-controls {
       display: flex;
+      flex-direction: row;
       flex-wrap: wrap;
       align-items: flex-start;
       gap: 6px;
