@@ -51,7 +51,7 @@ const DAW_BUTTON_BY_CC = new Map([
  * Novation driver names ("LKMK3 MIDI", "MIDIIN2 (LKMK3 MIDI)", "Launchkey Mini [MK3]").
  */
 export function isLaunchkeyMiniPort(port) {
-  return /Launchkey\s*Mini|LKMK3|LKMini|LK\s*Mini/i.test(port?.name ?? "");
+  return /Launchkey|LKMK[234]|LKMini|LK\s*Mini/i.test(port?.name ?? "");
 }
 
 function isDawPortName(name = "") {

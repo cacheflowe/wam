@@ -1,5 +1,6 @@
 import { midiBindingsEqual, formatMidiBinding } from "../ui/midi-input-picker.js";
 import { registerBindingType, dispatchControlInput, dispatchCommand, commandForBinding } from "./input-bindings.js";
+import { isLaunchControlPort } from "../midi/launch-control-xl.js";
 
 // Reuse the existing MIDI comparator/formatter so behavior (and tests) are
 // unchanged; they ignore the extra `source` field on the binding.
@@ -8,7 +9,7 @@ registerBindingType("midi", { equals: midiBindingsEqual, format: formatMidiBindi
 /**
  * Convert a parsed MIDI message (the `wam-midi-message` detail) into a
  * normalized control-input detail, or null if not mappable.
- * Also checks for registered commands.
+ * Also checks for registered commands (only from Launch Control ports or synthetic test events).
  *
  * @param {object} message - The MIDI message.
  * @returns {object|null} A control input detail, a command detail, or null.
@@ -17,10 +18,10 @@ export function midiMessageToControlInput(message) {
   if (!message?.binding) return null;
   const binding = { source: "midi", ...message.binding };
 
-  // 1. Check for commands first. Commands fire once, on press only: note
-  //    messages are already note-on (the picker drops note-off), but CC
-  //    buttons send value 127 on press and 0 on release — ignore the release.
-  const command = commandForBinding(binding);
+  // 1. Check for commands first (LCXL port or unlabelled test events). Never match LCXL button
+  //    commands against notes/CCs from an unrelated keyboard selected in <wam-midi-input-picker>.
+  const allowCommands = !message.inputName || isLaunchControlPort(message.inputName);
+  const command = allowCommands ? commandForBinding(binding) : null;
   if (command) {
     if (message.type === "cc" && !message.value) return null;
     return { command, raw: message };

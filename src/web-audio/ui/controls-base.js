@@ -298,23 +298,36 @@ export class WebAudioControlsBase extends HTMLElement {
     const syncCollapsed = () => {
       this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden");
     };
+    const focusIfOpening = () => this._focusPreservingLayout();
+    this._topSection.addEventListener("pointerdown", () => focusIfOpening());
+    this._seqSection.addEventListener("pointerdown", () => focusIfOpening());
     this._seqBtn.addEventListener("click", () => {
       const nowHidden = this._seqSection.hasAttribute("data-hidden");
       this._seqSection.toggleAttribute("data-hidden", !nowHidden);
       this._seqBtn.toggleAttribute("data-active", nowHidden);
+      if (nowHidden) focusIfOpening();
       syncCollapsed();
       this._emitChange();
     });
     this._ctrlBtn.addEventListener("click", () => {
-      this._applyTopSectionPart("ctrl", this._topSection.hasAttribute("data-hide-ctrl"));
+      const opening = this._topSection.hasAttribute("data-hide-ctrl");
+      this._applyTopSectionPart("ctrl", opening);
+      if (opening) focusIfOpening();
       syncCollapsed();
       this._emitChange();
     });
     this._fxBtn.addEventListener("click", () => {
-      this._applyTopSectionPart("fx", this._topSection.hasAttribute("data-hide-fx"));
+      const opening = this._topSection.hasAttribute("data-hide-fx");
+      this._applyTopSectionPart("fx", opening);
+      if (opening) focusIfOpening();
       syncCollapsed();
       this._emitChange();
     });
+  }
+
+  _focusPreservingLayout() {
+    if (this.focused) return;
+    this.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: this, preserveLayout: true } }));
   }
 
   _buildCtrlSectionBar(options = {}) {

@@ -534,12 +534,15 @@ export class WamTracker extends HTMLElement {
     const tracks = this.tracks();
     if (!tracks.length) return;
     let col = this.cursorCol;
-    if (armed && detail.controls) {
-      const idx = tracks.indexOf(detail.controls);
-      if (idx >= 0) col = idx;
+    if (detail.controls) {
+      const focusedIdx = tracks.indexOf(detail.controls);
+      if (focusedIdx < 0) return;
+      if (armed) col = focusedIdx;
+      else if (this.cursorCol !== focusedIdx) return;
     }
     const ctrl = tracks[col];
     if (!ctrl) return;
+    if (!armed && ctrl.sequencer?.capabilities?.notes === false) return;
     const playingStep = ctrl.sequencer?.activeStep ?? -1;
     const targetRow = armed && playingStep >= 0 ? playingStep : this.cursorRow;
     const note = snapNoteToTrack(ctrl, detail.rawNote ?? detail.note, detail.scaleSnap ?? this.scaleSnap);

@@ -11,7 +11,7 @@
  * Shares the single MidiOutput owned by LedFeedback so all LED traffic is
  * batched/deduped through one port (no flooding, no contention).
  */
-import { findControl, LED } from "./launch-control-xl.js";
+import { findControl, isLaunchControlPort, LED } from "./launch-control-xl.js";
 import { ledFeedback } from "./led-feedback.js";
 
 // Step index 0–15 → LCXL control id (top channel-button row, then bottom row).
@@ -91,6 +91,7 @@ export class SequencerHardware {
   }
 
   _handleInput(detail) {
+    if (detail?.raw?.inputName && !isLaunchControlPort(detail.raw.inputName)) return;
     if (!this._enabled || !this._seq || detail?.kind !== "trigger" || detail.pressed === false) return;
     const step = this._stepForBinding(detail.binding);
     if (step != null) this._seq.toggleStep(step); // → step-change → repaint

@@ -18,6 +18,12 @@
 
 export const DEVICE_NAME = "Launch Control XL";
 
+/** True when a MIDI port (or port name string) belongs to a Launch Control / XL controller. */
+export function isLaunchControlPort(portOrName) {
+  const name = typeof portOrName === "string" ? portOrName : (portOrName?.name ?? "");
+  return /Launch\s*Control/i.test(name);
+}
+
 export const USER_TEMPLATE_FIRST = 0;
 export const FACTORY_TEMPLATE_FIRST = 8;
 export const DEFAULT_TEMPLATE = 12; // factory template 5

@@ -257,23 +257,28 @@ export default class PlaygroundApp extends HTMLElement {
       const ctrl = e.detail?.controls;
       // keepCollapsed (set by e.g. the Launchpad focus path) makes the focused
       // instrument the hardware target without expanding it.
+      // preserveLayout (set when opening a section tab or interacting inside an already-open
+      // panel) moves hardware focus without collapsing other tracks' expanded sections.
       const keepCollapsed = !!e.detail?.keepCollapsed;
+      const preserveLayout = !!e.detail?.preserveLayout;
       const idx = ctrl ? this._instruments.findIndex((en) => en.ctrl === ctrl) : -1;
       // Publish the focused instrument's serializable id (not the element).
       window._store?.set(StoreKeys.FOCUS_INSTRUMENT_ID, idx >= 0 ? this._instruments[idx].instanceId : null);
 
-      // Highlight the focused instrument: expand all three of its panels and
-      // collapse every other instrument's, then scroll it near the top.
-      // Drive BOTH layers together — section visibility (setAllPanels) and the
-      // channel-strip collapse (collapsed) — so they never drift out of sync
-      // and the strip-click toggle stays predictable.
-      for (const entry of this._instruments) {
-        const isFocused = entry.ctrl === ctrl;
-        const expand = isFocused && !keepCollapsed;
-        entry.ctrl.setAllPanels?.(expand);
-        if (entry.ctrl) entry.ctrl.collapsed = !expand;
+      if (!preserveLayout) {
+        // Highlight the focused instrument: expand all three of its panels and
+        // collapse every other instrument's, then scroll it near the top.
+        // Drive BOTH layers together — section visibility (setAllPanels) and the
+        // channel-strip collapse (collapsed) — so they never drift out of sync
+        // and the strip-click toggle stays predictable.
+        for (const entry of this._instruments) {
+          const isFocused = entry.ctrl === ctrl;
+          const expand = isFocused && !keepCollapsed;
+          entry.ctrl.setAllPanels?.(expand);
+          if (entry.ctrl) entry.ctrl.collapsed = !expand;
+        }
+        if (idx >= 0 && !keepCollapsed) this._scrollInstrumentIntoView(this._instruments[idx].row);
       }
-      if (idx >= 0 && !keepCollapsed) this._scrollInstrumentIntoView(this._instruments[idx].row);
       this._syncFooterState?.();
 
       if (!ctrl?.ensureJamBinding) return;
@@ -2132,6 +2137,7 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   _clearAllInstruments() {
+    focusManager.focus(null);
     for (const entry of [...this._instruments, ...this._pendingInstruments]) {
       this._analysisBus.removeInstrument(entry.analysisKey);
       this._transportEl.unregisterInstrument(entry.ctrl);

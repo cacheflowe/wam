@@ -6,7 +6,13 @@ import "../src/web-audio/ui/launchkey-map.js";
 import WamMidiInputPicker from "../src/web-audio/ui/midi-input-picker.js";
 import "../src/app/playground.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import WebAudioSynthBlipFX from "../src/web-audio/instruments/synth-blipfx.js";
 import Kick808 from "../src/web-audio/instruments/perc-kick.js";
+import { ensureMidiInputSource } from "../src/web-audio/input/midi-source.js";
+import { SequencerHardware } from "../src/web-audio/midi/sequencer-hardware.js";
+import { PerformanceSurface, MODES as PS_MODES } from "../src/web-audio/midi/performance-surface.js";
+import { bindingFor, COMMANDS } from "../src/web-audio/midi/launch-control-xl.js";
+import { COMMAND_EVENT, registerCommandBinding } from "../src/web-audio/input/input-bindings.js";
 import { Conductor } from "../src/web-audio/global/evolver.js";
 import {
   DAW_BUTTONS,
@@ -403,6 +409,87 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     expect(ctrl.sequencer.steps[3].note).toBe(66);
     expect(playSpy).toHaveBeenCalledTimes(5);
 
+    driver.stop();
+  });
+
+  it("prevents Launchkey notes on focused Acid from leaking into BlipFX in Tracker, non-LCXL ports, or stale section focus", () => {
+    const ctx = new AudioContext();
+    const blipCtrl = document.createElement("wam-synth-blipfx-controls");
+    const acidCtrl = document.createElement("wam-synth-acid-controls");
+    document.body.append(blipCtrl, acidCtrl);
+    blipCtrl.bind(new WebAudioSynthBlipFX(ctx), ctx, { title: "BlipFX", color: "#c0f" });
+    acidCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#0f0" });
+
+    // 1. Tracker grid focused with cursor on BlipFX (col 0), while Acid is focused on Launchkey (recordArmed = false)
+    blipCtrl.sequencer.updateStep(2, { active: false });
+    const blipBefore = blipCtrl.sequencer.steps.map((s) => ({ ...s }));
+    const tracker = document.createElement("wam-tracker");
+    tracker.setInstrumentsProvider(() => [blipCtrl, acidCtrl]);
+    document.body.appendChild(tracker);
+    tracker.setCursor(0, 2);
+    tracker.querySelector(".wam-trk-grid").focus();
+
+    const driver = new LaunchkeyController(document);
+    driver.setContext({ instruments: () => [blipCtrl, acidCtrl], getFocused: () => acidCtrl });
+    driver.setScaleSnap(false);
+    driver.start();
+
+    const acidPlaySpy = vi.spyOn(acidCtrl, "playNote");
+    driver.pressKey(60, 0.9);
+    expect(acidPlaySpy).toHaveBeenCalledTimes(1);
+    expect(blipCtrl.sequencer.steps).toEqual(blipBefore);
+
+    // 2. Non-LCXL keyboard selected in generic MIDI input must NEVER drive SequencerHardware, PerformanceSurface, or LCXL commands
+    const blipToggleSpy = vi.spyOn(blipCtrl.sequencer, "toggleStep");
+    const sh = new SequencerHardware({ queueControlLed() {} }, document);
+    sh.start();
+    sh.setSequencer(blipCtrl.sequencer);
+    const ps = new PerformanceSurface({ output: null, sequencerHardware: sh, target: document });
+    ps.setInstrumentsProvider(() => [blipCtrl, acidCtrl]);
+    ps.start();
+    ps.setMode(PS_MODES.PERFORM);
+
+    registerCommandBinding(bindingFor("device"), COMMANDS.PLAY_STOP);
+    const onCmd = vi.fn();
+    document.addEventListener(COMMAND_EVENT, onCmd);
+    ensureMidiInputSource();
+    const randSpy = vi.spyOn(blipCtrl, "randomizePattern");
+
+    // Note 41 = LCXL focus1 / button, Note 59 = LCXL button, Note 105 = LCXL device (PLAY_STOP)
+    document.dispatchEvent(new CustomEvent("wam-midi-message", {
+      detail: { type: "note", channel: 13, note: 41, velocity: 100, inputName: "Generic USB Keyboard", binding: bindingFor("focus1") },
+    }));
+    document.dispatchEvent(new CustomEvent("wam-midi-message", {
+      detail: { type: "note", channel: 13, note: 59, velocity: 100, inputName: "Generic USB Keyboard", binding: bindingFor("focus7") },
+    }));
+    document.dispatchEvent(new CustomEvent("wam-midi-message", {
+      detail: { type: "note", channel: 13, note: 105, velocity: 127, inputName: "Generic USB Keyboard", binding: bindingFor("device") },
+    }));
+    expect(blipToggleSpy).not.toHaveBeenCalled();
+    expect(randSpy).not.toHaveBeenCalled();
+    expect(onCmd).not.toHaveBeenCalled();
+
+    // True Launch Control XL port still drives SequencerHardware, PerformanceSurface, and LCXL commands
+    ps.setMode(PS_MODES.STEPS);
+    document.dispatchEvent(new CustomEvent("wam-midi-message", {
+      detail: { type: "note", channel: 13, note: 41, velocity: 100, inputName: "Launch Control XL", binding: bindingFor("focus1") },
+    }));
+    expect(blipToggleSpy).toHaveBeenCalledWith(0);
+    document.dispatchEvent(new CustomEvent("wam-midi-message", {
+      detail: { type: "note", channel: 13, note: 105, velocity: 127, inputName: "Launch Control XL", binding: bindingFor("device") },
+    }));
+    expect(onCmd).toHaveBeenCalledOnce();
+
+    // 3. Expanding / interacting inside Acid's sections emits preserveLayout focus event for Acid
+    const focusEvents = [];
+    acidCtrl.addEventListener("wam-instrument-focus", (e) => focusEvents.push(e.detail));
+    acidCtrl._seqBtn.click();
+    expect(focusEvents.length).toBeGreaterThanOrEqual(1);
+    expect(focusEvents.at(-1)).toMatchObject({ controls: acidCtrl, preserveLayout: true });
+
+    document.removeEventListener(COMMAND_EVENT, onCmd);
+    ps.stop();
+    sh.stop();
     driver.stop();
   });
 });

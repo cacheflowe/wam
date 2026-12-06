@@ -304,7 +304,11 @@ export default class WamMidiInputPicker extends HTMLElement {
     const label = message ? formatMidiMessage(message) : `raw ${formatMidiBytes(event.data)}`;
     this._showActivity(label);
     this._appendLog(label);
-    if (message) document.dispatchEvent(new CustomEvent("wam-midi-message", { detail: message }));
+    if (message) {
+      message.inputName = this._input?.name ?? "";
+      message.inputId = this._input?.id ?? null;
+      document.dispatchEvent(new CustomEvent("wam-midi-message", { detail: message }));
+    }
   }
 
   _showActivity(label) {

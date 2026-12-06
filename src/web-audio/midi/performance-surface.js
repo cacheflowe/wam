@@ -19,7 +19,7 @@
  * API (launchPattern, mutate, setVolume, toggleMute, …). LED output goes through
  * the single shared, batched MidiOutput (see RELIABILITY.md — never flood sysex).
  */
-import { CONTROLS, COMMANDS, LED, bindingFor, findControl, ledColorByPercent } from "./launch-control-xl.js";
+import { CONTROLS, COMMANDS, LED, bindingFor, findControl, isLaunchControlPort, ledColorByPercent } from "./launch-control-xl.js";
 import { MUTATE_AMOUNTS } from "../global/sound-design.js";
 import { ledFeedback } from "./led-feedback.js";
 import { sequencerHardware } from "./sequencer-hardware.js";
@@ -186,6 +186,7 @@ export class PerformanceSurface {
 
   _handleInput(detail) {
     if (!detail?.binding || detail.binding.source !== "midi") return;
+    if (detail.raw?.inputName && !isLaunchControlPort(detail.raw.inputName)) return;
     const control = findControl(detail.binding);
     if (!control) return;
     if (control.kind === "fader") return this._handleFader(FADERS.indexOf(control.id), detail);
