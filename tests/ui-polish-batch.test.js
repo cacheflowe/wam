@@ -55,6 +55,21 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     expect(stage("delay").hidden).toBe(true);
     expect(pill("delay").hasAttribute("data-engaged")).toBe(true);
 
+    // All pill toggles every FX stage open/closed and stays synced with manual toggles
+    const allBtn = fx.querySelector("[data-fx-all]");
+    expect(allBtn).toBeTruthy();
+    expect(allBtn.hasAttribute("data-open")).toBe(false);
+    allBtn.click();
+    expect(allBtn.hasAttribute("data-open")).toBe(true);
+    expect([...fx.querySelectorAll(".wam-section[data-fx-stage]")].every((s) => !s.hidden)).toBe(true);
+    pill("delay").click();
+    expect(allBtn.hasAttribute("data-open")).toBe(false);
+    pill("delay").click();
+    expect(allBtn.hasAttribute("data-open")).toBe(true);
+    allBtn.click();
+    expect(allBtn.hasAttribute("data-open")).toBe(false);
+    expect([...fx.querySelectorAll(".wam-section[data-fx-stage]")].every((s) => s.hidden)).toBe(true);
+
     // fromJSON restores engaged stage visibility cleanly
     const fresh = document.createElement("wam-fx-unit");
     document.body.appendChild(fresh);

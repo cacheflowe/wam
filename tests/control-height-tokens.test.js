@@ -104,5 +104,13 @@ describe("Control height standardization & global CSS tokens (Option A)", () => 
     expect(ctrl.querySelector(".wam-preset-section")).toBeTruthy();
     expect(ctrl.querySelectorAll(".wam-enum-stack").length).toBeGreaterThanOrEqual(2);
     expect(ctrl.querySelector("wam-fx-unit")).toBeTruthy();
+
+    const allCss = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(allCss).toMatch(
+      /\.wam-ctrl-bar\s+\.wam-ctrl-bar-label\s*\{[^}]*height:\s*var\(--wam-ctrl-h-strip[^}]*min-width:\s*44px;/,
+    );
+    expect(allCss).toMatch(
+      /wam-fx-unit\s+\.wam-fx-bar-label\s*\{[^}]*height:\s*var\(--wam-ctrl-h-strip[^}]*min-width:\s*44px;/,
+    );
   });
 });

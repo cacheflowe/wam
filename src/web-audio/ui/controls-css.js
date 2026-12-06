@@ -136,12 +136,26 @@ export function injectControlsCSS() {
       gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
     }
     .wam-ctrl-bar .wam-ctrl-bar-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: var(--wam-ctrl-h-strip, 22px);
+      min-height: var(--wam-ctrl-h-strip, 22px);
+      min-width: 44px;
+      padding: 0 8px;
+      margin-right: 2px;
+      box-sizing: border-box;
+      border-radius: var(--wam-radius-ctrl, 3px);
+      font-family: var(--wam-font-mono, monospace);
       font-size: var(--wam-font-size-title, 0.7em);
-      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      font-weight: 700;
+      line-height: 1;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      opacity: 0.85;
-      margin-right: 2px;
+      background: var(--slider-accent, var(--wam-accent-default, #0f0));
+      color: var(--wam-accent-contrast, #000);
+      border: 1px solid var(--slider-accent, var(--wam-accent-default, #0f0));
+      flex: 0 0 auto;
     }
     .wam-ctrl-bar .wam-ctrl-pill {
       display: inline-flex;
@@ -617,6 +631,10 @@ export function injectControlsCSS() {
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-drag-handle { display: none; }
       .wam-preset-actions .wam-action-btn,
       .wam-preset-row .wam-action-btn {
+        height: var(--wam-ctrl-h-compact, 28px);
+        min-height: var(--wam-ctrl-h-compact, 28px);
+      }
+      .wam-ctrl-bar .wam-ctrl-bar-label {
         height: var(--wam-ctrl-h-compact, 28px);
         min-height: var(--wam-ctrl-h-compact, 28px);
       }

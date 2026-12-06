@@ -149,6 +149,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     this._sidechainPicker = null;
     this._stages = new Map(); // id → { el, btn, label, resetBtn }
     this._fxBar = null;
+    this._fxAllBtn = null;
     this._eqCanvas = null;
     this._eqDrawCount = 0;
   }
@@ -445,7 +446,15 @@ export default class WebAudioFxUnit extends HTMLElement {
     entry.el.hidden = !isOpen;
     entry.btn.toggleAttribute("data-open", isOpen);
     entry.btn.setAttribute("aria-expanded", String(isOpen));
+    this._syncFxAllBtn();
     if (id === "eq" && isOpen) this._drawEqGraph();
+  }
+
+  _syncFxAllBtn() {
+    if (!this._fxAllBtn || !this._stages.size) return;
+    const allOpen = [...this._stages.values()].every((s) => !s.el.hidden);
+    this._fxAllBtn.toggleAttribute("data-open", allOpen);
+    this._fxAllBtn.setAttribute("aria-expanded", String(allOpen));
   }
 
   setAllStagesOpen(open) {
@@ -546,6 +555,7 @@ export default class WebAudioFxUnit extends HTMLElement {
       entry.btn.setAttribute("aria-expanded", String(!entry.el.hidden));
       if (entry.resetBtn) entry.resetBtn.disabled = !this.isStageDirty(id);
     }
+    this._syncFxAllBtn();
   }
 
   _syncStagesToEngaged() {
@@ -1071,6 +1081,19 @@ export default class WebAudioFxUnit extends HTMLElement {
     this.addEventListener("knob-input", handleFxInput);
     this.addEventListener("slider-input", handleFxInput);
 
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "wam-fx-pill wam-fx-pill-all";
+    allBtn.setAttribute("data-fx-all", "");
+    allBtn.textContent = "All";
+    allBtn.title = "Show or hide all FX stages";
+    allBtn.addEventListener("click", () => {
+      const allOpen = [...this._stages.values()].every((s) => !s.el.hidden);
+      this.setAllStagesOpen(!allOpen);
+    });
+    barCtrls.appendChild(allBtn);
+    this._fxAllBtn = allBtn;
+
     // Default: show only stages that already have active/engaged settings
     this._syncStagesToEngaged();
   }
@@ -1231,12 +1254,26 @@ export default class WebAudioFxUnit extends HTMLElement {
         gap: var(--wam-ctrl-gap-y, 4px) var(--wam-ctrl-gap-x, 6px);
       }
       wam-fx-unit .wam-fx-bar-label {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: var(--wam-ctrl-h-strip, 22px);
+        min-height: var(--wam-ctrl-h-strip, 22px);
+        min-width: 44px;
+        padding: 0 8px;
+        margin-right: 2px;
+        box-sizing: border-box;
+        border-radius: var(--wam-radius-ctrl, 3px);
+        font-family: var(--wam-font-mono, monospace);
         font-size: var(--wam-font-size-title, 0.7em);
-        color: var(--fx-accent, var(--wam-accent-default, #0f0));
+        font-weight: 700;
+        line-height: 1;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        opacity: 0.85;
-        margin-right: 2px;
+        background: var(--fx-accent, var(--wam-accent-default, #0f0));
+        color: var(--wam-accent-contrast, #000);
+        border: 1px solid var(--fx-accent, var(--wam-accent-default, #0f0));
+        flex: 0 0 auto;
       }
       wam-fx-unit .wam-fx-pill {
         display: inline-flex;
@@ -1279,12 +1316,22 @@ export default class WebAudioFxUnit extends HTMLElement {
         color: var(--fx-accent, var(--wam-accent-default, #0f0));
         background: color-mix(in srgb, var(--fx-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
       }
+      wam-fx-unit .wam-fx-pill-all::before {
+        display: none;
+      }
+      wam-fx-unit .wam-fx-pill-all:not([data-open]) {
+        border-style: dashed;
+      }
       wam-fx-unit .wam-fx-stage-reset:disabled {
         opacity: 0.3;
         cursor: default;
         pointer-events: none;
       }
       @media (pointer: coarse), (max-width: 640px) {
+        wam-fx-unit .wam-fx-bar-label {
+          height: var(--wam-ctrl-h-compact, 28px);
+          min-height: var(--wam-ctrl-h-compact, 28px);
+        }
         wam-fx-unit .wam-fx-pill {
           height: var(--wam-ctrl-h-compact, 28px);
           min-height: var(--wam-ctrl-h-compact, 28px);
