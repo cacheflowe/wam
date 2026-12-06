@@ -415,6 +415,7 @@ export class SequencerPanel {
       }
       this.pianoRoll.hidden = false;
       this.seq.hidden = true;
+      this.pianoRoll.scrollToActiveNotes();
     } else {
       if (this.pianoRoll) this.pianoRoll.hidden = true;
       this.seq.hidden = false;
@@ -670,7 +671,10 @@ export class SequencerPanel {
     if (this.seq && this.patterns?.[name]) {
       this.seq.steps = this.patterns[name].steps;
       this._host._instrument.steps = this.patterns[name].steps.map((s) => ({ ...s }));
-      this.pianoRoll?.sync();
+      if (this.pianoRoll) {
+        this.pianoRoll.sync();
+        if (this._pianoRollActive) this.pianoRoll.scrollToActiveNotes();
+      }
     }
     this._refreshEvolveButtons();
   }

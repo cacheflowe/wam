@@ -94,11 +94,93 @@ export default class WebAudioFxEq {
     return this;
   }
 
+  getFrequencyResponseDb(freqs) {
+    return computeEqResponseDb(freqs, {
+      lowGain: this._lowGain,
+      lowFreq: this._lowFreq,
+      midGain: this._midGain,
+      midFreq: this._midFreq,
+      midQ: this._midQ,
+      highGain: this._highGain,
+      highFreq: this._highFreq,
+      sampleRate: this.ctx?.sampleRate || 44100,
+    });
+  }
+
   destroy() {
     for (const n of [this._in, this._low, this._mid, this._high, this._out]) {
       try { n.disconnect(); } catch {}
     }
   }
+}
+
+function biquadCoeffs(type, freq, q, gainDb, sampleRate) {
+  if (Math.abs(gainDb) < 1e-4) return null;
+  const nyquist = sampleRate * 0.5;
+  const f = Math.max(10, Math.min(nyquist * 0.98, freq));
+  const w0 = (2 * Math.PI * f) / sampleRate;
+  const cos = Math.cos(w0);
+  const sin = Math.sin(w0);
+  const A = Math.pow(10, gainDb / 40);
+  if (type === "peaking") {
+    const alpha = sin / (2 * Math.max(0.1, q));
+    return [1 + alpha * A, -2 * cos, 1 - alpha * A, 1 + alpha / A, -2 * cos, 1 - alpha / A];
+  }
+  const alpha = sin / Math.SQRT2;
+  const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+  if (type === "lowshelf") {
+    return [
+      A * ((A + 1) - (A - 1) * cos + twoSqrtAAlpha),
+      2 * A * ((A - 1) - (A + 1) * cos),
+      A * ((A + 1) - (A - 1) * cos - twoSqrtAAlpha),
+      (A + 1) + (A - 1) * cos + twoSqrtAAlpha,
+      -2 * ((A - 1) + (A + 1) * cos),
+      (A + 1) + (A - 1) * cos - twoSqrtAAlpha,
+    ];
+  }
+  return [
+    A * ((A + 1) + (A - 1) * cos + twoSqrtAAlpha),
+    -2 * A * ((A - 1) + (A + 1) * cos),
+    A * ((A + 1) + (A - 1) * cos - twoSqrtAAlpha),
+    (A + 1) - (A - 1) * cos + twoSqrtAAlpha,
+    2 * ((A - 1) - (A + 1) * cos),
+    (A + 1) - (A - 1) * cos - twoSqrtAAlpha,
+  ];
+}
+
+function magSquaredAt(c, cos1, sin1, cos2, sin2) {
+  if (!c) return 1;
+  const [b0, b1, b2, a0, a1, a2] = c;
+  const nr = b0 + b1 * cos1 + b2 * cos2;
+  const ni = -(b1 * sin1 + b2 * sin2);
+  const dr = a0 + a1 * cos1 + a2 * cos2;
+  const di = -(a1 * sin1 + a2 * sin2);
+  const denom = dr * dr + di * di;
+  return denom > 1e-18 ? (nr * nr + ni * ni) / denom : 1;
+}
+
+/** Combined 3-band EQ magnitude response in dB for an array of Hz frequencies. */
+export function computeEqResponseDb(
+  freqs,
+  { lowGain = 0, lowFreq = 120, midGain = 0, midFreq = 1000, midQ = 1, highGain = 0, highFreq = 6000, sampleRate = 44100 } = {},
+) {
+  const sr = sampleRate || 44100;
+  const lowC = biquadCoeffs("lowshelf", lowFreq, 1, lowGain, sr);
+  const midC = biquadCoeffs("peaking", midFreq, midQ, midGain, sr);
+  const highC = biquadCoeffs("highshelf", highFreq, 1, highGain, sr);
+  const out = new Float32Array(freqs.length);
+  for (let i = 0; i < freqs.length; i++) {
+    const w = (2 * Math.PI * freqs[i]) / sr;
+    const cos1 = Math.cos(w);
+    const sin1 = Math.sin(w);
+    const cos2 = 2 * cos1 * cos1 - 1;
+    const sin2 = 2 * sin1 * cos1;
+    const magSq = magSquaredAt(lowC, cos1, sin1, cos2, sin2)
+      * magSquaredAt(midC, cos1, sin1, cos2, sin2)
+      * magSquaredAt(highC, cos1, sin1, cos2, sin2);
+    out[i] = 10 * Math.log10(Math.max(1e-12, magSq));
+  }
+  return out;
 }
 
 function clamp(v, min, max) {

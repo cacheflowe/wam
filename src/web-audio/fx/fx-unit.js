@@ -29,6 +29,13 @@ import { undoHistory } from "../global/undo-history.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { injectControlsCSS, createSection, createCtrl, enumStack } from "../ui/controls-factory.js";
 
+const EQ_MIN_HZ = 20;
+const EQ_MAX_HZ = 20000;
+const EQ_GRAPH_FREQS = Float32Array.from({ length: 96 }, (_, i) => {
+  const t = i / 95;
+  return EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, t);
+});
+
 const NEUTRAL_FX = {
   eqLowGain: 0,
   eqLowFreq: 120,
@@ -116,6 +123,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     this._stages = new Map(); // id → { el, btn }
     this._fxBar = null;
     this._resetBtn = null;
+    this._eqCanvas = null;
+    this._eqDrawCount = 0;
   }
 
   // Stage accessors (the UI code below reads these).
@@ -399,6 +408,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     entry.el.hidden = !isOpen;
     entry.btn.toggleAttribute("data-open", isOpen);
     entry.btn.setAttribute("aria-expanded", String(isOpen));
+    if (id === "eq" && isOpen) this._drawEqGraph();
   }
 
   setAllStagesOpen(open) {
@@ -505,6 +515,14 @@ export default class WebAudioFxUnit extends HTMLElement {
     };
     // ---- 3-Band EQ ----
     const { el: eqEl, controls: eqCtrl } = mkFxSection("eq", "EQ");
+    const eqCanvas = document.createElement("canvas");
+    eqCanvas.className = "wam-eq-graph";
+    eqCanvas.setAttribute("data-eq-graph", "");
+    eqCanvas.width = 260;
+    eqCanvas.height = 68;
+    eqCanvas.setAttribute("aria-label", "EQ frequency response curve");
+    this._eqCanvas = eqCanvas;
+    eqCtrl.appendChild(eqCanvas);
     eqCtrl.appendChild(
       this._addSlider("eqLowGain", "Low dB", -15, 15, 0.5, options.eqLowGain ?? 0, {
         tooltip: "Low shelf gain in dB (-15 to +15 dB).",
@@ -947,6 +965,7 @@ export default class WebAudioFxUnit extends HTMLElement {
       const numVal = typeof value === "boolean" ? (value ? 1 : 0) : value;
       if (e.target?.classList?.contains("wam-toggle-btn")) e.target.value = numVal;
       this.chain?.set(param, numVal);
+      if (param?.startsWith("eq")) this._drawEqGraph();
       this._syncStageIndicators();
     };
     this.addEventListener("knob-input", handleFxInput);
@@ -1005,6 +1024,97 @@ export default class WebAudioFxUnit extends HTMLElement {
     if (opts.tooltip) slider.setAttribute("data-tooltip", opts.tooltip);
     slider.value = value;
     return slider;
+  }
+
+  /** Draw the combined 3-band EQ response curve onto `this._eqCanvas` (only while EQ is visible). */
+  _drawEqGraph() {
+    const canvas = this._eqCanvas;
+    const eq = this._eq;
+    if (!canvas || !eq || !this.isStageOpen("eq")) return;
+    const ctx2d = canvas.getContext?.("2d");
+    if (!ctx2d) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const padX = 4;
+    const padY = 6;
+    const plotW = w - padX * 2;
+    const plotH = h - padY * 2;
+    const maxDb = 18;
+    const midY = padY + plotH / 2;
+    const xOfHz = (hz) => {
+      const t = Math.log(Math.max(EQ_MIN_HZ, Math.min(EQ_MAX_HZ, hz)) / EQ_MIN_HZ) / Math.log(EQ_MAX_HZ / EQ_MIN_HZ);
+      return padX + t * plotW;
+    };
+    const yOfDb = (db) => midY - (Math.max(-maxDb, Math.min(maxDb, db)) / maxDb) * (plotH / 2);
+
+    const accent = (typeof getComputedStyle === "function" && getComputedStyle(this).getPropertyValue("--fx-accent").trim()) || "#4f8";
+
+    ctx2d.clearRect(0, 0, w, h);
+    ctx2d.fillStyle = "#0e1017";
+    ctx2d.fillRect(0, 0, w, h);
+
+    // Subtle gridlines: 100 Hz, 1 kHz, 10 kHz + 0 dB center line
+    ctx2d.strokeStyle = "#1f2433";
+    ctx2d.lineWidth = 1;
+    for (const [hz, label] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
+      const x = Math.round(xOfHz(hz)) + 0.5;
+      ctx2d.beginPath();
+      ctx2d.moveTo(x, padY);
+      ctx2d.lineTo(x, h - padY);
+      ctx2d.stroke();
+      ctx2d.fillStyle = "#566078";
+      ctx2d.font = "9px monospace";
+      ctx2d.fillText(label, x + 2, h - 4);
+    }
+    ctx2d.strokeStyle = "#2b3245";
+    ctx2d.beginPath();
+    ctx2d.moveTo(padX, Math.round(midY) + 0.5);
+    ctx2d.lineTo(w - padX, Math.round(midY) + 0.5);
+    ctx2d.stroke();
+
+    const dbs = eq.getFrequencyResponseDb(EQ_GRAPH_FREQS);
+
+    // Fill area between curve and 0 dB baseline
+    ctx2d.save();
+    ctx2d.beginPath();
+    ctx2d.moveTo(xOfHz(EQ_GRAPH_FREQS[0]), midY);
+    for (let i = 0; i < EQ_GRAPH_FREQS.length; i++) {
+      ctx2d.lineTo(xOfHz(EQ_GRAPH_FREQS[i]), yOfDb(dbs[i]));
+    }
+    ctx2d.lineTo(xOfHz(EQ_GRAPH_FREQS[EQ_GRAPH_FREQS.length - 1]), midY);
+    ctx2d.closePath();
+    ctx2d.globalAlpha = 0.18;
+    ctx2d.fillStyle = accent;
+    ctx2d.fill();
+    ctx2d.restore();
+
+    // Stroke response curve
+    ctx2d.beginPath();
+    for (let i = 0; i < EQ_GRAPH_FREQS.length; i++) {
+      const x = xOfHz(EQ_GRAPH_FREQS[i]);
+      const y = yOfDb(dbs[i]);
+      if (i === 0) ctx2d.moveTo(x, y);
+      else ctx2d.lineTo(x, y);
+    }
+    ctx2d.strokeStyle = accent;
+    ctx2d.lineWidth = 1.75;
+    ctx2d.stroke();
+
+    // Band center dots (low, mid, high)
+    const bands = [
+      [eq.lowFreq, eq.lowGain],
+      [eq.midFreq, eq.midGain],
+      [eq.highFreq, eq.highGain],
+    ];
+    ctx2d.fillStyle = accent;
+    for (const [hz, db] of bands) {
+      ctx2d.beginPath();
+      ctx2d.arc(xOfHz(hz), yOfDb(db), 2.5, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+
+    this._eqDrawCount += 1;
   }
 
   // ---- CSS (injected once per page) ----
@@ -1099,6 +1209,17 @@ export default class WebAudioFxUnit extends HTMLElement {
       wam-fx-unit .wam-ctrl-wide {
         grid-column: 1 / -1;
         min-width: 0;
+      }
+      wam-fx-unit .wam-eq-graph {
+        grid-column: 1 / -1;
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: 280px;
+        height: 68px;
+        display: block;
+        border-radius: 4px;
+        background: #0e1017;
+        border: 1px solid #262a38;
       }
       wam-fx-unit wam-instrument-source-picker {
         display: block;

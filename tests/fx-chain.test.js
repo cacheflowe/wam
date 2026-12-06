@@ -198,4 +198,42 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     expect(ppBtn.textContent).toBe("Off");
     expect(el.toJSON().delayPingPong).toBe(0);
   });
+
+  it("renders Parametric EQ frequency-response graph lazily only when EQ is opened or updated", () => {
+    const el = mount();
+    const canvas = el.querySelector("[data-eq-graph]");
+    expect(canvas).toBeTruthy();
+
+    // Closed at init -> 0 draws (zero idle work)
+    expect(el.isStageOpen("eq")).toBe(false);
+    expect(el._eqDrawCount).toBe(0);
+
+    // Moving a non-EQ knob while EQ is closed does not draw EQ
+    const delKnob = el.querySelector('wam-knob[param="delayMix"]');
+    delKnob.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "delayMix", value: 0.4 } }));
+    expect(el._eqDrawCount).toBe(0);
+
+    // Flat EQ response evaluates near 0 dB across bands
+    const flat = el.chain.eq.getFrequencyResponseDb([80, 1000, 10000]);
+    expect(Math.abs(flat[0])).toBeLessThan(0.01);
+    expect(Math.abs(flat[1])).toBeLessThan(0.01);
+    expect(Math.abs(flat[2])).toBeLessThan(0.01);
+
+    // Opening EQ stage triggers initial draw
+    el.setStageOpen("eq", true);
+    expect(el._eqDrawCount).toBe(1);
+
+    // Updating an EQ knob triggers redraw and updates combined dB response
+    const midGainKnob = el.querySelector('wam-knob[param="eqMidGain"]');
+    midGainKnob.value = 6;
+    midGainKnob.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "eqMidGain", value: 6 } }));
+    expect(el._eqDrawCount).toBe(2);
+
+    const boosted = el.chain.eq.getFrequencyResponseDb([80, 1000, 10000]);
+    expect(boosted[1]).toBeCloseTo(6, 1);
+
+    // Moving non-EQ knob even while EQ is open skips unnecessary EQ redraw
+    delKnob.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "delayMix", value: 0.2 } }));
+    expect(el._eqDrawCount).toBe(2);
+  });
 });

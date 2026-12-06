@@ -25,6 +25,9 @@ export default class WebAudioPianoRoll extends HTMLElement {
     this._stepHeads = [];
     this._propsEls = {};
     this._rows = [];
+    this._rowLabelEls = [];
+    this._scrollEl = null;
+    this._scrollRaf = null;
     this._isSliceMode = false;
 
     this._onPointerUp = () => {
@@ -42,6 +45,10 @@ export default class WebAudioPianoRoll extends HTMLElement {
   disconnectedCallback() {
     window.removeEventListener("pointerup", this._onPointerUp);
     window.removeEventListener("pointercancel", this._onPointerUp);
+    if (this._scrollRaf != null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(this._scrollRaf);
+      this._scrollRaf = null;
+    }
     this._painting = false;
   }
 
@@ -107,10 +114,12 @@ export default class WebAudioPianoRoll extends HTMLElement {
     this.innerHTML = "";
     this._cellMap.clear();
     this._stepHeads = [];
+    this._rowLabelEls = [];
     this._propsEls = {};
 
     const scroll = document.createElement("div");
     scroll.className = "wam-pr-scroll";
+    this._scrollEl = scroll;
 
     const grid = document.createElement("div");
     grid.className = "wam-pr-grid";
@@ -145,6 +154,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
       if (sharp) rLbl.toggleAttribute("data-sharp", true);
       rLbl.addEventListener("click", () => this._onAudition?.(midi));
       grid.appendChild(rLbl);
+      this._rowLabelEls.push(rLbl);
 
       for (let s = 0; s < stepCount; s++) {
         const cell = document.createElement("button");
@@ -211,6 +221,58 @@ export default class WebAudioPianoRoll extends HTMLElement {
     scroll.appendChild(grid);
     this.appendChild(scroll);
     this.appendChild(this._buildPropsBar(caps));
+  }
+
+  /** Center `.wam-pr-scroll` vertically around active notes (or mid-range when empty). */
+  scrollToActiveNotes() {
+    if (!this._scrollEl || !this._rows.length) return;
+    const steps = this._seq?.steps ?? [];
+    const activeIdxs = [];
+    for (const step of steps) {
+      if (!step?.active || !Number.isFinite(step.note)) continue;
+      let idx = this._rows.findIndex(([, m]) => m === step.note);
+      if (idx < 0) {
+        let bestDist = Infinity;
+        for (let r = 0; r < this._rows.length; r++) {
+          const d = Math.abs(this._rows[r][1] - step.note);
+          if (d < bestDist) {
+            bestDist = d;
+            idx = r;
+          }
+        }
+      }
+      if (idx >= 0) activeIdxs.push(idx);
+    }
+
+    let targetIdx;
+    if (activeIdxs.length > 0) {
+      targetIdx = Math.round((Math.min(...activeIdxs) + Math.max(...activeIdxs)) / 2);
+    } else if (this._isSliceMode) {
+      targetIdx = 0;
+    } else {
+      targetIdx = Math.floor(this._rows.length / 2);
+    }
+
+    const applyScroll = () => {
+      if (!this._scrollEl) return;
+      const rowEl = this._rowLabelEls[targetIdx];
+      const rowCenterY = rowEl?.offsetHeight > 0
+        ? rowEl.offsetTop + rowEl.offsetHeight / 2
+        : (targetIdx + 1) * 21 + 10;
+      const viewH = this._scrollEl.clientHeight || 290;
+      this._scrollEl.scrollTop = Math.max(0, Math.round(rowCenterY - viewH / 2));
+    };
+
+    applyScroll();
+    if (this._scrollEl.clientHeight === 0 && typeof requestAnimationFrame === "function") {
+      if (this._scrollRaf != null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._scrollRaf);
+      }
+      this._scrollRaf = requestAnimationFrame(() => {
+        this._scrollRaf = null;
+        if (this.isConnected && !this.hidden) applyScroll();
+      });
+    }
   }
 
   _buildPropsBar(caps) {

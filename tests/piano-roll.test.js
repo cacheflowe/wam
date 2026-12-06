@@ -116,4 +116,35 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     expect(ctrl.sequencer.steps[2].active).toBe(true);
     expect(ctrl.sequencer.steps[2].note).toBe(52);
   });
+
+  it("auto-scrolls vertically to center active notes when opening Roll or switching patterns", () => {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#4f8" });
+
+    const opts = ctrl.sequencer.noteOptions;
+    const lowestMidi = opts[0][1]; // last row in descending piano roll
+    const highestMidi = opts[opts.length - 1][1]; // top row
+
+    // Pattern A: only bottom-octave note active -> scrollTop > 0 centered near bottom row
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    ctrl.updateStep(0, { active: true, note: lowestMidi });
+
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+    const roll = ctrl.querySelector("wam-piano-roll");
+    const scrollEl = roll.querySelector(".wam-pr-scroll");
+    expect(scrollEl.scrollTop).toBeGreaterThan(150);
+
+    // Switch to Pattern B with top-octave note -> scrollTop moves back toward top
+    ctrl.selectPattern("B");
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    ctrl.updateStep(0, { active: true, note: highestMidi });
+    ctrl.selectPattern("B");
+    expect(scrollEl.scrollTop).toBe(0);
+
+    // Switch back to Pattern A -> re-centers on low note automatically
+    ctrl.selectPattern("A");
+    expect(scrollEl.scrollTop).toBeGreaterThan(150);
+  });
 });
