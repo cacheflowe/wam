@@ -9,6 +9,7 @@
  * active state, note/slice, accent, probability, ratchet, and trig condition.
  */
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
+import { NOTE_NAMES } from "../global/scales.js";
 import { lockableParams, isNumeric, optionLabel, toNormalized, fromNormalized } from "../global/param-schema.js";
 import { FX_LOCK_PARAMS, FX_LOCK_BY_KEY, FX_LOCK_PREFIX } from "../fx/fx-chain.js";
 import { attachRangeFineDrag } from "./drag-control.js";
@@ -128,10 +129,26 @@ export default class WebAudioPianoRoll extends HTMLElement {
     const stepCount = this._seq.steps?.length || 16;
     if (this._selectedStep >= stepCount) this._selectedStep = 0;
 
-    // Preserve ascending S1..S16 order for Break Slicer slice lanes; reverse high-to-low for pitched notes
+    // Preserve ascending S1..S16 order for Break Slicer slice lanes; reverse high-to-low for pitched notes.
+    // Also surface any active out-of-scale / out-of-range MIDI notes so steps never vanish.
     const isSlice = opts.length > 0 && opts.every(([lbl]) => /^S\d+$/i.test(lbl));
     this._isSliceMode = isSlice;
-    const rows = isSlice ? [...opts] : [...opts].reverse();
+    const seenMidis = new Set(opts.map(([, m]) => m));
+    const extras = [];
+    for (const st of this._seq.steps ?? []) {
+      const m = Number(st?.note);
+      if (!st?.active || !Number.isFinite(m) || seenMidis.has(m)) continue;
+      seenMidis.add(m);
+      const lbl = isSlice
+        ? `S${Math.max(1, Math.round(m) - 47)}`
+        : `${NOTE_NAMES[((Math.round(m) % 12) + 12) % 12]}${Math.floor(Math.round(m) / 12) - 1}*`;
+      extras.push([lbl, m]);
+    }
+    const rows = extras.length
+      ? [...opts, ...extras].sort((a, b) => (isSlice ? a[1] - b[1] : b[1] - a[1]))
+      : isSlice
+        ? [...opts]
+        : [...opts].reverse();
 
     const sig = JSON.stringify({
       rows,

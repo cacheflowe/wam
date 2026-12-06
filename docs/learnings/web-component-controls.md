@@ -97,3 +97,11 @@ btn.addEventListener("click", (e) => { if (e.detail === 0) fire(); }); // Enter 
 **Root cause:** When `<wam-step-seq>` initialized with `noteOptions: []`, each `<select class="wass-note">` had no `<option>` children, so `parseInt(sel.value)` returned `NaN`. In `vals.reduce((a, b) => Math.abs(b - prev) < Math.abs(a - prev) ? b : a, vals[0])`, comparisons with `NaN` are always `false`, collapsing every step to `vals[0]`.
 
 **Fix:** Fall back to `this._steps[i]?.note ?? 60` when `parseInt(sel.value, 10)` is not finite (`step-seq.js`), sync `this._syncPatternEdit()` after `setNoteOptions(...)`, and pass `s.note ?? 60` directly in `SamplePlayer.triggerSequenceStep` without adding `+ 24`.
+
+## Active sequencer steps displaying blank note dropdowns
+
+**Symptom:** Some active steps in `<wam-step-seq>` showed an empty `<select>` box with no note displayed (and were missing rows in `<wam-piano-roll>`).
+
+**Root cause:** Five gaps combined: (1) HTML `<select>.value = midi` leaves `selectedIndex = -1` (blank box) whenever `midi` is missing (`null`/`undefined`) or valid-but-outside `noteOptions` (out-of-scale notes in songs or transposed presets); (2) `WebAudioSynthFMControls` built `scaleNoteOptions(..., 24, 48)` while `WebAudioSynthFM.NOTE_RANGE` is `[24, 60]`; (3) Playground background song staging applied the *previous* song's root/scale in `_buildInstrumentEntry` before attaching staged tracks; (4) `setNoteOptions()` left inactive A–D pattern tabs and `instrument.steps` un-synced; and (5) `<wam-piano-roll>` only generated rows from `noteOptions`.
+
+**Fix:** Backfill missing/null melodic step notes with a valid neighbor fallback in `WebAudioStepSeq`, render ephemeral sorted `option[data-custom-note]` entries (`C#4*`) for deliberate finite out-of-scale notes without mutating song data, widen `WebAudioSynthFMControls` to `[24, 60]`, pass `{ root, scale }` during staged song loading, sync `patterns` A–D + `instrument.steps` on `note-options-change`, and surface active out-of-scale rows in `<wam-piano-roll>`.

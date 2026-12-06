@@ -717,7 +717,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
   _seqInitOptions(color) {
     return {
       steps: WebAudioSynthFMControls.DEFAULT_PATTERN(),
-      noteOptions: scaleNoteOptions(this._rootMidi, this._scaleName, 24, 48),
+      noteOptions: scaleNoteOptions(this._rootMidi, this._scaleName, 24, 60),
       probability: true,
       ratchet: true,
       conditions: true,
@@ -758,7 +758,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     this._rootMidi = rootMidi;
     this._scaleName = scaleName;
     if (this._instrument) this._instrument.setScale(rootMidi, scaleName);
-    this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 48));
+    this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 60));
   }
 }
 

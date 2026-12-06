@@ -373,7 +373,26 @@ export class SequencerPanel {
     this.seq.addEventListener(Events.STEP_ACTIVE, (e) => {
       this.pianoRoll?.setActiveStep(e.detail?.index ?? -1);
     });
-    this.seq.addEventListener("note-options-change", () => {
+    this.seq.addEventListener("note-options-change", (e) => {
+      const opts = e.detail?.noteOptions;
+      const isSlice = Array.isArray(opts) && opts.length > 0 && opts.every(([lbl]) => /^S\d+$/i.test(lbl));
+      if (!isSlice && e.detail?.visible && opts?.length) {
+        this.syncPatternEdit();
+        if (this._host._instrument) {
+          this._host._instrument.steps = this._cloneSteps(this.seq.steps);
+        }
+        const vals = opts.map(([, m]) => m);
+        const edited = this.editedPatternName();
+        for (const name of PATTERN_NAMES) {
+          const steps = this.patterns?.[name]?.steps;
+          if (!steps || name === edited) continue;
+          for (const s of steps) {
+            const cur = Number(s.note);
+            const prev = s.note != null && Number.isFinite(cur) ? cur : vals[0];
+            s.note = vals.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), vals[0]);
+          }
+        }
+      }
       this._syncPianoRollAvailability();
       if (this._pianoRollActive) this.pianoRoll?.sync();
     });

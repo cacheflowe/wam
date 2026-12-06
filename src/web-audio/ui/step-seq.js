@@ -33,8 +33,19 @@
  *   seq.setPatternParams({playEvery: 2, rotationOffset: 1});
  */
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
+import { NOTE_NAMES } from "../global/scales.js";
 import { injectStepSeqCSS } from "./step-seq-css.js";
 import { attachRangeFineDrag } from "./drag-control.js";
+
+function formatCustomNoteLabel(midi, noteOptions) {
+  if (noteOptions.length > 0 && noteOptions.every(([lbl]) => /^S\d+$/i.test(lbl))) {
+    return `S${Math.max(1, Math.round(midi) - 47)}`;
+  }
+  const rounded = Math.round(midi);
+  const name = NOTE_NAMES[((rounded % 12) + 12) % 12];
+  const octave = Math.floor(rounded / 12) - 1;
+  return `${name}${octave}*`;
+}
 
 function cleanLength(v) {
   const n = Math.round(Number(v));
@@ -154,6 +165,9 @@ export default class WebAudioStepSeq extends HTMLElement {
     if (color) this.style.setProperty("--seq-color", color);
     this._noteOptions = noteOptions;
     this._notesVisible = noteOptions.length > 0;
+    if (this._notesVisible) {
+      for (let i = 0; i < this._steps.length; i++) this._ensureStepNote(i);
+    }
     if (stepClass) this._stepClass = stepClass;
     this._initialized = true;
     this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
@@ -196,9 +210,9 @@ export default class WebAudioStepSeq extends HTMLElement {
         const opt = document.createElement("option");
         opt.value = midi;
         opt.textContent = name;
-        if (midi === step.note) opt.selected = true;
         noteSelect.appendChild(opt);
       });
+      this._syncNoteSelect(noteSelect, step, i);
       noteSelect.addEventListener("change", () => {
         this._steps[i].note = parseInt(noteSelect.value);
         this._dispatch(i);
@@ -405,6 +419,9 @@ export default class WebAudioStepSeq extends HTMLElement {
       conditions: this._hasConditions,
     };
     this._steps = newSteps.map((s) => cloneStepObj(s, flags));
+    if (this._notesVisible && this._noteOptions.length) {
+      for (let i = 0; i < this._steps.length; i++) this._ensureStepNote(i);
+    }
 
     if (oldLength !== newLength) {
       this._render(this._noteOptions);
@@ -435,7 +452,8 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._noteSelects.forEach((sel, i) => {
       sel.style.display = "";
       const parsed = parseInt(sel.value, 10);
-      const prev = Number.isFinite(parsed) ? parsed : (this._steps[i]?.note ?? 60);
+      const stepNote = Number(this._steps[i]?.note);
+      const prev = Number.isFinite(parsed) ? parsed : (Number.isFinite(stepNote) ? stepNote : 60);
       sel.innerHTML = "";
       opts.forEach(([name, midi]) => {
         const opt = document.createElement("option");
@@ -447,6 +465,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       sel.value = nearest;
       this._steps[i].note = nearest;
     });
+    this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
     this.dispatchEvent(new CustomEvent("note-options-change", { bubbles: true, detail: { noteOptions: opts, visible: true } }));
   }
 
@@ -493,6 +512,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       if (locks) step.locks = locks;
       else delete step.locks;
     }
+    if (step.active) this._ensureStepNote(i);
     this._syncStepCell(i);
     this._dispatch(i);
     return true;
@@ -506,8 +526,52 @@ export default class WebAudioStepSeq extends HTMLElement {
   toggleStep(i) {
     if (!this._steps[i]) return;
     this._steps[i].active = !this._steps[i].active;
+    if (this._steps[i].active) this._ensureStepNote(i);
     this._syncStepCell(i);
     this._dispatch(i);
+  }
+
+  _fallbackNote(index) {
+    if (!this._noteOptions.length) return undefined;
+    const validSet = new Set(this._noteOptions.map(([, m]) => m));
+    for (let j = index - 1; j >= 0; j--) {
+      const n = Number(this._steps[j]?.note);
+      if (Number.isFinite(n) && validSet.has(n)) return n;
+    }
+    for (let j = index + 1; j < this._steps.length; j++) {
+      const n = Number(this._steps[j]?.note);
+      if (Number.isFinite(n) && validSet.has(n)) return n;
+    }
+    return this._noteOptions[0][1];
+  }
+
+  _ensureStepNote(i) {
+    if (!this._notesVisible || !this._noteOptions.length) return;
+    const step = this._steps[i];
+    if (!step) return;
+    const n = Number(step.note);
+    if (step.note == null || !Number.isFinite(n)) {
+      step.note = this._fallbackNote(i);
+    }
+  }
+
+  _syncNoteSelect(sel, step, i) {
+    if (!sel || !this._notesVisible || !this._noteOptions.length) return;
+    this._ensureStepNote(i);
+    for (const prevCustom of sel.querySelectorAll("option[data-custom-note]")) {
+      prevCustom.remove();
+    }
+    const midi = Number(step.note);
+    if (Number.isFinite(midi) && !this._noteOptions.some(([, m]) => m === midi)) {
+      const customOpt = document.createElement("option");
+      customOpt.value = String(midi);
+      customOpt.textContent = formatCustomNoteLabel(midi, this._noteOptions);
+      customOpt.setAttribute("data-custom-note", "1");
+      const nextBigger = [...sel.options].find((o) => Number(o.value) > midi);
+      if (nextBigger) sel.insertBefore(customOpt, nextBigger);
+      else sel.appendChild(customOpt);
+    }
+    sel.value = String(step.note);
   }
 
   /** Update one step cell's controls from its current data (no re-render). */
@@ -520,7 +584,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       btn.textContent = step.active ? "●" : "○";
     }
     const sel = this._noteSelects[i];
-    if (sel) sel.value = step.note;
+    if (sel) this._syncNoteSelect(sel, step, i);
     const chk = this._accentChks[i];
     if (chk) chk.checked = step.accent ?? false;
     const probInput = this._probabilityInputs[i];

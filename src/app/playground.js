@@ -1783,7 +1783,7 @@ export default class PlaygroundApp extends HTMLElement {
 
   // ---- Add / Remove ----
 
-  _buildInstrumentEntry(def, { bpm = null, initialVolume = null } = {}) {
+  _buildInstrumentEntry(def, { bpm = null, initialVolume = null, root = null, scale = null } = {}) {
     if (!this._ctx) this._initAudio();
     if (this._ctx.state === "suspended") this._ctx.resume();
 
@@ -1810,7 +1810,14 @@ export default class PlaygroundApp extends HTMLElement {
         this._removeInstrument(entry, row);
       },
     });
-    this._transportEl.applyScaleTo(ctrl);
+    if (root != null || scale != null) {
+      const resolvedRoot =
+        root ?? (this._transportEl._rootSelect ? parseInt(this._transportEl._rootSelect.value, 10) : 29);
+      const resolvedScale = scale ?? this._transportEl._scaleSelect?.value ?? "Minor";
+      ctrl.setScale?.(resolvedRoot, resolvedScale);
+    } else {
+      this._transportEl.applyScaleTo(ctrl);
+    }
     ctrl.setSidechainHostId?.(instanceId);
     row.appendChild(ctrl);
     this._wireRowDrag(entry, row);
@@ -2339,7 +2346,11 @@ export default class PlaygroundApp extends HTMLElement {
           const prevSuspended = undoHistory.suspended;
           undoHistory.suspended = true;
           try {
-            const entry = this._buildInstrumentEntry(typeDef, { bpm: targetBpm });
+            const entry = this._buildInstrumentEntry(typeDef, {
+              bpm: targetBpm,
+              root: state.transport?.root ?? null,
+              scale: state.transport?.scale ?? null,
+            });
             if (instDef.state) entry.ctrl.fromJSON(instDef.state);
             if (instDef.trackName && !instDef.state?.trackName) {
               entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
