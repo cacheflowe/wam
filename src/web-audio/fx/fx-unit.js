@@ -131,6 +131,10 @@ const STAGE_DEFAULTS = {
     compThreshold: 0.1,
     compSourceId: null,
   },
+  limiter: {
+    limiterEnabled: 0,
+    limiterDrive: 0,
+  },
 };
 
 const NEUTRAL_FX = Object.assign({}, ...Object.values(STAGE_DEFAULTS));
@@ -168,6 +172,7 @@ export default class WebAudioFxUnit extends HTMLElement {
   get _saturator() { return this.chain?.saturator ?? null; }
   get _punch() { return this.chain?.punch ?? null; }
   get _width() { return this.chain?.width ?? null; }
+  get _limiter() { return this.chain?.limiter ?? null; }
 
   /** Controls exposed to the host's shared MIDI learn / auto-map layer. */
   get _learnRegistry() {
@@ -369,6 +374,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("compSync", obj.compSync);
     restore("compReleaseBeats", obj.compReleaseBeats);
     restore("compThreshold", obj.compThreshold);
+    restore("limiterEnabled", obj.limiterEnabled, '[param="limiterEnabled"]');
+    restore("limiterDrive", obj.limiterDrive);
     if ("compSourceId" in saved && !obj.compSourceId) {
       if (this._sidechainPicker) this._sidechainPicker.value = "";
       this._compressor?.setSidechainSource(null);
@@ -434,6 +441,8 @@ export default class WebAudioFxUnit extends HTMLElement {
         );
       case "sidechain":
         return !!this._sidechainPicker?.value;
+      case "limiter":
+        return !!this._limiter?.enabled;
       default:
         return false;
     }
@@ -1089,6 +1098,20 @@ export default class WebAudioFxUnit extends HTMLElement {
       this._grMeter = null;
       this._grFill = null;
     }
+
+    // ---- Limiter (safety / level normalization) ----
+    const { el: limEl, controls: limCtrl, allowed: limAllowed } = mkFxSection("limiter", "Limit");
+    limCtrl.appendChild(
+      this._addToggle("limiterEnabled", "Limit", options.limiterEnabled ?? 0, {
+        tooltip: "Safety brickwall limiter (~-0.1 dBFS ceiling) — prevents clipping and normalizes hot or quiet tracks.",
+      }),
+    );
+    limCtrl.appendChild(
+      this._addSlider("limiterDrive", "Gain dB", 0, 12, 0.5, options.limiterDrive ?? 0, {
+        tooltip: "Clean input boost (0–12 dB) into the limiter ceiling for level normalization.",
+      }),
+    );
+    mountStage(limEl, limAllowed);
 
     // Delegated listener for all knobs, sliders, and toggles -> the chain
     const handleFxInput = (e) => {

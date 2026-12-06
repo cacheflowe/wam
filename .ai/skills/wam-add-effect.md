@@ -10,9 +10,9 @@ Every instrument channel and the master bus run the same chain, [src/web-audio/f
 ## How it flows
 
 ```
-instrument → Channel.input → FxChain: eq → wah → filter → drive → punch → phaser → tremolo → delay → chorus → reverb → width → compressor → out → preFader → fader → panner
+instrument → Channel.input → FxChain: eq → wah → filter → drive → punch → phaser → tremolo → delay → chorus → reverb → width → compressor → limiter → out → preFader → fader → panner
                               (global/channel.js setFx)          (each stage handles dry/wet or passthrough)
-master:  masterGain → <wam-fx-unit> (transport) → MasterLimiter → analysers / recorder / destination
+master:  masterGain → <wam-fx-unit> (transport, with Limit stage enabled) → analysers / recorder / destination
 
 <wam-knob param="delayMix"> → knob-input {param, value} → fx-unit handleFxInput → chain.set("delayMix", v)
                                                                                   → this.delay.wet = v
@@ -61,7 +61,7 @@ Some effects are used outside `FxChain`:
 - the sample looper imports `pitch-shift.js` / `time-stretch.js` (also worklets);
 - the vocoder is a bus effect registered as its own instrument type (`fx-vocoder.js`; see "Bus-based FX" in [docs/BACKEND.md](docs/BACKEND.md)).
 
-`MasterLimiter` ([fx-limiter.js](src/web-audio/fx/fx-limiter.js)) always sits last on the master bus. Don't put an effect after it.
+`MasterLimiter` ([fx-limiter.js](src/web-audio/fx/fx-limiter.js)) always sits last inside `FxChain` (bypassed by default on channels, enabled by default on master). Don't put an effect after it.
 
 ## Checklist
 

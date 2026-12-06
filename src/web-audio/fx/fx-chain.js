@@ -28,6 +28,7 @@ import WebAudioFxCompressor from "./fx-compressor.js";
 import WebAudioFxSaturator from "./fx-saturator.js";
 import WebAudioFxPunch from "./fx-punch.js";
 import WebAudioFxWidth from "./fx-width.js";
+import { MasterLimiter } from "./fx-limiter.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
 const TREMOLO_SHAPES = WebAudioFxTremolo.SHAPES;
@@ -172,6 +173,10 @@ export class FxChain {
       release: (options.compRelease ?? 200) / 1000,
       threshold: options.compThreshold ?? 0.1,
     });
+    this.limiter = new MasterLimiter(ctx, {
+      enabled: Number(options.limiterEnabled ?? 0) >= 0.5,
+      drive: options.limiterDrive ?? 0,
+    });
     this._bpm = options.bpm ?? 120;
     this._compSync = (options.compSync ?? 0) >= 0.5;
     this._compReleaseBeats = options.compReleaseBeats ?? 3;
@@ -190,7 +195,8 @@ export class FxChain {
     this.chorus.connect(this.reverb.input);
     this.reverb.connect(this.width.input);
     this.width.connect(this.compressor.input);
-    this.compressor.connect(this._out);
+    this.compressor.connect(this.limiter.input);
+    this.limiter.connect(this._out);
     this._applyCompRelease();
   }
 
@@ -232,6 +238,7 @@ export class FxChain {
     this.saturator?.destroy();
     this.punch?.destroy();
     this.width?.destroy();
+    this.limiter?.destroy();
   }
 
   // ---- Tempo ----
@@ -331,6 +338,8 @@ export class FxChain {
       case "compSync": this._compSync = value >= 0.5; this._applyCompRelease(); break;
       case "compReleaseBeats": this._compReleaseBeats = Math.round(value); this._applyCompRelease(); break;
       case "compThreshold": this.compressor.threshold = value; break;
+      case "limiterEnabled": this.limiter.enabled = Number(value) >= 0.5; break;
+      case "limiterDrive": this.limiter.drive = value; break;
     }
   }
 
@@ -494,6 +503,8 @@ export class FxChain {
       compSync: this._compSync ? 1 : 0,
       compReleaseBeats: this._compReleaseBeats ?? 3,
       compThreshold: this.compressor.threshold ?? 0.1,
+      limiterEnabled: this.limiter.enabled ? 1 : 0,
+      limiterDrive: this.limiter.drive ?? 0,
     };
   }
 

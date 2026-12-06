@@ -1,5 +1,4 @@
 import "./slider.js";
-import { MasterLimiter } from "../fx/fx-limiter.js";
 import "./waveform.js";
 import "./recorder.js";
 import "./midi-input-picker.js";
@@ -31,10 +30,10 @@ function injectTransportCSS() {
 
     /* ---- Master transport deck: compact two-row layout on all viewports ----
        row 1: [Play] [meter + waveform] [BPM ——o——]
-       row 2: [Key][Scale]  [vol knob] [Limit] [FX]          */
+       row 2: [Key][Scale]  [vol knob] [FX]          */
     wam-transport.wam-panel {
-      background: #12121e;
-      border: 1px solid #2c2c44;
+      background: var(--wam-bg-surface, #12121e);
+      border: 1px solid var(--wam-border-panel, #2c2c44);
       border-radius: 8px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
     }
@@ -48,7 +47,7 @@ function injectTransportCSS() {
     wam-transport .wam-strip-jam-group { order: -1; }
     wam-transport .wam-strip-viz-group {
       order: 0; flex: 1 1 70px; min-width: 56px; max-width: 140px;
-      background: #0a0a12; border: 1px solid #222236; border-radius: 4px; padding: 1px 4px;
+      background: var(--wam-bg-well, #0a0a12); border: 1px solid var(--wam-border-panel, #222236); border-radius: 4px; padding: 1px 4px;
     }
     wam-transport .wam-strip-viz-group wam-waveform { flex: 1; height: 18px; }
     wam-transport .wam-strip-bpm-group { order: 0; flex: 1.5 1 130px; min-width: 112px; }
@@ -69,8 +68,8 @@ function injectTransportCSS() {
     wam-transport .wam-ctrl > label { margin: 0; font-size: 0.58rem; color: #7a7a9a; line-height: 1; }
     wam-transport .wam-strip-nav-group .wam-ctrl > label { display: none; }
     wam-transport .wam-select {
-      margin: 0; height: 21px; min-height: 21px; padding: 0 4px; font-size: 0.72rem;
-      background: #181828; border-color: #33334c; color: #d8d8f0;
+      margin: 0; height: 21px; min-height: 21px; padding: 0 18px 0 4px; font-size: 0.72rem;
+      background-color: var(--wam-bg-input, #181828); border-color: var(--wam-border-ctrl, #33334c); color: var(--wam-text-primary, #d8d8f0);
     }
     wam-transport .wam-strip-scale-group .wam-select { max-width: 120px; }
     /* BPM slider: label + value left of the range. */
@@ -91,7 +90,7 @@ function injectTransportCSS() {
     wam-transport .wam-toggle-btn {
       margin: 0; height: 21px; min-height: 21px; padding: 0 7px; font-size: 0.68rem; border-radius: 4px;
     }
-    wam-transport .wam-section-fx { border-top: 1px solid #24243a; }
+    wam-transport .wam-section-fx { border-top: 1px solid var(--wam-border-divider, #24243a); }
   `;
   document.head.appendChild(style);
 }
@@ -122,7 +121,7 @@ function injectTransportCSS() {
  */
 export class WebAudioTransportControls extends HTMLElement {
   /** Master-bus FX stages exposed in Transport UI (full FxChain remains active for song compatibility). */
-  static MASTER_FX_STAGES = ["eq", "filter", "delay", "reverb"];
+  static MASTER_FX_STAGES = ["eq", "filter", "delay", "reverb", "limiter"];
 
   constructor() {
     super();
@@ -212,40 +211,9 @@ export class WebAudioTransportControls extends HTMLElement {
     this._wireInputLearn(this._volSlider, "volume");
     this._meter = strip.meter;
 
-    // Master safety limiter toggle + input drive knob (saved with song).
-    this._limiterEnabled = true;
-    this._limiterDrive = 0;
-    this._limiterBtn = document.createElement("button");
-    this._limiterBtn.className = "wam-toggle-btn wam-limiter-btn";
-    this._limiterBtn.textContent = "Limit";
-    this._limiterBtn.title = "Master safety limiter — keeps the mix (and recordings) from clipping. On by default.";
-    this._limiterBtn.toggleAttribute("data-active", true);
-    this._limiterBtn.addEventListener("click", () => {
-      this.limiterEnabled = !this.limiterEnabled;
-      this._emitChange();
-    });
-    strip.mixGroup.appendChild(this._limiterBtn);
-
-    const driveKnob = document.createElement("wam-knob");
-    driveKnob.setAttribute("size", "xs");
-    driveKnob.setAttribute("param", "limiterDrive");
-    driveKnob.setAttribute("label", "Drive");
-    driveKnob.setAttribute("min", "0");
-    driveKnob.setAttribute("max", "12");
-    driveKnob.setAttribute("step", "0.5");
-    driveKnob.setAttribute("default", "0");
-    driveKnob.setAttribute("value", "0");
-    driveKnob.setAttribute("data-tooltip", "Master limiter input boost (0–12 dB) — push louder into the ceiling.");
-    this._limiterDriveKnob = driveKnob;
-    strip.mixGroup.appendChild(driveKnob);
-
     const handleVolInput = (e) => {
       if (e.detail.param === "volume") {
         this._muteHandle.setVolume(e.detail.value); // independent of mute (derived gain)
-        this._emitChange();
-        e.stopPropagation();
-      } else if (e.detail.param === "limiterDrive") {
-        this.limiterDrive = e.detail.value;
         this._emitChange();
         e.stopPropagation();
       }
@@ -385,22 +353,21 @@ export class WebAudioTransportControls extends HTMLElement {
       title: "Master FX",
       bpm,
       stages: WebAudioTransportControls.MASTER_FX_STAGES,
+      limiterEnabled: 1,
+      limiterDrive: 0,
       ...fxOptions,
     });
     this._masterGain.connect(this._fxUnit.input);
-
-    // Safety limiter at the very end: everything downstream (meters, recorder, output) hears it.
-    this._limiter = new MasterLimiter(ctx, { enabled: this._limiterEnabled, drive: this._limiterDrive });
-    this._fxUnit.connect(this._limiter.input);
+    this._limiter = this._fxUnit.chain.limiter;
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
-    this._limiter.connect(analyser);
+    this._fxUnit.connect(analyser);
     this._out = analyser;
 
     const meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 256;
-    this._limiter.connect(meterAnalyser);
+    this._fxUnit.connect(meterAnalyser);
     this._meterAnalyser = meterAnalyser;
     this._meter?.setAnalyser(meterAnalyser);
 
@@ -408,7 +375,7 @@ export class WebAudioTransportControls extends HTMLElement {
 
     // Recorder — taps the post-FX output
     this._recorderEl.init(ctx);
-    this._recorderEl.connectFrom(this._limiter);
+    this._recorderEl.connectFrom(this._fxUnit);
     this._recorderEl.seq = this._seq;
   }
 
@@ -433,30 +400,30 @@ export class WebAudioTransportControls extends HTMLElement {
     return this._shareSlot;
   }
 
-  /** Master safety limiter on/off. */
+  /** Master safety limiter on/off (lives in Master FX Limit stage). */
   get limiterEnabled() {
-    return this._limiterEnabled;
+    return this._limiter?.enabled ?? true;
   }
 
   set limiterEnabled(v) {
-    this._limiterEnabled = !!v;
-    if (this._limiter) this._limiter.enabled = this._limiterEnabled;
-    this._limiterBtn?.toggleAttribute("data-active", this._limiterEnabled);
-    if (this._limiterDriveKnob) this._limiterDriveKnob.style.opacity = this._limiterEnabled ? "" : "0.4";
+    const on = !!v;
+    if (this._limiter) this._limiter.enabled = on;
+    const btn = this._fxUnit?.querySelector?.('[param="limiterEnabled"]');
+    if (btn) btn.value = on ? 1 : 0;
+    this._fxUnit?._syncStageIndicators?.();
   }
 
-  /** Master limiter input drive in dB (0..12). */
+  /** Master limiter input drive / gain boost in dB (0..12). */
   get limiterDrive() {
-    return this._limiterDrive;
+    return this._limiter?.drive ?? 0;
   }
 
   set limiterDrive(v) {
     const db = Math.max(0, Math.min(12, Number.isFinite(v) ? v : 0));
-    this._limiterDrive = db;
     if (this._limiter) this._limiter.drive = db;
-    if (this._limiterDriveKnob && Number(this._limiterDriveKnob.value) !== db) {
-      this._limiterDriveKnob.value = db;
-    }
+    const knob = this._fxUnit?.querySelector?.('wam-knob[param="limiterDrive"]');
+    if (knob && Number(knob.value) !== db) knob.value = db;
+    this._fxUnit?._syncStageIndicators?.();
   }
 
   /** The recorder element for external access. */
@@ -589,8 +556,8 @@ export class WebAudioTransportControls extends HTMLElement {
     return {
       bpm: this.bpm,
       masterVolume: this._muteHandle?.getVolume() ?? 1,
-      limiter: this._limiterEnabled,
-      limiterDrive: this._limiterDrive,
+      limiter: this.limiterEnabled,
+      limiterDrive: this.limiterDrive,
       muted: this._muteHandle?.isMuted() ?? false,
       root: this._rootSelect ? parseInt(this._rootSelect.value) : null,
       scale: this._scaleSelect?.value ?? null,
@@ -608,8 +575,6 @@ export class WebAudioTransportControls extends HTMLElement {
       if (this._volSlider) this._volSlider.value = obj.masterVolume;
     }
     if (obj.muted != null) this._muteHandle?.setMuted(obj.muted);
-    if (obj.limiter != null) this.limiterEnabled = obj.limiter;
-    this.limiterDrive = obj.limiterDrive ?? 0;
     if (obj.root != null && this._rootSelect) this._rootSelect.value = obj.root;
     if (obj.scale != null && this._scaleSelect) this._scaleSelect.value = obj.scale;
     this._paramBindings = {};
@@ -619,6 +584,9 @@ export class WebAudioTransportControls extends HTMLElement {
     this._updateBoundClasses();
     if (obj.root != null || obj.scale != null) this._broadcastScale();
     if (obj.fx) this._fxUnit?.fromJSON(obj.fx);
+    // Legacy save fallback when limiter settings were stored directly on transport instead of fx
+    if (obj.fx?.limiterEnabled == null && obj.limiter != null) this.limiterEnabled = obj.limiter;
+    if (obj.fx?.limiterDrive == null) this.limiterDrive = obj.limiterDrive ?? 0;
     if (obj.fxVisible != null && this._fxSection && this._fxBtn) {
       this._fxSection.toggleAttribute("data-hidden", !obj.fxVisible);
       this._fxBtn.toggleAttribute("data-active", obj.fxVisible);

@@ -15,6 +15,8 @@ const CEILING = 0.989;
 /** Where the shaper starts bending (linear). Below this the signal is untouched. */
 const KNEE_START = 0.9;
 
+let _sharedCeilingCurve = null;
+
 /** Transparent below KNEE_START, smooth knee up to CEILING, flat beyond (input clamps to ±1 → CEILING). */
 export function makeCeilingCurve(n = 4096) {
   const curve = new Float32Array(n);
@@ -30,6 +32,10 @@ export function makeCeilingCurve(n = 4096) {
     curve[i] = Math.sign(x) * y;
   }
   return curve;
+}
+
+function getSharedCeilingCurve() {
+  return (_sharedCeilingCurve ??= makeCeilingCurve());
 }
 
 export class MasterLimiter {
@@ -54,7 +60,6 @@ export class MasterLimiter {
     set(this._comp.release, 0.12);
 
     this._ceiling = ctx.createWaveShaper();
-    this._ceiling.curve = makeCeilingCurve();
     this._ceiling.oversample = "4x";
 
     this._comp.connect(this._ceiling);
@@ -75,6 +80,9 @@ export class MasterLimiter {
     v = !!v;
     if (v === this._enabled) return;
     this._enabled = v;
+    if (v && !this._ceiling.curve) {
+      this._ceiling.curve = getSharedCeilingCurve();
+    }
     this.input.disconnect();
     this.input.connect(v ? this._comp : this._out);
     this._updateInputGain();
@@ -108,6 +116,12 @@ export class MasterLimiter {
 
   disconnect() {
     this._out.disconnect();
+  }
+
+  destroy() {
+    for (const n of [this.input, this._comp, this._ceiling, this._out]) {
+      try { n?.disconnect(); } catch {}
+    }
   }
 
   /** Recorder etc. tap `output`. */

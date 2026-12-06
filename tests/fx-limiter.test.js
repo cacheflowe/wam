@@ -74,4 +74,46 @@ describe("MasterLimiter", () => {
     expect(t._limiter.drive).toBe(8);
     t.remove();
   });
+
+  it("moves Limit + Drive out of the transport strip into every <wam-fx-unit> FX rack", () => {
+    const ctx = new AudioContext();
+    const t = document.createElement("wam-transport");
+    document.body.appendChild(t);
+    t.init(ctx, { bpm: 120, color: "#0f0" });
+
+    // Transport strip no longer renders standalone Limit toggle or Drive knob
+    expect(t.querySelector(".wam-channel-strip .wam-limiter-btn")).toBeNull();
+    expect(t.querySelector('.wam-channel-strip wam-knob[param="limiterDrive"]')).toBeNull();
+
+    // Limit stage lives inside Master FX rack and starts enabled with 0 dB gain
+    const masterStage = t._fxUnit.querySelector('[data-fx-stage="limiter"].wam-section');
+    expect(masterStage).toBeTruthy();
+    const masterToggle = masterStage.querySelector('[param="limiterEnabled"]');
+    const masterGain = masterStage.querySelector('wam-knob[param="limiterDrive"]');
+    expect(masterToggle.value).toBe(1);
+    expect(Number(masterGain.value)).toBe(0);
+
+    masterGain.value = 6.5;
+    masterGain.dispatchEvent(new CustomEvent("knob-input", { bubbles: true, detail: { param: "limiterDrive", value: 6.5 } }));
+    expect(t.limiterDrive).toBe(6.5);
+    expect(t.toJSON().fx.limiterDrive).toBe(6.5);
+
+    masterToggle.click();
+    expect(t.limiterEnabled).toBe(false);
+    expect(t.toJSON().fx.limiterEnabled).toBe(0);
+
+    // Every channel <wam-fx-unit> includes Limit stage (off by default for zero-CPU bypass)
+    const chFx = document.createElement("wam-fx-unit");
+    document.body.appendChild(chFx);
+    chFx.init(ctx, { bpm: 120 });
+    expect(chFx.chain.limiter.enabled).toBe(false);
+    const chStage = chFx.querySelector('[data-fx-stage="limiter"].wam-section');
+    expect(chStage).toBeTruthy();
+    chStage.querySelector('[param="limiterEnabled"]').click();
+    expect(chFx.chain.limiter.enabled).toBe(true);
+    expect(chFx.toJSON().limiterEnabled).toBe(1);
+
+    t.remove();
+    chFx.remove();
+  });
 });

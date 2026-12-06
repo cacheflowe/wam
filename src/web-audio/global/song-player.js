@@ -7,8 +7,7 @@
  *   player.play();   // … player.stop();
  *
  * Built from the same pieces the playground uses, so it sounds the same:
- *   registry instrument → Channel (FxChain → volume/mute/solo → pan) → master gain → master FxChain → destination
- *   → MasterLimiter (song's `transport.limiter`, default on)
+ *   registry instrument → Channel (FxChain → volume/mute/solo → pan) → master gain → master FxChain (with safety limiter) → destination
  *   (master volume is applied BEFORE the master FX — same order as <wam-transport>)
  *   PatternTrack per instrument, all driven by one Clock (global/clock.js).
  *
@@ -20,7 +19,6 @@ import { Clock } from "./clock.js";
 import { PatternTrack } from "./pattern-track.js";
 import { Channel, gainFaderState } from "./channel.js";
 import { FxChain } from "../fx/fx-chain.js";
-import { MasterLimiter } from "../fx/fx-limiter.js";
 import { instrumentDef, createInstrument } from "../instruments/registry.js";
 
 /** Instrument types the headless player can't run yet (need files / live input via their UI). */
@@ -51,14 +49,19 @@ export class SongPlayer {
     const t = song.transport ?? {};
     const ctx = this.ctx;
 
-    // Master bus, same order as <wam-transport>: gain (volume/mute) → master FX → out.
+    // Master bus, same order as <wam-transport>: gain (volume/mute) → master FX (ends in safety limiter) → out.
     this.masterGain = ctx.createGain();
-    this.masterFx = new FxChain(ctx, { bpm: t.bpm ?? 120 });
+    this.masterFx = new FxChain(ctx, { bpm: t.bpm ?? 120, limiterEnabled: 1, limiterDrive: 0 });
     this.masterFx.fromJSON(t.fx);
+    if (t.fx?.limiterEnabled == null && t.limiter != null) {
+      this.masterFx.set("limiterEnabled", t.limiter ? 1 : 0);
+    }
+    if (t.fx?.limiterDrive == null && t.limiterDrive != null) {
+      this.masterFx.set("limiterDrive", t.limiterDrive);
+    }
+    this.limiter = this.masterFx.limiter;
     this.masterGain.connect(this.masterFx.input);
-    this.limiter = new MasterLimiter(ctx, { enabled: t.limiter ?? true, drive: t.limiterDrive ?? 0 });
-    this.masterFx.connect(this.limiter.input);
-    this.limiter.connect(this.destination);
+    this.masterFx.connect(this.destination);
     /** { volume, muted } for the master (derived gain, see channel.js) */
     this.master = gainFaderState(() => this.masterGain, t.masterVolume ?? 1);
     this.master.muted = !!t.muted;
@@ -208,9 +211,8 @@ export class SongPlayer {
     this.masterGain?.disconnect();
     this.masterFx?.disconnect();
     this.masterFx?.destroy();
-    this.limiter?.disconnect();
     this.tracks = [];
-    this.master = this.masterGain = this.masterFx = null;
+    this.master = this.masterGain = this.masterFx = this.limiter = null;
   }
 }
 

@@ -16,6 +16,7 @@ const SAMPLE_FX = {
   driveMix: 0.4, driveAmount: 0.6, driveTone: 5500, driveMode: 1,
   widthAmount: 1.5, widthHaas: 6, widthMonoBass: 1, widthMonoFreq: 140,
   compAmount: 0.5, compAttack: 20, compRelease: 300, compSync: 1, compReleaseBeats: 2, compThreshold: 0.3,
+  limiterEnabled: 1, limiterDrive: 4.5,
 };
 
 describe("FxChain (headless)", () => {
@@ -28,7 +29,8 @@ describe("FxChain (headless)", () => {
 
   it("constructor options seed the params; defaults otherwise", () => {
     const fx = new FxChain(new AudioContext(), { bpm: 128, reverbWet: 0.15, delayInterval: 0.75 });
-    expect(fx.toJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3 });
+    expect(fx.toJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3, limiterEnabled: 0, limiterDrive: 0 });
+    expect(fx.limiter.enabled).toBe(false);
     expect(fx.bpm).toBe(128);
   });
 
@@ -240,13 +242,13 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
   });
 
   it("supports a stages allowlist (used by Transport Master FX) while preserving full FxChain serialization", () => {
-    const el = mount({ stages: ["eq", "filter", "delay", "reverb"] });
+    const el = mount({ stages: ["eq", "filter", "delay", "reverb", "limiter"] });
     const stageIds = [...el.querySelectorAll(".wam-section[data-fx-stage]")].map((s) => s.dataset.fxStage);
     const pillIds = [...el.querySelectorAll(".wam-fx-pill[data-fx-stage]")].map((p) => p.dataset.fxStage);
-    expect(stageIds).toEqual(["eq", "filter", "delay", "reverb"]);
-    expect(pillIds).toEqual(["eq", "filter", "delay", "reverb"]);
+    expect(stageIds).toEqual(["eq", "filter", "delay", "reverb", "limiter"]);
+    expect(pillIds).toEqual(["eq", "filter", "delay", "reverb", "limiter"]);
 
-    // All pill toggles only the 4 allowed stages
+    // All pill toggles only the 5 allowed stages
     const allBtn = el.querySelector("[data-fx-all]");
     allBtn.click();
     expect(stageIds.every((id) => el.isStageOpen(id))).toBe(true);
@@ -261,11 +263,11 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     expect(out.reverbWet).toBeCloseTo(0.3, 4);
     expect(el.isStageOpen("reverb")).toBe(true);
 
-    // Default <wam-fx-unit> without stages still mounts all 12 stages
+    // Default <wam-fx-unit> without stages mounts all 13 stages (including Limit)
     const full = mount();
-    expect(full.querySelectorAll(".wam-section[data-fx-stage]").length).toBe(12);
+    expect(full.querySelectorAll(".wam-section[data-fx-stage]").length).toBe(13);
 
-    // <wam-transport> uses only EQ, Filter, Delay, Reverb for Master FX
+    // <wam-transport> uses EQ, Filter, Delay, Reverb, Limit for Master FX (with Limit enabled by default)
     const ctx = new AudioContext();
     const transport = document.createElement("wam-transport");
     document.body.appendChild(transport);
@@ -273,7 +275,9 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     const masterStages = [...transport._fxUnit.querySelectorAll(".wam-section[data-fx-stage]")].map(
       (s) => s.dataset.fxStage,
     );
-    expect(masterStages).toEqual(["eq", "filter", "delay", "reverb"]);
+    expect(masterStages).toEqual(["eq", "filter", "delay", "reverb", "limiter"]);
+    expect(transport._fxUnit.isStageEngaged("limiter")).toBe(true);
+    expect(transport._fxUnit.isStageOpen("limiter")).toBe(true);
     document.body.innerHTML = "";
   });
 });
