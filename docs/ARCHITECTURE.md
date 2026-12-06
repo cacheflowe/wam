@@ -86,11 +86,10 @@ src/web-audio/
                                (sequencer-ui, playback, evolve, jam, presets,
                                sound-design-ui, serialization; install.js)
     controls-factory.js        createSection / createCtrl / channel strip (reorder + toggles)
-    knob.js, slider.js, step-seq.js, transport.js, waveform.js, visualizer.js (p5)
+    knob.js, slider.js, step-seq.js, transport.js, waveform.js
     hardware-map.js, sequencer-overview.js, launchkey-map.js, mixer-panel.js, tracker-view.js, value-hud.js
-    analysis-bus.js, recorder.js, drawer.js, arrangement-library.js
+    recorder.js, drawer.js, arrangement-library.js
     input-learn.js, focus-manager.js, midi-input-picker.js, midi-monitor.js
-    sketches/                  Visualizer sketches
 
   input/                       Source-agnostic input (keyboard, MIDI) → wam-control-input / wam-command
   midi/                        Hardware

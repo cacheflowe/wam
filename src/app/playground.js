@@ -1,7 +1,5 @@
 import { Clock } from "../web-audio/global/clock.js";
 import { Conductor } from "../web-audio/global/evolver.js";
-import WamAnalysisBus from "../web-audio/ui/analysis-bus.js";
-import "../web-audio/ui/visualizer.js";
 
 // Import all instrument modules (registers custom elements as a side-effect)
 import "../web-audio/ui/transport.js";
@@ -179,7 +177,6 @@ export default class PlaygroundApp extends HTMLElement {
     this._activeDock = null; // null | "mix" | "grid" | "lcxl"
     this._mixerOpen = false;
     this._dragEntry = null;
-    this._analysisBus = new WamAnalysisBus();
 
     // Evolve: schedules pattern variations across instruments (global/evolver.js).
     this._conductor = new Conductor({
@@ -601,17 +598,6 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-midi-opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #c8c8e0; }
       .wam-midi-opt .wam-select { margin: 0; width: auto; font-size: 0.8rem; padding: 0.15rem 0.4rem; }
       .wam-record-hint { margin: 0; opacity: 0.7; font-size: 0.85rem; }
-      .wam-viz-row { display: flex; align-items: center; gap: 0.5rem; }
-      .wam-viz-row label { font-size: 0.8rem; opacity: 0.7; }
-      .wam-viz-select {
-        font-size: 0.8rem; padding: 0.2rem 0.4rem; border-radius: 4px;
-        background: #1a1a2e; color: #eee; border: 1px solid #444;
-      }
-      .wam-viz-btn {
-        font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 4px; cursor: pointer;
-        background: #1a1a2e; border: 1px solid #3a3a5a; color: #cfcff0;
-      }
-      .wam-viz-btn[data-active] { background: #2a2060; border-color: #9b8dff; }
       .wam-list-wrap { display: flex; align-items: flex-start; }
       .wam-instrument-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
       .wam-empty-msg { opacity: .4; font-style: italic; }
@@ -810,7 +796,6 @@ export default class PlaygroundApp extends HTMLElement {
     mkLauncher("sync", "⇄ Sync");
     mkLauncher("evolve", "∿ Evolve");
     mkLauncher("record", "⏺ Record");
-    mkLauncher("viz", "◎ Viz");
     const presetLabLink = document.createElement("a");
     presetLabLink.href = "#preset-lab";
     presetLabLink.target = "_blank";
@@ -1292,72 +1277,6 @@ export default class PlaygroundApp extends HTMLElement {
     this._recordPanelEl.appendChild(recordHint);
     this._drawer.addPanel("record", this._recordPanelEl, "Record", { tabLabel: "⏺ Record" });
 
-    // ---- Viz panel (drawer) ----
-    const vizPanelEl = document.createElement("div");
-    vizPanelEl.className = "wam-drawer-stack-tight";
-
-    // Sketch selector
-    const vizSketchRow = document.createElement("div");
-    vizSketchRow.className = "wam-viz-row";
-    const sketchLabel = document.createElement("label");
-    sketchLabel.textContent = "Sketch:";
-    this._sketchSelect = document.createElement("select");
-    this._sketchSelect.className = "wam-viz-select";
-    const sketchModules = import.meta.glob("../web-audio/ui/sketches/*.js");
-    const sketches = [
-      { label: "Pulse Shapes", path: "../web-audio/ui/sketches/pulse-shapes.js" },
-      { label: "Reactive Geometry", path: "../web-audio/ui/sketches/reactive-geometry.js" },
-      { label: "Sequence Grid", path: "../web-audio/ui/sketches/sequence-grid.js" },
-    ];
-    for (const sk of sketches) {
-      const opt = document.createElement("option");
-      opt.value = sk.path;
-      opt.textContent = sk.label;
-      this._sketchSelect.appendChild(opt);
-    }
-    this._sketchSelect.addEventListener("change", () => {
-      this._loadSketchByPath(this._sketchSelect.value, sketchModules);
-    });
-    this._sketchModules = sketchModules;
-    vizSketchRow.appendChild(sketchLabel);
-    vizSketchRow.appendChild(this._sketchSelect);
-    vizPanelEl.appendChild(vizSketchRow);
-
-    // Position toggle
-    const vizPosRow = document.createElement("div");
-    vizPosRow.className = "wam-viz-row";
-    const vizPosLabel = document.createElement("label");
-    vizPosLabel.textContent = "Position:";
-    const mkVizPosBtn = (label, mode) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.dataset.vizMode = mode;
-      b.className = "wam-viz-btn";
-      b.addEventListener("click", () => {
-        this._setVizMode(mode);
-        vizPosRow.querySelectorAll("[data-viz-mode]").forEach((btn) => {
-          btn.toggleAttribute("data-active", btn.dataset.vizMode === mode);
-        });
-      });
-      return b;
-    };
-    const noneBtn = mkVizPosBtn("None", "none");
-    const bgBtn = mkVizPosBtn("Fullscreen", "background");
-    const cornerBtn = mkVizPosBtn("Corner", "corner");
-    noneBtn.setAttribute("data-active", "");
-    vizPosRow.appendChild(vizPosLabel);
-    vizPosRow.appendChild(noneBtn);
-    vizPosRow.appendChild(bgBtn);
-    vizPosRow.appendChild(cornerBtn);
-    vizPanelEl.appendChild(vizPosRow);
-
-    this._drawer.addPanel("viz", vizPanelEl, "Visualizer", { tabLabel: "◎ Viz" });
-
-    // Visualizer element — fixed in the background, outside normal layout flow.
-    this._vizEl = document.createElement("wam-visualizer");
-    this._vizEl.setAttribute("mode", "none");
-    this.appendChild(this._vizEl);
-
     for (const def of INSTRUMENT_TYPES) {
       if (def.hidden) continue;
       const btn = document.createElement("button");
@@ -1445,12 +1364,11 @@ export default class PlaygroundApp extends HTMLElement {
     main.appendChild(listWrap);
     this._syncWorkspaceViews();
 
-    // Route instrument trigger events to the analysis bus
+    // Route instrument trigger events to the performance stream
     this._instrumentList.addEventListener(Events.TRIGGER, (e) => {
       const ctrl = e.target;
       const entry =
         this._instruments.find((ent) => ent.ctrl === ctrl) || this._pendingInstruments.find((ent) => ent.ctrl === ctrl);
-      if (entry) this._analysisBus.trigger(entry.analysisKey, e.detail.velocity);
       if (entry && e.detail.note) this._streamNote(entry, e.detail.note);
     });
 
@@ -1657,8 +1575,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._ctx = new AudioContext();
     performanceStream.setContext(this._ctx);
 
-    // The one musical clock: every panel, loop player, the visualizer and the
-    // performance stream read their position from it (global/clock.js).
+    // The one musical clock: every panel, loop player, and the performance
+    // stream read their position from it (global/clock.js).
     this._clock = new Clock(this._ctx, { bpm: 128 });
     this._seq = this._clock; // transport/recorder use its sequencer-like surface
 
@@ -1676,12 +1594,6 @@ export default class PlaygroundApp extends HTMLElement {
       this._recordPanelEl.innerHTML = "";
       this._recordPanelEl.appendChild(this._transportEl.recorder);
     }
-
-    // Wire visualizer analysis bus
-    this._analysisBus.setContext(this._ctx);
-    this._analysisBus.setMaster(this._transportEl.masterAnalyser);
-    this._vizEl.init(this._analysisBus, this._ctx);
-    this._loadSketchByPath(this._sketchSelect.value, this._sketchModules);
 
     this._unmountPlayFab = mountPlayFab(this._transportEl, () => this._ctx.resume());
 
@@ -1745,7 +1657,6 @@ export default class PlaygroundApp extends HTMLElement {
       // Performance stream: remember where we are for note payloads, and tick the beat.
       this._streamPos = { step, bar };
       performanceStream.beat({ step, bar, beat: pos.beat, downbeat: pos.downbeat, bpm: pos.bpm }, time);
-      this._analysisBus.setBeat(step, bar, this._transportEl.bpm, dur, time);
       for (const entry of this._instruments) {
         if (entry.def.step) {
           entry.def.step(entry.ctrl, step, time, dur);
@@ -1798,8 +1709,7 @@ export default class PlaygroundApp extends HTMLElement {
     row.className = "wam-instrument-row";
 
     const instanceId = this._instanceCounter++;
-    const analysisKey = `${def.label} ${instanceId}`;
-    const entry = { def, ctrl, instrument, instanceId, analysisKey, row };
+    const entry = { def, ctrl, instrument, instanceId, row };
 
     ctrl.bind(instrument, this._ctx, {
       ...def.bindOpts(resolvedBpm),
@@ -1825,11 +1735,10 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   _attachInstrumentEntry(entry, { triggerSave = true, pushLive = null } = {}) {
-    const { def, ctrl, instanceId, analysisKey, row } = entry;
+    const { def, ctrl, instanceId, row } = entry;
     ctrl.clock = this._clock; // pattern position comes from the global clock
     ctrl.connect(this._transportEl.masterGain);
     this._transportEl.registerInstrument(ctrl);
-    this._analysisBus.addInstrument(analysisKey, ctrl);
 
     // Tap node for cross-instrument routing (vocoder carrier, sidechain key, etc.)
     const isBusSource = def.id !== "vocoder";
@@ -2052,7 +1961,6 @@ export default class PlaygroundApp extends HTMLElement {
             state: entry.ctrl.toJSON(),
           }
         : null;
-    this._analysisBus.removeInstrument(entry.analysisKey);
     this._transportEl.unregisterInstrument(entry.ctrl);
     entry.ctrl.disconnect();
     if (entry.tapNode) {
@@ -2269,7 +2177,6 @@ export default class PlaygroundApp extends HTMLElement {
   _clearAllInstruments() {
     focusManager.focus(null);
     for (const entry of [...this._instruments, ...this._pendingInstruments]) {
-      this._analysisBus.removeInstrument(entry.analysisKey);
       this._transportEl.unregisterInstrument(entry.ctrl);
       entry.ctrl.disconnect();
       if (entry.tapNode) entry.tapNode.disconnect();
@@ -2681,20 +2588,6 @@ export default class PlaygroundApp extends HTMLElement {
     };
     wrap.addEventListener("toggle", () => wrap.open && render());
     return wrap;
-  }
-
-  async _loadSketchByPath(relativePath, sketchModules) {
-    const loader = sketchModules[relativePath];
-    if (!loader) {
-      console.error("[playground] No sketch module for path:", relativePath);
-      return;
-    }
-    const mod = await loader();
-    this._vizEl.loadSketchModule(mod.default);
-  }
-
-  _setVizMode(mode) {
-    this._vizEl?.setMode(mode);
   }
 
   /**

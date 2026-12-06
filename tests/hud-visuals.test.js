@@ -6,6 +6,7 @@ import { MockPerformanceSimulator } from "../src/visuals/engine/mock-simulator.j
 import { createInstrumentDoodad } from "../src/visuals/hud/instrument-doodads.js";
 import { computeGridTemplate, LAYOUT_PRESETS } from "../src/visuals/hud/hud-layout.js";
 import "../src/app/hud-visuals.js";
+import "../src/app/playground.js";
 
 describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
   beforeEach(() => {
@@ -158,5 +159,13 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
 
     hud.remove();
     expect(hud._rafId).toBeNull();
+  });
+
+  it("<playground-app> no longer mounts legacy <wam-visualizer> or ◎ Viz drawer launcher", () => {
+    const pg = document.createElement("playground-app");
+    document.body.appendChild(pg);
+    expect(pg.querySelector("wam-visualizer")).toBeNull();
+    expect(pg.querySelector('[data-drawer-launcher="viz"]')).toBeNull();
+    pg.remove();
   });
 });

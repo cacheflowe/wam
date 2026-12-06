@@ -279,7 +279,7 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     expect(app._drawer.parentElement).toBe(app);
     expect(app._drawer.hasAttribute("inline")).toBe(false);
     expect(app._drawer.hasAttribute("tabs")).toBe(true);
-    expect(app._drawer.querySelectorAll(".wam-drawer-tab-btn").length).toBeGreaterThanOrEqual(7);
+    expect(app._drawer.querySelectorAll(".wam-drawer-tab-btn").length).toBe(6);
 
     app.remove();
   });
