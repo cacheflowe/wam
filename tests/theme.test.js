@@ -81,16 +81,24 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     expect(css).toContain("var(--seq-color");
   });
 
-  it("<playground-app> mounts [data-theme-select] switcher and syncs bidirectionally with applyTheme()", () => {
+  it("<playground-app> mounts [data-theme-select] switcher after Songs and styles Share like other launchers", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "slate");
     const pg = document.createElement("playground-app");
     document.body.appendChild(pg);
 
-    const sel = pg.querySelector("[data-theme-select]");
+    const toolbar = pg.querySelector(".wam-topbar-tools");
+    const songsBtn = toolbar?.querySelector('[data-drawer-launcher="songs"]');
+    const sel = toolbar?.querySelector("[data-theme-select]");
     expect(sel).toBeTruthy();
+    expect(songsBtn?.nextElementSibling).toBe(sel);
     expect([...sel.options].map((o) => o.value)).toEqual(WAM_THEMES.map((t) => t.id));
     expect(sel.value).toBe("slate");
     expect(getTheme()).toBe("slate");
+
+    // Share button uses standard .wam-launcher styling without .wam-launcher-primary
+    const shareBtn = [...toolbar.querySelectorAll("button.wam-launcher")].find((b) => b.textContent.includes("Share"));
+    expect(shareBtn).toBeTruthy();
+    expect(shareBtn.classList.contains("wam-launcher-primary")).toBe(false);
 
     // User switches theme in UI -> updates <html data-wam-theme> & localStorage
     sel.value = "contrast";

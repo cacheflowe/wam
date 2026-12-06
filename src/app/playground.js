@@ -505,11 +505,18 @@ export default class PlaygroundApp extends HTMLElement {
         display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center;
       }
       .wam-launcher {
-        background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0); padding: .35rem .75rem;
-        border-radius: 4px; cursor: pointer; font-size: .8rem; margin: 0; width: auto;
+        box-sizing: border-box;
+        height: 28px; min-height: 28px;
+        display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+        background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
+        padding: 0 .7rem; border-radius: 4px; cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
       }
+      .wam-launcher:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-launcher[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
-      .wam-launcher-primary { background: var(--wam-ui-accent, #6366f1); border-color: var(--wam-ui-accent-border, #8b8dff); color: #fff; font-weight: 600; }
+      select.wam-launcher.wam-theme-select {
+        display: inline-block; max-width: 155px; min-width: 0; width: auto;
+        padding: 0 20px 0 .55rem; background-color: var(--wam-bg-elevated, #1a1a2e);
+      }
       .wam-song-label { opacity: 0.85; margin-left: 0.5rem; font-size: 0.8rem; color: #4f8; }
       .wam-save-status { margin-left: 0.75rem; font-size: 0.78rem; color: #ff7a59; cursor: help; }
       /* Compact top bar in the right column: launchers in a balanced 3-column grid. */
@@ -517,7 +524,10 @@ export default class PlaygroundApp extends HTMLElement {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px;
       }
       .wam-topbar[data-compact] .wam-launcher {
-        padding: 3px 4px; font-size: .7rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        height: 23px; min-height: 23px; padding: 0 4px; font-size: .7rem; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .wam-topbar[data-compact] select.wam-launcher.wam-theme-select {
+        width: 100%; max-width: none; padding: 0 18px 0 4px;
       }
       .wam-topbar[data-compact] .wam-launcher-long { display: none; }
       .wam-topbar[data-compact] .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0; font-size: .72rem; }
@@ -581,12 +591,6 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-view-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600; }
-      .wam-theme-select {
-        font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
-        min-width: 0; max-width: 145px; width: auto; padding: 0 18px 0 7px; margin: 0; border-radius: 4px;
-        background-color: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d);
-        color: var(--wam-text-primary, #cfcff0);
-      }
       .wam-main-tracker-slot { margin-bottom: 8px; }
       /* Slim bottom footer bar + docked hardware/sequencer sheet */
       .wam-footer-bar {
@@ -642,8 +646,7 @@ export default class PlaygroundApp extends HTMLElement {
         .wam-footer-bar { height: 42px; padding: 0 6px; gap: 6px; }
         .wam-footer-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: .78rem; }
         .wam-dock-close { height: 28px; min-height: 28px; padding: 0 10px; }
-        .wam-view-chip, .wam-theme-select { height: 32px; min-height: 32px; font-size: .76rem; }
-        .wam-view-chip { padding: 0 11px; }
+        .wam-view-chip { height: 32px; min-height: 32px; padding: 0 11px; font-size: .76rem; }
       }
       /* Evolve & recover panels */
       .wam-evolve-panel {
@@ -721,10 +724,30 @@ export default class PlaygroundApp extends HTMLElement {
     };
     mkLauncher("add", "+ Add").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
     mkLauncher("songs", "♪ Songs");
+    const themeSel = document.createElement("select");
+    themeSel.className = "wam-select wam-launcher wam-theme-select";
+    themeSel.dataset.themeSelect = "";
+    themeSel.setAttribute("aria-label", "Theme");
+    themeSel.title = "Switch global UI theme (slide vertically on touch)";
+    for (const t of WAM_THEMES) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = `🎨 ${t.label}`;
+      themeSel.appendChild(opt);
+    }
+    themeSel.value = getTheme();
+    themeSel.addEventListener("change", () => applyTheme(themeSel.value));
+    const onThemeSync = (e) => {
+      const next = e.detail?.theme ?? getTheme();
+      if (themeSel.value !== next) themeSel.value = next;
+    };
+    document.addEventListener(Events.THEME_CHANGE, onThemeSync);
+    this._teardownThemeSync = () => document.removeEventListener(Events.THEME_CHANGE, onThemeSync);
+    toolbar.appendChild(themeSel);
     const shareBtn = document.createElement("button");
     shareBtn.textContent = "⤴ Share";
     shareBtn.title = "Share a link to this song (opens with a big Play button)";
-    shareBtn.className = "wam-launcher wam-launcher-primary";
+    shareBtn.className = "wam-launcher";
     shareBtn.addEventListener("click", () => this._share());
     toolbar.appendChild(shareBtn);
     mkLauncher("midi", "🎛 MIDI");
@@ -1339,27 +1362,6 @@ export default class PlaygroundApp extends HTMLElement {
 
     const viewRight = document.createElement("div");
     viewRight.className = "wam-view-group";
-    const themeSel = document.createElement("select");
-    themeSel.className = "wam-select wam-theme-select";
-    themeSel.dataset.themeSelect = "";
-    themeSel.setAttribute("aria-label", "Theme");
-    themeSel.title = "Switch global UI theme (slide vertically on touch)";
-    for (const t of WAM_THEMES) {
-      const opt = document.createElement("option");
-      opt.value = t.id;
-      opt.textContent = `🎨 ${t.label}`;
-      themeSel.appendChild(opt);
-    }
-    themeSel.value = getTheme();
-    themeSel.addEventListener("change", () => applyTheme(themeSel.value));
-    const onThemeSync = (e) => {
-      const next = e.detail?.theme ?? getTheme();
-      if (themeSel.value !== next) themeSel.value = next;
-    };
-    document.addEventListener(Events.THEME_CHANGE, onThemeSync);
-    this._teardownThemeSync = () => document.removeEventListener(Events.THEME_CHANGE, onThemeSync);
-    viewRight.appendChild(themeSel);
-
     this._mixerToggleBtn = document.createElement("button");
     this._mixerToggleBtn.type = "button";
     this._mixerToggleBtn.className = "wam-view-chip";
