@@ -12,6 +12,9 @@ import { flushGestures, recordValueChange, startUndoRecording } from "../src/web
 import { LaunchkeyController } from "../src/web-audio/midi/launchkey-controller.js";
 import { markUserGesture } from "../src/web-audio/global/user-gesture.js";
 import "../src/web-audio/ui/transport.js";
+import "../src/web-audio/ui/tracker-view.js";
+import "../src/web-audio/fx/fx-unit.js";
+import "../src/app/playground.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -765,6 +768,160 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     kickCtrl.bind(new Kick808(ctx2), ctx2, { title: "Kick", color: "#f44" });
     expect(kickCtrl._seqPanel.randNotesBtn).toBeNull();
     expect(kickCtrl.randomizeNotes()).toBeNull();
+  });
+});
+
+describe("Tracker, FX Reset & Playground session undo", () => {
+  beforeEach(() => {
+    undoHistory.clear();
+  });
+  afterEach(() => {
+    flushGestures();
+    undoHistory.clear();
+    document.body.innerHTML = "";
+  });
+
+  it("unifies <wam-tracker> edits into global undoHistory with scoped and global undo/redo", () => {
+    const ctx = new AudioContext();
+    const acid = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(acid);
+    acid.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Bass", color: "#0f0" });
+    acid.sequencer.updateStep(0, { active: false, note: 48 });
+    flushGestures();
+    undoHistory.clear();
+
+    const tracker = document.createElement("wam-tracker");
+    tracker.setInstrumentsProvider(() => [acid]);
+    document.body.appendChild(tracker);
+    tracker.setCursor(0, 0);
+
+    // Toggle step via Enter key on tracker grid -> pushed to global undoHistory scoped to tracker
+    const grid = tracker.querySelector(".wam-trk-grid");
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(acid.sequencer.steps[0].active).toBe(true);
+    expect(undoHistory.canUndo).toBe(true);
+    expect(undoHistory.canUndoFor(tracker)).toBe(true);
+    expect(tracker._undoBtn.disabled).toBe(false);
+
+    // Undo via global undoHistory (not duplicated)
+    expect(undoHistory.undo()).toBe("Toggle step");
+    expect(acid.sequencer.steps[0].active).toBe(false);
+    expect(tracker._redoBtn.disabled).toBe(false);
+
+    // Redo via tracker.redo() -> pops the scoped redo entry from undoHistory
+    expect(tracker.redo()).toBe(true);
+    expect(acid.sequencer.steps[0].active).toBe(true);
+
+    // Undo via tracker.undo()
+    expect(tracker.undo()).toBe(true);
+    expect(acid.sequencer.steps[0].active).toBe(false);
+  });
+
+  it("provides an undoable Reset button on <wam-fx-unit>", () => {
+    const ctx = new AudioContext();
+    const fx = document.createElement("wam-fx-unit");
+    document.body.appendChild(fx);
+    fx.init(ctx, { bpm: 128 });
+
+    const resetBtn = fx.querySelector("[data-fx-reset]");
+    expect(resetBtn).toBeTruthy();
+    expect(resetBtn.disabled).toBe(true); // starts dry
+
+    // Engage reverb and delay
+    fx.fromJSON({ reverbWet: 0.45, delayMix: 0.35 });
+    expect(resetBtn.disabled).toBe(false);
+    expect(fx.isStageEngaged("reverb")).toBe(true);
+    expect(fx.isStageEngaged("delay")).toBe(true);
+
+    undoHistory.clear();
+    resetBtn.click();
+
+    expect(fx.chain.reverb.wet).toBeCloseTo(0, 5);
+    expect(fx.chain.delay.wet).toBeCloseTo(0, 5);
+    expect(resetBtn.disabled).toBe(true);
+    expect(undoHistory.canUndo).toBe(true);
+    expect(undoHistory.nextUndoLabel).toBe("Reset FX");
+
+    undoHistory.undo();
+    expect(fx.chain.reverb.wet).toBeCloseTo(0.45, 5);
+    expect(fx.chain.delay.wet).toBeCloseTo(0.35, 5);
+    expect(resetBtn.disabled).toBe(false);
+
+    undoHistory.redo();
+    expect(fx.chain.reverb.wet).toBeCloseTo(0, 5);
+    expect(resetBtn.disabled).toBe(true);
+  });
+
+  it("undoes and redoes Playground track add, remove, and song load cleanly", async () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    await app._applyState({
+      songName: "Song One",
+      transport: { bpm: 120 },
+      instruments: [{ id: "kick", trackName: "Main Kick", state: { volume: 0.6 } }],
+    }, { save: false });
+    expect(app._instruments).toHaveLength(1);
+    undoHistory.clear();
+
+    // 1. Add instrument via "+ Add" palette button -> undo removes, redo restores
+    const addSnareBtn = [...app.querySelectorAll(".wam-palette-btn")].find((b) => b.textContent.includes("Snare"));
+    expect(addSnareBtn).toBeTruthy();
+    addSnareBtn.click();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare"]);
+    expect(undoHistory.nextUndoLabel).toBe("Add Snare");
+
+    undoHistory.undo();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick"]);
+
+    undoHistory.redo();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare"]);
+
+    // 2. Paste instrument JSON -> undo removes, redo restores
+    const clipJson = JSON.stringify({
+      v: 1,
+      id: "hihat",
+      trackName: "Pasted Hat",
+      state: { volume: 0.5 },
+    });
+    app.pasteInstrumentJSON(clipJson);
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare", "hihat"]);
+    expect(undoHistory.nextUndoLabel).toBe("Paste Pasted Hat");
+    undoHistory.undo();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare"]);
+    undoHistory.redo();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare", "hihat"]);
+
+    // 3. Remove first track -> undo restores it at original index 0 with trackName & state
+    const firstEntry = app._instruments[0];
+    app._removeInstrument(firstEntry, firstEntry.row);
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["snare", "hihat"]);
+    expect(undoHistory.nextUndoLabel).toBe("Remove Main Kick");
+
+    undoHistory.undo();
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare", "hihat"]);
+    expect(app._instruments[0].ctrl.trackName).toBe("Main Kick");
+
+    // 4. Load song -> undo restores previous session ("Song One", ["kick", "snare", "hihat"])
+    app._setCurrentSongName("Song One");
+    await app._applyState({
+      songName: "Song Two",
+      transport: { bpm: 138 },
+      instruments: [{ id: "acid", trackName: "303 Line", state: {} }],
+    }, { save: true });
+    expect(app._currentSongName).toBe("Song Two");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["acid"]);
+    expect(undoHistory.nextUndoLabel).toBe("Load song");
+
+    await undoHistory.undo();
+    expect(app._currentSongName).toBe("Song One");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare", "hihat"]);
+
+    await undoHistory.redo();
+    expect(app._currentSongName).toBe("Song Two");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["acid"]);
+
+    app.remove();
   });
 });
 

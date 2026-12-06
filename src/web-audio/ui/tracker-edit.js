@@ -169,8 +169,9 @@ export function handleTrackerKeyDown(tracker, e, lowerPiano, upperPiano) {
   if (e.key === "Enter" || e.key === ".") {
     e.preventDefault();
     e.stopPropagation();
-    tracker._pushHistory();
-    ctrl.updateStep(tracker.cursorRow, { active: !step?.active });
+    tracker._withUndo("Toggle step", () => {
+      ctrl.updateStep(tracker.cursorRow, { active: !step?.active });
+    });
     if (tracker.editStep > 0) tracker.setCursor(tracker.cursorCol, tracker.cursorRow + tracker.editStep);
     return;
   }
@@ -178,10 +179,11 @@ export function handleTrackerKeyDown(tracker, e, lowerPiano, upperPiano) {
     e.preventDefault();
     e.stopPropagation();
     const { c0, c1, r0, r1 } = tracker._rect();
-    tracker._pushHistory();
-    for (let c = c0; c <= c1; c++) {
-      for (let r = r0; r <= r1; r++) tracks[c]?.updateStep(r, { active: false });
-    }
+    tracker._withUndo("Clear steps", () => {
+      for (let c = c0; c <= c1; c++) {
+        for (let r = r0; r <= r1; r++) tracks[c]?.updateStep(r, { active: false });
+      }
+    });
     if (!tracker._selAnchor && tracker.editStep > 0) tracker.setCursor(tracker.cursorCol, tracker.cursorRow + tracker.editStep);
     return;
   }
@@ -193,20 +195,23 @@ export function handleTrackerKeyDown(tracker, e, lowerPiano, upperPiano) {
   }
   if (key === "a" && caps.accent) {
     e.preventDefault(); e.stopPropagation();
-    tracker._pushHistory();
-    ctrl.updateStep(tracker.cursorRow, { active: true, accent: !step?.accent });
+    tracker._withUndo("Toggle accent", () => {
+      ctrl.updateStep(tracker.cursorRow, { active: true, accent: !step?.accent });
+    });
     return;
   }
   if (key === "r" && caps.ratchet) {
     e.preventDefault(); e.stopPropagation();
-    tracker._pushHistory();
-    ctrl.updateStep(tracker.cursorRow, { active: true, ratchet: ((step?.ratchet ?? 1) % 3) + 1 });
+    tracker._withUndo("Cycle ratchet", () => {
+      ctrl.updateStep(tracker.cursorRow, { active: true, ratchet: ((step?.ratchet ?? 1) % 3) + 1 });
+    });
     return;
   }
   if (key === "p" && caps.probability) {
     e.preventDefault(); e.stopPropagation();
-    tracker._pushHistory();
-    tracker._cycleProb(ctrl, tracker.cursorRow, step);
+    tracker._withUndo("Cycle probability", () => {
+      tracker._cycleProb(ctrl, tracker.cursorRow, step);
+    });
     return;
   }
   if (caps.notes && (key in lowerPiano || key in upperPiano)) {

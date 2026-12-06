@@ -1737,11 +1737,77 @@ export default class PlaygroundApp extends HTMLElement {
     return entry;
   }
 
-  _addInstrument(def, triggerSave = true) {
+  _addInstrument(def, triggerSave = true, { recordUndo = true } = {}) {
     // Apply a sensible default volume to prevent a wall of max-gain sound when adding new instruments.
     // If we're loading state (triggerSave === false), the `ctrl.fromJSON()` later will overwrite this anyway.
     const entry = this._buildInstrumentEntry(def, { initialVolume: triggerSave ? 0.25 : null });
-    return this._attachInstrumentEntry(entry, { triggerSave });
+    this._attachInstrumentEntry(entry, { triggerSave });
+    if (triggerSave && recordUndo && !this._isLoadingState && !undoHistory.suspended) {
+      const index = Math.max(0, this._slotEntries().indexOf(entry));
+      let liveEntry = entry;
+      let liveSnap = null;
+      const trackLabel = def.label ?? def.name ?? def.id;
+      recordAction({
+        label: `Add ${trackLabel}`,
+        display: trackLabel,
+        beforeDisplay: "None",
+        undo: () => {
+          if (!liveEntry) return;
+          liveSnap = {
+            id: def.id,
+            trackName: liveEntry.ctrl.trackName,
+            state: liveEntry.ctrl.toJSON(),
+          };
+          this._removeInstrument(liveEntry, liveEntry.row, { recordUndo: false });
+        },
+        redo: () => {
+          if (!liveSnap) return;
+          liveEntry = this._restoreTrackAt(liveSnap, index);
+        },
+      });
+    }
+    return entry;
+  }
+
+  _restoreTrackAt(snapshot, index) {
+    const def = INSTRUMENT_TYPES.find((t) => t.id === snapshot?.id);
+    if (!def) return null;
+    const prevSuspended = undoHistory.suspended;
+    undoHistory.suspended = true;
+    let entry;
+    try {
+      entry = this._addInstrument(def, false, { recordUndo: false });
+      if (entry && snapshot.state) entry.ctrl.fromJSON(snapshot.state);
+      if (entry && snapshot.trackName && !snapshot.state?.trackName) {
+        entry.ctrl.setTrackName?.(snapshot.trackName, { silent: true });
+      }
+    } finally {
+      undoHistory.suspended = prevSuspended;
+    }
+    if (!entry) return null;
+    const list = this._instruments.includes(entry)
+      ? this._instruments
+      : this._pendingInstruments.includes(entry)
+        ? this._pendingInstruments
+        : null;
+    if (list) {
+      const target = Math.max(0, Math.min(list.length - 1, index));
+      const cur = list.indexOf(entry);
+      if (cur >= 0 && cur !== target) {
+        list.splice(cur, 1);
+        list.splice(target, 0, entry);
+      }
+      this._syncDomRowOrder();
+      this._syncReorderButtons();
+    }
+    this._dispatchBusUpdate();
+    this._mixerEl?.requestRender?.();
+    this._trackerEl?.requestRender?.();
+    this._syncFooterState?.();
+    this._publishInstrumentList();
+    this._syncBusLabels();
+    this._debouncedSave();
+    return entry;
   }
 
   /** Serialize a single instrument track as a portable clip JSON and copy it to clipboard. */
@@ -1784,10 +1850,44 @@ export default class PlaygroundApp extends HTMLElement {
     const clip = parseInstrumentClip(rawInput);
     const def = INSTRUMENT_TYPES.find((t) => t.id === clip.id);
     if (!def) throw new Error(`Unknown instrument type "${clip.id}".`);
-    const entry = this._addInstrument(def, false);
-    if (entry && clip.state) entry.ctrl.fromJSON(clip.state);
-    if (entry && clip.trackName && !clip.state?.trackName) {
-      entry.ctrl.setTrackName?.(clip.trackName, { silent: true });
+    const prevSuspended = undoHistory.suspended;
+    undoHistory.suspended = true;
+    let entry;
+    try {
+      entry = this._addInstrument(def, false, { recordUndo: false });
+      if (entry && clip.state) entry.ctrl.fromJSON(clip.state);
+      if (entry && clip.trackName && !clip.state?.trackName) {
+        entry.ctrl.setTrackName?.(clip.trackName, { silent: true });
+      }
+    } finally {
+      undoHistory.suspended = prevSuspended;
+    }
+    if (entry && !this._isLoadingState && !undoHistory.suspended) {
+      const index = Math.max(0, this._slotEntries().indexOf(entry));
+      let liveEntry = entry;
+      let liveSnap = {
+        id: def.id,
+        trackName: entry.ctrl.trackName,
+        state: entry.ctrl.toJSON(),
+      };
+      const trackLabel = liveSnap.trackName || def.label || def.id;
+      recordAction({
+        label: `Paste ${trackLabel}`,
+        display: trackLabel,
+        beforeDisplay: "None",
+        undo: () => {
+          if (!liveEntry) return;
+          liveSnap = {
+            id: def.id,
+            trackName: liveEntry.ctrl.trackName,
+            state: liveEntry.ctrl.toJSON(),
+          };
+          this._removeInstrument(liveEntry, liveEntry.row, { recordUndo: false });
+        },
+        redo: () => {
+          liveEntry = this._restoreTrackAt(liveSnap, index);
+        },
+      });
     }
     entry?.ctrl?.dispatchEvent(
       new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: entry.ctrl } }),
@@ -1807,7 +1907,16 @@ export default class PlaygroundApp extends HTMLElement {
     return entry;
   }
 
-  _removeInstrument(entry, row) {
+  _removeInstrument(entry, row, { recordUndo = true } = {}) {
+    const index = this._slotEntries().indexOf(entry);
+    const snapshot =
+      recordUndo && !this._isLoadingState && !undoHistory.suspended && index >= 0
+        ? {
+            id: entry.def.id,
+            trackName: entry.ctrl.trackName,
+            state: entry.ctrl.toJSON(),
+          }
+        : null;
     this._analysisBus.removeInstrument(entry.analysisKey);
     this._transportEl.unregisterInstrument(entry.ctrl);
     entry.ctrl.disconnect();
@@ -1834,6 +1943,21 @@ export default class PlaygroundApp extends HTMLElement {
     }
     if (!this._isLoadingState) {
       this._debouncedSave();
+    }
+    if (snapshot) {
+      let liveEntry = entry;
+      const trackLabel = snapshot.trackName || entry.def.label || entry.def.id;
+      recordAction({
+        label: `Remove ${trackLabel}`,
+        display: "Removed",
+        beforeDisplay: trackLabel,
+        undo: () => {
+          liveEntry = this._restoreTrackAt(snapshot, index);
+        },
+        redo: () => {
+          if (liveEntry) this._removeInstrument(liveEntry, liveEntry.row, { recordUndo: false });
+        },
+      });
     }
   }
 
@@ -2045,9 +2169,15 @@ export default class PlaygroundApp extends HTMLElement {
    * frame slices while existing tracks keep playing, then swaps cleanly on the next
    * bar downbeat. When stopped, swaps synchronously via one DocumentFragment.
    */
-  async _applyState(state, { save = true } = {}) {
+  async _applyState(state, { save = true, recordUndo = true } = {}) {
     const epoch = ++this._loadEpoch;
     const failures = [];
+    const shouldRecordUndo =
+      save &&
+      recordUndo &&
+      !undoHistory.suspended &&
+      (this._instruments.length > 0 || this._pendingInstruments.length > 0);
+    const beforeState = shouldRecordUndo ? this._getState() : null;
     const liveSwap =
       !!this._transportEl?.playing &&
       typeof requestAnimationFrame === "function" &&
@@ -2061,8 +2191,8 @@ export default class PlaygroundApp extends HTMLElement {
       const frag = document.createDocumentFragment();
 
       const cleanupStaged = () => {
-        for (const entry of staged) {
-          try { entry.ctrl.disconnect(); } catch {}
+        for (const item of staged) {
+          try { item.entry?.ctrl?.disconnect(); } catch {}
         }
       };
 
@@ -2077,6 +2207,8 @@ export default class PlaygroundApp extends HTMLElement {
         if (!typeDef) {
           failures.push(`${instDef.id}: unknown instrument type`);
         } else {
+          const prevSuspended = undoHistory.suspended;
+          undoHistory.suspended = true;
           try {
             const entry = this._buildInstrumentEntry(typeDef, { bpm: targetBpm });
             if (instDef.state) entry.ctrl.fromJSON(instDef.state);
@@ -2087,6 +2219,8 @@ export default class PlaygroundApp extends HTMLElement {
           } catch (err) {
             console.error(`[playground] Failed to stage "${instDef.id}":`, err);
             failures.push(`${instDef.id}: ${err?.message ?? err}`);
+          } finally {
+            undoHistory.suspended = prevSuspended;
           }
         }
         if (i % 2 === 1 && i < instDefs.length - 1) await nextFrame();
@@ -2105,6 +2239,8 @@ export default class PlaygroundApp extends HTMLElement {
 
       this._isLoadingState = true;
       this._autosave.suspended = true;
+      const prevSuspended = undoHistory.suspended;
+      undoHistory.suspended = true;
       try {
         if (state.songName !== undefined) this._setCurrentSongName(state.songName);
         this._clearAllInstruments();
@@ -2131,6 +2267,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._mixerEl?.requestRender?.();
         this._trackerEl?.requestRender?.();
       } finally {
+        undoHistory.suspended = prevSuspended;
         this._bulkFragment = null;
         this._isLoadingState = false;
         this._autosave.suspended = false;
@@ -2138,6 +2275,8 @@ export default class PlaygroundApp extends HTMLElement {
     } else {
       this._isLoadingState = true;
       this._autosave.suspended = true;
+      const prevSuspended = undoHistory.suspended;
+      undoHistory.suspended = true;
       try {
         if (state.songName !== undefined) {
           this._setCurrentSongName(state.songName);
@@ -2163,7 +2302,7 @@ export default class PlaygroundApp extends HTMLElement {
               continue;
             }
             try {
-              const entry = this._addInstrument(typeDef, false);
+              const entry = this._addInstrument(typeDef, false, { recordUndo: false });
               if (entry && instDef.state) entry.ctrl.fromJSON(instDef.state);
               if (entry && instDef.trackName && !instDef.state?.trackName) {
                 entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
@@ -2190,6 +2329,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._mixerEl?.requestRender?.();
         this._trackerEl?.requestRender?.();
       } finally {
+        undoHistory.suspended = prevSuspended;
         this._bulkFragment = null;
         this._isLoadingState = false;
         this._autosave.suspended = false;
@@ -2200,6 +2340,15 @@ export default class PlaygroundApp extends HTMLElement {
       // Keep the original intact (backup) and tell the user; don't overwrite their save with a partial load.
       this._showSaveStatus({ ok: false, label: "⚠ Restore problem", error: `Some instruments couldn't be restored (${failures.join("; ")}). The full saved state is kept as a backup — see Songs → Recover.` });
       return failures;
+    }
+    if (beforeState) {
+      recordAction({
+        label: "Load song",
+        display: state.songName || "Song",
+        beforeDisplay: beforeState.songName || `${beforeState.instruments.length} tracks`,
+        undo: () => this._applyState(beforeState, { save: true, recordUndo: false }),
+        redo: () => this._applyState(state, { save: true, recordUndo: false }),
+      });
     }
     if (save) this._debouncedSave();
     return failures;

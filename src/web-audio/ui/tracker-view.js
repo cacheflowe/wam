@@ -9,6 +9,8 @@
  */
 import { Events } from "../global/events.js";
 import { NOTE_NAMES } from "../global/scales.js";
+import { undoHistory } from "../global/undo-history.js";
+import { recordAction } from "../global/undo-recorder.js";
 import { injectTrackerCSS } from "./tracker-css.js";
 import { PressGuard } from "./press-guard.js";
 import {
@@ -25,7 +27,6 @@ import {
 } from "./tracker-edit.js";
 
 const STEPS = 16;
-const MAX_HISTORY = 40;
 const LOWER_PIANO = { z: 0, s: 1, x: 2, d: 3, c: 4, v: 5, g: 6, b: 7, h: 8, n: 9, j: 10, m: 11 };
 const UPPER_PIANO = { q: 12, "2": 13, w: 14, "3": 15, e: 16, r: 17, "5": 18, t: 19, "6": 20, y: 21, "7": 22, u: 23 };
 
@@ -46,8 +47,8 @@ export class WamTracker extends HTMLElement {
     this.cursorRow = 0;
     this._selAnchor = null;
     this._clipboard = null;
-    this._undoStack = [];
-    this._redoStack = [];
+    this._undoBtn = null;
+    this._redoBtn = null;
     this.baseOctave = 3;
     this.editStep = 1;
     this.recordArmed = false;
@@ -57,6 +58,7 @@ export class WamTracker extends HTMLElement {
     this._rowHeadEls = [];
 
     this._onAnyChange = () => this.requestRender();
+    this._onUndoChange = () => this._updateUndoButtons();
     this._onStepActive = () => this._paintPlayheads();
     this._onMidiNote = (e) => this._handleMidiNote(e.detail);
     // Re-render only when the Launchkey's own Rec / Scale toggles actually changed (its state event fires
@@ -94,6 +96,7 @@ export class WamTracker extends HTMLElement {
     document.addEventListener(Events.STEP_ACTIVE, this._onStepActive);
     document.addEventListener(Events.MIDI_NOTE, this._onMidiNote);
     document.addEventListener(Events.LAUNCHKEY_STATE, this._onLaunchkeyState);
+    document.addEventListener(Events.UNDO_CHANGE, this._onUndoChange);
     this._guard.connect();
     this.render();
   }
@@ -112,6 +115,7 @@ export class WamTracker extends HTMLElement {
     document.removeEventListener(Events.STEP_ACTIVE, this._onStepActive);
     document.removeEventListener(Events.MIDI_NOTE, this._onMidiNote);
     document.removeEventListener(Events.LAUNCHKEY_STATE, this._onLaunchkeyState);
+    document.removeEventListener(Events.UNDO_CHANGE, this._onUndoChange);
   }
 
   /** Sequenced controls columns shown in the tracker. */
@@ -207,16 +211,18 @@ export class WamTracker extends HTMLElement {
     undoBtn.className = "wam-trk-btn";
     undoBtn.textContent = "↶";
     undoBtn.title = "Undo tracker edit (Ctrl/Cmd+Z)";
-    undoBtn.disabled = this._undoStack.length === 0;
+    undoBtn.disabled = !undoHistory.canUndoFor(this);
     undoBtn.addEventListener("click", () => this.undo());
+    this._undoBtn = undoBtn;
 
     const redoBtn = document.createElement("button");
     redoBtn.type = "button";
     redoBtn.className = "wam-trk-btn";
     redoBtn.textContent = "↷";
     redoBtn.title = "Redo tracker edit (Ctrl/Cmd+Y)";
-    redoBtn.disabled = this._redoStack.length === 0;
+    redoBtn.disabled = !undoHistory.canRedoFor(this);
     redoBtn.addEventListener("click", () => this.redo());
+    this._redoBtn = redoBtn;
     tools.append(undoBtn, redoBtn);
 
     const help = document.createElement("div");
@@ -389,7 +395,7 @@ export class WamTracker extends HTMLElement {
         acc.addEventListener("click", (e) => {
           e.stopPropagation();
           this.setCursor(col, row);
-          ctrl.updateStep(row, { accent: !step.accent });
+          this._withUndo("Toggle accent", () => ctrl.updateStep(row, { accent: !step.accent }));
         });
         meta.appendChild(acc);
       }
@@ -403,7 +409,7 @@ export class WamTracker extends HTMLElement {
           e.stopPropagation();
           this.setCursor(col, row);
           const next = ((step.ratchet ?? 1) % 3) + 1;
-          ctrl.updateStep(row, { ratchet: next });
+          this._withUndo("Cycle ratchet", () => ctrl.updateStep(row, { ratchet: next }));
         });
         meta.appendChild(rat);
       }
@@ -416,7 +422,7 @@ export class WamTracker extends HTMLElement {
         pr.addEventListener("click", (e) => {
           e.stopPropagation();
           this.setCursor(col, row);
-          this._cycleProb(ctrl, row, step);
+          this._withUndo("Cycle probability", () => this._cycleProb(ctrl, row, step));
         });
         meta.appendChild(pr);
       }
@@ -436,8 +442,7 @@ export class WamTracker extends HTMLElement {
       } else {
         this._selAnchor = null;
         this.setCursor(col, row);
-        this._pushHistory();
-        ctrl.updateStep(row, { active: !step?.active });
+        this._withUndo("Toggle step", () => ctrl.updateStep(row, { active: !step?.active }));
       }
       this._gridEl?.focus({ preventScroll: true });
     });
@@ -457,29 +462,48 @@ export class WamTracker extends HTMLElement {
     }
   }
 
-  _pushHistory() {
-    const snap = captureTrackerSnapshot(this.tracks());
-    this._undoStack.push(snap);
-    if (this._undoStack.length > MAX_HISTORY) this._undoStack.shift();
-    this._redoStack = [];
+  _updateUndoButtons() {
+    if (this._undoBtn) this._undoBtn.disabled = !undoHistory.canUndoFor(this);
+    if (this._redoBtn) this._redoBtn.disabled = !undoHistory.canRedoFor(this);
+  }
+
+  _withUndo(label, mutateFn) {
+    const before = captureTrackerSnapshot(this.tracks());
+    const prevSuspended = undoHistory.suspended;
+    undoHistory.suspended = true;
+    try {
+      mutateFn();
+    } finally {
+      undoHistory.suspended = prevSuspended;
+    }
+    const after = captureTrackerSnapshot(this.tracks());
+    recordAction({
+      scope: this,
+      label,
+      display: label,
+      beforeDisplay: "Before",
+      undo: () => {
+        restoreTrackerSnapshot(before);
+        this.render();
+      },
+      redo: () => {
+        restoreTrackerSnapshot(after);
+        this.render();
+      },
+    });
+    this._updateUndoButtons();
   }
 
   undo() {
-    const prev = this._undoStack.pop();
-    if (!prev) return false;
-    this._redoStack.push(captureTrackerSnapshot(this.tracks()));
-    restoreTrackerSnapshot(prev);
-    this.render();
-    return true;
+    const ok = Boolean(undoHistory.undo({ scope: this }));
+    this._updateUndoButtons();
+    return ok;
   }
 
   redo() {
-    const next = this._redoStack.pop();
-    if (!next) return false;
-    this._undoStack.push(captureTrackerSnapshot(this.tracks()));
-    restoreTrackerSnapshot(next);
-    this.render();
-    return true;
+    const ok = Boolean(undoHistory.redo({ scope: this }));
+    this._updateUndoButtons();
+    return ok;
   }
 
   copySelection() {
@@ -489,14 +513,16 @@ export class WamTracker extends HTMLElement {
 
   pasteClipboard() {
     if (!this._clipboard?.length) return false;
-    this._pushHistory();
-    pasteClipboardRows(this.tracks(), this._clipboard, this.cursorCol, this.cursorRow, STEPS);
+    this._withUndo("Tracker paste", () => {
+      pasteClipboardRows(this.tracks(), this._clipboard, this.cursorCol, this.cursorRow, STEPS);
+    });
     return true;
   }
 
   transposeSelection(dir) {
-    this._pushHistory();
-    transposeSelectionRect(this.tracks(), this._rect(), dir, !!this._selAnchor);
+    this._withUndo("Tracker transpose", () => {
+      transposeSelectionRect(this.tracks(), this._rect(), dir, !!this._selAnchor);
+    });
   }
 
   _handleMidiNote(detail) {
@@ -517,11 +543,12 @@ export class WamTracker extends HTMLElement {
     const playingStep = ctrl.sequencer?.activeStep ?? -1;
     const targetRow = armed && playingStep >= 0 ? playingStep : this.cursorRow;
     const note = snapNoteToTrack(ctrl, detail.rawNote ?? detail.note, detail.scaleSnap ?? this.scaleSnap);
-    this._pushHistory();
-    ctrl.updateStep(targetRow, {
-      active: true,
-      note,
-      ...(ctrl.sequencer?.capabilities?.accent ? { accent: (detail.velocity ?? 0.8) >= 0.9 } : {}),
+    this._withUndo("Tracker MIDI note", () => {
+      ctrl.updateStep(targetRow, {
+        active: true,
+        note,
+        ...(ctrl.sequencer?.capabilities?.accent ? { accent: (detail.velocity ?? 0.8) >= 0.9 } : {}),
+      });
     });
     if (!detail.playedLive && playingStep < 0 && typeof ctrl._instrument?.triggerSequenceStep === "function") {
       ctrl.playNote?.(note, { velocity: detail.velocity ?? 0.85, snapToScale: false });
@@ -567,14 +594,16 @@ export class WamTracker extends HTMLElement {
   }
 
   _transposeStep(ctrl, row, step, dir) {
-    this._pushHistory();
-    ctrl.updateStep(row, { active: true, note: transposeStepNote(ctrl, step, dir) });
+    this._withUndo("Tracker transpose step", () => {
+      ctrl.updateStep(row, { active: true, note: transposeStepNote(ctrl, step, dir) });
+    });
   }
 
   _enterPianoNote(ctrl, row, semitoneOffset) {
     const midi = snapNoteToTrack(ctrl, (this.baseOctave + 1) * 12 + semitoneOffset, true);
-    this._pushHistory();
-    ctrl.updateStep(row, { active: true, note: midi });
+    this._withUndo("Tracker enter note", () => {
+      ctrl.updateStep(row, { active: true, note: midi });
+    });
     if (this.editStep > 0) this.setCursor(this.cursorCol, this.cursorRow + this.editStep);
   }
 
