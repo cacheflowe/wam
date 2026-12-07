@@ -1211,24 +1211,30 @@ export class HudVisualsApp extends HTMLElement {
   _applyGridTemplate(beatPhase = 0, energy = 0) {
     if (!this._grid || !this._tiles.size) return;
     const n = this._tiles.size;
-    const forceShow = this._streamTileMode === "always" && !!this._streamTile;
+    const stTile = this._streamTile;
+    const forceShow = this._streamTileMode === "always" && !!stTile;
     const tpl = computeGridTemplate(forceShow ? n + 1 : n, this._layoutIndex, beatPhase, energy);
+    const showStream =
+      !!stTile &&
+      this._streamTileMode !== "off" &&
+      (forceShow || (this._streamTileMode === "auto" && tpl.emptyCells > 0));
+
     this._grid.style.gridTemplateColumns = tpl.columns;
     this._grid.style.gridTemplateRows = tpl.rows;
     if (this._layoutTag) this._layoutTag.textContent = `[${tpl.name}]`;
     let idx = 0;
     for (const entry of this._tiles.values()) {
-      const sp = tpl.spans[idx++];
+      const sp = tpl.spans[idx];
       if (sp) {
-        entry.el.style.gridColumn = sp.colSpan > 1 ? `span ${sp.colSpan}` : "";
+        const isLastWithVoid = !showStream && tpl.emptyCells > 0 && idx === n - 1;
+        const effectiveColSpan = sp.colSpan + (isLastWithVoid ? tpl.emptyCells : 0);
+        entry.el.style.gridColumn = effectiveColSpan > 1 ? `span ${effectiveColSpan}` : "";
         entry.el.style.gridRow = sp.rowSpan > 1 ? `span ${sp.rowSpan}` : "";
       }
+      idx++;
     }
 
-    const stTile = this._streamTile;
     if (!stTile) return;
-    const showStream =
-      this._streamTileMode !== "off" && (forceShow || (this._streamTileMode === "auto" && tpl.emptyCells > 0));
     if (showStream) {
       const wasConnected = stTile.el.isConnected;
       if (!wasConnected) this._grid.appendChild(stTile.el);

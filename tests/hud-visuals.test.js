@@ -131,6 +131,28 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(seenCols.size).toBeGreaterThan(2);
   });
 
+  it("computeGridTemplate keeps single-column/single-row grids at 1fr and track sums >= 1fr across all presets and phases", () => {
+    const phases = [0, 0.25, 0.5, 0.75];
+    const energies = [0, 1];
+    for (let count = 1; count <= 8; count++) {
+      for (let preset = 0; preset < LAYOUT_PRESETS.length; preset++) {
+        for (const phase of phases) {
+          for (const energy of energies) {
+            const tpl = computeGridTemplate(count, preset, phase, energy);
+            const colTracks = tpl.columns.split(" ").map((s) => parseFloat(s));
+            const rowTracks = tpl.rows.split(" ").map((s) => parseFloat(s));
+            if (tpl.colCount === 1) expect(tpl.columns).toBe("1fr");
+            if (tpl.rowCount === 1) expect(tpl.rows).toBe("1fr");
+            const colSum = colTracks.reduce((a, b) => a + b, 0);
+            const rowSum = rowTracks.reduce((a, b) => a + b, 0);
+            expect(colSum).toBeGreaterThanOrEqual(tpl.colCount - 0.01);
+            expect(rowSum).toBeGreaterThanOrEqual(tpl.rowCount - 0.01);
+          }
+        }
+      }
+    }
+  });
+
   it("<hud-visuals-app> renders per-instrument HUD tiles, bounded stream logs, layout morphing, blend toggle, and cleans up", () => {
     const hud = document.createElement("hud-visuals-app");
     hud.autoSim = false;
@@ -498,6 +520,14 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     modeSelect.value = "off";
     modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
     expect(hud.querySelector("[data-hud-stream-tile]")).toBeNull();
+
+    // 3 instruments on ASYM-LEFT with streamTileMode = "off" -> 3rd tile expands (span 2) to eliminate trailing void
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", active: true, audible: true, hasPattern: true },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare", active: true, audible: true, hasPattern: true },
+      { slot: 3, id: 3, instrument: "hihat", name: "Hat", active: true, audible: true, hasPattern: true },
+    ]);
+    expect(hud.querySelector('.hud-tile[data-slot-key="3"]').style.gridColumn).toBe("span 2");
 
     hud.remove();
   });

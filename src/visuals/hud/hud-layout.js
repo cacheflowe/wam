@@ -134,6 +134,10 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
     const mod = (c % 2 === 0 ? 1 : -1) * osc * stretch;
     colWeights.push(Math.max(0.55, base + mod));
   }
+  const colSum = colWeights.reduce((a, b) => a + b, 0);
+  const columns = colCount === 1
+    ? "1fr"
+    : colWeights.map((w) => `${((w * colCount) / colSum).toFixed(3)}fr`).join(" ");
 
   const rowWeights = [];
   for (let r = 0; r < rowCount; r++) {
@@ -144,11 +148,15 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
     const mod = (r % 2 === 0 ? -1 : 1) * osc * stretch * 0.85;
     rowWeights.push(Math.max(0.55, base + mod));
   }
+  const rowSum = rowWeights.reduce((a, b) => a + b, 0);
+  const rows = rowCount === 1
+    ? "1fr"
+    : rowWeights.map((w) => `${((w * rowCount) / rowSum).toFixed(3)}fr`).join(" ");
 
   return {
     name,
-    columns: colWeights.map((w) => `${w.toFixed(3)}fr`).join(" "),
-    rows: rowWeights.map((w) => `${w.toFixed(3)}fr`).join(" "),
+    columns,
+    rows,
     spans,
     colCount,
     rowCount,
