@@ -114,6 +114,7 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     flushGestures();
     stop();
     undoHistory.clear();
+    localStorage.removeItem("wam-value-hud-tucked");
     document.body.innerHTML = "";
   });
 
@@ -218,6 +219,64 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     vi.advanceTimersByTime(3100);
     expect(hud.hasAttribute("data-active")).toBe(false);
     expect(hud.hidden).toBe(false);
+  });
+
+  it("<wam-value-hud> dismisses immediately via ✕, tucks/hides persistently via ▴/▾, and sets wide non-wrapping mobile CSS", () => {
+    const hud = document.createElement("wam-value-hud");
+    document.body.appendChild(hud);
+
+    document.dispatchEvent(
+      new CustomEvent(Events.VALUE_HUD, {
+        detail: { key: "k", label: "Acid Synth · Filter Cutoff", display: "950 Hz", startDisplay: "400 Hz" },
+      }),
+    );
+    expect(hud.hasAttribute("data-active")).toBe(true);
+
+    // Clicking ✕ dismisses immediately
+    const dismissBtn = hud.querySelector("[data-vh-dismiss]");
+    expect(dismissBtn).toBeTruthy();
+    dismissBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    expect(hud.hasAttribute("data-active")).toBe(false);
+
+    // Tapping ▴ tucks/hides the HUD, persists to localStorage, and suppresses incoming popups
+    const tuckBtn = hud.querySelector("[data-vh-tuck]");
+    expect(tuckBtn).toBeTruthy();
+    tuckBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    expect(hud.tucked).toBe(true);
+    expect(hud.hasAttribute("data-tucked")).toBe(true);
+    expect(localStorage.getItem("wam-value-hud-tucked")).toBe("1");
+
+    document.dispatchEvent(
+      new CustomEvent(Events.VALUE_HUD, {
+        detail: { key: "k2", label: "Kick · Drive", display: "50%", startDisplay: "10%" },
+      }),
+    );
+    expect(hud.hasAttribute("data-active")).toBe(false);
+
+    // Ctrl+Z keyboard undo still works while tucked
+    const knob = mkKnob(0.3);
+    moveLikeHardware(knob, 0.8);
+    flushGestures();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    expect(knob.value).toBeCloseTo(0.3, 5);
+    expect(hud.hasAttribute("data-active")).toBe(false);
+
+    // Remounting picks up persisted tucked state, and tapping ▾ untucks cleanly
+    hud.remove();
+    const hud2 = document.createElement("wam-value-hud");
+    document.body.appendChild(hud2);
+    expect(hud2.tucked).toBe(true);
+    expect(hud2.hasAttribute("data-tucked")).toBe(true);
+
+    hud2.querySelector("[data-vh-tuck]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    expect(hud2.tucked).toBe(false);
+    expect(hud2.hasAttribute("data-tucked")).toBe(false);
+    expect(localStorage.getItem("wam-value-hud-tucked")).toBeNull();
+
+    // Verify wide mobile card & single-line non-wrapping label CSS rules
+    const cssText = [...document.head.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(cssText).toContain("width: calc(100vw - 12px); max-width: 560px;");
+    expect(cssText).toMatch(/\.wam-vh-label\s*\{[^}]*white-space:\s*nowrap;/);
   });
 });
 
@@ -347,6 +406,7 @@ describe("ranged sliders and selects reach undo + HUD", () => {
     flushGestures();
     stop();
     undoHistory.clear();
+    localStorage.removeItem("wam-value-hud-tucked");
     document.body.innerHTML = "";
   });
 
@@ -455,6 +515,7 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     flushGestures();
     stop();
     undoHistory.clear();
+    localStorage.removeItem("wam-value-hud-tucked");
     document.body.innerHTML = "";
   });
 
