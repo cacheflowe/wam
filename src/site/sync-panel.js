@@ -123,7 +123,11 @@ export class WamSyncPanel extends HTMLElement {
       role: field("role").value,
       authKey: field("authKey").value,
     });
-    field("transport").addEventListener("change", () => this._syncTransportFields(connPatch()));
+    field("transport").addEventListener("change", () => {
+      const nextTransport = field("transport").value === "broadcast" ? "broadcast" : "distributed";
+      syncManager.update({ transport: nextTransport });
+      this._syncTransportFields(connPatch());
+    });
     field("url").addEventListener("input", () => this._showWarnings(connPatch()));
     this.addEventListener("click", async (e) => {
       const action = e.target.closest("[data-action]")?.dataset.action;
@@ -174,6 +178,11 @@ export class WamSyncPanel extends HTMLElement {
     const status = syncManager.status;
     const s = syncManager.settings;
     const isBc = syncManager.transport === "broadcast";
+    const transportEl = this.querySelector('[name="transport"]');
+    if (transportEl && transportEl.value !== syncManager.transport) {
+      transportEl.value = syncManager.transport;
+      this._syncTransportFields({ ...s, transport: syncManager.transport });
+    }
     this.querySelector(".wam-sync-dot").dataset.status = status;
     this.querySelector(".wam-sync-status-text").textContent =
       status === "connected"

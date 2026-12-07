@@ -114,6 +114,7 @@ export class VisualSyncAdapter {
     this.messages = [];
     this.logPaused = false;
     this._seq = 0;
+    this._lastSnapshotReqAt = 0;
     this._listeners = new Set();
 
     this._storeListener = {
@@ -166,6 +167,17 @@ export class VisualSyncAdapter {
     }
 
     if (!bypassBus) {
+      if ((source === "ws" || source === "bc") && (key === StoreKeys.TRIGGER || key === StoreKeys.PARAM_CHANGE)) {
+        const added = this.bus.ensureSlotFromPayload(value);
+        if (added) this._requestSnapshotThrottled(1000);
+      }
+      if (
+        (source === "ws" || source === "bc") &&
+        (key === StoreKeys.TRANSPORT_BEAT || key === StoreKeys.TRANSPORT_PLAYING) &&
+        (this.bus._slotsFromSim || this.bus.slots.length === 0)
+      ) {
+        this._requestSnapshotThrottled(1500);
+      }
       if (key === StoreKeys.TRIGGER) {
         this.bus.pushTrigger(value);
       } else if (key === StoreKeys.TRANSPORT_BEAT) {
@@ -258,6 +270,30 @@ export class VisualSyncAdapter {
     if (playing != null) this.bus.setPlaying(playing);
     const songName = store.get(StoreKeys.SONG_NAME);
     if (songName != null) this.bus.setSongName(songName);
+  }
+
+  requestSnapshot() {
+    this.store?.requestSnapshot?.();
+    this._bc?.requestSnapshot?.();
+  }
+
+  _requestSnapshotThrottled(minIntervalMs = 1000) {
+    const now = Date.now();
+    if (now - this._lastSnapshotReqAt < minIntervalMs) return;
+    this._lastSnapshotReqAt = now;
+    this.requestSnapshot();
+  }
+
+  /** Persist transport immediately and auto-connect/hot-swap when switching to BroadcastChannel or while active. */
+  setTransport(transport, { save = true, autoConnect = true } = {}) {
+    const next = normalizeTransport(transport);
+    this.settings.transport = next;
+    if (save) this._saveVisualSettings();
+    if (autoConnect && (this.settings.enabled || next === "broadcast")) {
+      this.connect({ transport: next }, { save });
+    } else {
+      this._notify();
+    }
   }
 
   connect(patch = {}, { save = true } = {}) {

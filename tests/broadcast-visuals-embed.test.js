@@ -191,4 +191,25 @@ describe("BroadcastBridge & embeddable Visuals iframe panel", () => {
     expect(fakeWsStore.solidSocket.dispose).toHaveBeenCalled();
     hostStore.dispose();
   });
+
+  it("VisualSyncAdapter.setTransport('broadcast') persists transport and restores it on reload", () => {
+    localStorage.clear();
+    const hub = makeMockChannelHub();
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, { search: "", createChannel: hub });
+
+    sync.setTransport("broadcast");
+    expect(sync.settings.transport).toBe("broadcast");
+    expect(sync.settings.enabled).toBe(true);
+    expect(sync.status).toBe("connected");
+
+    // Reloaded adapter picks up persisted BroadcastChannel transport
+    const reloaded = new VisualSyncAdapter(new VisualBus(), { search: "", createChannel: hub });
+    expect(reloaded.settings.transport).toBe("broadcast");
+    expect(reloaded.settings.enabled).toBe(true);
+
+    sync.dispose();
+    reloaded.dispose();
+    localStorage.clear();
+  });
 });

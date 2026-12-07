@@ -65,7 +65,7 @@ export class SyncManager extends EventTarget {
   }
 
   /** Load settings (localStorage, then URL params) and create the store. Call once at startup. */
-  init(search = typeof location !== "undefined" ? location.search : "") {
+  init(search = typeof location !== "undefined" ? location.search : "", { localOnly = false } = {}) {
     try {
       Object.assign(this.settings, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
     } catch {}
@@ -93,7 +93,22 @@ export class SyncManager extends EventTarget {
       if (params.get("name")) this.settings.name = params.get("name");
     }
 
-    this._apply();
+    if (localOnly) {
+      const old = window._store ?? null;
+      const next = new AppStore();
+      if (old) {
+        next.listeners.push(...old.listeners);
+        for (const [key, objs] of Object.entries(old.methods)) (next.methods[key] ??= []).push(...objs);
+        Object.assign(next.state, old.state);
+        this._dispose(old);
+      }
+      window._store = next;
+      window._syncRole = "observer";
+      this._seenData = {};
+      this._changed();
+    } else {
+      this._apply();
+    }
     // Connection status via AppStoreDistributed's own keys. Registered once;
     // store swaps carry named listeners over.
     window._store.addListener(this, AppStoreDistributed.CONNECTED);

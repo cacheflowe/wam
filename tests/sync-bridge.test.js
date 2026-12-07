@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { TransportSync } from "../src/site/sync-bridge.js";
-import { SyncManager } from "../src/site/sync-manager.js";
+import { SyncManager, DEFAULT_SETTINGS, syncManager } from "../src/site/sync-manager.js";
 import { AppStoreBroadcast } from "../src/site/app-store-broadcast.js";
 import "../src/site/sync-panel.js";
 
@@ -259,7 +259,9 @@ describe("SyncManager", () => {
     delete window._store;
   });
 
-  it("<wam-sync-panel> switches between BroadcastChannel and AppStoreDistributed fields cleanly", () => {
+  it("<wam-sync-panel> switches and immediately persists transport selection across reloads", () => {
+    localStorage.clear();
+    syncManager.settings = { ...DEFAULT_SETTINGS };
     const panel = document.createElement("wam-sync-panel");
     document.body.appendChild(panel);
 
@@ -277,6 +279,14 @@ describe("SyncManager", () => {
     expect(authLabel.hidden).toBe(true);
     expect(panel.querySelector(".wam-sync-warn").hidden).toBe(true);
 
+    // Persisted immediately to localStorage and restored on a fresh SyncManager.init()
+    expect(JSON.parse(localStorage.getItem("wam_sync_settings")).transport).toBe("broadcast");
+    const restored = new SyncManager({ createBroadcastChannel: makeMockChannelHub() }).init("", { localOnly: true });
+    expect(restored.transport).toBe("broadcast");
+
     panel.remove();
+    syncManager.update({ ...DEFAULT_SETTINGS }, { save: false });
+    localStorage.clear();
+    delete window._store;
   });
 });

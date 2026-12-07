@@ -1291,13 +1291,14 @@ export default class PlaygroundApp extends HTMLElement {
     this._drawer.addPanel("sync", document.createElement("wam-sync-panel"), "Sync", { tabLabel: "⇄ Sync" });
     // Transport sync + performance-stream switches follow the Sync settings.
     this._stopSyncBridge = startSyncBridge(this._transportEl);
-    this._lastSyncStatus = syncManager.status;
+    this._lastSyncSig = `${syncManager.status}:${syncManager.transport}:${syncManager.settings.channel}`;
     this._onSyncChange = (e) => {
       const nextStatus = e?.detail?.status ?? syncManager.status;
-      if (nextStatus === "connected" && this._lastSyncStatus !== "connected") {
+      const nextSig = `${nextStatus}:${syncManager.transport}:${syncManager.settings.channel}`;
+      if (nextStatus === "connected" && nextSig !== this._lastSyncSig) {
         this._publishStreamSnapshot();
       }
-      this._lastSyncStatus = nextStatus;
+      this._lastSyncSig = nextSig;
     };
     syncManager.addEventListener("change", this._onSyncChange);
     if (syncManager.status === "connected") this._publishStreamSnapshot();
@@ -1756,6 +1757,7 @@ export default class PlaygroundApp extends HTMLElement {
         entry.ctrl.resetSequencer?.();
         entry.instrument.reset?.();
       }
+      this._publishInstrumentList(true);
       if (!syncManager.settings.syncTransport) {
         performanceStream.transportState({ playing: true, bpm: this._transportEl.bpm }, { echoLocal: false });
       }

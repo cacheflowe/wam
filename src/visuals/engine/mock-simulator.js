@@ -55,7 +55,7 @@ export class MockPerformanceSimulator {
     const seededSlots = DEFAULT_SIM_SLOTS.map((slot) =>
       slot.instrument === "acid" ? { ...slot, params: { cutoff: 950, cutoffNorm: 0.556, resonance: 18 } } : { ...slot },
     );
-    this.bus.setInstruments(seededSlots);
+    this.bus.setInstruments(seededSlots, { fromSim: true });
     this.sync?.recordEvent(StoreKeys.INSTRUMENTS_LIST, seededSlots, "sim");
     this.bus.setPlaying(true);
     this.bus.setBpm(this.bpm);
@@ -64,15 +64,17 @@ export class MockPerformanceSimulator {
     this._notify();
   }
 
-  stop() {
+  stop({ preserveClock = false } = {}) {
     if (!this.running) return;
     this.running = false;
     if (this._timerId != null) {
       this._clearTimer(this._timerId);
       this._timerId = null;
     }
-    this.bus.setPlaying(false);
-    this.sync?.recordEvent(StoreKeys.TRANSPORT_PLAYING, false, "sim");
+    if (!preserveClock) {
+      this.bus.setPlaying(false);
+      this.sync?.recordEvent(StoreKeys.TRANSPORT_PLAYING, false, "sim");
+    }
     this._notify();
   }
 

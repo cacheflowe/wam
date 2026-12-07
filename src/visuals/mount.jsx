@@ -61,7 +61,7 @@ function VisualsAppRoot({ container }) {
     const unsubSync = sync.onChange((adapter) => {
       const latest = adapter.messages[0];
       if (latest && (latest.source === "ws" || latest.source === "bc") && sim.running) {
-        sim.stop();
+        sim.stop({ preserveClock: true });
       }
     });
     sync.start();

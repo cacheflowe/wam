@@ -91,6 +91,7 @@ export class VisualBus {
       any: 0,
     };
     this.songName = null;
+    this._slotsFromSim = false;
     this._structureListeners = new Set();
     this._stepCount = 0;
   }
@@ -114,6 +115,7 @@ export class VisualBus {
     this.typeEnv.clear();
     this.slots = [];
     this.songName = null;
+    this._slotsFromSim = false;
     this._stepCount = 0;
     Object.assign(this.clock, {
       playing: false,
@@ -155,10 +157,13 @@ export class VisualBus {
     this._notifyStructure();
   }
 
-  setInstruments(list) {
+  setInstruments(list, { fromSim = false } = {}) {
+    this._slotsFromSim = !!fromSim;
     this.slots = Array.isArray(list) ? list.map((s) => ({ ...s })) : [];
+    const activeKeys = new Set();
     for (const slot of this.slots) {
       const key = slot.id ?? `slot:${slot.slot}`;
+      activeKeys.add(key);
       let sEnv = this.slotEnv.get(key);
       if (!sEnv) {
         sEnv = makeEnvelope(slot.color || "#ffffff");
@@ -177,6 +182,44 @@ export class VisualBus {
       }
     }
     this._notifyStructure();
+  }
+
+  /**
+   * Self-heal missing slots when live triggers/params arrive before `instruments.list`
+   * (or clear stale MockPerformanceSimulator slots immediately when live audio starts).
+   */
+  ensureSlotFromPayload(payload) {
+    if (!payload || typeof payload !== "object") return false;
+    let changed = false;
+    if (this._slotsFromSim) {
+      this.slots = [];
+      this.slotEnv.clear();
+      this._slotsFromSim = false;
+      changed = true;
+    }
+    const slotKey = payload.id ?? `slot:${payload.slot ?? 0}`;
+    if (!this.slots.some((s) => (s.id ?? `slot:${s.slot}`) === slotKey)) {
+      this.slots.push({
+        slot: payload.slot ?? this.slots.length + 1,
+        id: payload.id,
+        instrument: payload.instrument || "unknown",
+        name: payload.name || payload.instrument || "Inst",
+        color: payload.color || "#ffffff",
+      });
+      this.slots.sort((a, b) => Number(a.slot ?? 0) - Number(b.slot ?? 0));
+      let sEnv = this.slotEnv.get(slotKey);
+      if (!sEnv) {
+        sEnv = makeEnvelope(payload.color || "#ffffff");
+        this.slotEnv.set(slotKey, sEnv);
+      }
+      const instType = payload.instrument || "unknown";
+      if (!this.typeEnv.get(instType)) {
+        this.typeEnv.set(instType, makeEnvelope(payload.color || "#ffffff"));
+      }
+      changed = true;
+    }
+    if (changed) this._notifyStructure();
+    return changed;
   }
 
   _mergeParams(env, paramsObj) {

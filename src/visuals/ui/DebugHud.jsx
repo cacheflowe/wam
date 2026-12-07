@@ -4,7 +4,7 @@
  * timing, slot->visual module routing with live energy bars, Post-FX rack bindings,
  * camera/scene auto-director controls, and the offline groove simulator.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MODULATION_RULES } from "../engine/visual-bus.js";
 import { VISUAL_MODULES, defaultModuleForInstrument } from "../modules/registry.js";
 import { SCENE_PRESETS } from "../scenes/registry.js";
@@ -12,6 +12,7 @@ import { FX_DEFINITIONS } from "../fx/registry.js";
 import { CAMERA_MODES } from "../camera/CameraDirector.jsx";
 import { DEFAULT_SIM_SLOTS } from "../engine/mock-simulator.js";
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
+import "./visual-sync-panel.js";
 
 const STYLES = {
   pill: {
@@ -145,10 +146,7 @@ export default function DebugHud({
   onToggleFullscreen,
 }) {
   const [tab, setTab] = useState("stream");
-  const [filter, setFilter] = useState("all");
-  const [transport, setTransport] = useState(sync.settings.transport || "distributed");
-  const [url, setUrl] = useState(sync.settings.url);
-  const [channel, setChannel] = useState(sync.settings.channel);
+  const syncPanelRef = useRef(null);
   const [snap, setSnap] = useState(() => ({
     status: sync.status,
     simRunning: sim.running,
@@ -159,10 +157,14 @@ export default function DebugHud({
     playing: bus.clock.playing,
     songName: bus.songName,
     slots: bus.slots,
-    messages: [...sync.messages],
-    logPaused: sync.logPaused,
     slotEnergies: {},
   }));
+
+  useEffect(() => {
+    if (visible && tab === "stream") {
+      syncPanelRef.current?.bind({ sync, bus, sim, showPlaygroundLink: true });
+    }
+  }, [visible, tab, sync, bus, sim]);
 
   // Throttled 15Hz HUD snapshot ONLY while HUD is visible (0 overhead when hidden)
   useEffect(() => {
@@ -182,8 +184,6 @@ export default function DebugHud({
         playing: bus.clock.playing,
         songName: bus.songName,
         slots: [...bus.slots],
-        messages: [...sync.messages],
-        logPaused: sync.logPaused,
         slotEnergies,
       });
     };
@@ -219,14 +219,6 @@ export default function DebugHud({
       </button>
     );
   }
-
-  const filteredMessages = snap.messages.filter((m) => {
-    if (filter === "all") return true;
-    if (filter === "trigger") return m.key === StoreKeys.TRIGGER;
-    if (filter === "beat") return m.key === StoreKeys.TRANSPORT_BEAT;
-    if (filter === "instruments") return m.key === StoreKeys.INSTRUMENTS_LIST;
-    return true;
-  });
 
   const activeSlots = snap.slots.length ? snap.slots : DEFAULT_SIM_SLOTS;
 
@@ -288,146 +280,7 @@ export default function DebugHud({
       </div>
 
       <div style={STYLES.body}>
-        {tab === "stream" && (
-          <>
-            <div style={STYLES.sectionCard}>
-              <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
-                <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
-                  Sync Observer ({snap.status})
-                </span>
-                <a href="#playground-app" style={{ color: "#93c5fd", textDecoration: "none", fontSize: 10 }}>
-                  Playground ↗
-                </a>
-              </div>
-              <div style={STYLES.row}>
-                <select
-                  style={{ ...STYLES.input, flex: 2 }}
-                  value={transport}
-                  onChange={(e) => setTransport(e.target.value)}
-                  aria-label="Sync Transport"
-                >
-                  <option value="broadcast">AppStoreBroadcast (BroadcastChannel)</option>
-                  <option value="distributed">AppStoreDistributed (WebSocket)</option>
-                </select>
-                <input
-                  style={{ ...STYLES.input, flex: 1 }}
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value)}
-                  placeholder="wam"
-                  aria-label="Sync Channel"
-                />
-              </div>
-              {transport === "distributed" && (
-                <div style={STYLES.row}>
-                  <input
-                    style={{ ...STYLES.input, flex: 1 }}
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="ws://localhost:3003/ws"
-                    aria-label="Oversite WebSocket URL"
-                  />
-                </div>
-              )}
-              <div style={STYLES.row}>
-                <button
-                  type="button"
-                  style={{ ...STYLES.btn, flex: 1, borderColor: "#475569" }}
-                  onClick={() => sync.connect({ transport, url: url.trim(), channel: channel.trim() || "wam" })}
-                >
-                  Connect Observer
-                </button>
-                <button
-                  type="button"
-                  style={STYLES.btn}
-                  onClick={() => sync.disconnect({ save: true })}
-                >
-                  Disconnect
-                </button>
-              </div>
-            </div>
-
-            <div style={STYLES.sectionCard}>
-              <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
-                <div style={STYLES.row}>
-                  {[
-                    ["all", "All"],
-                    ["trigger", "Trigger"],
-                    ["beat", "Beat"],
-                    ["instruments", "Slots"],
-                  ].map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setFilter(k)}
-                      style={{
-                        ...STYLES.btn,
-                        padding: "2px 6px",
-                        fontSize: 10,
-                        borderColor: filter === k ? "#f8fafc" : "#262b3d",
-                        color: filter === k ? "#fff" : "#94a3b8",
-                      }}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-                <div style={STYLES.row}>
-                  <button
-                    type="button"
-                    style={{ ...STYLES.btn, padding: "2px 6px", fontSize: 10 }}
-                    onClick={() => sync.setLogPaused(!snap.logPaused)}
-                  >
-                    {snap.logPaused ? "Resume" : "Pause"}
-                  </button>
-                  <button
-                    type="button"
-                    style={{ ...STYLES.btn, padding: "2px 6px", fontSize: 10 }}
-                    onClick={() => sync.clearMessages()}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  maxHeight: 360,
-                  overflowY: "auto",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 3,
-                  fontSize: 10,
-                }}
-              >
-                {filteredMessages.length === 0 ? (
-                  <div style={{ opacity: 0.5, padding: "12px 4px", textAlign: "center" }}>
-                    No messages yet — connect to Oversite or run the Offline Simulator [Space].
-                  </div>
-                ) : (
-                  filteredMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      style={{
-                        display: "flex",
-                        gap: 6,
-                        padding: "3px 5px",
-                        borderRadius: 3,
-                        background: "rgba(255,255,255,0.02)",
-                        borderLeft: `2px solid ${msg.payload?.color || (msg.key === StoreKeys.TRANSPORT_BEAT ? "#64748b" : "#94a3b8")}`,
-                      }}
-                    >
-                      <span style={{ opacity: 0.45, flexShrink: 0 }}>{msg.source}</span>
-                      <span style={{ color: "#cbd5e1", flexShrink: 0 }}>{msg.key}</span>
-                      <span style={{ opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {msg.summary}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </>
-        )}
+        {tab === "stream" && <wam-visual-sync-panel ref={syncPanelRef} />}
 
         {tab === "stage" && (
           <>

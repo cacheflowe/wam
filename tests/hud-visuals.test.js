@@ -1,12 +1,42 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { StoreKeys } from "../src/web-audio/global/store-keys.js";
 import { VisualBus } from "../src/visuals/engine/visual-bus.js";
-import { VisualSyncAdapter } from "../src/visuals/engine/sync-adapter.js";
+import { VisualSyncAdapter, VISUALS_SYNC_KEY } from "../src/visuals/engine/sync-adapter.js";
+import { AppStoreBroadcast } from "../src/site/app-store-broadcast.js";
 import { MockPerformanceSimulator } from "../src/visuals/engine/mock-simulator.js";
 import { createInstrumentDoodad } from "../src/visuals/hud/instrument-doodads.js";
 import { computeGridTemplate, LAYOUT_PRESETS } from "../src/visuals/hud/hud-layout.js";
 import "../src/app/hud-visuals.js";
 import "../src/app/playground.js";
+
+function makeMockChannelHub() {
+  const peers = new Map();
+  return (name) => {
+    if (!peers.has(name)) peers.set(name, new Set());
+    const listeners = new Set();
+    const port = {
+      addEventListener(type, fn) {
+        if (type === "message") listeners.add(fn);
+      },
+      removeEventListener(type, fn) {
+        if (type === "message") listeners.delete(fn);
+      },
+      postMessage(raw) {
+        for (const other of peers.get(name)) {
+          if (other === port) continue;
+          for (const fn of other._listeners) fn({ data: raw });
+        }
+      },
+      close() {
+        peers.get(name)?.delete(port);
+        listeners.clear();
+      },
+      _listeners: listeners,
+    };
+    peers.get(name).add(port);
+    return port;
+  };
+}
 
 describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
   beforeEach(() => {
@@ -212,6 +242,55 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     hud.tickFrame(0.016, t0 + 1000);
     expect(hud.querySelector(".hud-layout-tag").textContent).toBe(`[${LAYOUT_PRESETS[1]}]`);
 
+    hud.remove();
+  });
+
+  it("replaces stale SIM tiles with live BroadcastChannel triggers even before instruments.list and persists sync panel selection", () => {
+    const hub = makeMockChannelHub();
+    const hud = document.createElement("hud-visuals-app");
+    hud.sync = new VisualSyncAdapter(hud.bus, { search: "", createChannel: hub });
+    hud.sim = new MockPerformanceSimulator(hud.bus, hud.sync, { setTimer: () => 1, clearTimer: () => {} });
+    document.body.appendChild(hud);
+
+    // Sim starts automatically with default slots (101..106)
+    expect(hud.sim.running).toBe(true);
+    expect(hud.querySelector('.hud-tile[data-slot-key="101"]')).toBeTruthy();
+
+    // Open Sync popover (<wam-visual-sync-panel>) and switch transport to BroadcastChannel -> persists & connects
+    hud.querySelector("[data-hud-sync-toggle]").click();
+    expect(hud._syncPopover.hidden).toBe(false);
+    const transportSel = hud.querySelector("wam-visual-sync-panel [data-sync-transport]");
+    transportSel.value = "broadcast";
+    transportSel.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(JSON.parse(localStorage.getItem(VISUALS_SYNC_KEY)).transport).toBe("broadcast");
+    expect(hud.sync.status).toBe("connected");
+    expect(hud._syncBtn.textContent).toBe("SYNC:BC");
+
+    // Host tab emits transport.playing + trigger (without a prior instruments.list)
+    const hostStore = new AppStoreBroadcast("wam", "pg_host", { createChannel: hub, setGlobal: false });
+    hostStore.set(StoreKeys.TRANSPORT_PLAYING, true, true, null, true);
+    hostStore.set(
+      StoreKeys.TRIGGER,
+      { id: 0, slot: 1, instrument: "acid", name: "Acid", color: "#8f0", note: 36, velocity: 1, accent: true, step: 0, bar: 0 },
+      true,
+      null,
+      true,
+    );
+
+    expect(hud.sim.running).toBe(false);
+    expect(hud.bus.clock.playing).toBe(true);
+    // Stale SIM tiles (101) cleared and replaced by live Acid tile (0)
+    expect(hud.querySelector('.hud-tile[data-slot-key="101"]')).toBeNull();
+    const liveTile = hud.querySelector('.hud-tile[data-slot-key="0"]');
+    expect(liveTile).toBeTruthy();
+    expect(liveTile.querySelectorAll(".hud-stream-line").length).toBe(1);
+
+    hud.tickFrame(0.016, performance.now());
+    expect(liveTile.dataset.hit).toBe("true");
+    expect(liveTile.querySelector(".hud-doodad-duck")).toBeTruthy();
+    expect(hud.querySelectorAll("wam-visual-sync-panel .wvsp-msg").length).toBeGreaterThanOrEqual(2);
+
+    hostStore.dispose();
     hud.remove();
   });
 });

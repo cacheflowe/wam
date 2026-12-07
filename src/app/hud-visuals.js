@@ -15,6 +15,7 @@ import { VisualBus } from "../visuals/engine/visual-bus.js";
 import { VisualSyncAdapter } from "../visuals/engine/sync-adapter.js";
 import { MockPerformanceSimulator } from "../visuals/engine/mock-simulator.js";
 import { createInstrumentDoodad } from "../visuals/hud/instrument-doodads.js";
+import "../visuals/ui/visual-sync-panel.js";
 import {
   HUD_PALETTES,
   LAYOUT_PRESETS,
@@ -139,12 +140,25 @@ function injectHudCSS() {
       top: 38px;
       right: 6px;
       z-index: 30;
+      width: min(380px, calc(100vw - 16px));
+      max-height: calc(100vh - 52px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 8px;
+      background: var(--hud-bg, #0d0f15);
+      border: 1px solid var(--hud-border-hot, #8d94a1);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+    .hud-sync-popover-head {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      background: var(--hud-surface, #181a1d);
-      border: 1px solid var(--hud-border-hot, #8d94a1);
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--hud-muted, #94a3b8);
     }
     .hud-sync-popover[hidden] {
       display: none;
@@ -421,6 +435,7 @@ export class HudVisualsApp extends HTMLElement {
     this._startMs = 0;
 
     this._tiles = new Map();
+    this._lastSlotSig = null;
     this._blendRects = [];
     this._unsubs = [];
     this._storeListener = null;
@@ -523,6 +538,9 @@ export class HudVisualsApp extends HTMLElement {
       active: false,
       onClick: () => {
         this._syncPopover.hidden = !this._syncPopover.hidden;
+        if (!this._syncPopover.hidden) {
+          this._syncPanel?.refresh();
+        }
       },
     });
     this._syncBtn.setAttribute("data-hud-sync-toggle", "");
@@ -539,54 +557,25 @@ export class HudVisualsApp extends HTMLElement {
     controls.append(controlsBody, hideBtn);
     topbar.append(brand, controls);
 
-    // ---- Sync Popover ----
+    // ---- Sync Popover (shared <wam-visual-sync-panel> component) ----
     const syncPop = document.createElement("div");
     syncPop.className = "hud-sync-popover";
     syncPop.hidden = true;
-    const transportSelect = document.createElement("select");
-    transportSelect.className = "hud-select";
-    transportSelect.setAttribute("data-hud-sync-transport", "");
-    transportSelect.title = "Sync transport (BroadcastChannel vs WebSocket)";
-    for (const [val, label] of [
-      ["broadcast", "BC"],
-      ["distributed", "WS"],
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = label;
-      transportSelect.appendChild(opt);
-    }
-    transportSelect.value = this.sync.settings.transport || "distributed";
-    const urlInput = document.createElement("input");
-    urlInput.className = "hud-input";
-    urlInput.size = 24;
-    urlInput.value = this.sync.settings.url || "ws://localhost:3003/ws";
-    const syncTransportVisibility = () => {
-      urlInput.hidden = transportSelect.value === "broadcast";
-    };
-    syncTransportVisibility();
-    transportSelect.addEventListener("change", syncTransportVisibility);
-    const chInput = document.createElement("input");
-    chInput.className = "hud-input";
-    chInput.size = 10;
-    chInput.value = this.sync.settings.channel || "wam";
-    const connBtn = mkBtn("CONNECT", {
+    const syncHead = document.createElement("div");
+    syncHead.className = "hud-sync-popover-head";
+    const syncTitle = document.createElement("span");
+    syncTitle.textContent = "STREAM // SYNC";
+    const syncClose = mkBtn("✕", {
       onClick: () => {
-        if (this.sync.status === "off" || this.sync.status === "local") {
-          this.sync.connect({
-            transport: transportSelect.value,
-            url: urlInput.value.trim(),
-            channel: chInput.value.trim() || "wam",
-          });
-        } else {
-          this.sync.disconnect({ save: true });
-        }
         syncPop.hidden = true;
-        this._syncControlButtons();
       },
     });
-    this._syncConnBtn = connBtn;
-    syncPop.append(transportSelect, urlInput, chInput, connBtn);
+    syncHead.append(syncTitle, syncClose);
+
+    const syncPanel = document.createElement("wam-visual-sync-panel");
+    syncPanel.bind({ sync: this.sync, bus: this.bus, sim: this.sim, showPlaygroundLink: true });
+    this._syncPanel = syncPanel;
+    syncPop.append(syncHead, syncPanel);
     this._syncPopover = syncPop;
 
     // ---- Main subdivided grid ----
@@ -623,7 +612,7 @@ export class HudVisualsApp extends HTMLElement {
         const latest = adapter.messages[0];
         if (latest) {
           if ((latest.source === "ws" || latest.source === "bc") && this.sim.running) {
-            this.sim.stop();
+            this.sim.stop({ preserveClock: true });
           }
           if (latest.key === StoreKeys.TRIGGER || latest.key === StoreKeys.PARAM_CHANGE) {
             this._appendTileStream(latest.key, latest.payload);
@@ -769,9 +758,8 @@ export class HudVisualsApp extends HTMLElement {
       this._syncBtn.textContent = `SYNC:${modeTag}`;
       this._syncBtn.dataset.active = String(st === "connected" || st === "local");
     }
-    if (this._syncConnBtn) {
-      this._syncConnBtn.textContent =
-        this.sync.status === "off" || this.sync.status === "local" ? "CONNECT" : "DISCONNECT";
+    if (this._syncPanel && !this._syncPopover?.hidden) {
+      this._syncPanel.refresh();
     }
   }
 
@@ -785,10 +773,14 @@ export class HudVisualsApp extends HTMLElement {
 
   _rebuildTiles() {
     if (!this._grid) return;
+    const slots = this.bus.slots;
+    const nextSig = slots.map((s) => `${s.id ?? `slot:${s.slot}`}:${s.slot}:${s.instrument}:${s.name}:${s.color}`).join("|");
+    if (nextSig === this._lastSlotSig && this._grid.children.length > 0 && (slots.length === 0 || this._tiles.size === slots.length)) {
+      return;
+    }
+    this._lastSlotSig = nextSig;
     this._grid.innerHTML = "";
     this._tiles.clear();
-
-    const slots = this.bus.slots;
     if (!slots.length) {
       const empty = document.createElement("div");
       empty.className = "hud-tile";

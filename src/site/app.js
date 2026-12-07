@@ -3,10 +3,11 @@ import { syncManager } from "./sync-manager.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";
 
 // Global shared-state store (window._store), created before any app/component
-// mounts. Local-only AppStore by default; the playground's Sync drawer (or
-// ?sync=<ws-url>&channel=&role= URL params) connects it to an Oversite server.
-// See src/site/sync-manager.js and docs/references/performance-stream.md.
-syncManager.init();
+// mounts. Visual routes run their own Observer-only VisualSyncAdapter, so keep
+// SyncManager local-only on those routes to avoid opening a duplicate Host store.
+const initialRoute = document.location.hash.replace("%26", "&").substring(1).split("&")[0];
+const isVisualRoute = initialRoute === "visuals-app" || initialRoute === "hud-visuals" || initialRoute === "hud-visuals-app";
+syncManager.init(location.search, { localOnly: isVisualRoute });
 window._syncManager = syncManager; // console access: _syncManager.settings, .status, .update({...})
 
 // import apps
