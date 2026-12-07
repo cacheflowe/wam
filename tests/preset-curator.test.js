@@ -29,10 +29,14 @@ describe("PresetCurator workbench", () => {
     document.body.appendChild(liveCtrl);
     liveCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { color: "#8f0" });
 
-    // Slim live controls retained: ◀ ▶ steppers, Rand, Mutate, Undo/Redo, Save, Export/Import
-    expect(liveCtrl.querySelectorAll(".wam-preset-row .wam-preset-step")).toHaveLength(2);
-    const btnLabels = [...liveCtrl.querySelectorAll(".wam-preset-actions button")].map((b) => b.textContent);
-    expect(btnLabels).toEqual(["⚄ Rand", "≈ Mutate", "↶", "↷", "💾 Save", "⬇", "⬆"]);
+    // Slim live controls split cleanly into Preset, Randomize, and Save / Load Ctrl sections
+    const stages = [...liveCtrl.querySelectorAll(".wam-ctrl-pill")].map((b) => b.dataset.ctrlStage);
+    expect(stages).toEqual(expect.arrayContaining(["preset", "randomize", "save-load"]));
+    expect(liveCtrl.querySelectorAll(".wam-preset-selector-section .wam-preset-row .wam-preset-step")).toHaveLength(2);
+    const randLabels = [...liveCtrl.querySelectorAll(".wam-preset-actions button")].map((b) => b.textContent);
+    expect(randLabels).toEqual(["⚄ Rand", "≈ Mutate", "↶", "↷"]);
+    const ioLabels = [...liveCtrl.querySelectorAll(".wam-preset-io-actions button")].map((b) => b.textContent);
+    expect(ioLabels).toEqual(["💾 Save", "⬇", "⬆"]);
 
     // Heavy curation UI & per-section lock icons omitted in live performance mode
     expect(liveCtrl.querySelector(".wam-curate-panel")).toBeNull();

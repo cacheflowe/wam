@@ -222,8 +222,10 @@ export function injectControlsCSS() {
       gap: 5px;
     }
     .wam-preset-section .wam-ctrl { width: 100%; }
-    .wam-preset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    .wam-preset-actions .wam-action-btn { padding: 0 7px; }
+    .wam-preset-actions,
+    .wam-preset-io-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .wam-preset-actions .wam-action-btn,
+    .wam-preset-io-actions .wam-action-btn { padding: 0 7px; }
     .wam-mutate-row .wam-select { min-width: 58px; }
     .wam-wave-row { display: flex; gap: 4px; flex-wrap: wrap; }
     .wam-evolve-row { display: flex; gap: 3px; }
@@ -662,6 +664,7 @@ export function injectControlsCSS() {
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-move-group,
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-drag-handle { display: none; }
       .wam-preset-actions .wam-action-btn,
+      .wam-preset-io-actions .wam-action-btn,
       .wam-preset-row .wam-action-btn {
         height: var(--wam-ctrl-h-compact, 28px);
         min-height: var(--wam-ctrl-h-compact, 28px);

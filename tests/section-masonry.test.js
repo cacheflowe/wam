@@ -82,16 +82,21 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     ctrl.setAllPanels(true);
     ctrl.collapsed = false;
 
-    // Preset section uses 1 compact column on desktop and full-width on 2-col phones
-    const presetSec = ctrl.querySelector(".wam-preset-section");
-    expect(presetSec).toBeTruthy();
-    expect(computeSectionSpan(presetSec, 4)).toBe(1);
-    expect(computeSectionSpan(presetSec, 2)).toBe(2);
+    // Presets are split into 3 independent compact sections: Preset, Randomize, Save / Load
+    const presetSecs = ctrl.querySelectorAll(".wam-preset-section");
+    expect(presetSecs).toHaveLength(3);
+    for (const sec of presetSecs) {
+      expect(computeSectionSpan(sec, 4)).toBe(1);
+      expect(computeSectionSpan(sec, 2)).toBe(2);
+    }
 
-    // Preset actions are wrapped in a horizontal .wam-preset-actions row
+    // Preset actions and Save/Load actions live in their respective horizontal containers
     const actionsRow = ctrl.querySelector(".wam-preset-actions");
+    const ioRow = ctrl.querySelector(".wam-preset-io-actions");
     expect(actionsRow).toBeTruthy();
+    expect(ioRow).toBeTruthy();
     expect(actionsRow.parentElement.classList.contains("wam-ctrl")).toBe(true);
+    expect(ioRow.parentElement.classList.contains("wam-ctrl")).toBe(true);
 
     // Sequencer, Humanize, Generate, and unified Patterns & Chain live together in .wam-pattern-row
     const patternRow = ctrl.querySelector(".wam-pattern-row");

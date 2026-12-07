@@ -69,9 +69,10 @@ export class PresetPanel {
   }
 
   /**
-   * Build the Presets section.
-   * Live mode (default): slim performance strip (`◀ [Preset] ▶`, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`).
-   * Curation mode (`options.curationMode`): adds inline curator/manage tools unless `options.externalCurator` hosts them.
+   * Build the preset controls split into three independent collapsible sections:
+   * - `Preset`: ◀ [Select] ▶
+   * - `Randomize`: `⚄ Rand`, `≈ Mutate`, `↶`/`↷` (+ inline curator in curation mode)
+   * - `Save / Load`: `💾 Save`, `⬇`, `⬆` (omitted when `options.externalCurator` owns save/load)
    */
   mount(controls, instrument, options = {}) {
     const PresetsObj = instrument.constructor.PRESETS;
@@ -79,8 +80,18 @@ export class PresetPanel {
     const inlineCuration = !!options.curationMode && !options.externalCurator;
     const externalCuration = !!options.curationMode && !!options.externalCurator;
 
-    const { el: presetEl, controls: presetCtrl } = createSection("Presets");
-    presetEl.classList.add("wam-preset-section");
+    const mkBtn = (text, title, onClick) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.className = "wam-action-btn";
+      b.title = title;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+
+    // ---- 1. Preset Selector Section ----
+    const { el: selectorEl, controls: selectorCtrl } = createSection("Preset");
+    selectorEl.classList.add("wam-preset-section", "wam-preset-selector-section");
     const wrap = createCtrl("Preset", { tooltip: "Load a sound preset. ◀ ▶ step through them." });
     this.select = document.createElement("select");
     this.select.className = "wam-select";
@@ -122,19 +133,15 @@ export class PresetPanel {
       this._host._emitChange();
     });
     wrap.appendChild(presetRow);
-    presetCtrl.appendChild(wrap);
+    selectorCtrl.appendChild(wrap);
+    controls.appendChild(selectorEl);
 
-    const actionWrap = createCtrl("Actions");
+    // ---- 2. Randomize & Mutate Section ----
+    const { el: randEl, controls: randCtrl } = createSection("Randomize");
+    randEl.classList.add("wam-preset-section", "wam-preset-randomize-section");
+    const actionWrap = createCtrl("Sound");
     const actionsRow = document.createElement("div");
     actionsRow.className = "wam-preset-actions";
-    const mkBtn = (text, title, onClick) => {
-      const b = document.createElement("button");
-      b.textContent = text;
-      b.className = "wam-action-btn";
-      b.title = title;
-      b.addEventListener("click", onClick);
-      return b;
-    };
 
     if (inlineCuration) {
       actionsRow.appendChild(
@@ -189,8 +196,20 @@ export class PresetPanel {
       this.curateBtn = null;
     }
 
+    actionWrap.appendChild(actionsRow);
+    randCtrl.appendChild(actionWrap);
+    if (inlineCuration) randCtrl.appendChild(this.curator.mount());
+    controls.appendChild(randEl);
+
+    // ---- 3. Save / Load Section ----
     if (!externalCuration) {
-      actionsRow.appendChild(
+      const { el: ioEl, controls: ioCtrl } = createSection("Save / Load");
+      ioEl.classList.add("wam-preset-section", "wam-preset-io-section");
+      const ioWrap = createCtrl("Library");
+      const ioRow = document.createElement("div");
+      ioRow.className = "wam-preset-io-actions";
+
+      ioRow.appendChild(
         mkBtn("\uD83D\uDCBE Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
           this.saveCurrentAsPreset(),
         ),
@@ -218,25 +237,26 @@ export class PresetPanel {
           importInput.value = "";
         }
       });
-      actionsRow.append(exportBtn, importBtn, importInput);
-    }
-    if (inlineCuration) {
-      actionsRow.appendChild(
-        mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
-          this.deleteSelectedPreset(),
-        ),
-      );
-      actionsRow.appendChild(
-        mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
-          this.exportAllUserPresets(),
-        ),
-      );
+      ioRow.append(exportBtn, importBtn, importInput);
+
+      if (inlineCuration) {
+        ioRow.appendChild(
+          mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
+            this.deleteSelectedPreset(),
+          ),
+        );
+        ioRow.appendChild(
+          mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
+            this.exportAllUserPresets(),
+          ),
+        );
+      }
+
+      ioWrap.appendChild(ioRow);
+      ioCtrl.appendChild(ioWrap);
+      controls.appendChild(ioEl);
     }
 
-    actionWrap.appendChild(actionsRow);
-    presetCtrl.appendChild(actionWrap);
-    if (inlineCuration) presetCtrl.appendChild(this.curator.mount());
-    controls.appendChild(presetEl);
     return this.select;
   }
 
