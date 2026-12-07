@@ -13,7 +13,8 @@ It is not a one-shot sampler:
 3. Random forward jumps to subdivision slots
 4. Random reverse events with scheduled return
 5. Segment jump controls for manual jamming
-6. Loop file selection from configurable file catalogs
+6. Interactive start/end trim brackets (`loopStart` / `loopEnd`) on a 512-bin peak+RMS waveform with trimmed tempo-sync scaling and `↺ Trim` reset
+7. Loop file selection from configurable file catalogs
 
 ## Parameter Surface
 
@@ -26,6 +27,7 @@ It is not a one-shot sampler:
 | `reverseChance` | number | `0.04` | Chance of reverse event each step |
 | `volume` | number | `0.8` | Output gain |
 | `useTimeStretch` | boolean | `false` | Enables the pitch-shift compensation path (the registry's loop types turn it on) |
+| `loopStart` / `loopEnd` | number (`0..1`) | `0` / `1` | Normalized trim window (serialized cleanly; `MIN_TRIM_SPAN = 0.02`; updates live forward loop points & scales `effectiveOriginalBpm`) |
 
 ## File Catalog Contract
 

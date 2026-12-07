@@ -6,6 +6,7 @@ import { recordAction } from "../global/undo-recorder.js";
 import { Events } from "../global/events.js";
 import "../ui/step-seq.js";
 import "../ui/waveform.js";
+import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import "../ui/level-meter.js";
 import "../ui/knob.js";
 import "../ui/slider.js";
@@ -15,31 +16,15 @@ import presetData from "../presets/sample-slicer.json" with { type: "json" };
 
 export const SLICER_BASE_MIDI = 48; // C3: aligns 1:1 with Launchkey Mini MK3 default octave
 
+const SLICER_MIN_TRIM_SPAN = 0.02;
+const SLICER_MIN_SLICE_GAP = 0.005;
+
 function bufferDuration(buf) {
   if (!buf) return 0;
   if (Number.isFinite(buf.duration) && buf.duration > 0) return buf.duration;
   const len = Number(buf.length) || 0;
   const sr = Number(buf.sampleRate) || 44100;
   return len > 0 ? len / sr : 0;
-}
-
-function computePeaks(buffer, bins = 256) {
-  const out = new Float32Array(bins);
-  if (!buffer || !buffer.length || typeof buffer.getChannelData !== "function") return out;
-  const data = buffer.getChannelData(0);
-  if (!data || !data.length) return out;
-  const step = Math.max(1, Math.floor(data.length / bins));
-  for (let b = 0; b < bins; b++) {
-    const start = b * step;
-    const end = Math.min(data.length, start + step);
-    let peak = 0;
-    for (let i = start; i < end; i++) {
-      const a = Math.abs(data[i]);
-      if (a > peak) peak = a;
-    }
-    out[b] = peak;
-  }
-  return out;
 }
 
 let slicerCssInjected = false;
@@ -67,13 +52,13 @@ function injectSlicerCSS() {
     .wam-slicer-wave-wrap {
       position: relative;
       width: 100%;
-      height: 54px;
+      height: 76px;
       background: #07080c;
       border: 1px solid #1b1f2c;
-      border-radius: 4px;
+      border-radius: var(--wam-radius-ctrl, 4px);
       overflow: hidden;
       cursor: pointer;
-      touch-action: manipulation;
+      touch-action: none;
     }
     .wam-slicer-wave {
       display: block;
@@ -107,7 +92,7 @@ function injectSlicerCSS() {
       min-height: 24px;
       padding: 0 2px;
       margin: 0;
-      border-radius: 3px;
+      border-radius: var(--wam-radius-ctrl, 3px);
       border: 1px solid #282d3e;
       background: #141722;
       color: #9aa4bf;
@@ -234,7 +219,10 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this.lastTriggeredSlice = -1;
 
     // Part & slice defaults
-    this.slices = 16;
+    this._slices = 16;
+    this._loopStart = 0;
+    this._loopEnd = 1;
+    this._slicePoints = null;
     this.bars = 0; // 0 = Auto
     this.tempoSync = true;
     this.choke = true;
@@ -281,13 +269,14 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     const reverseBuffer = buildReverseBuffer(this.ctx, buffer);
     const sampleKey = key || url;
     const detectedBars = this._parseBars(sampleKey, bufferDuration(buffer));
-    const peaks = computePeaks(buffer, 256);
+    const waveData = extractHighResPeaks(buffer, 512);
     this._samples.set(sampleKey, {
       buffer,
       reverseBuffer,
       label: label || sampleKey,
       detectedBars,
-      peaks,
+      peaks: waveData.peaks,
+      waveData,
     });
     if (!this._sampleKeys.includes(sampleKey)) this._sampleKeys.push(sampleKey);
     if (!this._activeSampleKey) this._activeSampleKey = sampleKey;
@@ -444,6 +433,158 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   get activePeaks() {
     return this.activeEntry?.peaks ?? null;
   }
+  get activeWaveData() {
+    return this.activeEntry?.waveData ?? null;
+  }
+  get slices() {
+    return this._slices;
+  }
+  set slices(v) {
+    const next = Math.max(1, Number(v) || 16);
+    if (next !== this._slices) {
+      this._slices = next;
+      this._slicePoints = null;
+    }
+  }
+  get loopStart() {
+    return this._loopStart;
+  }
+  set loopStart(v) {
+    const raw = Number(v);
+    if (!Number.isFinite(raw)) return;
+    const oldStart = this._loopStart;
+    const oldSpan = Math.max(SLICER_MIN_TRIM_SPAN, this._loopEnd - oldStart);
+    const next = Math.max(0, Math.min(this._loopEnd - SLICER_MIN_TRIM_SPAN, raw));
+    if (next === oldStart) return;
+    if (this._slicePoints && this._slicePoints.length >= 2) {
+      const newSpan = this._loopEnd - next;
+      this._slicePoints = this._slicePoints.map((p, idx, arr) => {
+        if (idx === 0) return next;
+        if (idx === arr.length - 1) return this._loopEnd;
+        const rel = (p - oldStart) / oldSpan;
+        return next + rel * newSpan;
+      });
+    }
+    this._loopStart = next;
+  }
+  get loopEnd() {
+    return this._loopEnd;
+  }
+  set loopEnd(v) {
+    const raw = Number(v);
+    if (!Number.isFinite(raw)) return;
+    const oldEnd = this._loopEnd;
+    const oldSpan = Math.max(SLICER_MIN_TRIM_SPAN, oldEnd - this._loopStart);
+    const next = Math.min(1, Math.max(this._loopStart + SLICER_MIN_TRIM_SPAN, raw));
+    if (next === oldEnd) return;
+    if (this._slicePoints && this._slicePoints.length >= 2) {
+      const newSpan = next - this._loopStart;
+      this._slicePoints = this._slicePoints.map((p, idx, arr) => {
+        if (idx === 0) return this._loopStart;
+        if (idx === arr.length - 1) return next;
+        const rel = (p - this._loopStart) / oldSpan;
+        return this._loopStart + rel * newSpan;
+      });
+    }
+    this._loopEnd = next;
+  }
+  get slicePoints() {
+    const n = Math.max(1, Number(this.slices) || 16);
+    if (Array.isArray(this._slicePoints) && this._slicePoints.length === n + 1) {
+      return this._slicePoints.slice();
+    }
+    const span = this._loopEnd - this._loopStart;
+    return Array.from({ length: n + 1 }, (_, i) => this._loopStart + (i / n) * span);
+  }
+  set slicePoints(pts) {
+    if (pts == null) {
+      this._slicePoints = null;
+      return;
+    }
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const n = Math.max(1, Number(this.slices) || 16);
+    if (pts.length !== n + 1) return;
+    const s = Math.max(0, Math.min(1 - SLICER_MIN_TRIM_SPAN, Number(pts[0]) || 0));
+    const e = Math.min(1, Math.max(s + SLICER_MIN_TRIM_SPAN, Number(pts[n]) || 1));
+    const clean = [s];
+    for (let i = 1; i < n; i++) {
+      const minP = clean[i - 1] + SLICER_MIN_SLICE_GAP;
+      const maxP = e - (n - i) * SLICER_MIN_SLICE_GAP;
+      const raw = Number(pts[i]);
+      const fallback = s + (i / n) * (e - s);
+      clean.push(Math.max(minP, Math.min(maxP, Number.isFinite(raw) ? raw : fallback)));
+    }
+    clean.push(e);
+    this._loopStart = s;
+    this._loopEnd = e;
+    this._slicePoints = clean;
+  }
+  setSliceBoundary(idx, norm) {
+    const raw = Number(norm);
+    if (!Number.isFinite(raw)) return;
+    const pts = this.slicePoints;
+    const n = pts.length - 1;
+    if (idx <= 0) {
+      if (this._slicePoints && n > 1) {
+        const clamped = Math.max(0, Math.min(pts[1] - SLICER_MIN_SLICE_GAP, this._loopEnd - SLICER_MIN_TRIM_SPAN, raw));
+        this._loopStart = clamped;
+        this._slicePoints[0] = clamped;
+      } else {
+        this.loopStart = raw;
+      }
+      return;
+    }
+    if (idx >= n) {
+      if (this._slicePoints && n > 1) {
+        const clamped = Math.min(1, Math.max(pts[n - 1] + SLICER_MIN_SLICE_GAP, this._loopStart + SLICER_MIN_TRIM_SPAN, raw));
+        this._loopEnd = clamped;
+        this._slicePoints[n] = clamped;
+      } else {
+        this.loopEnd = raw;
+      }
+      return;
+    }
+    const minP = pts[idx - 1] + SLICER_MIN_SLICE_GAP;
+    const maxP = pts[idx + 1] - SLICER_MIN_SLICE_GAP;
+    if (maxP <= minP) return;
+    pts[idx] = Math.max(minP, Math.min(maxP, raw));
+    this._slicePoints = pts;
+  }
+  resetSliceBoundary(idx) {
+    const n = Math.max(1, Number(this.slices) || 16);
+    if (idx <= 0) {
+      this.setSliceBoundary(0, 0);
+      return;
+    }
+    if (idx >= n) {
+      this.setSliceBoundary(n, 1);
+      return;
+    }
+    const evenPos = this._loopStart + (idx / n) * (this._loopEnd - this._loopStart);
+    this.setSliceBoundary(idx, evenPos);
+  }
+  resetSlicePoints() {
+    this._loopStart = 0;
+    this._loopEnd = 1;
+    this._slicePoints = null;
+  }
+  getSliceBounds(sliceIdx) {
+    const n = Math.max(1, Number(this.slices) || 16);
+    const idx = (((sliceIdx | 0) % n) + n) % n;
+    const pts = this.slicePoints;
+    const startNorm = pts[idx];
+    const endNorm = pts[idx + 1];
+    const bufDur = bufferDuration(this.activeEntry?.buffer);
+    const startSec = startNorm * bufDur;
+    const endSec = endNorm * bufDur;
+    return {
+      startNorm,
+      endNorm,
+      startSec,
+      endSec,
+      durSec: Math.max(0.005, endSec - startSec),
+    };
+  }
   get detectedBars() {
     return this.activeEntry?.detectedBars ?? 1;
   }
@@ -452,7 +593,8 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   }
   get originalBpm() {
     const entry = this.activeEntry;
-    const dur = bufferDuration(entry?.buffer);
+    const trimSpan = Math.max(SLICER_MIN_TRIM_SPAN, this._loopEnd - this._loopStart);
+    const dur = bufferDuration(entry?.buffer) * trimSpan;
     if (!dur) return 120;
     return (this.effectiveBars * 4 * 60) / dur;
   }
@@ -525,13 +667,13 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
       ? (((sliceIndex | 0) % n) + n) % n
       : this.midiToSlice(note);
 
-    const sliceBufDur = bufDur / n;
+    const { startSec, endSec, durSec: sliceBufDur } = this.getSliceBounds(sliceIdx);
     const rate = this.playbackRate;
     const isRev = reverse != null ? !!reverse : (this.reverseChance > 0 && Math.random() < this.reverseChance);
     const sourceBuf = isRev ? entry.reverseBuffer : entry.buffer;
     const offset = isRev
-      ? Math.max(0, (n - 1 - sliceIdx) * sliceBufDur)
-      : sliceIdx * sliceBufDur;
+      ? Math.max(0, bufDur - endSec)
+      : startSec;
 
     const targetBufLen = Math.min(sliceBufDur * (this.gate ?? 1), Math.max(0.005, bufDur - offset));
     let realDur = targetBufLen / rate;
@@ -633,6 +775,8 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._waveCanvas = null;
     this._waveWrap = null;
     this._waveEmpty = null;
+    this._waveWire = null;
+    this._waveHover = null;
     this._padsWrap = null;
     this._padEls = [];
     this._stripJamBtns = [];
@@ -840,7 +984,18 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     straightBtn.textContent = "1→N";
     straightBtn.title = "Reset pattern to straight sequential slices (1..N)";
     straightBtn.addEventListener("click", () => this.resetStraightPattern());
-    actionRow.append(pickBtn, straightBtn);
+    const resetSlicesBtn = document.createElement("button");
+    resetSlicesBtn.type = "button";
+    resetSlicesBtn.className = "wam-wave-btn";
+    resetSlicesBtn.dataset.slicerResetSlices = "";
+    resetSlicesBtn.textContent = "↺ Trim";
+    resetSlicesBtn.title = "Reset start/end trim brackets and slice dividers";
+    resetSlicesBtn.addEventListener("click", () => {
+      this._instrument?.resetSlicePoints();
+      this._drawWaveform();
+      this._emitChange();
+    });
+    actionRow.append(pickBtn, straightBtn, resetSlicesBtn);
     actionWrap.appendChild(actionRow);
     sampleCtrl.appendChild(actionWrap);
     this._wireAudioDrop(sampleEl);
@@ -874,7 +1029,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
     this._waveWrap = document.createElement("div");
     this._waveWrap.className = "wam-slicer-wave-wrap";
-    this._waveWrap.title = "Click any slice to trigger it, or drop a WAV/MP3/OGG loop here";
+    this._waveWrap.title = "Drag [ ] trim handles or slice dividers (double-click handle to reset); click slice to audition";
     this._waveCanvas = document.createElement("canvas");
     this._waveCanvas.className = "wam-slicer-wave";
     this._waveEmpty = document.createElement("div");
@@ -882,12 +1037,52 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._waveEmpty.textContent = "Loading loop… (or drop audio file)";
     this._waveWrap.append(this._waveCanvas, this._waveEmpty);
 
-    this._waveWrap.addEventListener("pointerdown", (e) => {
-      if (e.button > 0) return;
-      const rect = this._waveWrap.getBoundingClientRect();
-      const x = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
-      const slice = rect.width > 0 ? Math.floor((x / rect.width) * this.sliceCount) : 0;
-      this.triggerSlice(slice, 0.92);
+    this._waveWire?.dispose?.();
+    this._waveWire = wireWaveformHandles(this._waveWrap, {
+      getState: () => {
+        if (!this._instrument) return null;
+        return {
+          start: this._instrument.loopStart,
+          end: this._instrument.loopEnd,
+          slicePoints: this._instrument.slicePoints,
+        };
+      },
+      onChange: (handle, norm) => {
+        if (!this._instrument) return;
+        const n = this.sliceCount;
+        const idx = handle.kind === "start" ? 0 : handle.kind === "end" ? n : handle.index;
+        this._instrument.setSliceBoundary(idx, norm);
+        this._drawWaveform();
+        this._emitChange();
+      },
+      onReset: (handle) => {
+        if (!this._instrument) return;
+        const n = this.sliceCount;
+        const idx = handle.kind === "start" ? 0 : handle.kind === "end" ? n : handle.index;
+        this._instrument.resetSliceBoundary(idx);
+        this._drawWaveform();
+        this._emitChange();
+      },
+      onHoverChange: (handle) => {
+        this._waveHover = handle;
+        this._drawWaveform();
+      },
+      onClickBetween: (norm) => {
+        const pts = this._instrument?.slicePoints;
+        let slice = 0;
+        if (pts && pts.length >= 2) {
+          slice = pts.length - 2;
+          for (let i = 0; i < pts.length - 1; i++) {
+            if (norm < pts[i + 1]) {
+              slice = i;
+              break;
+            }
+          }
+        } else {
+          slice = Math.max(0, Math.min(this.sliceCount - 1, Math.floor(norm * this.sliceCount)));
+        }
+        this.triggerSlice(slice, 0.92);
+      },
     });
 
     this._padsWrap = document.createElement("div");
@@ -975,56 +1170,19 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   _drawWaveform() {
     const canvas = this._waveCanvas;
     if (!canvas) return;
-    const peaks = this._instrument?.activePeaks ?? null;
-    if (this._waveEmpty) this._waveEmpty.hidden = !!peaks;
+    const waveData = this._instrument?.activeWaveData
+      ?? (this._instrument?.activePeaks ? { peaks: this._instrument.activePeaks, rms: this._instrument.activePeaks } : null);
+    if (this._waveEmpty) this._waveEmpty.hidden = !!waveData?.peaks?.length;
 
-    const w = Math.max(240, canvas.clientWidth || 320);
-    const h = Math.max(44, canvas.clientHeight || 54);
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
-
-    const ctx2d = canvas.getContext?.("2d");
-    if (!ctx2d) return;
-
-    ctx2d.clearRect(0, 0, w, h);
-    const n = this.sliceCount;
-    const sliceW = w / n;
-    const accent = this._color || "#4f8";
-
-    if (this._activeSlice >= 0 && this._activeSlice < n) {
-      ctx2d.save();
-      ctx2d.globalAlpha = 0.22;
-      ctx2d.fillStyle = accent;
-      ctx2d.fillRect(this._activeSlice * sliceW, 0, sliceW, h);
-      ctx2d.restore();
-    }
-
-    if (peaks && peaks.length > 0) {
-      const mid = h / 2;
-      ctx2d.fillStyle = accent;
-      const barW = w / peaks.length;
-      for (let i = 0; i < peaks.length; i++) {
-        const amp = Math.max(0.03, peaks[i]) * (h * 0.44);
-        ctx2d.fillRect(i * barW, mid - amp, Math.max(1, barW - 0.5), amp * 2);
-      }
-    }
-
-    ctx2d.strokeStyle = "rgba(255,255,255,0.22)";
-    ctx2d.lineWidth = 1;
-    ctx2d.font = "9px monospace";
-    ctx2d.fillStyle = "rgba(255,255,255,0.55)";
-    for (let i = 0; i < n; i++) {
-      const x = Math.round(i * sliceW) + 0.5;
-      if (i > 0) {
-        ctx2d.beginPath();
-        ctx2d.moveTo(x, 0);
-        ctx2d.lineTo(x, h);
-        ctx2d.stroke();
-      }
-      if (n <= 16 || i % 2 === 0) {
-        ctx2d.fillText(String(i + 1), i * sliceW + 3, 10);
-      }
-    }
+    drawHighResWaveform(canvas, waveData, {
+      color: this._color || "#4f8",
+      start: this._instrument?.loopStart ?? 0,
+      end: this._instrument?.loopEnd ?? 1,
+      slicePoints: this._instrument?.slicePoints ?? null,
+      activeSlice: this._activeSlice,
+      hoverHandle: this._waveHover,
+      dragHandle: this._waveWire?.getDragHandle?.() ?? null,
+    });
   }
 
   _schedulePadFlash({ slice, time }) {
@@ -1049,6 +1207,8 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
   disconnectedCallback() {
     super.disconnectedCallback?.();
+    this._waveWire?.dispose?.();
+    this._waveWire = null;
     for (const t of this._sliceFlashTimers) clearTimeout(t);
     this._sliceFlashTimers = [];
   }
@@ -1260,9 +1420,28 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     if (fileData && obj.file !== fileData) {
       obj.fileData = fileData;
     }
+    if (this._instrument) {
+      if (this._instrument.loopStart > 0) obj.loopStart = this._instrument.loopStart;
+      if (this._instrument.loopEnd < 1) obj.loopEnd = this._instrument.loopEnd;
+      if (this._instrument._slicePoints) {
+        obj.slicePoints = this._instrument.slicePoints;
+      }
+    }
   }
 
   _restoreExtra(obj) {
+    if (this._instrument) {
+      this._instrument.resetSlicePoints();
+      const s = Number(obj.loopStart);
+      const e = Number(obj.loopEnd);
+      const start = Number.isFinite(s) ? Math.max(0, Math.min(1 - SLICER_MIN_TRIM_SPAN, s)) : 0;
+      const end = Number.isFinite(e) ? Math.min(1, Math.max(start + SLICER_MIN_TRIM_SPAN, e)) : 1;
+      if (end > 0) this._instrument.loopEnd = end;
+      if (start > 0) this._instrument.loopStart = start;
+      if (Array.isArray(obj.slicePoints)) {
+        this._instrument.slicePoints = obj.slicePoints;
+      }
+    }
     this._onSlicesChanged({ normalizeSteps: false });
     const fileData = typeof obj.fileData === "string" && obj.fileData.startsWith("data:") ? obj.fileData : null;
     const fileKey = obj.file || (fileData ? "embedded-loop" : "");

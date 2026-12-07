@@ -6,7 +6,66 @@ import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
+import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import { sliderDefs } from "../global/param-schema.js";
+
+const LOOPER_MIN_TRIM_SPAN = 0.02;
+
+let looperCssInjected = false;
+function injectLooperCSS() {
+  if (looperCssInjected || typeof document === "undefined") return;
+  looperCssInjected = true;
+  const style = document.createElement("style");
+  style.textContent = `
+    .wam-looper-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .wam-looper-wave-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: monospace;
+      font-size: 0.68rem;
+      color: var(--wam-text-muted, #9aa4bf);
+    }
+    .wam-looper-reset-btn {
+      font-family: monospace;
+      font-size: 0.66rem;
+      line-height: 1;
+      padding: 2px 6px;
+      min-height: 20px;
+      border-radius: var(--wam-radius-ctrl, 3px);
+      border: 1px solid var(--wam-border, #282d3e);
+      background: var(--wam-bg-panel, #141722);
+      color: var(--wam-text, #cbd5e1);
+      cursor: pointer;
+    }
+    .wam-looper-reset-btn:hover {
+      border-color: var(--wam-accent, #0cc);
+    }
+    .wam-looper-wave-wrap {
+      position: relative;
+      width: 100%;
+      height: 68px;
+      background: #07080c;
+      border: 1px solid var(--wam-border, #1b1f2c);
+      border-radius: var(--wam-radius-ctrl, 4px);
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .wam-looper-wave {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  `;
+  document.head.appendChild(style);
+}
 
 /**
  * WebAudioLoopPlayer — loads a loop, time-stretches it to the target
@@ -100,10 +159,14 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
 
     this._buffer = null;
     this._reverseBuffer = null;
+    this._waveData = null;
     this._bars = 4;
     this._originalBpm = 120;
+    this._loopStart = 0;
+    this._loopEnd = 1;
 
     this._source = null;
+    this._sourceReversed = false;
     this._sourcePlaybackRate = -1;
     this._returnAtStep = -1;
     this._loadError = null;
@@ -145,6 +208,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     this._bars = bars ?? this._parseBars(url);
     this._originalBpm = (this._bars * 4 * 60) / this._buffer.duration;
     this._reverseBuffer = buildReverseBuffer(this.ctx, this._buffer);
+    this._waveData = extractHighResPeaks(this._buffer, 512);
     this._returnAtStep = -1;
 
     // Initialize pitch-shift effect node (lazy — only on first load when enabled)
@@ -155,6 +219,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
       this._pitchShiftNode.connect(this._out);
     }
 
+    this.dispatchEvent(new CustomEvent("buffer-loaded", { detail: { url } }));
     return this;
   }
 
@@ -179,10 +244,73 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     this.stop();
     this._buffer = null;
     this._reverseBuffer = null;
+    this._waveData = null;
     this._loadError = null;
     this._returnAtStep = -1;
     this._sourcePlaybackRate = -1;
+    this.dispatchEvent(new CustomEvent("buffer-loaded", { detail: { url: "" } }));
     return this;
+  }
+
+  get activeWaveData() {
+    return this._waveData;
+  }
+
+  get loopStart() {
+    return this._loopStart;
+  }
+
+  set loopStart(v) {
+    const raw = Number(v);
+    if (!Number.isFinite(raw)) return;
+    const next = Math.max(0, Math.min(this._loopEnd - LOOPER_MIN_TRIM_SPAN, raw));
+    if (next === this._loopStart) return;
+    this._loopStart = next;
+    this._syncLiveLoopBounds();
+  }
+
+  get loopEnd() {
+    return this._loopEnd;
+  }
+
+  set loopEnd(v) {
+    const raw = Number(v);
+    if (!Number.isFinite(raw)) return;
+    const next = Math.min(1, Math.max(this._loopStart + LOOPER_MIN_TRIM_SPAN, raw));
+    if (next === this._loopEnd) return;
+    this._loopEnd = next;
+    this._syncLiveLoopBounds();
+  }
+
+  resetTrim() {
+    this._loopStart = 0;
+    this._loopEnd = 1;
+    this._syncLiveLoopBounds();
+    return this;
+  }
+
+  getWindowSec() {
+    const dur = this._buffer?.duration || 0;
+    if (dur <= 0) return { startSec: 0, endSec: 0, durSec: 0 };
+    const startSec = this._loopStart * dur;
+    const endSec = this._loopEnd * dur;
+    return {
+      startSec,
+      endSec,
+      durSec: Math.max(0.005, endSec - startSec),
+    };
+  }
+
+  get effectiveOriginalBpm() {
+    const span = Math.max(LOOPER_MIN_TRIM_SPAN, this._loopEnd - this._loopStart);
+    return this._originalBpm / span;
+  }
+
+  _syncLiveLoopBounds() {
+    if (!this._source || !this._buffer || this._sourceReversed) return;
+    const { startSec, endSec } = this.getWindowSec();
+    this._source.loopStart = startSec;
+    this._source.loopEnd = endSec;
   }
 
   setFileCatalog(files, basePath = "") {
@@ -302,11 +430,13 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
   trigger(globalStep, bpm, atTime) {
     if (!this._buffer) return;
 
-    const playbackRate = (bpm / this._originalBpm) * this.speedMultiplier;
+    const playbackRate = (bpm / this.effectiveOriginalBpm) * this.speedMultiplier;
     const effectiveRate = playbackRate * this._stretchRatio;
     const effectiveMultiplier = this.speedMultiplier * this._stretchRatio;
     const loopSteps = Math.max(1, Math.round((this._bars * 16) / effectiveMultiplier));
-    const nominalOffset = ((globalStep % loopSteps) / loopSteps) * this._buffer.duration;
+    const { startSec, endSec, durSec } = this.getWindowSec();
+    const bufDur = this._buffer.duration;
+    const nominalOffset = startSec + ((globalStep % loopSteps) / loopSteps) * durSec;
 
     // Initial start or reverse event ended naturally — start looping from nominal
     if (!this._source) {
@@ -334,7 +464,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
       // Reverse playback (lower probability, checked first)
       if (Math.random() < this.reverseChance) {
         const slot = Math.floor(Math.random() * this.subdivision);
-        const jumpOffset = (slot / this.subdivision) * this._buffer.duration;
+        const jumpOffset = Math.max(0, bufDur - endSec) + (slot / this.subdivision) * durSec;
         this._startSource(jumpOffset, atTime, effectiveRate, true);
         this._returnAtStep = globalStep + this.returnSteps;
         return;
@@ -342,7 +472,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
       // Forward jump
       if (Math.random() < this.randomChance) {
         const slot = Math.floor(Math.random() * this.subdivision);
-        const jumpOffset = (slot / this.subdivision) * this._buffer.duration;
+        const jumpOffset = startSec + (slot / this.subdivision) * durSec;
         this._startSource(jumpOffset, atTime, effectiveRate, false);
         this._returnAtStep = globalStep + this.returnSteps;
       }
@@ -361,6 +491,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     }
 
     const buf = reverse ? this._reverseBuffer : this._buffer;
+    const { startSec, endSec } = this.getWindowSec();
     const source = this.ctx.createBufferSource();
     source.buffer = buf;
     source.playbackRate.value = playbackRate;
@@ -369,14 +500,15 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     // Reverse sources play once; trigger() handles the return when they end
     if (!reverse) {
       source.loop = true;
-      source.loopStart = 0;
-      source.loopEnd = buf.duration;
+      source.loopStart = startSec;
+      source.loopEnd = endSec > startSec ? endSec : buf.duration;
     }
 
     // Route through pitch-shift effect if available, otherwise direct to output
     source.connect(this._pitchShiftNode?.input ?? this._out);
     source.start(atTime, offset);
     this._source = source;
+    this._sourceReversed = !!reverse;
     this._sourcePlaybackRate = playbackRate;
     source.onended = () => {
       if (this._source === source) this._source = null;
@@ -397,8 +529,9 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
    */
   jumpToSegment(segIndex, numSegments, bpm, atTime, globalStep = -1) {
     if (!this._buffer) return;
-    const playbackRate = (bpm / this._originalBpm) * this.speedMultiplier * this._stretchRatio;
-    const offset = (segIndex / numSegments) * this._buffer.duration;
+    const playbackRate = (bpm / this.effectiveOriginalBpm) * this.speedMultiplier * this._stretchRatio;
+    const { startSec, durSec } = this.getWindowSec();
+    const offset = startSec + (segIndex / numSegments) * durSec;
     this._startSource(offset, atTime, playbackRate, false);
     this._returnAtStep = globalStep >= 0 ? globalStep + this.returnSteps : -1;
   }
@@ -471,6 +604,12 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     this._globalStep = 0;
     this._speedMode = AUTO_SPEED_VALUE;
     this._embeddedFiles = new Map();
+    this._waveCanvas = null;
+    this._waveWrap = null;
+    this._trimReadout = null;
+    this._waveWire = null;
+    this._waveHover = null;
+    this._onBufferLoaded = () => this._refreshWaveform();
   }
 
   // ---- Override points ----
@@ -488,6 +627,11 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   // ---- Build controls ----
 
   _buildControls(controls, expanded, mkSlider, ctx, options) {
+    injectLooperCSS();
+    const color = options.color || this._defaultColor();
+    this._instrument.removeEventListener("buffer-loaded", this._onBufferLoaded);
+    this._instrument.addEventListener("buffer-loaded", this._onBufferLoaded);
+
     const catalog = this._instrument.fileCatalog;
     const files = options.files?.length ? options.files : catalog.files;
     this._basePath = options.basePath ?? catalog.basePath;
@@ -581,6 +725,92 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       controls.appendChild(this._tsControls);
       this._tsControls.init(this._instrument, { color: options.color || this._defaultColor() });
     }
+
+    // ---- Interactive High-Res Waveform Trim Stage ----
+    const stage = document.createElement("div");
+    stage.className = "wam-looper-stage";
+
+    const waveHead = document.createElement("div");
+    waveHead.className = "wam-looper-wave-head";
+    this._trimReadout = document.createElement("span");
+    this._trimReadout.className = "wam-looper-trim-readout";
+    const resetTrimBtn = document.createElement("button");
+    resetTrimBtn.type = "button";
+    resetTrimBtn.className = "wam-looper-reset-btn";
+    resetTrimBtn.dataset.looperResetTrim = "";
+    resetTrimBtn.textContent = "↺ Trim";
+    resetTrimBtn.title = "Reset loop start and end trim handles";
+    resetTrimBtn.addEventListener("click", () => {
+      this._instrument?.resetTrim();
+      this._refreshWaveform();
+      this._emitChange();
+    });
+    waveHead.append(this._trimReadout, resetTrimBtn);
+
+    this._waveWrap = document.createElement("div");
+    this._waveWrap.className = "wam-looper-wave-wrap";
+    this._waveWrap.title = "Drag [ ] brackets to trim loop start & end (double-click bracket to reset)";
+    this._waveCanvas = document.createElement("canvas");
+    this._waveCanvas.className = "wam-looper-wave";
+    this._waveWrap.appendChild(this._waveCanvas);
+
+    this._waveWire?.dispose?.();
+    this._waveWire = wireWaveformHandles(this._waveWrap, {
+      getState: () => {
+        if (!this._instrument) return null;
+        return { start: this._instrument.loopStart, end: this._instrument.loopEnd };
+      },
+      onChange: (handle, norm) => {
+        if (!this._instrument) return;
+        if (handle.kind === "start") this._instrument.loopStart = norm;
+        else if (handle.kind === "end") this._instrument.loopEnd = norm;
+        this._refreshWaveform();
+        this._emitChange();
+      },
+      onReset: (handle) => {
+        if (!this._instrument) return;
+        if (handle.kind === "start") this._instrument.loopStart = 0;
+        else if (handle.kind === "end") this._instrument.loopEnd = 1;
+        this._refreshWaveform();
+        this._emitChange();
+      },
+      onHoverChange: (handle) => {
+        this._waveHover = handle;
+        this._drawWaveform();
+      },
+    });
+
+    stage.append(waveHead, this._waveWrap);
+    expanded.appendChild(stage);
+    this._refreshWaveform();
+  }
+
+  _refreshWaveform() {
+    if (this._trimReadout && this._instrument) {
+      const s = Math.round(this._instrument.loopStart * 100);
+      const e = Math.round(this._instrument.loopEnd * 100);
+      this._trimReadout.textContent = `${s}% – ${e}%`;
+    }
+    this._drawWaveform();
+  }
+
+  _drawWaveform() {
+    if (!this._waveCanvas) return;
+    drawHighResWaveform(this._waveCanvas, this._instrument?.activeWaveData ?? null, {
+      color: this._color || this._defaultColor(),
+      start: this._instrument?.loopStart ?? 0,
+      end: this._instrument?.loopEnd ?? 1,
+      hoverHandle: this._waveHover,
+      dragHandle: this._waveWire?.getDragHandle?.() ?? null,
+      emptyText: "Select a loop sample…",
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback?.();
+    this._waveWire?.dispose?.();
+    this._waveWire = null;
+    this._instrument?.removeEventListener("buffer-loaded", this._onBufferLoaded);
   }
 
   _buildStripActions(strip, options = {}) {
@@ -743,9 +973,23 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     obj.speedMode = this._speedMode;
     obj.speedMultiplier = this._instrument.speedMultiplier;
     obj.ts = this._tsControls?.toJSON();
+    if (this._instrument) {
+      if (this._instrument.loopStart > 0) obj.loopStart = this._instrument.loopStart;
+      if (this._instrument.loopEnd < 1) obj.loopEnd = this._instrument.loopEnd;
+    }
   }
 
   _restoreExtra(obj) {
+    if (this._instrument) {
+      this._instrument.resetTrim();
+      const s = Number(obj.loopStart);
+      const e = Number(obj.loopEnd);
+      const start = Number.isFinite(s) ? Math.max(0, Math.min(1 - LOOPER_MIN_TRIM_SPAN, s)) : 0;
+      const end = Number.isFinite(e) ? Math.min(1, Math.max(start + LOOPER_MIN_TRIM_SPAN, e)) : 1;
+      if (end > 0) this._instrument.loopEnd = end;
+      if (start > 0) this._instrument.loopStart = start;
+      this._refreshWaveform();
+    }
     this._speedMode = obj.speedMode == null || obj.speedMode === AUTO_SPEED_VALUE ? AUTO_SPEED_VALUE : "manual";
     // Legacy saves stored subdivision / returnSteps at top level instead of params
     if (obj.subdivision != null && obj.params?.subdivision == null) {
