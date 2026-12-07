@@ -11,7 +11,7 @@ import { createCtrl, createSection } from "../controls-factory.js";
 import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
-import { patternIndexForName, patternNameForIndex, sortPatternNames } from "../../global/pattern-track.js";
+import { compactStep, patternIndexForName, patternNameForIndex, sortPatternNames } from "../../global/pattern-track.js";
 import { undoHistory } from "../../global/undo-history.js";
 import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 
@@ -1193,16 +1193,16 @@ export class SequencerPanel {
     if (this.patterns) {
       const cloned = {};
       for (const [k, pat] of Object.entries(this.patterns)) {
-        cloned[k] = pat ? { ...pat, steps: this._cloneSteps(pat.steps) } : pat;
+        cloned[k] = pat ? { ...pat, steps: (pat.steps ?? []).map(compactStep) } : pat;
       }
       const v = evolver?.variation;
       if (v && cloned[v.name]) {
-        cloned[v.name] = { ...cloned[v.name], steps: this._cloneSteps(evolver.savedSteps(v.name)) };
+        cloned[v.name] = { ...cloned[v.name], steps: (evolver.savedSteps(v.name) ?? []).map(compactStep) };
       }
       obj.patterns = cloned;
       obj.chain = [...this.chain];
     } else {
-      obj.steps = this.seq.steps ?? [];
+      obj.steps = (this.seq.steps ?? []).map(compactStep);
     }
   }
 

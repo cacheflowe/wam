@@ -27,9 +27,10 @@ describe("FxChain (headless)", () => {
     for (const [k, v] of Object.entries(SAMPLE_FX)) expect(out[k], k).toBeCloseTo(v, 5);
   });
 
-  it("constructor options seed the params; defaults otherwise", () => {
+  it("constructor options seed the params; sparse toJSON emits non-defaults while toFullJSON includes all defaults", () => {
     const fx = new FxChain(new AudioContext(), { bpm: 128, reverbWet: 0.15, delayInterval: 0.75 });
-    expect(fx.toJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3, limiterEnabled: 0, limiterThreshold: -1.5, limiterDrive: 0 });
+    expect(fx.toJSON()).toEqual({ reverbWet: 0.15 });
+    expect(fx.toFullJSON()).toMatchObject({ reverbWet: 0.15, delayInterval: 0.75, delayMix: 0, filterQ: 0.7, compReleaseBeats: 3, limiterEnabled: 0, limiterThreshold: -1.5, limiterDrive: 0 });
     expect(fx.limiter.enabled).toBe(false);
     expect(fx.bpm).toBe(128);
   });
@@ -176,7 +177,7 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     el.fromJSON(SAMPLE_FX);
     const out = el.toJSON();
     for (const [k, v] of Object.entries(SAMPLE_FX)) expect(out[k], k).toBeCloseTo(v, 5);
-    expect(out).toHaveProperty("compSourceId");
+    expect("compSourceId" in out).toBe(false);
     expect(Number(el.querySelector('wam-knob[param="reverbWet"]').value)).toBeCloseTo(0.3);
   });
 
@@ -199,7 +200,8 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     ppBtn.click();
     expect(ppBtn.hasAttribute("data-active")).toBe(false);
     expect(ppBtn.textContent).toBe("Off");
-    expect(el.toJSON().delayPingPong).toBe(0);
+    expect(el.toJSON().delayPingPong).toBeUndefined();
+    expect(el.chain.delay.pingPong).toBe(0);
   });
 
   it("renders Parametric EQ frequency-response graph lazily only when EQ is opened or updated", () => {

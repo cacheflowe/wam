@@ -24,6 +24,44 @@ export const STEPS = 16;
 export const PATTERN_NAMES = Object.freeze(["A", "B", "C", "D"]);
 
 /**
+ * Strip default properties from a step object for compact JSON serialization.
+ * Preserves full backwards compatibility with legacy verbose step objects.
+ */
+export function compactStep(step) {
+  const out = { active: Boolean(step?.active) };
+  if (step?.note != null) out.note = step.note;
+  if (step?.accent === true) out.accent = true;
+  if (step?.slide === true) out.slide = true;
+  if (step?.probability != null && step.probability !== 1) out.probability = step.probability;
+  if (step?.ratchet != null && step.ratchet !== 1) out.ratchet = step.ratchet;
+  if (step?.conditions && step.conditions !== "off") out.conditions = step.conditions;
+  if (step?.length != null && step.length > 1) out.length = step.length;
+  if (step?.velocity != null && step.velocity !== 1) out.velocity = step.velocity;
+  if (step?.locks && typeof step.locks === "object" && Object.keys(step.locks).length > 0) {
+    out.locks = { ...step.locks };
+  }
+  return out;
+}
+
+/** Expand a compact step object back to full default step fields. */
+export function expandStep(step) {
+  return {
+    active: Boolean(step?.active),
+    ...(step?.note != null ? { note: step.note } : {}),
+    ...(step?.slide === true ? { slide: true } : {}),
+    accent: Boolean(step?.accent),
+    probability: step?.probability ?? 1,
+    ratchet: step?.ratchet ?? 1,
+    conditions: step?.conditions ?? "off",
+    ...(step?.length != null && step.length > 1 ? { length: step.length } : {}),
+    ...(step?.velocity != null && step.velocity !== 1 ? { velocity: step.velocity } : {}),
+    ...(step?.locks && typeof step.locks === "object" && Object.keys(step.locks).length > 0
+      ? { locks: { ...step.locks } }
+      : {}),
+  };
+}
+
+/**
  * Bijective base-26 pattern name for 0-based index:
  * 0 → "A", 1 → "B", …, 25 → "Z", 26 → "AA", 27 → "AB", …
  */

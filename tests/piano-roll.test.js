@@ -142,6 +142,7 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     expect(scrollEl.scrollTop).toBeGreaterThan(150);
 
     // Switch to Pattern B with top-octave note -> scrollTop moves back toward top
+    ctrl._seqPanel.addPattern({ select: false, recordUndo: false });
     ctrl.selectPattern("B");
     ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
     ctrl.updateStep(0, { active: true, note: highestMidi });

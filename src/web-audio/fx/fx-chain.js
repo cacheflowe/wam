@@ -33,6 +33,81 @@ import { MasterLimiter } from "./fx-limiter.js";
 const CHORUS_SHAPES = ["sine", "triangle"];
 const TREMOLO_SHAPES = WebAudioFxTremolo.SHAPES;
 
+/** Canonical neutral/dry defaults for every serialized FX parameter. */
+export const FX_DEFAULTS = Object.freeze({
+  eqLowGain: 0,
+  eqLowFreq: 120,
+  eqMidGain: 0,
+  eqMidFreq: 1000,
+  eqMidQ: 1,
+  eqHighGain: 0,
+  eqHighFreq: 6000,
+  wahWet: 0,
+  wahBaseFreq: 320,
+  wahSensitivity: 0.65,
+  wahQ: 6,
+  wahLfo: 0,
+  wahRate: 1.5,
+  phaserWet: 0,
+  phaserRate: 0.4,
+  phaserDepth: 0.7,
+  phaserFeedback: 0.4,
+  phaserCenter: 900,
+  phaserSpread: 1,
+  tremoloDepth: 0,
+  tremoloRate: 4,
+  tremoloSync: 0,
+  tremoloDiv: 3,
+  tremoloShape: 0,
+  tremoloSpread: 0,
+  reverbWet: 0,
+  reverbDecay: 2.5,
+  reverbPreDelay: 0,
+  reverbHpFreq: 80,
+  reverbLpFreq: 8000,
+  reverbDamping: 0.5,
+  reverbWidth: 1,
+  delayInterval: 0.75,
+  delayFeedback: 0.35,
+  delayMix: 0,
+  delayFilterSweep: 0,
+  delayModulation: 0,
+  delayPingPong: 0,
+  chorusVoices: 3,
+  chorusRate: 0.8,
+  chorusDepth: 0.5,
+  chorusDelay: 10,
+  chorusFeedback: 0,
+  chorusWet: 0,
+  chorusSpread: 1,
+  chorusShape: 0,
+  filterSweep: 0,
+  filterQ: 0.7,
+  driveMix: 0,
+  driveAmount: 0.35,
+  driveTone: 12000,
+  driveMode: 0,
+  punchMix: 0,
+  punchThreshold: -18,
+  punchRatio: 4,
+  punchAttack: 15,
+  punchRelease: 120,
+  punchMakeup: 0,
+  widthAmount: 1,
+  widthHaas: 0,
+  widthMonoBass: 0,
+  widthMonoFreq: 120,
+  compAmount: 0.7,
+  compAttack: 10,
+  compRelease: 200,
+  compSync: 0,
+  compReleaseBeats: 3,
+  compThreshold: 0.1,
+  limiterEnabled: 0,
+  limiterDrive: 0,
+  limiterThreshold: -1.5,
+});
+
 /** Namespace prefix for FX step locks in `step.locks` (avoids collisions like `filterQ`). */
 export const FX_LOCK_PREFIX = "fx:";
 
@@ -434,8 +509,8 @@ export class FxChain {
     this._fxLockUntil.clear();
   }
 
-  /** All params as a flat object — the `fx` section of the song format. */
-  toJSON() {
+  /** Full object with every flat FX param (including neutral defaults). */
+  toFullJSON() {
     return {
       eqLowGain: this.eq.lowGain ?? 0,
       eqLowFreq: this.eq.lowFreq ?? 120,
@@ -511,6 +586,20 @@ export class FxChain {
     };
   }
 
+  /** Sparse FX params — omits values equal to `FX_DEFAULTS` (pass `{ sparse: false }` for all keys). */
+  toJSON({ sparse = true } = {}) {
+    const full = this.toFullJSON();
+    if (!sparse) return full;
+    const out = {};
+    for (const [k, v] of Object.entries(full)) {
+      const def = FX_DEFAULTS[k];
+      if (def === undefined || Math.abs(Number(v) - Number(def)) > 1e-6) {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
   /**
    * Normalize a saved `fx` object to current param names/values (legacy saves).
    * Returns { params, legacy } — `legacy` holds raw values with no current param.
@@ -537,9 +626,17 @@ export class FxChain {
   }
 
   /** Restore from the song format (headless — the UI version also moves knobs). */
-  fromJSON(obj) {
+  fromJSON(obj, { resetDefaults = true } = {}) {
     if (!obj) return;
     const { params, legacy } = FxChain.normalize(obj);
+    if (resetDefaults) {
+      const cur = this.toFullJSON();
+      for (const [k, defVal] of Object.entries(FX_DEFAULTS)) {
+        if (!(k in params) && cur[k] != null && Math.abs(Number(cur[k]) - Number(defVal)) > 1e-6) {
+          this.set(k, defVal);
+        }
+      }
+    }
     for (const [k, v] of Object.entries(params)) if (v != null) this.set(k, typeof v === "number" ? v : parseFloat(v));
     this.applyLegacy(legacy);
   }

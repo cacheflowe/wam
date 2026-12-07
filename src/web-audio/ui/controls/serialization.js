@@ -37,8 +37,8 @@ export class SerializationControls {
       muted: this._muteHandle?.isMuted() ?? false,
       soloed: this._soloHandle?.isSoloed() ?? false,
       pan: this._channel?.pan ?? 0,
-      jamBinding: this._jamBinding ?? null,
-      midiParamBindings: { ...this._paramBindings },
+      ...(this._jamBinding ? { jamBinding: this._jamBinding } : {}),
+      ...(Object.keys(this._paramBindings ?? {}).length ? { midiParamBindings: { ...this._paramBindings } } : {}),
       speedMultiplier: this._seqPanel.speedMultiplier,
       ...(this.__evolver && !this.__evolver.enabled ? { evolveEnabled: false } : {}),
       ...(this._presetPanel.soundLocks?.size ? { soundLocks: [...this._presetPanel.soundLocks] } : {}),
@@ -96,10 +96,11 @@ export class SerializationControls {
       this._channel.pan = obj.pan;
       if (this._panSlider) this._panSlider.value = obj.pan;
     }
-    // Jam: prefer the unified binding; fall back to legacy jamMidi / jamKey.
+    // Jam: prefer the unified binding; fall back to legacy jamMidi / jamKey; clear if absent.
     if (obj.jamBinding) this._setJamBinding(obj.jamBinding);
     else if (obj.jamMidi) this._setJamBinding(migrateLegacyBinding(obj.jamMidi));
     else if (obj.jamKey) this._setJamBinding({ source: "keyboard", key: String(obj.jamKey).toLowerCase() });
+    else if (this._jamBinding) this._setJamBinding(null);
     this._paramBindings = {};
     for (const [param, binding] of Object.entries(obj.midiParamBindings ?? {})) {
       this._paramBindings[param] = migrateLegacyBinding(binding);

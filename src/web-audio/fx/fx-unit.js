@@ -256,14 +256,30 @@ export default class WebAudioFxUnit extends HTMLElement {
 
   toJSON() {
     if (!this.chain) return null;
-    return { ...this.chain.toJSON(), compSourceId: this._sidechainPicker?.value ?? null };
+    const out = this.chain.toJSON();
+    const src = this._sidechainPicker?.value;
+    if (src) out.compSourceId = src;
+    return out;
   }
 
-  fromJSON(saved, { syncVisibility = true } = {}) {
+  fromJSON(saved, { syncVisibility = true, resetDefaults = true } = {}) {
     if (!saved || !this.chain) return;
     // Legacy names/values → current (see FxChain.normalize); raw legacy values go straight to the chain.
     const { params: obj, legacy } = FxChain.normalize(saved);
     obj.compSourceId = saved.compSourceId;
+    if (resetDefaults) {
+      // Only reset omitted keys that currently differ from NEUTRAL_FX so idle lazy stages stay unallocated.
+      const cur = this.chain.toFullJSON();
+      for (const [k, defVal] of Object.entries(NEUTRAL_FX)) {
+        if (k === "compSourceId") continue;
+        if (!(k in obj) && cur[k] != null && Math.abs(Number(cur[k]) - Number(defVal)) > 1e-6) {
+          obj[k] = defVal;
+        }
+      }
+      if (!("compSourceId" in saved) && this._sidechainPicker?.value) {
+        obj.compSourceId = null;
+      }
+    }
     this.chain.applyLegacy(legacy);
 
     /** Set a knob/toggle value and dispatch its event so handleFxInput applies the change. */
@@ -378,7 +394,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     restore("limiterEnabled", obj.limiterEnabled, '[param="limiterEnabled"]');
     restore("limiterThreshold", obj.limiterThreshold);
     restore("limiterDrive", obj.limiterDrive);
-    if ("compSourceId" in saved && !obj.compSourceId) {
+    if ((resetDefaults || "compSourceId" in saved) && !obj.compSourceId) {
       if (this._sidechainPicker) this._sidechainPicker.value = "";
       this._compressor?.setSidechainSource(null);
     }
@@ -511,7 +527,7 @@ export default class WebAudioFxUnit extends HTMLElement {
       const prev = undoHistory.suspended;
       undoHistory.suspended = true;
       try {
-        this.fromJSON(patch, { syncVisibility: false });
+        this.fromJSON(patch, { syncVisibility: false, resetDefaults: false });
       } finally {
         undoHistory.suspended = prev;
       }
@@ -533,7 +549,9 @@ export default class WebAudioFxUnit extends HTMLElement {
     if (!this.chain) return;
     const anyEngaged = [...this._stages.keys()].some((id) => this.isStageEngaged(id));
     if (recordUndo && !anyEngaged) return;
-    const before = this.toJSON();
+    const before = this.chain.toFullJSON();
+    const src = this._sidechainPicker?.value;
+    if (src) before.compSourceId = src;
     const applyDry = () => {
       const prev = undoHistory.suspended;
       undoHistory.suspended = true;

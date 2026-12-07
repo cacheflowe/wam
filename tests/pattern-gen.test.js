@@ -169,9 +169,10 @@ describe("instrument integration", () => {
     const t = mountTrack(null);
     const meta = t.ctrl.randomize({ rng: seededRng(4) });
     expect(meta.role).toBe("kick");
-    const s = t.ctrl.toJSON().patterns.A.steps;
-    expect(s[0].active).toBe(true);
-    expect(s.every((x) => "probability" in x && "ratchet" in x && "conditions" in x)).toBe(true);
+    const live = t.ctrl._seqPanel.patterns.A.steps;
+    expect(live[0].active).toBe(true);
+    expect(live.every((x) => "probability" in x && "ratchet" in x && "conditions" in x)).toBe(true);
+    expect(t.ctrl.toJSON().patterns.A.steps[0].active).toBe(true);
     expect(t.ctrl._seqRandBtn.title).toMatch(/Last:/);
   });
 

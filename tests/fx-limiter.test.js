@@ -115,7 +115,8 @@ describe("MasterLimiter", () => {
 
     masterToggle.click();
     expect(t.limiterEnabled).toBe(false);
-    expect(t.toJSON().fx.limiterEnabled).toBe(0);
+    expect(t.toJSON().fx.limiterEnabled).toBeUndefined();
+    expect(t.toJSON().limiter).toBe(false);
 
     // Every channel <wam-fx-unit> includes Limit stage (off by default for zero-CPU bypass)
     const chFx = document.createElement("wam-fx-unit");
