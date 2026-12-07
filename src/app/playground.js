@@ -1286,7 +1286,12 @@ export default class PlaygroundApp extends HTMLElement {
       this._hwColumn.remove();
     };
 
-    this._midiPanelEl.appendChild(document.createElement("wam-midi-monitor"));
+    this._midiMonitor = document.createElement("wam-midi-monitor");
+    this._midiMonitor.configure({
+      picker: this._midiPicker,
+      drivers: { ledFeedback, launchpadSequencer, launchkeyController },
+    });
+    this._midiPanelEl.appendChild(this._midiMonitor);
     this._drawer.addPanel("midi", this._midiPanelEl, "MIDI", { tabLabel: "🎛 MIDI" });
 
     // ---- Evolve panel (drawer) ----

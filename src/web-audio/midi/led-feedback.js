@@ -70,6 +70,11 @@ export class LedFeedback {
     this.start();
   }
 
+  /** Re-scan outputs on the adopted MIDIAccess for an LCXL port. */
+  rescanPorts() {
+    if (this._access) this._selectOutput();
+  }
+
   /** Manually set the output port (e.g. from a UI selector). */
   setOutput(port) {
     this._out.setOutput(port);
@@ -78,7 +83,7 @@ export class LedFeedback {
   }
 
   _selectOutput() {
-    const outs = [...(this._access?.outputs?.values?.() ?? [])];
+    const outs = [...(this._access?.outputs?.values?.() ?? [])].filter((o) => o.state !== "disconnected");
     const lc = outs.filter((o) => /launch control/i.test(o.name || ""));
     // On Windows the LED port is usually the secondary "MIDIOUT2 (...)" port.
     const port = lc.find((o) => /\b(2|4|MIDIOUT)\b/i.test(o.name || "")) || lc[0] || null;

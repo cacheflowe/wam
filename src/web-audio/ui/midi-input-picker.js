@@ -132,6 +132,7 @@ export default class WamMidiInputPicker extends HTMLElement {
     injectMidiPickerCSS();
     this._access = null;
     this._input = null;
+    this._lastError = null;
     this._activityTimer = null;
     this._logLines = [];
     this._requested = false;
@@ -240,14 +241,37 @@ export default class WamMidiInputPicker extends HTMLElement {
     return this._access;
   }
 
+  get selectedInput() {
+    return this._input;
+  }
+
+  get lastError() {
+    return this._lastError;
+  }
+
   /** Public trigger so consumers can prompt for access on a user gesture. */
   requestAccess() {
     return this._requestAccess();
   }
 
+  /** Re-enumerate current MIDI ports or request access if not yet granted. */
+  rescan() {
+    if (!this._access) return this._requestAccess();
+    this._renderOptions();
+    this.dispatchEvent(new CustomEvent("midi-state-change", { bubbles: true, detail: { access: this._access } }));
+    return Promise.resolve(this._access);
+  }
+
+  /** Explicitly select a non-dedicated input port by id (used by debug device list). */
+  selectInputById(inputId) {
+    this._selectInput(inputId, { explicit: true });
+    if (this._select) this._select.value = this._input?.id ?? "";
+  }
+
   _requestAccess() {
     if (this._access || this._requestPromise) return this._requestPromise;
     if (typeof navigator === "undefined" || typeof navigator.requestMIDIAccess !== "function") return null;
+    this._lastError = null;
     this._requested = true;
     this._renderOptions();
     const options = this.hasAttribute("sysex") ? { sysex: true } : undefined;
@@ -255,15 +279,22 @@ export default class WamMidiInputPicker extends HTMLElement {
       .requestMIDIAccess(options)
       .then((access) => {
         this._access = access;
-        this._access.onstatechange = () => this._renderOptions();
+        this._access.onstatechange = () => {
+          this._renderOptions();
+          this.dispatchEvent(new CustomEvent("midi-state-change", { bubbles: true, detail: { access } }));
+        };
         this._renderOptions();
         this.dispatchEvent(new CustomEvent("midi-access-ready", { bubbles: true, detail: { access } }));
         return access;
       })
-      .catch(() => {
+      .catch((err) => {
         this._requested = false;
         this._requestPromise = null;
+        this._lastError = err?.message || String(err || "MIDI access denied");
         this._renderOptions();
+        this.dispatchEvent(
+          new CustomEvent("midi-access-error", { bubbles: true, detail: { error: this._lastError } }),
+        );
         return null;
       });
     return this._requestPromise;

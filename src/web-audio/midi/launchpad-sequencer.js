@@ -157,6 +157,16 @@ export class LaunchpadSequencer {
     return !!this._output;
   }
 
+  /** Currently bound Launchpad input/output ports. */
+  get boundPorts() {
+    return { inputs: [...this._inputs], output: this._output };
+  }
+
+  /** Re-scan ports on the adopted MIDIAccess. */
+  rescanPorts() {
+    if (this._access) this._selectPorts();
+  }
+
   // ---- Instruments, mode, window ----
 
   /** Provide the ordered instrument Controls list (same order as the panels). */

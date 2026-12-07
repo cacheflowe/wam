@@ -475,6 +475,16 @@ export class LaunchkeyController {
     this._unbindPorts();
   }
 
+  /** Currently bound Launchkey input/output ports. */
+  get boundPorts() {
+    return { midiIn: this._midiIn, dawIn: this._dawIn, dawOut: this._dawOut };
+  }
+
+  /** Re-scan ports on the adopted MIDIAccess. */
+  rescanPorts() {
+    if (this._access && this._started) this._bindPorts();
+  }
+
   /** Adopt the page's shared MIDIAccess instance without calling requestMIDIAccess(). */
   adoptAccess(access) {
     if (this._access && this._access !== access) {
@@ -488,8 +498,12 @@ export class LaunchkeyController {
   _bindPorts() {
     this._unbindPorts();
     if (!this._access) return;
-    const inputs = this._access.inputs ? [...this._access.inputs.values()] : [];
-    const outputs = this._access.outputs ? [...this._access.outputs.values()] : [];
+    const inputs = (this._access.inputs ? [...this._access.inputs.values()] : []).filter(
+      (p) => p.state !== "disconnected",
+    );
+    const outputs = (this._access.outputs ? [...this._access.outputs.values()] : []).filter(
+      (p) => p.state !== "disconnected",
+    );
     const { midiIn, dawIn, dawOut } = pickLaunchkeyPorts(inputs, outputs);
 
     this._midiIn = midiIn;
