@@ -97,10 +97,30 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
         ? name === "PANORAMA" || name === "CROSS-SPLIT"
           ? 1
           : 2
-        : name === "BARCODE"
-          ? Math.min(n, 4)
-          : 3;
-  const rowCount = Math.max(1, Math.ceil(n / colCount));
+        : n === 3
+          ? name === "ASYM-LEFT" || name === "BENTO-X" || name === "CROSS-SPLIT"
+            ? 2
+            : 3
+          : name === "BARCODE"
+            ? Math.min(n, 4)
+            : 3;
+
+  const spans = Array.from({ length: n }, (_, i) => {
+    let colSpan = 1;
+    let rowSpan = 1;
+    if (n >= 4 && i === 0 && (name === "BENTO-X" || name === "FOCUS-LOCK")) {
+      colSpan = colCount >= 3 ? 2 : 1;
+    } else if (n === 5 && i === 0 && name === "ASYM-LEFT") {
+      colSpan = 2;
+    } else if (n === 4 && i === 3 && name === "PANORAMA") {
+      colSpan = colCount;
+    }
+    return { colSpan, rowSpan };
+  });
+
+  const totalOccupied = spans.reduce((sum, sp) => sum + sp.colSpan * sp.rowSpan, 0);
+  const rowCount = Math.max(1, Math.ceil(totalOccupied / colCount));
+  const emptyCells = Math.max(0, rowCount * colCount - totalOccupied);
 
   const colWeights = [];
   for (let c = 0; c < colCount; c++) {
@@ -125,24 +145,14 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
     rowWeights.push(Math.max(0.55, base + mod));
   }
 
-  const spans = Array.from({ length: n }, (_, i) => {
-    let colSpan = 1;
-    let rowSpan = 1;
-    if (n >= 4 && i === 0 && (name === "BENTO-X" || name === "FOCUS-LOCK")) {
-      colSpan = colCount >= 3 ? 2 : 1;
-    } else if (n === 5 && i === 0 && name === "ASYM-LEFT") {
-      colSpan = 2;
-    } else if (n === 4 && i === 3 && name === "PANORAMA") {
-      colSpan = colCount;
-    }
-    return { colSpan, rowSpan };
-  });
-
   return {
     name,
     columns: colWeights.map((w) => `${w.toFixed(3)}fr`).join(" "),
     rows: rowWeights.map((w) => `${w.toFixed(3)}fr`).join(" "),
     spans,
+    colCount,
+    rowCount,
+    emptyCells,
   };
 }
 

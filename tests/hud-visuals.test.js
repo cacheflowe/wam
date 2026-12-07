@@ -445,4 +445,57 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     if (prevStore !== undefined) window._store = prevStore;
     else delete window._store;
   });
+
+  it("fills trailing grid voids with a Global Sync Stream Log tile mirroring sync messages across odd counts and modes", () => {
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+
+    // 3 active instruments on ASYM-LEFT -> 2x2 grid -> 4th cell filled by Global Sync Stream Log tile
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", active: true, audible: true, hasPattern: true },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare", active: true, audible: true, hasPattern: true },
+      { slot: 3, id: 3, instrument: "hihat", name: "Hat", active: true, audible: true, hasPattern: true },
+    ]);
+    let streamTile = hud.querySelector("[data-hud-stream-tile]");
+    expect(streamTile).toBeTruthy();
+    expect(hud._grid.style.gridTemplateColumns.split(" ")).toHaveLength(2);
+    expect(streamTile.style.gridColumn).toBe("");
+
+    // Incoming sync messages mirror into .hud-glog-row entries + header packet counter
+    hud.sync.recordEvent(StoreKeys.TRIGGER, { id: 1, slot: 1, instrument: "kick", velocity: 0.95, step: 0 }, "bc");
+    hud.sync.recordEvent(StoreKeys.TRANSPORT_BEAT, { step: 4, beat: 1, bar: 0, bpm: 130 }, "bc");
+    expect(streamTile.querySelectorAll(".hud-glog-row").length).toBeGreaterThanOrEqual(2);
+    expect(streamTile.textContent).toContain("trigger");
+    expect(streamTile.textContent).toContain("transport.beat");
+
+    // 4 active instruments on ASYM-LEFT -> 3x2 grid -> 2 empty cells -> Stream tile spans 2 columns
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", active: true, audible: true, hasPattern: true },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare", active: true, audible: true, hasPattern: true },
+      { slot: 3, id: 3, instrument: "hihat", name: "Hat", active: true, audible: true, hasPattern: true },
+      { slot: 4, id: 4, instrument: "acid", name: "Acid", active: true, audible: true, hasPattern: true },
+    ]);
+    streamTile = hud.querySelector("[data-hud-stream-tile]");
+    expect(streamTile).toBeTruthy();
+    expect(streamTile.style.gridColumn).toBe("span 2");
+
+    // 2 active instruments on ASYM-LEFT -> zero voids in AUTO mode -> Stream tile hides; ALWAYS mode forces it visible
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", active: true, audible: true, hasPattern: true },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare", active: true, audible: true, hasPattern: true },
+    ]);
+    expect(hud.querySelector("[data-hud-stream-tile]")).toBeNull();
+
+    const modeSelect = hud.querySelector("[data-hud-stream-mode]");
+    modeSelect.value = "always";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(hud.querySelector("[data-hud-stream-tile]")).toBeTruthy();
+
+    modeSelect.value = "off";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(hud.querySelector("[data-hud-stream-tile]")).toBeNull();
+
+    hud.remove();
+  });
 });

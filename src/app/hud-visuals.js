@@ -12,7 +12,7 @@
 
 import { StoreKeys } from "../web-audio/global/store-keys.js";
 import { VisualBus } from "../visuals/engine/visual-bus.js";
-import { VisualSyncAdapter } from "../visuals/engine/sync-adapter.js";
+import { VisualSyncAdapter, summarizeMessage } from "../visuals/engine/sync-adapter.js";
 import { MockPerformanceSimulator } from "../visuals/engine/mock-simulator.js";
 import { createInstrumentDoodad } from "../visuals/hud/instrument-doodads.js";
 import "../visuals/ui/visual-hud.js";
@@ -339,6 +339,87 @@ function injectHudCSS() {
       box-shadow: 0 0 10px var(--hud-accent, #aeb4c0);
       filter: brightness(1.18);
     }
+    .hud-stream-tile-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: clamp(2px, 0.7cqh, 6px);
+      padding: clamp(4px, 1.4cqh, 14px) clamp(6px, 1.6cqw, 18px);
+      background: var(--hud-bg, #121315);
+      font-size: clamp(9.5px, 2cqmin, 19px);
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-glog-row {
+      display: flex;
+      align-items: baseline;
+      gap: clamp(5px, 1.2cqw, 12px);
+      padding: clamp(1px, 0.4cqh, 4px) clamp(4px, 0.9cqw, 10px);
+      border-left: 2px solid var(--hud-border-hot, #8d94a1);
+      background: rgba(255, 255, 255, 0.018);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .hud-glog-seq {
+      color: var(--hud-muted, #707682);
+      flex: 0 0 auto;
+    }
+    .hud-glog-src {
+      padding: 0 clamp(3px, 0.7cqw, 6px);
+      border: 1px solid var(--hud-border, #343840);
+      color: var(--hud-accent, #aeb4c0);
+      font-size: 0.85em;
+      text-transform: uppercase;
+      flex: 0 0 auto;
+    }
+    .hud-glog-key {
+      color: var(--hud-text, #c2c7d0);
+      flex: 0 0 auto;
+    }
+    .hud-glog-sum {
+      color: var(--hud-muted, #707682);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .hud-glog-row:last-child .hud-glog-sum {
+      color: var(--hud-text, #c2c7d0);
+    }
+    .hud-stream-tile-foot {
+      flex: 0 0 auto;
+      min-height: 28px;
+      height: clamp(28px, 14cqh, 64px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: clamp(4px, 1cqh, 10px) clamp(7px, 1.6cqw, 18px);
+      background: var(--hud-elevated, #202226);
+      border-top: 1px solid var(--hud-border, #343840);
+      font-size: clamp(9px, 1.9cqmin, 17px);
+      font-variant-numeric: tabular-nums;
+      color: var(--hud-muted, #707682);
+    }
+    .hud-glog-spark {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 70%;
+      flex: 1 1 auto;
+      max-width: 140px;
+    }
+    .hud-glog-bar {
+      flex: 1 1 0;
+      min-height: 2px;
+      height: 18%;
+      background: var(--hud-border, #343840);
+      transition: height 0.12s ease;
+    }
+    .hud-glog-bar[data-hot="true"] {
+      background: var(--hud-accent, #aeb4c0);
+    }
     .hud-blend-layer {
       position: absolute;
       inset: 0;
@@ -394,12 +475,17 @@ export class HudVisualsApp extends HTMLElement {
     this._slowEnergy = 0;
     this._blendEnabled = false;
     this._hideInactive = true;
+    this._streamTileMode = "auto";
     this._lastMorphStamp = "";
     this._rafId = null;
     this._lastFrameMs = 0;
     this._startMs = 0;
 
     this._tiles = new Map();
+    this._streamTile = null;
+    this._directStreamLog = [];
+    this._directLogSeq = 0;
+    this._lastRenderedMsgId = -1;
     this._lastSlotSig = null;
     this._blendRects = [];
     this._unsubs = [];
@@ -470,6 +556,7 @@ export class HudVisualsApp extends HTMLElement {
             this._appendTileStream(latest.key, latest.payload);
           }
         }
+        this._renderGlobalStreamTile();
       }),
     );
 
@@ -604,7 +691,33 @@ export class HudVisualsApp extends HTMLElement {
       this._morphMode = morphSelect.value;
     });
     morphRow.append(morphLbl, morphSelect);
-    layoutCard.append(layoutLbl, snapRow, morphRow);
+
+    const streamRow = document.createElement("div");
+    streamRow.className = "vhud-row";
+    streamRow.style.justifyContent = "space-between";
+    const streamLbl = document.createElement("span");
+    streamLbl.textContent = "Stream Log Tile";
+    streamLbl.style.opacity = "0.75";
+    const streamModeSelect = document.createElement("select");
+    streamModeSelect.className = "vhud-select";
+    streamModeSelect.style.width = "155px";
+    streamModeSelect.setAttribute("data-hud-stream-mode", "");
+    for (const [val, label] of [
+      ["auto", "AUTO (FILL VOIDS)"],
+      ["always", "ALWAYS SHOW"],
+      ["off", "OFF"],
+    ]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = label;
+      streamModeSelect.appendChild(opt);
+    }
+    streamModeSelect.value = this._streamTileMode;
+    streamModeSelect.addEventListener("change", () => this.setStreamTileMode(streamModeSelect.value));
+    this._streamModeSelect = streamModeSelect;
+    streamRow.append(streamLbl, streamModeSelect);
+
+    layoutCard.append(layoutLbl, snapRow, morphRow, streamRow);
 
     const lookCard = document.createElement("div");
     lookCard.className = "vhud-card";
@@ -672,6 +785,129 @@ export class HudVisualsApp extends HTMLElement {
     return this.bus.slots.filter((s) => s.active !== false && s.audible !== false && s.hasPattern !== false);
   }
 
+  setStreamTileMode(mode) {
+    this._streamTileMode = mode === "always" || mode === "off" ? mode : "auto";
+    if (this._streamModeSelect) this._streamModeSelect.value = this._streamTileMode;
+    this._applyGridTemplate(0, 0);
+  }
+
+  _createGlobalStreamTile() {
+    const el = document.createElement("section");
+    el.className = "hud-tile hud-stream-tile";
+    el.setAttribute("data-hud-stream-tile", "");
+
+    const head = document.createElement("div");
+    head.className = "hud-tile-head";
+    const title = document.createElement("div");
+    title.className = "hud-tile-title";
+    const led = document.createElement("span");
+    led.className = "hud-led";
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = "SYS.00 // SYNC_STREAM";
+    title.append(led, titleSpan);
+
+    const flags = document.createElement("div");
+    flags.className = "hud-tile-flags";
+    const statusTag = document.createElement("span");
+    statusTag.textContent = "OFF";
+    const pktTag = document.createElement("span");
+    pktTag.textContent = "PKT 0000";
+    flags.append(statusTag, pktTag);
+    head.append(title, flags);
+
+    const body = document.createElement("div");
+    body.className = "hud-stream-tile-body";
+
+    const foot = document.createElement("div");
+    foot.className = "hud-stream-tile-foot";
+    const activeLabel = document.createElement("span");
+    activeLabel.textContent = "ACTIVE 0/0";
+    const spark = document.createElement("div");
+    spark.className = "hud-glog-spark";
+    const bars = [];
+    for (let i = 0; i < 16; i++) {
+      const bar = document.createElement("span");
+      bar.className = "hud-glog-bar";
+      spark.appendChild(bar);
+      bars.push(bar);
+    }
+    const chLabel = document.createElement("span");
+    chLabel.textContent = "CH wam";
+    foot.append(activeLabel, spark, chLabel);
+
+    el.append(head, body, foot);
+    return { el, body, statusTag, pktTag, activeLabel, chLabel, bars };
+  }
+
+  _renderGlobalStreamTile(force = false) {
+    const stTile = this._streamTile;
+    if (!stTile || !stTile.el.isConnected) return;
+
+    const msgs = this.sync.messages.length ? this.sync.messages : this._directStreamLog;
+    const latestId = msgs[0]?.id ?? -1;
+
+    const status = this.sim.running && this.sync.status === "off"
+      ? "SIM"
+      : this.sync.status === "connected"
+        ? (this.sync.settings.transport === "broadcast" ? "BC" : "WS")
+        : String(this.sync.status || "off").toUpperCase();
+    stTile.statusTag.textContent = status;
+    stTile.pktTag.textContent = `PKT ${String(Math.max(0, msgs[0]?.id ?? msgs.length)).padStart(4, "0")}`;
+    stTile.activeLabel.textContent = `ACTIVE ${this._tiles.size}/${this.bus.slots.length}`;
+    stTile.chLabel.textContent = `CH ${this.sync.settings.channel || "wam"}`;
+    stTile.el.dataset.hit = String(msgs[0] ? Date.now() - msgs[0].ts < 140 : false);
+
+    if (!force && latestId === this._lastRenderedMsgId && stTile.body.children.length > 0) return;
+    this._lastRenderedMsgId = latestId;
+
+    const recent = msgs.slice(0, 28).reverse();
+    if (!recent.length) {
+      stTile.body.innerHTML = `<div class="hud-glog-row"><span class="hud-glog-sum">AWAITING STREAM MESSAGES...</span></div>`;
+    } else {
+      const frag = document.createDocumentFragment();
+      for (const msg of recent) {
+        const row = document.createElement("div");
+        row.className = "hud-glog-row";
+        row.style.borderLeftColor =
+          msg.payload?.color || (msg.key === StoreKeys.TRANSPORT_BEAT ? "var(--hud-muted, #707682)" : "var(--hud-accent, #aeb4c0)");
+
+        const seq = document.createElement("span");
+        seq.className = "hud-glog-seq";
+        seq.textContent = `#${String(msg.id ?? 0).padStart(4, "0")}`;
+
+        const src = document.createElement("span");
+        src.className = "hud-glog-src";
+        src.textContent = msg.source || "sys";
+
+        const keyEl = document.createElement("span");
+        keyEl.className = "hud-glog-key";
+        keyEl.textContent = msg.key || "";
+
+        const sumEl = document.createElement("span");
+        sumEl.className = "hud-glog-sum";
+        sumEl.textContent = msg.summary || "";
+
+        row.append(seq, src, keyEl, sumEl);
+        frag.appendChild(row);
+      }
+      stTile.body.replaceChildren(frag);
+    }
+
+    const barCount = stTile.bars.length;
+    for (let i = 0; i < barCount; i++) {
+      const msg = recent[recent.length - 1 - (barCount - 1 - i)];
+      const bar = stTile.bars[i];
+      if (!msg) {
+        bar.style.height = "15%";
+        bar.dataset.hot = "false";
+      } else {
+        const vel = Number(msg.payload?.velocity ?? (msg.key === StoreKeys.TRANSPORT_BEAT ? 0.45 : 0.7));
+        bar.style.height = `${Math.max(18, Math.min(100, Math.round(vel * 100)))}%`;
+        bar.dataset.hot = String(msg.key === StoreKeys.TRIGGER || msg.key === StoreKeys.PARAM_CHANGE);
+      }
+    }
+  }
+
   _toggleFullscreen() {
     if (!document.fullscreenElement) {
       this.requestFullscreen?.().catch(() => {});
@@ -714,6 +950,17 @@ export class HudVisualsApp extends HTMLElement {
 
   /** Directly ingest one stream message into both bus & tile stream log (used by tests/embedders). */
   pushStreamEvent(key, payload) {
+    this._directLogSeq += 1;
+    this._directStreamLog.unshift({
+      id: this._directLogSeq,
+      ts: Date.now(),
+      source: "bus",
+      key,
+      summary: summarizeMessage(key, payload),
+      payload,
+    });
+    if (this._directStreamLog.length > 40) this._directStreamLog.length = 40;
+
     if (key === StoreKeys.TRIGGER) {
       this.bus.pushTrigger(payload);
       this._appendTileStream(key, payload);
@@ -725,6 +972,7 @@ export class HudVisualsApp extends HTMLElement {
     } else if (key === StoreKeys.INSTRUMENTS_LIST) {
       this.bus.setInstruments(payload);
     }
+    this._renderGlobalStreamTile();
   }
 
   _syncTileAccents() {
@@ -750,6 +998,7 @@ export class HudVisualsApp extends HTMLElement {
     this._grid.innerHTML = "";
     this._tiles.clear();
     if (!slots.length) {
+      this._streamTile = null;
       this._grid.style.gridTemplateColumns = "1fr";
       this._grid.style.gridTemplateRows = "1fr";
       const empty = document.createElement("div");
@@ -873,6 +1122,7 @@ export class HudVisualsApp extends HTMLElement {
       });
     }
 
+    this._streamTile = this._createGlobalStreamTile();
     this._syncTileAccents();
     this._applyGridTemplate(0, 0);
   }
@@ -917,7 +1167,9 @@ export class HudVisualsApp extends HTMLElement {
 
   _applyGridTemplate(beatPhase = 0, energy = 0) {
     if (!this._grid || !this._tiles.size) return;
-    const tpl = computeGridTemplate(this._tiles.size, this._layoutIndex, beatPhase, energy);
+    const n = this._tiles.size;
+    const forceShow = this._streamTileMode === "always" && !!this._streamTile;
+    const tpl = computeGridTemplate(forceShow ? n + 1 : n, this._layoutIndex, beatPhase, energy);
     this._grid.style.gridTemplateColumns = tpl.columns;
     this._grid.style.gridTemplateRows = tpl.rows;
     if (this._layoutTag) this._layoutTag.textContent = `[${tpl.name}]`;
@@ -928,6 +1180,22 @@ export class HudVisualsApp extends HTMLElement {
         entry.el.style.gridColumn = sp.colSpan > 1 ? `span ${sp.colSpan}` : "";
         entry.el.style.gridRow = sp.rowSpan > 1 ? `span ${sp.rowSpan}` : "";
       }
+    }
+
+    const stTile = this._streamTile;
+    if (!stTile) return;
+    const showStream =
+      this._streamTileMode !== "off" && (forceShow || (this._streamTileMode === "auto" && tpl.emptyCells > 0));
+    if (showStream) {
+      const wasConnected = stTile.el.isConnected;
+      if (!wasConnected) this._grid.appendChild(stTile.el);
+      const baseSpan = forceShow ? tpl.spans[n]?.colSpan || 1 : 0;
+      const totalSpan = baseSpan + tpl.emptyCells;
+      stTile.el.style.gridColumn = totalSpan > 1 ? `span ${totalSpan}` : "";
+      stTile.el.style.gridRow = "";
+      if (!wasConnected) this._renderGlobalStreamTile(true);
+    } else if (stTile.el.isConnected) {
+      stTile.el.remove();
     }
   }
 
@@ -1024,6 +1292,12 @@ export class HudVisualsApp extends HTMLElement {
         cell.dataset.active = String(st === latchedStep);
         cell.dataset.pulse = String(st === latchedStep && isHit);
       }
+    }
+
+    if (this._streamTile?.el.isConnected) {
+      const msgs = this.sync.messages.length ? this.sync.messages : this._directStreamLog;
+      const latest = msgs[0];
+      this._streamTile.el.dataset.hit = String(latest ? Date.now() - latest.ts < 140 : false);
     }
 
     // Update mix-blend-mode architectural overlay rectangles (slow architectural drift)
