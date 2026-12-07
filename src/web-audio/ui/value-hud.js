@@ -374,8 +374,25 @@ export class WamValueHud extends HTMLElement {
   /**
    * Mount the singleton HUD and start the undo / gesture recorders. Importing this module (directly or via
    * knob.js / slider.js / controls-factory.js) is enough; safe to call again.
+   * Standalone visualizer routes (`#visuals-app`, `#hud-visuals`, `#hud-visuals-app`) do not mount it.
    */
+  static isVisualsRoute() {
+    if (document.querySelector("playground-app")) return false;
+    if (document.querySelector("visuals-app, hud-visuals-app")) return true;
+    try {
+      const route = (location.hash || "").replace("%26", "&").substring(1).split("&")[0];
+      return route === "visuals-app" || route === "hud-visuals" || route === "hud-visuals-app";
+    } catch {
+      return false;
+    }
+  }
+
   static ensure() {
+    if (WamValueHud.isVisualsRoute()) {
+      WamValueHud.#instance?.remove();
+      WamValueHud.#instance = null;
+      return null;
+    }
     startUndoRecording(document);
     const host = document.querySelector("playground-app") ?? document.body;
     if (!WamValueHud.#instance?.isConnected) {

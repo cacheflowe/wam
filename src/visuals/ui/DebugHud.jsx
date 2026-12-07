@@ -1,78 +1,17 @@
 /**
- * DebugHud — Hotkey-toggleable (D / H) minimalist monochrome HUD for `#visuals-app`.
- * Displays Oversite sync status, filterable incoming stream messages, Bar:Beat:Step
- * timing, slot->visual module routing with live energy bars, Post-FX rack bindings,
- * camera/scene auto-director controls, and the offline groove simulator.
+ * DebugHud — 3D Stage settings & live debug overlay backed by the shared
+ * `<wam-visual-hud>` Web Component (`Stream` sync panel, `Stage`, `FX`, `Sim`).
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MODULATION_RULES } from "../engine/visual-bus.js";
 import { VISUAL_MODULES, defaultModuleForInstrument } from "../modules/registry.js";
 import { SCENE_PRESETS } from "../scenes/registry.js";
 import { FX_DEFINITIONS } from "../fx/registry.js";
 import { CAMERA_MODES } from "../camera/CameraDirector.jsx";
-import { DEFAULT_SIM_SLOTS } from "../engine/mock-simulator.js";
-import { StoreKeys } from "../../web-audio/global/store-keys.js";
-import "./visual-sync-panel.js";
+import "./visual-hud.js";
 
 const STYLES = {
-  pill: {
-    position: "fixed",
-    top: 10,
-    right: 10,
-    zIndex: 40,
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    padding: "5px 10px",
-    borderRadius: 4,
-    background: "rgba(10, 11, 16, 0.85)",
-    border: "1px solid rgba(255,255,255,0.14)",
-    color: "#d4d8e4",
-    fontFamily: '"IBM Plex Mono", monospace',
-    fontSize: 11,
-    cursor: "pointer",
-    backdropFilter: "blur(6px)",
-  },
-  panel: {
-    position: "fixed",
-    top: 10,
-    right: 10,
-    bottom: 10,
-    width: "min(390px, calc(100vw - 20px))",
-    zIndex: 50,
-    display: "flex",
-    flexDirection: "column",
-    background: "rgba(9, 10, 15, 0.9)",
-    border: "1px solid rgba(255,255,255,0.16)",
-    borderRadius: 6,
-    color: "#dce1ec",
-    fontFamily: '"IBM Plex Mono", monospace',
-    fontSize: 11,
-    lineHeight: 1.35,
-    backdropFilter: "blur(10px)",
-    overflow: "hidden",
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "8px 10px",
-    borderBottom: "1px solid rgba(255,255,255,0.1)",
-    background: "rgba(255,255,255,0.03)",
-  },
-  tabs: {
-    display: "flex",
-    borderBottom: "1px solid rgba(255,255,255,0.1)",
-    background: "rgba(255,255,255,0.02)",
-  },
-  body: {
-    flex: 1,
-    overflowY: "auto",
-    padding: "10px",
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-  },
   input: {
     width: "100%",
     boxSizing: "border-box",
@@ -116,13 +55,6 @@ const STYLES = {
   },
 };
 
-function statusColor(status, simRunning) {
-  if (simRunning) return "#a855f7";
-  if (status === "connected") return "#22c55e";
-  if (status === "connecting") return "#f59e0b";
-  return "#64748b";
-}
-
 export default function DebugHud({
   bus,
   sync,
@@ -145,144 +77,61 @@ export default function DebugHud({
   onUpdateFx,
   onToggleFullscreen,
 }) {
-  const [tab, setTab] = useState("stream");
-  const syncPanelRef = useRef(null);
-  const [snap, setSnap] = useState(() => ({
-    status: sync.status,
-    simRunning: sim.running,
-    bpm: bus.clock.bpm,
-    bar: bus.clock.bar,
-    beat: bus.clock.beat,
-    step: bus.clock.step,
-    playing: bus.clock.playing,
-    songName: bus.songName,
-    slots: bus.slots,
-    slotEnergies: {},
-  }));
+  const hudRef = useRef(null);
+  const [portals, setPortals] = useState({ stage: null, fx: null });
+  const [slots, setSlots] = useState(() => bus.slots);
+  const [slotEnergies, setSlotEnergies] = useState({});
+
+  const extraTabs = useMemo(
+    () => [
+      { id: "stage", label: "Stage" },
+      { id: "fx", label: "FX" },
+    ],
+    [],
+  );
 
   useEffect(() => {
-    if (visible && tab === "stream") {
-      syncPanelRef.current?.bind({ sync, bus, sim, showPlaygroundLink: true });
-    }
-  }, [visible, tab, sync, bus, sim]);
+    const el = hudRef.current;
+    if (!el) return;
+    el.configure({
+      title: "WAM // VISUALS",
+      bus,
+      sync,
+      sim,
+      visible,
+      extraTabs,
+      hotkeysLeft: `1-${SCENE_PRESETS.length} Scene · C Cam · M Mat · D HUD`,
+      hotkeysRight: "F Fullscreen · Space Sim",
+      onToggleVisible,
+      onToggleFullscreen,
+    });
+    const stageEl = el.getTabContainer("stage");
+    const fxEl = el.getTabContainer("fx");
+    setPortals((prev) => (prev.stage === stageEl && prev.fx === fxEl ? prev : { stage: stageEl, fx: fxEl }));
+  }, [bus, sync, sim, visible, extraTabs, onToggleVisible, onToggleFullscreen]);
 
-  // Throttled 15Hz HUD snapshot ONLY while HUD is visible (0 overhead when hidden)
+  // Sample per-slot routing meters at 15Hz ONLY while HUD is open
   useEffect(() => {
+    if (!visible) return;
     const sample = () => {
-      const slotEnergies = {};
+      const nextEnergies = {};
       for (const s of bus.slots) {
         const key = String(s.id ?? `slot:${s.slot}`);
-        slotEnergies[key] = bus.getSignalForSlot(s.id ?? `slot:${s.slot}`)?.energy ?? 0;
+        nextEnergies[key] = bus.getSignalForSlot(s.id ?? `slot:${s.slot}`)?.energy ?? 0;
       }
-      setSnap({
-        status: sync.status,
-        simRunning: sim.running,
-        bpm: Math.round(bus.clock.bpm * 10) / 10,
-        bar: bus.clock.bar,
-        beat: bus.clock.beat,
-        step: bus.clock.step,
-        playing: bus.clock.playing,
-        songName: bus.songName,
-        slots: [...bus.slots],
-        slotEnergies,
-      });
+      setSlots([...bus.slots]);
+      setSlotEnergies(nextEnergies);
     };
     sample();
-    if (!visible) {
-      return sync.onChange(sample);
-    }
     const id = setInterval(sample, 65);
     return () => clearInterval(id);
-  }, [bus, sync, sim, visible]);
-
-  if (!visible) {
-    return (
-      <button
-        type="button"
-        style={STYLES.pill}
-        onClick={onToggleVisible}
-        title="Show Debug & Stage Controls [D / H]"
-      >
-        <span
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: "50%",
-            background: statusColor(snap.status, snap.simRunning),
-          }}
-        />
-        <span>{snap.simRunning ? "SIM" : snap.status.toUpperCase()}</span>
-        <span style={{ opacity: 0.65 }}>
-          {snap.bar + 1}:{snap.beat + 1}:{String(snap.step + 1).padStart(2, "0")}
-        </span>
-        <span style={{ opacity: 0.5 }}>[D]</span>
-      </button>
-    );
-  }
-
-  const activeSlots = snap.slots.length ? snap.slots : DEFAULT_SIM_SLOTS;
+  }, [bus, visible]);
 
   return (
-    <aside style={STYLES.panel}>
-      {/* Top Status Bar */}
-      <div style={STYLES.header}>
-        <div style={STYLES.row}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: statusColor(snap.status, snap.simRunning),
-            }}
-          />
-          <strong style={{ letterSpacing: "0.06em" }}>WAM // VISUALS</strong>
-          {snap.songName && <span style={{ opacity: 0.6 }}>· {snap.songName}</span>}
-        </div>
-        <div style={STYLES.row}>
-          <span style={{ color: "#94a3b8", fontVariantNumeric: "tabular-nums" }}>
-            {snap.bar + 1}:{snap.beat + 1}:{String(snap.step + 1).padStart(2, "0")} · {snap.bpm} BPM
-          </span>
-          <button type="button" style={STYLES.btn} onClick={onToggleFullscreen} title="Toggle Fullscreen [F]">
-            ⛶
-          </button>
-          <button type="button" style={STYLES.btn} onClick={onToggleVisible} title="Hide HUD [D / H]">
-            ✕
-          </button>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div style={STYLES.tabs}>
-        {[
-          ["stream", "Stream"],
-          ["stage", "Stage"],
-          ["fx", "FX"],
-          ["sim", "Sim"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            style={{
-              ...STYLES.btn,
-              flex: 1,
-              border: "none",
-              borderRadius: 0,
-              padding: "7px 4px",
-              borderBottom: tab === id ? "2px solid #f8fafc" : "2px solid transparent",
-              background: tab === id ? "rgba(255,255,255,0.06)" : "transparent",
-              color: tab === id ? "#ffffff" : "#94a3b8",
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div style={STYLES.body}>
-        {tab === "stream" && <wam-visual-sync-panel ref={syncPanelRef} />}
-
-        {tab === "stage" && (
+    <>
+      <wam-visual-hud ref={hudRef} />
+      {portals.stage &&
+        createPortal(
           <>
             <div style={STYLES.sectionCard}>
               <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
@@ -392,10 +241,10 @@ export default function DebugHud({
               <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
                 Slot → 3D Visual Routing
               </span>
-              {activeSlots.map((slot, idx) => {
+              {slots.map((slot, idx) => {
                 const key = String(slot.id ?? `slot:${slot.slot ?? idx}`);
                 const selectedMod = slotOverrides[key] || defaultModuleForInstrument(slot.instrument);
-                const energy = Math.min(1, snap.slotEnergies[key] ?? 0);
+                const energy = Math.min(1, slotEnergies[key] ?? 0);
                 return (
                   <div key={key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                     <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
@@ -437,10 +286,12 @@ export default function DebugHud({
                 );
               })}
             </div>
-          </>
+          </>,
+          portals.stage,
         )}
 
-        {tab === "fx" && (
+      {portals.fx &&
+        createPortal(
           <div style={STYLES.sectionCard}>
             <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
               Post-Processing Rack (Musical Triggers)
@@ -530,80 +381,9 @@ export default function DebugHud({
                 </div>
               );
             })}
-          </div>
+          </div>,
+          portals.fx,
         )}
-
-        {tab === "sim" && (
-          <>
-            <div style={STYLES.sectionCard}>
-              <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
-                Offline Groove Simulator [Space]
-              </span>
-              <div style={STYLES.row}>
-                <button
-                  type="button"
-                  style={{
-                    ...STYLES.btn,
-                    flex: 1,
-                    borderColor: snap.simRunning ? "#22c55e" : "#475569",
-                  }}
-                  onClick={() => sim.toggle()}
-                >
-                  {snap.simRunning ? "■ Stop Simulator" : "▶ Start Techno Groove"}
-                </button>
-              </div>
-              <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
-                <span>BPM ({sim.bpm})</span>
-                <input
-                  type="range"
-                  min={70}
-                  max={175}
-                  step={1}
-                  value={sim.bpm}
-                  onChange={(e) => sim.setBpm(Number(e.target.value))}
-                  style={{ flex: 1, margin: 0 }}
-                />
-              </div>
-            </div>
-
-            <div style={STYLES.sectionCard}>
-              <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>Manual Trigger Pads</span>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                {DEFAULT_SIM_SLOTS.map((slot) => (
-                  <button
-                    key={slot.instrument}
-                    type="button"
-                    style={{
-                      ...STYLES.btn,
-                      padding: "10px 6px",
-                      borderColor: slot.color,
-                      color: "#f8fafc",
-                    }}
-                    onClick={() => sim.triggerManual(slot.instrument)}
-                  >
-                    {slot.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Hotkeys Footer */}
-      <div
-        style={{
-          padding: "6px 10px",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-          fontSize: 10,
-          color: "#64748b",
-          display: "flex",
-          justifyContent: "space-between",
-        }}
-      >
-        <span>1-{SCENE_PRESETS.length} Scene · C Cam · M Mat · D HUD</span>
-        <span>F Fullscreen · Space Sim</span>
-      </div>
-    </aside>
+    </>
   );
 }

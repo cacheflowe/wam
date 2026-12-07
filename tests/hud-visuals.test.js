@@ -170,13 +170,19 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(tiles[1].querySelectorAll(".hud-stream-line").length).toBe(10);
     expect(tiles[1].querySelector(".hud-doodad-duck").dataset.stance).toBe("0.200");
 
-    // Layout snapping & blend toggle work cleanly
+    // Layout snapping & blend toggle work cleanly inside shared <wam-visual-hud> HUD tab
+    expect(hud.querySelector(".hud-topbar")).toBeNull();
+    expect(hud.querySelector("[data-hud-palette]").value).toBe("chroma");
+    expect(hud.querySelector("[data-hud-morph]").value).toBe("2bar");
+
     const beforeTag = hud.querySelector(".hud-layout-tag").textContent;
     hud.querySelector("[data-hud-snap]").click();
     expect(hud.querySelector(".hud-layout-tag").textContent).not.toBe(beforeTag);
 
     const blendBtn = hud.querySelector("[data-hud-blend]");
     const blendLayer = hud.querySelector(".hud-blend-layer");
+    expect(blendLayer.hidden).toBe(true);
+    blendBtn.click();
     expect(blendLayer.hidden).toBe(false);
     blendBtn.click();
     expect(blendLayer.hidden).toBe(true);
@@ -256,15 +262,23 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(hud.sim.running).toBe(true);
     expect(hud.querySelector('.hud-tile[data-slot-key="101"]')).toBeTruthy();
 
-    // Open Sync popover (<wam-visual-sync-panel>) and switch transport to BroadcastChannel -> persists & connects
-    hud.querySelector("[data-hud-sync-toggle]").click();
-    expect(hud._syncPopover.hidden).toBe(false);
+    // Shared <wam-visual-hud> starts collapsed to floating status pill; click pill to open <aside>
+    const vhud = hud.querySelector("wam-visual-hud");
+    expect(vhud).toBeTruthy();
+    expect(vhud.visible).toBe(false);
+    expect(vhud.querySelector("[data-vhud-panel]").hidden).toBe(true);
+    vhud.querySelector("[data-vhud-pill]").click();
+    expect(vhud.visible).toBe(true);
+    expect(vhud.querySelector("[data-vhud-panel]").hidden).toBe(false);
+    expect(vhud.querySelector('[data-vhud-tab="hud"]')).toBeTruthy();
+    expect(vhud.querySelector('[data-vhud-tab="sim"]')).toBeTruthy();
+
     const transportSel = hud.querySelector("wam-visual-sync-panel [data-sync-transport]");
     transportSel.value = "broadcast";
     transportSel.dispatchEvent(new Event("change", { bubbles: true }));
     expect(JSON.parse(localStorage.getItem(VISUALS_SYNC_KEY)).transport).toBe("broadcast");
     expect(hud.sync.status).toBe("connected");
-    expect(hud._syncBtn.textContent).toBe("SYNC:BC");
+    expect(vhud.querySelector("[data-vhud-pill-status]").textContent).toBe("BC");
 
     // Host tab emits transport.playing + trigger (without a prior instruments.list)
     const hostStore = new AppStoreBroadcast("wam", "pg_host", { createChannel: hub, setGlobal: false });

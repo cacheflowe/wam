@@ -15,7 +15,7 @@ import { VisualBus } from "../visuals/engine/visual-bus.js";
 import { VisualSyncAdapter } from "../visuals/engine/sync-adapter.js";
 import { MockPerformanceSimulator } from "../visuals/engine/mock-simulator.js";
 import { createInstrumentDoodad } from "../visuals/hud/instrument-doodads.js";
-import "../visuals/ui/visual-sync-panel.js";
+import "../visuals/ui/visual-hud.js";
 import {
   HUD_PALETTES,
   LAYOUT_PRESETS,
@@ -71,97 +71,9 @@ function injectHudCSS() {
         ),
         var(--hud-bg, #121315);
     }
-    .hud-topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 4px 8px;
-      background: var(--hud-surface, #181a1d);
-      border: 1px solid var(--hud-border, #343840);
-      min-height: 28px;
-      z-index: 20;
-    }
-    .hud-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-size: 10px;
-      color: var(--hud-text, #c2c7d0);
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .hud-clock-badge {
-      padding: 1px 6px;
-      border: 1px solid var(--hud-border, #343840);
-      background: var(--hud-elevated, #202226);
-      color: var(--hud-accent, #aeb4c0);
-      font-variant-numeric: tabular-nums;
-    }
     .hud-layout-tag {
-      color: var(--hud-muted, #707682);
-    }
-    .hud-controls {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-    .hud-root[data-controls-hidden="true"] .hud-controls-body {
-      display: none;
-    }
-    .hud-btn,
-    .hud-select,
-    .hud-input {
-      background: var(--hud-elevated, #202226);
       color: var(--hud-text, #c2c7d0);
-      border: 1px solid var(--hud-border, #343840);
-      font-family: inherit;
-      font-size: 10px;
-      letter-spacing: 0.05em;
-      padding: 2px 7px;
-      height: 21px;
-      margin: 0;
-      cursor: pointer;
-    }
-    .hud-btn[data-active="true"] {
-      border-color: var(--hud-border-hot, #8d94a1);
-      background: var(--hud-surface, #181a1d);
-      color: var(--hud-accent, #aeb4c0);
-    }
-    .hud-btn:hover,
-    .hud-select:hover {
-      border-color: var(--hud-border-hot, #8d94a1);
-    }
-    .hud-sync-popover {
-      position: absolute;
-      top: 38px;
-      right: 6px;
-      z-index: 30;
-      width: min(380px, calc(100vw - 16px));
-      max-height: calc(100vh - 52px);
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-      padding: 8px;
-      background: var(--hud-bg, #0d0f15);
-      border: 1px solid var(--hud-border-hot, #8d94a1);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-    }
-    .hud-sync-popover-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      letter-spacing: 0.06em;
-      color: var(--hud-muted, #94a3b8);
-    }
-    .hud-sync-popover[hidden] {
-      display: none;
+      font-variant-numeric: tabular-nums;
     }
     .hud-grid {
       position: relative;
@@ -423,12 +335,11 @@ export class HudVisualsApp extends HTMLElement {
     this.sim = new MockPerformanceSimulator(this.bus, this.sync);
     this.autoSim = true;
 
-    this._paletteId = "monolith";
+    this._paletteId = "chroma";
     this._layoutIndex = 0;
     this._morphMode = "2bar";
     this._slowEnergy = 0;
-    this._blendEnabled = true;
-    this._controlsHidden = isEmbeddedMode();
+    this._blendEnabled = false;
     this._lastMorphStamp = "";
     this._rafId = null;
     this._lastFrameMs = 0;
@@ -448,144 +359,17 @@ export class HudVisualsApp extends HTMLElement {
 
     const root = document.createElement("div");
     root.className = "hud-root";
-    if (this._controlsHidden) root.dataset.controlsHidden = "true";
     this._root = root;
 
-    // ---- Top bar ----
-    const topbar = document.createElement("header");
-    topbar.className = "hud-topbar";
-
-    const brand = document.createElement("div");
-    brand.className = "hud-brand";
-    brand.innerHTML = `<span>WAM // DATA_HUD</span>`;
-
-    const clockBadge = document.createElement("span");
-    clockBadge.className = "hud-clock-badge";
-    clockBadge.textContent = "BAR 01 : B1 : S01 // 128 BPM";
-    this._clockBadge = clockBadge;
-
-    const layoutTag = document.createElement("span");
-    layoutTag.className = "hud-layout-tag";
-    layoutTag.textContent = `[${LAYOUT_PRESETS[0]}]`;
-    this._layoutTag = layoutTag;
-
-    brand.append(clockBadge, layoutTag);
-
-    const controls = document.createElement("div");
-    controls.className = "hud-controls";
-
-    const controlsBody = document.createElement("div");
-    controlsBody.className = "hud-controls hud-controls-body";
-
-    const mkBtn = (label, { active = false, onClick } = {}) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "hud-btn";
-      b.textContent = label;
-      b.dataset.active = String(active);
-      if (onClick) b.addEventListener("click", onClick);
-      return b;
-    };
-
-    this._simBtn = mkBtn("SIM", {
-      active: false,
-      onClick: () => {
-        this.sim.toggle();
-        this._syncControlButtons();
-      },
-    });
-
-    const morphSelect = document.createElement("select");
-    morphSelect.className = "hud-select";
-    morphSelect.setAttribute("data-hud-morph", "");
-    morphSelect.title = "Beat morph cadence";
-    for (const m of MORPH_MODES) {
-      const opt = document.createElement("option");
-      opt.value = m;
-      opt.textContent = `MORPH:${m.toUpperCase()}`;
-      morphSelect.appendChild(opt);
-    }
-    morphSelect.value = this._morphMode;
-    morphSelect.addEventListener("change", () => {
-      this._morphMode = morphSelect.value;
-    });
-
-    const snapBtn = mkBtn("SNAP", {
-      onClick: () => this.cycleLayout(),
-    });
-    snapBtn.setAttribute("data-hud-snap", "");
-
-    this._blendBtn = mkBtn("BLEND", {
-      active: this._blendEnabled,
-      onClick: () => this.setBlendEnabled(!this._blendEnabled),
-    });
-    this._blendBtn.setAttribute("data-hud-blend", "");
-
-    const palSelect = document.createElement("select");
-    palSelect.className = "hud-select";
-    palSelect.setAttribute("data-hud-palette", "");
-    for (const pal of Object.values(HUD_PALETTES)) {
-      const opt = document.createElement("option");
-      opt.value = pal.id;
-      opt.textContent = pal.label.toUpperCase();
-      palSelect.appendChild(opt);
-    }
-    palSelect.value = this._paletteId;
-    palSelect.addEventListener("change", () => this.setPalette(palSelect.value));
-    this._palSelect = palSelect;
-
-    this._syncBtn = mkBtn("SYNC:OFF", {
-      active: false,
-      onClick: () => {
-        this._syncPopover.hidden = !this._syncPopover.hidden;
-        if (!this._syncPopover.hidden) {
-          this._syncPanel?.refresh();
-        }
-      },
-    });
-    this._syncBtn.setAttribute("data-hud-sync-toggle", "");
-
-    const hideBtn = mkBtn("H", {
-      onClick: () => {
-        this._controlsHidden = !this._controlsHidden;
-        root.dataset.controlsHidden = String(this._controlsHidden);
-      },
-    });
-    hideBtn.title = "Toggle controls (shortcut: H)";
-
-    controlsBody.append(this._simBtn, morphSelect, snapBtn, this._blendBtn, palSelect, this._syncBtn);
-    controls.append(controlsBody, hideBtn);
-    topbar.append(brand, controls);
-
-    // ---- Sync Popover (shared <wam-visual-sync-panel> component) ----
-    const syncPop = document.createElement("div");
-    syncPop.className = "hud-sync-popover";
-    syncPop.hidden = true;
-    const syncHead = document.createElement("div");
-    syncHead.className = "hud-sync-popover-head";
-    const syncTitle = document.createElement("span");
-    syncTitle.textContent = "STREAM // SYNC";
-    const syncClose = mkBtn("✕", {
-      onClick: () => {
-        syncPop.hidden = true;
-      },
-    });
-    syncHead.append(syncTitle, syncClose);
-
-    const syncPanel = document.createElement("wam-visual-sync-panel");
-    syncPanel.bind({ sync: this.sync, bus: this.bus, sim: this.sim, showPlaygroundLink: true });
-    this._syncPanel = syncPanel;
-    syncPop.append(syncHead, syncPanel);
-    this._syncPopover = syncPop;
-
-    // ---- Main subdivided grid ----
+    // ---- Main subdivided grid (full viewport, no permanent chrome header) ----
     const grid = document.createElement("main");
     grid.className = "hud-grid";
     this._grid = grid;
 
-    // ---- Blend-mode overlay layer ----
+    // ---- Blend-mode overlay layer (off by default) ----
     const blendLayer = document.createElement("div");
     blendLayer.className = "hud-blend-layer";
+    blendLayer.hidden = !this._blendEnabled;
     this._blendLayer = blendLayer;
     this._blendRects = BLEND_SPECS.map((spec) => {
       const r = document.createElement("div");
@@ -598,17 +382,31 @@ export class HudVisualsApp extends HTMLElement {
       return r;
     });
 
-    root.append(topbar, syncPop, grid, blendLayer);
+    // ---- Shared collapsible <wam-visual-hud> drawer + floating status pill ----
+    const hudSettingsEl = this._buildHudSettingsTab();
+    const visualHud = document.createElement("wam-visual-hud");
+    visualHud.configure({
+      title: "WAM // DATA_HUD",
+      bus: this.bus,
+      sync: this.sync,
+      sim: this.sim,
+      visible: false,
+      extraTabs: [{ id: "hud", label: "HUD", content: hudSettingsEl }],
+      hotkeysLeft: "Space Snap · D / H HUD",
+      hotkeysRight: "F Fullscreen",
+      onToggleFullscreen: () => this._toggleFullscreen(),
+    });
+    this._visualHud = visualHud;
+
+    root.append(grid, blendLayer, visualHud);
     this.appendChild(root);
 
     this.setPalette(this._paletteId);
 
     // Wire bus & sync listeners
     this._unsubs.push(this.bus.onStructureChange(() => this._rebuildTiles()));
-    this._unsubs.push(this.sim.onChange(() => this._syncControlButtons()));
     this._unsubs.push(
       this.sync.onChange((adapter) => {
-        this._syncControlButtons();
         const latest = adapter.messages[0];
         if (latest) {
           if ((latest.source === "ws" || latest.source === "bc") && this.sim.running) {
@@ -651,9 +449,10 @@ export class HudVisualsApp extends HTMLElement {
 
     this._onKeyDown = (e) => {
       if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-      if (e.key === "h" || e.key === "H") {
-        this._controlsHidden = !this._controlsHidden;
-        this._root.dataset.controlsHidden = String(this._controlsHidden);
+      if (e.key === "d" || e.key === "D" || e.key === "h" || e.key === "H") {
+        this._visualHud?.toggle();
+      } else if (e.key === "f" || e.key === "F") {
+        this._toggleFullscreen();
       } else if (e.key === " ") {
         e.preventDefault();
         this.cycleLayout();
@@ -671,7 +470,7 @@ export class HudVisualsApp extends HTMLElement {
       this._rebuildTiles();
     }
 
-    this._syncControlButtons();
+    this._visualHud?.refresh();
     this._startMs = performance.now();
     this._lastFrameMs = this._startMs;
     const loop = (now) => {
@@ -703,8 +502,107 @@ export class HudVisualsApp extends HTMLElement {
     this._tiles.clear();
   }
 
+  _buildHudSettingsTab() {
+    const wrap = document.createElement("div");
+    wrap.className = "vhud-tab-panel";
+
+    const layoutCard = document.createElement("div");
+    layoutCard.className = "vhud-card";
+    const layoutLbl = document.createElement("span");
+    layoutLbl.className = "vhud-card-label";
+    layoutLbl.textContent = "Layout & Beat Morph";
+
+    const snapRow = document.createElement("div");
+    snapRow.className = "vhud-row";
+    snapRow.style.justifyContent = "space-between";
+    const layoutTag = document.createElement("span");
+    layoutTag.className = "hud-layout-tag";
+    layoutTag.textContent = `[${LAYOUT_PRESETS[0]}]`;
+    this._layoutTag = layoutTag;
+
+    const snapBtn = document.createElement("button");
+    snapBtn.type = "button";
+    snapBtn.className = "vhud-btn";
+    snapBtn.setAttribute("data-hud-snap", "");
+    snapBtn.textContent = "Snap Layout [Space]";
+    snapBtn.addEventListener("click", () => this.cycleLayout());
+    snapRow.append(layoutTag, snapBtn);
+
+    const morphRow = document.createElement("div");
+    morphRow.className = "vhud-row";
+    morphRow.style.justifyContent = "space-between";
+    const morphLbl = document.createElement("span");
+    morphLbl.textContent = "Morph Cadence";
+    morphLbl.style.opacity = "0.75";
+    const morphSelect = document.createElement("select");
+    morphSelect.className = "vhud-select";
+    morphSelect.style.width = "140px";
+    morphSelect.setAttribute("data-hud-morph", "");
+    morphSelect.title = "Beat morph cadence";
+    for (const m of MORPH_MODES) {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = `MORPH:${m.toUpperCase()}`;
+      morphSelect.appendChild(opt);
+    }
+    morphSelect.value = this._morphMode;
+    morphSelect.addEventListener("change", () => {
+      this._morphMode = morphSelect.value;
+    });
+    morphRow.append(morphLbl, morphSelect);
+    layoutCard.append(layoutLbl, snapRow, morphRow);
+
+    const lookCard = document.createElement("div");
+    lookCard.className = "vhud-card";
+    const lookLbl = document.createElement("span");
+    lookLbl.className = "vhud-card-label";
+    lookLbl.textContent = "Appearance";
+
+    const palRow = document.createElement("div");
+    palRow.className = "vhud-row";
+    palRow.style.justifyContent = "space-between";
+    const palLbl = document.createElement("span");
+    palLbl.textContent = "Color Palette";
+    palLbl.style.opacity = "0.75";
+    const palSelect = document.createElement("select");
+    palSelect.className = "vhud-select";
+    palSelect.style.width = "155px";
+    palSelect.setAttribute("data-hud-palette", "");
+    for (const pal of Object.values(HUD_PALETTES)) {
+      const opt = document.createElement("option");
+      opt.value = pal.id;
+      opt.textContent = pal.label.toUpperCase();
+      palSelect.appendChild(opt);
+    }
+    palSelect.value = this._paletteId;
+    palSelect.addEventListener("change", () => this.setPalette(palSelect.value));
+    this._palSelect = palSelect;
+    palRow.append(palLbl, palSelect);
+
+    const blendBtn = document.createElement("button");
+    blendBtn.type = "button";
+    blendBtn.className = "vhud-btn";
+    blendBtn.setAttribute("data-hud-blend", "");
+    blendBtn.dataset.active = String(this._blendEnabled);
+    blendBtn.textContent = this._blendEnabled ? "Blend Overlays: ON" : "Blend Overlays: OFF";
+    blendBtn.addEventListener("click", () => this.setBlendEnabled(!this._blendEnabled));
+    this._blendBtn = blendBtn;
+
+    lookCard.append(lookLbl, palRow, blendBtn);
+    wrap.append(layoutCard, lookCard);
+    return wrap;
+  }
+
+  _toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      this.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
   setPalette(id) {
-    const pal = HUD_PALETTES[id] || HUD_PALETTES.monolith;
+    const pal = HUD_PALETTES[id] || HUD_PALETTES.chroma;
     this._paletteId = pal.id;
     if (this._palSelect) this._palSelect.value = pal.id;
     this.style.setProperty("--hud-bg", pal.bg);
@@ -723,7 +621,10 @@ export class HudVisualsApp extends HTMLElement {
   setBlendEnabled(on) {
     this._blendEnabled = !!on;
     if (this._blendLayer) this._blendLayer.hidden = !this._blendEnabled;
-    if (this._blendBtn) this._blendBtn.dataset.active = String(this._blendEnabled);
+    if (this._blendBtn) {
+      this._blendBtn.dataset.active = String(this._blendEnabled);
+      this._blendBtn.textContent = this._blendEnabled ? "Blend Overlays: ON" : "Blend Overlays: OFF";
+    }
   }
 
   cycleLayout(step = 1) {
@@ -744,22 +645,6 @@ export class HudVisualsApp extends HTMLElement {
       this.bus.pushBeat(payload);
     } else if (key === StoreKeys.INSTRUMENTS_LIST) {
       this.bus.setInstruments(payload);
-    }
-  }
-
-  _syncControlButtons() {
-    if (this._simBtn) {
-      this._simBtn.dataset.active = String(this.sim.running);
-      this._simBtn.textContent = this.sim.running ? "SIM:ON" : "SIM:OFF";
-    }
-    if (this._syncBtn) {
-      const st = this.sync.status;
-      const modeTag = st === "connected" ? (this.sync.settings.transport === "broadcast" ? "BC" : "WS") : st.toUpperCase();
-      this._syncBtn.textContent = `SYNC:${modeTag}`;
-      this._syncBtn.dataset.active = String(st === "connected" || st === "local");
-    }
-    if (this._syncPanel && !this._syncPopover?.hidden) {
-      this._syncPanel.refresh();
     }
   }
 
@@ -974,12 +859,6 @@ export class HudVisualsApp extends HTMLElement {
         this._layoutIndex = (this._layoutIndex + 1) % LAYOUT_PRESETS.length;
       }
       this._lastMorphStamp = stamp;
-    }
-
-    if (this._clockBadge) {
-      const bStr = String(clock.bar + 1).padStart(2, "0");
-      const sStr = String(clock.step + 1).padStart(2, "0");
-      this._clockBadge.textContent = `BAR ${bStr} : B${clock.beat + 1} : S${sStr} // ${Math.round(clock.bpm)} BPM`;
     }
 
     this._slowEnergy += (this.bus.pulses.any - this._slowEnergy) * Math.min(1, dt * 1.4);

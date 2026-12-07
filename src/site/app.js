@@ -52,6 +52,7 @@ class CustomApp extends HTMLElement {
     const demoId = rawId === "hud-visuals" ? "hud-visuals-app" : rawId;
     const isBare = parts.includes("bare");
     if (demoId) {
+      if (isVisualRoute) document.querySelector("wam-value-hud")?.remove();
       document.body.appendChild(document.createElement(demoId));
     } else {
       this.loadIntroMarkup();

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import "../src/web-audio/ui/knob.js";
-import "../src/web-audio/ui/value-hud.js";
+import WamValueHud from "../src/web-audio/ui/value-hud.js";
 import "../src/web-audio/ui/mixer-panel.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import Kick808 from "../src/web-audio/instruments/perc-kick.js";
@@ -1000,6 +1000,25 @@ describe("Tracker, FX Reset & Playground session undo", () => {
     expect(app._instruments.map((e) => e.def.id)).toEqual(["acid"]);
 
     app.remove();
+  });
+
+  it("does not mount <wam-value-hud> on visualizer routes (#visuals-app / #hud-visuals-app)", () => {
+    const prevHash = location.hash;
+    try {
+      const stale = WamValueHud.ensure();
+      expect(stale).toBeTruthy();
+      expect(document.querySelector("wam-value-hud")).toBeTruthy();
+
+      location.hash = "#hud-visuals-app";
+      expect(WamValueHud.ensure()).toBeNull();
+      expect(document.querySelector("wam-value-hud")).toBeNull();
+
+      location.hash = "#visuals-app";
+      expect(WamValueHud.ensure()).toBeNull();
+      expect(document.querySelector("wam-value-hud")).toBeNull();
+    } finally {
+      location.hash = prevHash;
+    }
   });
 });
 
