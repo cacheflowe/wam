@@ -2,7 +2,7 @@ import "../ui/slider.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-808.json" with { type: "json" };
@@ -21,13 +21,17 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   static TRIGGER_ARGS = { trigger: ["notes", "duration", "time"] };
   /** Pattern generator role + note range (see global/pattern-gen.js). */
   static PATTERN_ROLE = "bass";
-  static NOTE_RANGE = [24, 48];
+  static NOTE_RANGE = [24, 60];
 
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
    * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
+    { param: "mode", label: "Mode", type: "enum",
+      options: ["drum", "bass"], optionLabels: ["Drum", "Bass"],
+      legacyDefault: "drum", group: "body", priority: 1, rand: false,
+      tooltip: "Drum: classic overlapping 808 kick pitch-drop. Bass: monophonic self-choking melodic sub that follows note length & glides cleanly." },
     // ---- Tone ----
     { param: "tone", label: "Tone", min: 50, max: 8000, step: 1, scale: "log",
       group: "filter", role: "tone", priority: 1, rand: { min: 600, max: 4800 },
@@ -81,9 +85,11 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   constructor(ctx, preset = "Default") {
     super(ctx, null);
 
+    this.mode = "drum";
     this.punch = 0;
     this.glide = 0;
     this._lastFreq = 0;
+    this._activeVoice = null;
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
 
@@ -106,9 +112,39 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     this.applyPreset(preset);
   }
 
-  /** Clear portamento memory when stopping/restarting transport. */
+  /** Clear portamento memory and choke any ringing bass voice when stopping/restarting. */
   reset() {
     this._lastFreq = 0;
+    this._chokeActiveVoice(this.ctx.currentTime);
+  }
+
+  stop(atTime) {
+    this._chokeActiveVoice(atTime ?? this.ctx.currentTime);
+  }
+
+  _chokeActiveVoice(atTime) {
+    const v = this._activeVoice;
+    if (!v) return;
+    this._activeVoice = null;
+    const t = Math.max(0, atTime ?? this.ctx.currentTime);
+    try {
+      v.vca.gain.cancelScheduledValues(t);
+      v.vca.gain.setValueAtTime(Math.max(0.0001, v.vca.gain.value ?? 1), t);
+      v.vca.gain.linearRampToValueAtTime(0.0001, t + 0.006);
+      v.osc.stop(t + 0.008);
+    } catch {
+      // already stopped
+    }
+    if (v.subGain && v.subOsc) {
+      try {
+        v.subGain.gain.cancelScheduledValues(t);
+        v.subGain.gain.setValueAtTime(Math.max(0.0001, v.subGain.gain.value ?? this.subOscMix), t);
+        v.subGain.gain.linearRampToValueAtTime(0.0001, t + 0.006);
+        v.subOsc.stop(t + 0.008);
+      } catch {
+        // already stopped
+      }
+    }
   }
 
   // ---- Properties ----
@@ -134,12 +170,15 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   /**
    * Schedule one 808 hit.
    *
-   * @param {number} midi        MIDI note number (24–48 typical for 808 bass)
-   * @param {number} stepDurSec  Duration of one sequencer step in seconds
+   * @param {number} midi        MIDI note number (24–60 for 808 drum/bass)
+   * @param {number} stepDurSec  Duration of one sequencer step (or multi-step note length) in seconds
    * @param {number} atTime      AudioContext scheduled time
    */
   trigger(midi, stepDurSec, atTime) {
     const ctx = this.ctx;
+    const isBass = this.mode === "bass";
+    if (isBass) this._chokeActiveVoice(atTime);
+
     const shifted = midi + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const targetFreq = WebAudioInstrumentBase._midiToFreq(shifted);
     const prevFreq = this._lastFreq;
@@ -151,10 +190,16 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
     osc.type = "sine";
 
-    // Portamento glide from previous note when glide > 0, else classic 808 pitch drop
+    // Portamento glide from previous note when glide > 0, else 808 pitch drop
     if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
       osc.frequency.setValueAtTime(prevFreq, atTime);
       osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.glide);
+    } else if (isBass) {
+      const sweepSt = this.pitchSweepSemitones * 0.35;
+      const startFreq = targetFreq * Math.pow(2, sweepSt / 12);
+      const sweepDec = Math.max(0.008, Math.min(this.pitchDecay, 0.06));
+      osc.frequency.setValueAtTime(startFreq, atTime);
+      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + sweepDec);
     } else {
       const startFreq = targetFreq * Math.pow(2, this.pitchSweepSemitones / 12);
       osc.frequency.setValueAtTime(startFreq, atTime);
@@ -164,25 +209,32 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     dist.curve = this._distortionCurve;
     if ((this.punch > 0 || this.glide > 0) && this._distortion > 0.15) dist.oversample = "2x";
 
-    // Amplitude: optional punch hold before exponential decay
-    vca.gain.setValueAtTime(1.0, atTime);
-    const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
-    if (holdDur > 0.002) {
-      vca.gain.setValueAtTime(0.95, atTime + holdDur);
+    // Amplitude: in Bass mode follow Piano Roll note length/gate + short release;
+    // in Drum mode use the classic free decay envelope.
+    let stopAt;
+    if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
+      const gateDur = Math.max(0.04, stepDurSec * 0.92);
+      const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
+      vca.gain.setValueAtTime(1.0, atTime);
+      vca.gain.setValueAtTime(0.95, atTime + gateDur);
+      vca.gain.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
+      stopAt = atTime + gateDur + relDur + 0.05;
+    } else {
+      vca.gain.setValueAtTime(1.0, atTime);
+      const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
+      if (holdDur > 0.002) {
+        vca.gain.setValueAtTime(0.95, atTime + holdDur);
+      }
+      vca.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+      stopAt = atTime + this.decay + 0.05;
     }
-    vca.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
 
     osc.connect(dist);
     dist.connect(vca);
     vca.connect(this._filter);
 
     osc.start(atTime);
-    osc.stop(atTime + this.decay + 0.05);
-    osc.onended = () => {
-      osc.disconnect();
-      dist.disconnect();
-      vca.disconnect();
-    };
+    osc.stop(stopAt);
 
     // Click transient — pre-baked noise burst, bypasses tone filter for raw punch
     if (this.click > 0) {
@@ -200,9 +252,11 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     }
 
     // Sub oscillator — one octave below, through tone filter (glides in lockstep)
+    let subOsc = null;
+    let subGain = null;
     if (this.subOscMix > 0) {
-      const subOsc = ctx.createOscillator();
-      const subGain = ctx.createGain();
+      subOsc = ctx.createOscillator();
+      subGain = ctx.createGain();
       subOsc.type = "sine";
       if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
         subOsc.frequency.setValueAtTime(prevFreq / 2, atTime);
@@ -211,16 +265,34 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
         subOsc.frequency.value = targetFreq / 2;
       }
       subGain.gain.setValueAtTime(this.subOscMix, atTime);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+      if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
+        const gateDur = Math.max(0.04, stepDurSec * 0.92);
+        const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
+        subGain.gain.setValueAtTime(this.subOscMix, atTime + gateDur);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
+      } else {
+        subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+      }
       subOsc.connect(subGain);
       subGain.connect(this._filter);
       subOsc.start(atTime);
-      subOsc.stop(atTime + this.decay + 0.05);
-      subOsc.onended = () => {
-        subOsc.disconnect();
-        subGain.disconnect();
+      subOsc.stop(stopAt);
+      const sOsc = subOsc;
+      const sGain = subGain;
+      sOsc.onended = () => {
+        sOsc.disconnect();
+        sGain.disconnect();
       };
     }
+
+    const voice = isBass ? { osc, vca, subOsc, subGain } : null;
+    if (voice) this._activeVoice = voice;
+    osc.onended = () => {
+      if (voice && this._activeVoice === voice) this._activeVoice = null;
+      osc.disconnect();
+      dist.disconnect();
+      vca.disconnect();
+    };
   }
 
   /** Trigger the sequence step, handling ratchet subdivisions. */
@@ -261,7 +333,7 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
   }
 
   _triggerJam(time, stepDurationSec) {
-    const notes = scaleNotesInRange(this._rootMidi, this._scaleName, 24, 48);
+    const notes = scaleNotesInRange(this._rootMidi, this._scaleName, 24, 60);
     if (notes.length) {
       this._instrument.trigger(notes[Math.floor(Math.random() * notes.length)], stepDurationSec, time);
     }
@@ -271,6 +343,25 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     const color = options.color || this._defaultColor();
 
     const { el: shapeEl, controls: shapeCtrl } = createSection("Shape & Glide");
+    const modeWrap = createCtrl("Mode", {
+      tooltip: "Drum: classic overlapping 808 kick. Bass: monophonic self-choking melodic sub following note length.",
+    });
+    const modeSel = document.createElement("select");
+    modeSel.className = "wam-select";
+    for (const [val, lbl] of [
+      ["drum", "Drum"],
+      ["bass", "Bass"],
+    ]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = lbl;
+      modeSel.appendChild(opt);
+    }
+    modeSel.value = this._instrument.mode || "drum";
+    modeWrap.appendChild(modeSel);
+    shapeCtrl.appendChild(modeWrap);
+    this._registerSelect("mode", modeSel);
+
     shapeCtrl.appendChild(mkSlider("decay"));
     shapeCtrl.appendChild(mkSlider("punch"));
     shapeCtrl.appendChild(mkSlider("pitchSweepSemitones"));
@@ -297,7 +388,7 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
   _seqInitOptions(color) {
     return {
       steps: WebAudioSynth808Controls.DEFAULT_PATTERN(),
-      noteOptions: scaleNoteOptions(this._rootMidi, this._scaleName, 24, 48),
+      noteOptions: scaleNoteOptions(this._rootMidi, this._scaleName, 24, 60),
       probability: true,
       ratchet: true,
       conditions: true,
@@ -308,7 +399,7 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
   setScale(rootMidi, scaleName) {
     this._rootMidi = rootMidi;
     this._scaleName = scaleName;
-    this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 48));
+    this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 60));
   }
 
   _extendJSON(obj) {}

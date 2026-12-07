@@ -5,6 +5,7 @@
       "name": "Default",
       "tags": ["bass", "sub"],
       "params": {
+        "mode": "drum",
         "tone": 3000,
         "decay": 0.8,
         "punch": 0,
@@ -21,6 +22,7 @@
       "name": "Boom",
       "tags": ["bass", "sub"],
       "params": {
+        "mode": "drum",
         "tone": 2000,
         "decay": 3,
         "punch": 0,
@@ -37,6 +39,7 @@
       "name": "Tight",
       "tags": ["bass", "bright"],
       "params": {
+        "mode": "drum",
         "tone": 4000,
         "decay": 0.4,
         "punch": 0.45,
@@ -53,6 +56,7 @@
       "name": "Dirty",
       "tags": ["bass", "gritty"],
       "params": {
+        "mode": "drum",
         "tone": 2500,
         "decay": 0.7,
         "punch": 0,
@@ -69,6 +73,7 @@
       "name": "Deep",
       "tags": ["bass", "sub", "dark"],
       "params": {
+        "mode": "drum",
         "tone": 1500,
         "decay": 2,
         "punch": 0.35,
@@ -85,6 +90,7 @@
       "name": "Trap",
       "tags": ["bass", "bright"],
       "params": {
+        "mode": "drum",
         "tone": 5000,
         "decay": 0.6,
         "punch": 0,
@@ -101,6 +107,7 @@
       "name": "Spinz Punch",
       "tags": ["bass", "sub", "warm"],
       "params": {
+        "mode": "bass",
         "tone": 2800,
         "decay": 1.15,
         "punch": 0.68,
@@ -117,6 +124,7 @@
       "name": "Drill Glide",
       "tags": ["bass", "gritty", "sub"],
       "params": {
+        "mode": "bass",
         "tone": 2400,
         "decay": 1.4,
         "punch": 0.55,
@@ -133,6 +141,7 @@
       "name": "Sub Weight",
       "tags": ["bass", "sub", "dark"],
       "params": {
+        "mode": "bass",
         "tone": 950,
         "decay": 1.6,
         "punch": 0.6,
@@ -149,6 +158,7 @@
       "name": "Electro Sub",
       "tags": ["bass", "warm"],
       "params": {
+        "mode": "drum",
         "tone": 3200,
         "decay": 0.52,
         "punch": 0.5,
@@ -165,6 +175,7 @@
       "name": "Distorted Slide",
       "tags": ["bass", "gritty"],
       "params": {
+        "mode": "bass",
         "tone": 2100,
         "decay": 1.25,
         "punch": 0.65,
@@ -181,6 +192,7 @@
       "name": "UK Bass Drop",
       "tags": ["bass", "sub", "warm"],
       "params": {
+        "mode": "bass",
         "tone": 1800,
         "decay": 0.95,
         "punch": 0.72,
