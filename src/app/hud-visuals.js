@@ -419,7 +419,7 @@ function injectHudCSS() {
       min-height: 2px;
       height: 18%;
       background: var(--hud-border, #343840);
-      transition: height 0.12s ease;
+      transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .hud-glog-bar[data-hot="true"] {
       background: var(--hud-accent, #aeb4c0);
@@ -491,6 +491,10 @@ export class HudVisualsApp extends HTMLElement {
     this._directLogSeq = 0;
     this._lastRenderedMsgId = -1;
     this._lastSlotSig = null;
+    this._sparkBuckets = Array.from({ length: 16 }, () => ({ pct: 16, hot: false }));
+    this._sparkPeak = 0;
+    this._sparkHot = false;
+    this._lastSparkSampleMs = 0;
     this._blendRects = [];
     this._unsubs = [];
     this._storeListener = null;
@@ -861,8 +865,22 @@ export class HudVisualsApp extends HTMLElement {
     stTile.chLabel.textContent = `CH ${this.sync.settings.channel || "wam"}`;
     stTile.el.dataset.hit = String(msgs[0] ? Date.now() - msgs[0].ts < 140 : false);
 
-    if (!force && latestId === this._lastRenderedMsgId && stTile.body.children.length > 0) return;
+    const prevRenderedId = this._lastRenderedMsgId;
+    if (!force && latestId === prevRenderedId && stTile.body.children.length > 0) {
+      this._sampleStreamSpark(false, Date.now());
+      return;
+    }
     this._lastRenderedMsgId = latestId;
+
+    for (const msg of msgs) {
+      if (prevRenderedId >= 0 && (msg.id ?? -1) <= prevRenderedId) break;
+      const vel = Number(msg.payload?.velocity ?? (msg.key === StoreKeys.TRANSPORT_BEAT ? 0.45 : 0.7));
+      this._sparkPeak = Math.max(this._sparkPeak, Math.min(1, Number.isFinite(vel) ? vel : 0.5));
+      if (msg.key === StoreKeys.TRIGGER || msg.key === StoreKeys.PARAM_CHANGE) {
+        this._sparkHot = true;
+      }
+      if (prevRenderedId < 0) break;
+    }
 
     const recent = msgs.slice(0, 48).reverse();
     if (!recent.length) {
@@ -897,18 +915,39 @@ export class HudVisualsApp extends HTMLElement {
       stTile.body.replaceChildren(frag);
     }
 
+    this._sampleStreamSpark(force, Date.now());
+  }
+
+  _paintSparkBars(stTile) {
+    if (!stTile?.bars?.length) return;
     const barCount = stTile.bars.length;
+    const offset = Math.max(0, this._sparkBuckets.length - barCount);
     for (let i = 0; i < barCount; i++) {
-      const msg = recent[recent.length - 1 - (barCount - 1 - i)];
+      const bucket = this._sparkBuckets[offset + i];
       const bar = stTile.bars[i];
-      if (!msg) {
-        bar.style.height = "15%";
-        bar.dataset.hot = "false";
-      } else {
-        const vel = Number(msg.payload?.velocity ?? (msg.key === StoreKeys.TRANSPORT_BEAT ? 0.45 : 0.7));
-        bar.style.height = `${Math.max(18, Math.min(100, Math.round(vel * 100)))}%`;
-        bar.dataset.hot = String(msg.key === StoreKeys.TRIGGER || msg.key === StoreKeys.PARAM_CHANGE);
-      }
+      bar.style.height = `${bucket ? bucket.pct : 16}%`;
+      bar.dataset.hot = String(Boolean(bucket?.hot));
+    }
+  }
+
+  _sampleStreamSpark(force = false, nowMs = Date.now()) {
+    const stTile = this._streamTile;
+    if (!stTile || !stTile.el.isConnected) return;
+    const elapsed = nowMs - this._lastSparkSampleMs;
+    if (this._lastSparkSampleMs === 0 || elapsed >= 320) {
+      const pct = this._sparkPeak > 0
+        ? Math.max(20, Math.min(100, Math.round(this._sparkPeak * 100)))
+        : 16;
+      this._sparkBuckets.shift();
+      this._sparkBuckets.push({ pct, hot: this._sparkHot });
+      this._sparkPeak = 0;
+      this._sparkHot = false;
+      this._lastSparkSampleMs = nowMs;
+      this._paintSparkBars(stTile);
+      return;
+    }
+    if (force) {
+      this._paintSparkBars(stTile);
     }
   }
 
@@ -1299,9 +1338,11 @@ export class HudVisualsApp extends HTMLElement {
     }
 
     if (this._streamTile?.el.isConnected) {
+      const nowWall = Date.now();
       const msgs = this.sync.messages.length ? this.sync.messages : this._directStreamLog;
       const latest = msgs[0];
-      this._streamTile.el.dataset.hit = String(latest ? Date.now() - latest.ts < 140 : false);
+      this._streamTile.el.dataset.hit = String(latest ? nowWall - latest.ts < 140 : false);
+      this._sampleStreamSpark(false, nowWall);
     }
 
     // Update mix-blend-mode architectural overlay rectangles (slow architectural drift)
