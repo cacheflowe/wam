@@ -81,7 +81,7 @@ export const LAYOUT_PRESETS = Object.freeze([
  * Compute architectural CSS grid tracks and per-tile spans across any slot count.
  * `driftPhase` may advance continuously across multiple seconds/bars without clamping.
  */
-export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, energy = 0) {
+export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, energy = 0, options = {}) {
   const n = Math.max(1, Number(count) || 1);
   const idx = ((Number(presetIndex) || 0) % LAYOUT_PRESETS.length + LAYOUT_PRESETS.length) % LAYOUT_PRESETS.length;
   const name = LAYOUT_PRESETS[idx];
@@ -89,31 +89,60 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
   const osc = Math.sin(phase * Math.PI * 2);
   const pulse = clamp(energy, 0, 1);
   const stretch = 0.08 + pulse * 0.04;
+  const rawAspect = Number(options?.aspect);
+  const aspect = Number.isFinite(rawAspect) && rawAspect > 0 ? rawAspect : 16 / 9;
 
-  const colCount =
-    n <= 1
-      ? 1
-      : n === 2
-        ? name === "PANORAMA" || name === "CROSS-SPLIT"
-          ? 1
-          : 2
-        : n === 3
-          ? name === "ASYM-LEFT" || name === "BENTO-X" || name === "CROSS-SPLIT"
-            ? 2
-            : 3
-          : name === "BARCODE"
-            ? Math.min(n, 4)
-            : 3;
+  let colCount;
+  if (aspect > 2.3 || aspect < 0.9) {
+    const maxCols = Math.min(n, aspect > 2.3 ? 8 : 3);
+    let bestCols = 1;
+    let bestScore = Infinity;
+    for (let cols = 1; cols <= maxCols; cols++) {
+      const rows = Math.ceil(n / cols);
+      const empty = rows * cols - n;
+      const tileAspect = (aspect * rows) / cols;
+      const score = Math.abs(Math.log(tileAspect / 1.15)) + (empty / (rows * cols)) * 0.45;
+      if (score < bestScore) {
+        bestScore = score;
+        bestCols = cols;
+      }
+    }
+    colCount = bestCols;
+  } else {
+    colCount =
+      n <= 1
+        ? 1
+        : n === 2
+          ? name === "PANORAMA" || name === "CROSS-SPLIT"
+            ? 1
+            : 2
+          : n === 3
+            ? name === "ASYM-LEFT" || name === "BENTO-X" || name === "CROSS-SPLIT"
+              ? 2
+              : 3
+            : name === "BARCODE"
+              ? Math.min(n, 4)
+              : 3;
+  }
 
+  const baseRows = Math.max(1, Math.ceil(n / colCount));
   const spans = Array.from({ length: n }, (_, i) => {
     let colSpan = 1;
     let rowSpan = 1;
+    let candidate = 1;
     if (n >= 4 && i === 0 && (name === "BENTO-X" || name === "FOCUS-LOCK")) {
-      colSpan = colCount >= 3 ? 2 : 1;
+      candidate = colCount >= 3 ? 2 : 1;
     } else if (n === 5 && i === 0 && name === "ASYM-LEFT") {
-      colSpan = 2;
+      candidate = 2;
     } else if (n === 4 && i === 3 && name === "PANORAMA") {
-      colSpan = colCount;
+      candidate = colCount;
+    }
+    if (candidate > 1) {
+      if (aspect >= 0.9 && aspect <= 2.3) {
+        colSpan = candidate;
+      } else if (baseRows > 1 && n + (candidate - 1) <= baseRows * colCount) {
+        colSpan = candidate;
+      }
     }
     return { colSpan, rowSpan };
   });

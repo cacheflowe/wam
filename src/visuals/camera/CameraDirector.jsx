@@ -8,6 +8,7 @@ import React, { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import { computeAdaptiveFraming } from "./camera-framing.js";
 
 export const CAMERA_MODES = Object.freeze(["director", "orbit", "locked"]);
 
@@ -25,15 +26,31 @@ export default function CameraDirector({
   cutBars = 4,
   presets = SHOTS,
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const shotIndex = useRef(0);
   const lastCutBar = useRef(-1);
+  const hasFramed = useRef(false);
   const desiredPos = useMemo(() => new THREE.Vector3(0, 3.1, 9.6), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(0, 1.4, -0.5), []);
   const currentTarget = useMemo(() => new THREE.Vector3(0, 1.4, -0.5), []);
 
   useFrame((state, delta) => {
-    if (mode === "orbit") return;
+    const aspect = size.height > 0 ? size.width / size.height : 16 / 9;
+    const { fovDeg, distanceScale } = computeAdaptiveFraming(aspect, 42);
+    if (camera.isPerspectiveCamera) {
+      if (!hasFramed.current) {
+        camera.fov = fovDeg;
+        camera.updateProjectionMatrix();
+      } else if (Math.abs(camera.fov - fovDeg) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, fovDeg, 1 - Math.exp(-delta * 7));
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    if (mode === "orbit") {
+      hasFramed.current = true;
+      return;
+    }
 
     const shots = presets.length ? presets : SHOTS;
     if (mode === "director") {
@@ -53,12 +70,25 @@ export default function CameraDirector({
     const drift = mode === "director" ? Math.sin(t * 0.28) * 0.55 : 0;
     const impulseZ = -kick * 0.22;
 
-    desiredPos.set(shot.pos[0] + drift, shot.pos[1] + kick * 0.06, shot.pos[2] + impulseZ);
+    const rawX = shot.pos[0] + drift;
+    const rawY = shot.pos[1] + kick * 0.06;
+    const rawZ = shot.pos[2] + impulseZ;
     desiredTarget.set(shot.target[0], shot.target[1], shot.target[2]);
+    desiredPos.set(
+      desiredTarget.x + (rawX - desiredTarget.x) * distanceScale,
+      desiredTarget.y + (rawY - desiredTarget.y) * distanceScale,
+      desiredTarget.z + (rawZ - desiredTarget.z) * distanceScale,
+    );
 
-    const damp = mode === "director" ? 1 - Math.exp(-delta * 3.8) : 1 - Math.exp(-delta * 6);
-    camera.position.lerp(desiredPos, damp);
-    currentTarget.lerp(desiredTarget, damp);
+    if (!hasFramed.current) {
+      camera.position.copy(desiredPos);
+      currentTarget.copy(desiredTarget);
+      hasFramed.current = true;
+    } else {
+      const damp = mode === "director" ? 1 - Math.exp(-delta * 3.8) : 1 - Math.exp(-delta * 6);
+      camera.position.lerp(desiredPos, damp);
+      currentTarget.lerp(desiredTarget, damp);
+    }
     camera.lookAt(currentTarget);
   });
 

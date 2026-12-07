@@ -317,6 +317,20 @@ function injectHudCSS() {
         height: clamp(48px, 24cqh, 96px);
       }
     }
+    @container hud-tile (max-height: 185px) {
+      .hud-tile-doodad {
+        min-height: 32px;
+      }
+      .hud-tile-steps {
+        min-height: 24px;
+        height: clamp(24px, 18cqh, 36px);
+      }
+    }
+    @container hud-tile (max-height: 165px) {
+      .hud-tile-stats {
+        display: none;
+      }
+    }
     .hud-step-cell[data-beat-start="true"] {
       border-left-color: var(--hud-border-hot, #8d94a1);
     }
@@ -499,6 +513,8 @@ export class HudVisualsApp extends HTMLElement {
     this._unsubs = [];
     this._storeListener = null;
     this._onKeyDown = null;
+    this._resizeObserver = null;
+    this._onResize = null;
   }
 
   connectedCallback() {
@@ -609,6 +625,13 @@ export class HudVisualsApp extends HTMLElement {
     };
     window.addEventListener("keydown", this._onKeyDown);
 
+    this._onResize = () => this._applyGridTemplate(0, this._slowEnergy);
+    window.addEventListener("resize", this._onResize);
+    if (typeof ResizeObserver !== "undefined") {
+      this._resizeObserver = new ResizeObserver(() => this._onResize?.());
+      this._resizeObserver.observe(this);
+    }
+
     this.sync.start();
     const existingList = globalThis._store?.get?.(StoreKeys.INSTRUMENTS_LIST);
     if (Array.isArray(existingList) && existingList.length) {
@@ -639,6 +662,14 @@ export class HudVisualsApp extends HTMLElement {
     if (this._onKeyDown) {
       window.removeEventListener("keydown", this._onKeyDown);
       this._onKeyDown = null;
+    }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
+    if (this._onResize) {
+      window.removeEventListener("resize", this._onResize);
+      this._onResize = null;
     }
     if (this._storeListener && globalThis._store?.removeListener) {
       globalThis._store.removeListener(this._storeListener);
@@ -1208,12 +1239,20 @@ export class HudVisualsApp extends HTMLElement {
     }
   }
 
+  _viewportAspect() {
+    const w = this._grid?.clientWidth || this.clientWidth || window.innerWidth || 1280;
+    const h = this._grid?.clientHeight || this.clientHeight || window.innerHeight || 720;
+    return w > 0 && h > 0 ? w / h : 16 / 9;
+  }
+
   _applyGridTemplate(beatPhase = 0, energy = 0) {
     if (!this._grid || !this._tiles.size) return;
     const n = this._tiles.size;
     const stTile = this._streamTile;
     const forceShow = this._streamTileMode === "always" && !!stTile;
-    const tpl = computeGridTemplate(forceShow ? n + 1 : n, this._layoutIndex, beatPhase, energy);
+    const tpl = computeGridTemplate(forceShow ? n + 1 : n, this._layoutIndex, beatPhase, energy, {
+      aspect: this._viewportAspect(),
+    });
     const showStream =
       !!stTile &&
       this._streamTileMode !== "off" &&

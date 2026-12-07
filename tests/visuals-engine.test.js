@@ -7,6 +7,7 @@ import { VISUAL_MODULES, defaultModuleForInstrument } from "../src/visuals/modul
 import { FX_DEFINITIONS, createDefaultFxConfig } from "../src/visuals/fx/registry.js";
 import { MirrorGate, MIRROR_AXES } from "../src/visuals/fx/mirror-gate.js";
 import { SCENE_PRESETS } from "../src/visuals/scenes/registry.js";
+import { computeAdaptiveFraming } from "../src/visuals/camera/camera-framing.js";
 import { createCameraState, packObsidianUniforms } from "../src/visuals/vgpu/obsidian-uniforms.js";
 import { createObsidianGlassScene, PARTICLE_COUNT } from "../src/visuals/vgpu/scenes/obsidian-glass.js";
 import * as mockVgpu from "vgpu/mock";
@@ -347,5 +348,42 @@ describe("Visuals Engine (VisualBus, SyncAdapter, Simulator & Registries)", () =
     scene.dispose();
     outTarget.destroy();
     gpu.dispose();
+  });
+
+  it("adapts 3D camera FOV and pull-in distance on wide embedded aspect ratios while preserving 16:9", () => {
+    expect(computeAdaptiveFraming(16 / 9, 42)).toEqual({ fovDeg: 42, distanceScale: 1 });
+
+    const wide = computeAdaptiveFraming(6, 42);
+    expect(wide.fovDeg).toBeGreaterThanOrEqual(20);
+    expect(wide.fovDeg).toBeLessThan(30);
+    expect(wide.distanceScale).toBeGreaterThanOrEqual(0.68);
+    expect(wide.distanceScale).toBeLessThan(0.8);
+
+    const portrait = computeAdaptiveFraming(0.6, 42);
+    expect(portrait.fovDeg).toBeGreaterThan(45);
+    expect(portrait.fovDeg).toBeLessThanOrEqual(60);
+    expect(portrait.distanceScale).toBe(1);
+
+    const bus = new VisualBus();
+    const uStd = packObsidianUniforms(bus, {
+      timeSec: 0,
+      dt: 0.016,
+      width: 1280,
+      height: 720,
+      cameraMode: "locked",
+      camState: createCameraState(),
+    });
+    const uWide = packObsidianUniforms(bus, {
+      timeSec: 0,
+      dt: 0.016,
+      width: 1440,
+      height: 240,
+      cameraMode: "locked",
+      camState: createCameraState(),
+    });
+    const dist = (u) =>
+      Math.hypot(u.camPos[0] - u.camTarget[0], u.camPos[1] - u.camTarget[1], u.camPos[2] - u.camTarget[2]);
+    expect(uWide.camPos[3]).toBeLessThan(uStd.camPos[3]);
+    expect(dist(uWide)).toBeLessThan(dist(uStd));
   });
 });

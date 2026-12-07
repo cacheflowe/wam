@@ -4,6 +4,8 @@
  * material inversion modes, and FxRack config into the 9 vec4f ObsidianParams layout.
  */
 
+import { computeAdaptiveFraming } from "../camera/camera-framing.js";
+
 const DIRECTOR_SHOTS = [
   { pos: [0, 2.25, 8.2], target: [0, 1.85, 0], fov: 42 },
   { pos: [6.4, 3.35, 5.2], target: [0, 1.85, 0], fov: 40 },
@@ -54,6 +56,7 @@ export function createCameraState() {
     accentColor: "#f8fafc",
     accentFlash: 0,
     lastStepSeen: -1,
+    initialized: false,
   };
 }
 
@@ -126,14 +129,33 @@ export function packObsidianUniforms(
     goalFov = shot.fov - kick * 2.2;
   }
 
-  const damp = 1 - Math.exp(-clampedDt * 4.5);
-  state.pos[0] = lerp(state.pos[0], goalPos[0], damp);
-  state.pos[1] = lerp(state.pos[1], goalPos[1], damp);
-  state.pos[2] = lerp(state.pos[2], goalPos[2], damp);
-  state.target[0] = lerp(state.target[0], goalTarget[0], damp);
-  state.target[1] = lerp(state.target[1], goalTarget[1], damp);
-  state.target[2] = lerp(state.target[2], goalTarget[2], damp);
-  state.fovDeg = lerp(state.fovDeg, goalFov, damp);
+  const { fovDeg: framedFov, distanceScale } = computeAdaptiveFraming(safeW / safeH, goalFov);
+  goalFov = framedFov;
+  goalPos = [
+    goalTarget[0] + (goalPos[0] - goalTarget[0]) * distanceScale,
+    goalTarget[1] + (goalPos[1] - goalTarget[1]) * distanceScale,
+    goalTarget[2] + (goalPos[2] - goalTarget[2]) * distanceScale,
+  ];
+
+  if (!state.initialized) {
+    state.pos[0] = goalPos[0];
+    state.pos[1] = goalPos[1];
+    state.pos[2] = goalPos[2];
+    state.target[0] = goalTarget[0];
+    state.target[1] = goalTarget[1];
+    state.target[2] = goalTarget[2];
+    state.fovDeg = goalFov;
+    state.initialized = true;
+  } else {
+    const damp = 1 - Math.exp(-clampedDt * 4.5);
+    state.pos[0] = lerp(state.pos[0], goalPos[0], damp);
+    state.pos[1] = lerp(state.pos[1], goalPos[1], damp);
+    state.pos[2] = lerp(state.pos[2], goalPos[2], damp);
+    state.target[0] = lerp(state.target[0], goalTarget[0], damp);
+    state.target[1] = lerp(state.target[1], goalTarget[1], damp);
+    state.target[2] = lerp(state.target[2], goalTarget[2], damp);
+    state.fovDeg = lerp(state.fovDeg, goalFov, damp);
+  }
 
   // Material inversion: Glossy Obsidian & Smoked Glass <-> Dark Toon
   const targetToon =

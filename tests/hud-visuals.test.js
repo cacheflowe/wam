@@ -531,4 +531,40 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
 
     hud.remove();
   });
+
+  it("favors wide single-row columns on short/wide strips across all presets and compacts tall stats when embedded short", () => {
+    for (let preset = 0; preset < LAYOUT_PRESETS.length; preset++) {
+      const wide6 = computeGridTemplate(6, preset, 0.25, 0.5, { aspect: 6 });
+      expect(wide6.colCount).toBe(6);
+      expect(wide6.rowCount).toBe(1);
+      expect(wide6.rows).toBe("1fr");
+
+      const wide2 = computeGridTemplate(2, preset, 0.25, 0.5, { aspect: 4 });
+      expect(wide2.colCount).toBe(2);
+      expect(wide2.rowCount).toBe(1);
+    }
+
+    const narrow4 = computeGridTemplate(4, 0, 0, 0, { aspect: 0.6 });
+    expect(narrow4.colCount).toBeLessThanOrEqual(2);
+
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+    Object.defineProperty(hud._grid, "clientWidth", { value: 1440, configurable: true });
+    Object.defineProperty(hud._grid, "clientHeight", { value: 240, configurable: true });
+
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", active: true, audible: true, hasPattern: true },
+      { slot: 2, id: 2, instrument: "snare", name: "Snare", active: true, audible: true, hasPattern: true },
+      { slot: 3, id: 3, instrument: "hihat", name: "Hat", active: true, audible: true, hasPattern: true },
+      { slot: 4, id: 4, instrument: "acid", name: "Acid", active: true, audible: true, hasPattern: true },
+      { slot: 5, id: 5, instrument: "fm", name: "FM", active: true, audible: true, hasPattern: true },
+      { slot: 6, id: 6, instrument: "pad", name: "Pad", active: true, audible: true, hasPattern: true },
+    ]);
+    hud._applyGridTemplate(0, 0);
+    expect(hud._grid.style.gridTemplateColumns.split(" ")).toHaveLength(6);
+    expect(hud._grid.style.gridTemplateRows).toBe("1fr");
+
+    hud.remove();
+  });
 });
