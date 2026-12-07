@@ -235,6 +235,8 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     document.body.appendChild(map);
 
     expect(map.querySelectorAll("[data-lk-knob]").length).toBe(8);
+    expect(map.querySelectorAll("wam-knob[data-midi-mirror]").length).toBe(8);
+    expect(map.querySelectorAll(".wam-midi-dial").length).toBe(0);
     expect(map.querySelectorAll("[data-lk-pad]").length).toBe(16);
     expect(map.querySelectorAll("[data-lk-key]").length).toBe(25);
 

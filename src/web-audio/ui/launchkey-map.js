@@ -10,6 +10,7 @@
 import { LK_KNOBS, LK_MODES, midiToNoteLabel, launchkeyController } from "../midi/launchkey-controller.js";
 import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
+import "./knob.js";
 import { setMidiStatus } from "./midi-head.js";
 import { startRelativeDrag } from "./drag-control.js";
 
@@ -163,8 +164,13 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       const wrap = document.createElement("div");
       wrap.className = "wam-midi-knob";
       wrap.dataset.lkKnob = String(idx);
-      const dial = document.createElement("i");
-      dial.className = "wam-midi-dial";
+      const dial = document.createElement("wam-knob");
+      dial.setAttribute("size", "xs");
+      dial.setAttribute("min", "0");
+      dial.setAttribute("max", "1");
+      dial.setAttribute("step", "0.001");
+      dial.setAttribute("value", "0");
+      dial.setAttribute("data-midi-mirror", "");
       const lbl = document.createElement("span");
       lbl.className = "wam-midi-klabel";
       lbl.textContent = k.label;
@@ -354,7 +360,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     state.knobs.forEach((k, i) => {
       const slot = this._knobEls[i];
       if (!slot) return;
-      slot.dial.style.setProperty("--v", k.value.toFixed(3));
+      slot.dial.value = k.value;
       slot.lbl.textContent = k.label;
       slot.val.textContent = k.display;
       slot.wrap.title = `${k.label}: ${k.display} (drag up/down)`;

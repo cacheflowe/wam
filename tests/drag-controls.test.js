@@ -157,6 +157,9 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
     expect(setFader).toHaveBeenLastCalledWith(0, 0.6);
     window.dispatchEvent(pointerEvt("pointerup", { clientY: 40 }));
 
+    expect(map.querySelectorAll("wam-knob[data-midi-mirror]").length).toBeGreaterThan(0);
+    expect(map.querySelectorAll(".wam-midi-dial")).toHaveLength(0);
+
     const lcxlKnob = map.querySelector('[data-knob="knobA1"]');
     lcxlKnob.dispatchEvent(pointerEvt("pointerdown", { clientY: 100, shiftKey: true }));
     window.dispatchEvent(pointerEvt("pointermove", { clientY: 45, shiftKey: true })); // +55px / (110 * 5) = +0.1
@@ -179,6 +182,9 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
       setKnob: setLkKnob,
     };
     document.body.appendChild(lkMap);
+
+    expect(lkMap.querySelectorAll("wam-knob[data-midi-mirror]")).toHaveLength(8);
+    expect(lkMap.querySelectorAll(".wam-midi-dial")).toHaveLength(0);
 
     const lkKnob = lkMap.querySelector('[data-lk-knob="0"]');
     lkKnob.dispatchEvent(pointerEvt("pointerdown", { clientY: 100, shiftKey: true }));

@@ -28,6 +28,7 @@ import { ledFeedback } from "../midi/led-feedback.js";
 import { MIDI_HEAD_CSS, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
 import { startRelativeDrag, startTrackDrag } from "./drag-control.js";
 import { injectThemeCSS } from "./theme-css.js";
+import "./knob.js";
 
 const KNOB_ROWS = [1, 2, 3].map((r) => CONTROLS.filter((c) => c.group === `knobsRow${r}`).map((c) => c.id));
 
@@ -141,6 +142,7 @@ export class WamHardwareMap extends HTMLElement {
       this._listening = true;
     }
     this._lastKey = null;
+    this._lastStructKey = null;
     this.render(this.surface?.state ?? this._state ?? null);
   }
 
@@ -199,15 +201,71 @@ export class WamHardwareMap extends HTMLElement {
     }
   }
 
+  _structKey(state) {
+    if (!state) return "none";
+    const kMeta = {};
+    for (const row of KNOB_ROWS) {
+      for (const id of row) {
+        const a = state.knobs?.[id];
+        kMeta[id] = a ? [a.label, a.param, !!a.choice] : null;
+      }
+    }
+    const fMeta = (state.faders ?? []).map((f) => (f ? [f.title, f.color, !!f.muted, !!f.focused, !!f.picked] : null));
+    return JSON.stringify({
+      c: this._connected ? 1 : 0,
+      mode: state.mode,
+      page: state.page,
+      pageCount: state.pageCount,
+      focusedTitle: state.focusedTitle,
+      focusedColor: state.focusedColor,
+      kMeta,
+      fMeta,
+      steps: state.steps,
+      buttons: state.buttons,
+      evolve: state.evolve,
+    });
+  }
+
+  _patchValues(state) {
+    for (const row of KNOB_ROWS) {
+      for (const id of row) {
+        const a = state.knobs?.[id];
+        if (!a) continue;
+        const wrap = this.querySelector(`[data-knob="${id}"]`);
+        if (!wrap) continue;
+        const kEl = wrap.querySelector("wam-knob");
+        if (kEl) kEl.value = a.value ?? 0;
+        const kVal = wrap.querySelector(".wam-midi-kval");
+        if (kVal) kVal.textContent = a.display ?? "";
+        wrap.title = `${a.label} (${a.param}) — drag up/down to adjust`;
+      }
+    }
+    (state.faders ?? []).forEach((f, i) => {
+      if (!f) return;
+      const fEl = this.querySelector(`[data-fader="${i}"]`);
+      if (!fEl) return;
+      const bar = fEl.querySelector(".wam-hw-track > i");
+      if (bar) bar.style.height = `${Math.round((f.volume ?? 0) * 100)}%`;
+      fEl.title = `${f.title} volume (${Math.round((f.volume ?? 0) * 100)}%) — drag fader to adjust`;
+    });
+  }
+
   render(state) {
     const key = state ? JSON.stringify(state) + "|" + (this._connected ? 1 : 0) : String(this._connected);
     if (key === this._lastKey) return; // nothing visible changed
     this._lastKey = key;
     this._state = state;
     if (!state) {
+      this._lastStructKey = null;
       this.textContent = "Hardware map appears once the playground starts.";
       return;
     }
+    const structKey = this._structKey(state);
+    if (structKey === this._lastStructKey && this.querySelector(".wam-hw-wrap")) {
+      this._patchValues(state);
+      return;
+    }
+    this._lastStructKey = structKey;
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const focusedLabel = esc(state.focusedTitle ?? "no instrument");
     const pages = state.pageCount > 1;
@@ -246,11 +304,13 @@ export class WamHardwareMap extends HTMLElement {
 
     const knob = (id) => {
       const a = state.knobs[id];
-      if (!a) return `<div class="wam-midi-knob" data-empty><i class="wam-midi-dial"></i><span class="wam-midi-klabel">—</span><span class="wam-midi-kval"></span></div>`;
-      const v = a.value != null ? `style="--v:${a.value.toFixed(3)}"` : "";
+      if (!a) {
+        return `<div class="wam-midi-knob" data-empty><wam-knob size="xs" min="0" max="1" step="0.001" value="0" data-midi-mirror></wam-knob><span class="wam-midi-klabel">—</span><span class="wam-midi-kval"></span></div>`;
+      }
+      const val = a.value != null ? a.value.toFixed(3) : "0";
       const tip = `${a.label} (${a.param}) — drag up/down to adjust`;
       return `<div class="wam-midi-knob" data-knob="${esc(id)}" ${a.choice ? "data-choice" : ""} title="${esc(tip)}">
-          <i class="wam-midi-dial" ${v}></i>
+          <wam-knob size="xs" min="0" max="1" step="0.001" value="${val}" data-midi-mirror></wam-knob>
           <span class="wam-midi-klabel">${esc(a.label)}</span>
           <span class="wam-midi-kval">${esc(a.display ?? "")}</span>
         </div>`;

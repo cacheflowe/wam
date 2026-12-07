@@ -13,7 +13,7 @@
  *      (`.wam-midi-actions` > `.wam-midi-chip`).
  *   3. `.wam-midi-sub`     — Mode & target info line (`.wam-midi-info`).
  *   4. `.wam-midi-frame`   — Dark hardware chassis housing the grid/pads/knobs,
- *      with shared mini-knob dials (`.wam-midi-knob` / `.wam-midi-dial`) and
+ *      with shared mini SVG `<wam-knob>` dials (`.wam-midi-knob` / `wam-knob[data-midi-mirror]`) and
  *      8-column + side-column hardware proportions.
  */
 export const MIDI_HEAD_CSS = /* css */ `
@@ -235,27 +235,12 @@ export const MIDI_HEAD_CSS = /* css */ `
     cursor: ns-resize;
     touch-action: none;
   }
-  .wam-midi-dial {
-    width: 25px;
-    height: 25px;
-    border-radius: 50%;
-    position: relative;
-    background: conic-gradient(
-      from 225deg,
-      var(--wam-midi-dial, var(--wam-hw-accent, #e6c229)) calc(var(--v, 0) * 270deg),
-      var(--wam-knob-track, #343442) 0 270deg,
-      transparent 0
-    );
+  .wam-midi-knob wam-knob {
+    --wam-knob-svg-xs: 26px;
+    --slider-accent: var(--wam-midi-dial, var(--wam-hw-accent, #e6c229));
   }
-  .wam-midi-dial::after {
-    content: "";
-    position: absolute;
-    inset: 4px;
-    border-radius: 50%;
-    background: var(--wam-bg-panel, #1c1c27);
-  }
-  .wam-midi-knob[data-choice] .wam-midi-dial { --wam-midi-dial: #6cf; }
-  .wam-midi-knob[data-empty] .wam-midi-dial { opacity: 0.32; }
+  .wam-midi-knob[data-choice] wam-knob { --wam-midi-dial: #6cf; }
+  .wam-midi-knob[data-empty] wam-knob { opacity: 0.32; }
   .wam-midi-klabel,
   .wam-midi-kval {
     max-width: 100%;
@@ -280,8 +265,7 @@ export const MIDI_HEAD_CSS = /* css */ `
       grid-template-columns: repeat(8, minmax(0, 1fr)) 44px;
       gap: 3px 2px;
     }
-    .wam-midi-dial { width: 21px; height: 21px; }
-    .wam-midi-dial::after { inset: 3px; }
+    .wam-midi-knob wam-knob { --wam-knob-svg-xs: 22px; }
     .wam-midi-kval { font-size: 0.53rem; }
     .wam-midi-tab, .wam-midi-chip { padding: 3px 7px; }
   }

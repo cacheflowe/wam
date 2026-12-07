@@ -202,6 +202,9 @@ export default class WebAudioKnob extends HTMLElement {
     this._renderArc(norm);
     this._setDisplayValue(value);
 
+    // Hardware mirror knobs delegate drag/scroll to their outer controller wrapper.
+    if (this.hasAttribute("data-midi-mirror")) return;
+
     // ---- Interaction ----
 
     svg.addEventListener("pointerdown", (e) => {
@@ -441,6 +444,9 @@ export default class WebAudioKnob extends HTMLElement {
         line-height: 1;
         pointer-events: none;
       }
+      wam-knob[data-midi-mirror] { min-width: 0; pointer-events: none; gap: 0; cursor: inherit; }
+      wam-knob[data-midi-mirror] .wam-knob-label,
+      wam-knob[data-midi-mirror] .wam-knob-value { display: none; }
       wam-knob[data-size="sm"] { min-width: 36px; }
       wam-knob[data-size="sm"] .wam-knob-svg { width: 32px; height: 32px; }
       wam-knob[data-size="lg"] { min-width: 64px; }
