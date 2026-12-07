@@ -145,7 +145,7 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(tiles.length).toBe(2);
     expect(tiles[1].querySelector(".hud-doodad-duck")).toBeTruthy();
 
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 45; i++) {
       hud.pushStreamEvent(StoreKeys.TRIGGER, {
         id: 20,
         slot: 2,
@@ -167,8 +167,11 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     });
     hud.tickFrame(1, performance.now());
 
-    // Rolling stream stays bounded to 10 entries
-    expect(tiles[1].querySelectorAll(".hud-stream-line").length).toBe(10);
+    // Rolling stream fills tall tiles without squishing rows (flex: 0 0 auto; capped at 40 entries)
+    expect(tiles[1].querySelectorAll(".hud-stream-line").length).toBe(40);
+    const hudCss = document.getElementById("wam-hud-visuals-css")?.textContent || "";
+    expect(hudCss).toMatch(/\.hud-stream-line\s*\{[^}]*flex:\s*0\s+0\s+auto/);
+    expect(hudCss).toMatch(/\.hud-glog-row\s*\{[^}]*flex:\s*0\s+0\s+auto/);
     expect(tiles[1].querySelector(".hud-doodad-duck").dataset.stance).toBe("0.200");
 
     // Layout snapping & blend toggle work cleanly inside shared <wam-visual-hud> HUD tab

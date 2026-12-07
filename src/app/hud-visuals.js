@@ -25,7 +25,7 @@ import {
 } from "../visuals/hud/hud-layout.js";
 
 const HUD_CSS_ID = "wam-hud-visuals-css";
-const MAX_TILE_STREAM = 10;
+const MAX_TILE_STREAM = 40;
 
 function injectHudCSS() {
   if (typeof document === "undefined") return;
@@ -256,6 +256,8 @@ function injectHudCSS() {
       font-variant-numeric: tabular-nums;
     }
     .hud-stream-line {
+      flex: 0 0 auto;
+      line-height: 1.35;
       display: flex;
       justify-content: space-between;
       gap: 6px;
@@ -353,6 +355,8 @@ function injectHudCSS() {
       font-variant-numeric: tabular-nums;
     }
     .hud-glog-row {
+      flex: 0 0 auto;
+      line-height: 1.35;
       display: flex;
       align-items: baseline;
       gap: clamp(5px, 1.2cqw, 12px);
@@ -860,7 +864,7 @@ export class HudVisualsApp extends HTMLElement {
     if (!force && latestId === this._lastRenderedMsgId && stTile.body.children.length > 0) return;
     this._lastRenderedMsgId = latestId;
 
-    const recent = msgs.slice(0, 28).reverse();
+    const recent = msgs.slice(0, 48).reverse();
     if (!recent.length) {
       stTile.body.innerHTML = `<div class="hud-glog-row"><span class="hud-glog-sum">AWAITING STREAM MESSAGES...</span></div>`;
     } else {
@@ -959,7 +963,7 @@ export class HudVisualsApp extends HTMLElement {
       summary: summarizeMessage(key, payload),
       payload,
     });
-    if (this._directStreamLog.length > 40) this._directStreamLog.length = 40;
+    if (this._directStreamLog.length > 48) this._directStreamLog.length = 48;
 
     if (key === StoreKeys.TRIGGER) {
       this.bus.pushTrigger(payload);

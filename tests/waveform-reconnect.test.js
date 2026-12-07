@@ -93,11 +93,12 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     expect(wf._idleDrawn).toBe(false);
   });
 
-  it("defaults to responsive EQ bars with dynamic bin count scaled by canvas width", () => {
+  it("defaults to EQ bars locked to 32 or 64 bins based on canvas width", () => {
     expect(WebAudioWaveform.MODES[0]).toBe("bars");
-    expect(WebAudioWaveform.barCountForWidth(64)).toBe(6);
-    expect(WebAudioWaveform.barCountForWidth(128)).toBe(13);
-    expect(WebAudioWaveform.barCountForWidth(400)).toBe(24);
+    expect(WebAudioWaveform.barCountForWidth(64)).toBe(32);
+    expect(WebAudioWaveform.barCountForWidth(128)).toBe(32);
+    expect(WebAudioWaveform.barCountForWidth(260)).toBe(64);
+    expect(WebAudioWaveform.barCountForWidth(400)).toBe(64);
 
     let level = 0;
     const analyser = {
@@ -120,12 +121,12 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
 
     level = 180;
     wf._draw();
-    expect(fillRect).toHaveBeenCalledTimes(6);
+    expect(fillRect).toHaveBeenCalledTimes(32);
 
-    // Larger canvas renders proportionally more bars up to the 24-bar cap
+    // Wide canvas switches cleanly to 64 bins
     fillRect.mockClear();
-    wf._canvas.width = 160;
+    wf._canvas.width = 320;
     wf._draw();
-    expect(fillRect).toHaveBeenCalledTimes(16);
+    expect(fillRect).toHaveBeenCalledTimes(64);
   });
 });

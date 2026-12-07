@@ -135,7 +135,7 @@ export default class WebAudioWaveform extends HTMLElement {
   static MODES = ["bars", "waveform", "spectrogram"];
 
   static barCountForWidth(w) {
-    return Math.max(6, Math.min(24, Math.round(Math.max(1, Number(w) || 0) / 10)));
+    return Number(w) >= 260 ? 64 : 32;
   }
 
   _onClick = () => {
@@ -317,10 +317,11 @@ export default class WebAudioWaveform extends HTMLElement {
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
     ctx.clearRect(0, 0, w, h);
 
-    // Dynamically scale bar count with canvas width (6..24 bars)
+    // Fixed 32 or 64 frequency bins fitted cleanly edge-to-edge across the canvas
     const numBars = WebAudioWaveform.barCountForWidth(w);
-    const gap = w < 72 ? 1 : 2;
-    const barWidth = Math.max(2, (w - gap * (numBars - 1)) / numBars);
+    const slotW = w / numBars;
+    const gap = slotW >= 4 ? 1 : 0;
+    const barWidth = Math.max(1, Math.floor(slotW - gap));
     const [r, g, b] = this._colorRGB;
     const useLog = len >= numBars * 2;
     const maxLogBin = Math.max(2, Math.floor(len * 0.65));
@@ -329,8 +330,8 @@ export default class WebAudioWaveform extends HTMLElement {
       let binStart;
       let binEnd;
       if (useLog) {
-        binStart = Math.min(len - 1, Math.floor(Math.pow(maxLogBin, i / numBars)));
-        binEnd = Math.max(binStart + 1, Math.min(len, Math.ceil(Math.pow(maxLogBin, (i + 1) / numBars))));
+        binStart = Math.min(len - 1, Math.floor(Math.pow(maxLogBin + 1, i / numBars)) - 1);
+        binEnd = Math.max(binStart + 1, Math.min(len, Math.floor(Math.pow(maxLogBin + 1, (i + 1) / numBars)) - 1));
       } else {
         binStart = Math.floor((i / numBars) * len);
         binEnd = Math.max(binStart + 1, Math.floor(((i + 1) / numBars) * len));
@@ -341,11 +342,11 @@ export default class WebAudioWaveform extends HTMLElement {
       const intensity = sum / count / 255;
 
       const barH = intensity * h;
-      const x = Math.round(i * (barWidth + gap));
+      const x = Math.floor(i * slotW);
       // Brighter bars at higher intensity
       const bright = 0.3 + intensity * 0.7;
       ctx.fillStyle = `rgb(${Math.round(r * bright)},${Math.round(g * bright)},${Math.round(b * bright)})`;
-      ctx.fillRect(x, h - barH, Math.max(1, Math.floor(barWidth)), barH);
+      ctx.fillRect(x, h - barH, barWidth, barH);
     }
   }
 
