@@ -90,7 +90,16 @@ export function computeGridTemplate(count, presetIndex = 0, driftPhase = 0, ener
   const pulse = clamp(energy, 0, 1);
   const stretch = 0.08 + pulse * 0.04;
 
-  const colCount = n <= 1 ? 1 : n === 2 ? 2 : name === "BARCODE" ? Math.min(n, 4) : 3;
+  const colCount =
+    n <= 1
+      ? 1
+      : n === 2
+        ? name === "PANORAMA" || name === "CROSS-SPLIT"
+          ? 1
+          : 2
+        : name === "BARCODE"
+          ? Math.min(n, 4)
+          : 3;
   const rowCount = Math.max(1, Math.ceil(n / colCount));
 
   const colWeights = [];

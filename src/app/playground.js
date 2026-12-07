@@ -432,6 +432,8 @@ export default class PlaygroundApp extends HTMLElement {
       performanceStream.instruments(
         this._slotEntries().map((e, i) => {
           const params = this._expressiveParamSnapshot(e);
+          const audible = e.ctrl?.audible !== false;
+          const hasPattern = e.ctrl?.hasActivePattern !== false;
           return {
             slot: i + 1,
             id: e.instanceId,
@@ -439,6 +441,9 @@ export default class PlaygroundApp extends HTMLElement {
             name: e.ctrl.trackTitle,
             ...(e.ctrl.trackName ? { trackName: e.ctrl.trackName, instrumentName: e.def.label } : {}),
             color: e.def.color,
+            audible,
+            hasPattern,
+            active: audible && hasPattern,
             ...(params ? { params } : {}),
           };
         }),
@@ -1499,6 +1504,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
     };
     this.addEventListener(Events.CONTROLS_CHANGE, this._onControlsChange);
+    this.addEventListener(Events.SOLO_CHANGE, () => this._publishInstrumentList());
     this._transportEl.addEventListener(Events.TRANSPORT_CHANGE, this._onControlsChange);
     this._wireAudioFileDrop();
   }

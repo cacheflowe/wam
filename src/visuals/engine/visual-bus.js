@@ -198,7 +198,8 @@ export class VisualBus {
       changed = true;
     }
     const slotKey = payload.id ?? `slot:${payload.slot ?? 0}`;
-    if (!this.slots.some((s) => (s.id ?? `slot:${s.slot}`) === slotKey)) {
+    const existing = this.slots.find((s) => (s.id ?? `slot:${s.slot}`) === slotKey);
+    if (!existing) {
       this.slots.push({
         slot: payload.slot ?? this.slots.length + 1,
         id: payload.id,
@@ -216,6 +217,11 @@ export class VisualBus {
       if (!this.typeEnv.get(instType)) {
         this.typeEnv.set(instType, makeEnvelope(payload.color || "#ffffff"));
       }
+      changed = true;
+    } else if (existing.audible !== false && existing.hasPattern === false) {
+      // Audible empty-pattern slot woken up by manual keyboard/MIDI trigger
+      existing.hasPattern = true;
+      existing.active = true;
       changed = true;
     }
     if (changed) this._notifyStructure();

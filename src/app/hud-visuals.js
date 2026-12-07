@@ -96,6 +96,8 @@ function injectHudCSS() {
       flex-direction: column;
       min-width: 0;
       min-height: 0;
+      container-type: size;
+      container-name: hud-tile;
       background: var(--hud-surface, #181a1d);
       border: 1px solid var(--hud-border, #343840);
       overflow: hidden;
@@ -110,26 +112,26 @@ function injectHudCSS() {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      padding: 4px 7px;
+      gap: clamp(6px, 1.5cqmin, 16px);
+      padding: clamp(4px, 1.2cqh, 14px) clamp(7px, 1.8cqw, 20px);
       background: var(--hud-elevated, #202226);
       border-bottom: 1px solid var(--hud-border, #343840);
-      font-size: 10px;
+      font-size: clamp(10px, 2.4cqmin, 24px);
       letter-spacing: 0.06em;
       text-transform: uppercase;
     }
     .hud-tile-title {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: clamp(6px, 1.5cqmin, 16px);
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     .hud-led {
-      width: 6px;
-      height: 6px;
+      width: clamp(6px, 1.5cqmin, 16px);
+      height: clamp(6px, 1.5cqmin, 16px);
       background: var(--hud-muted, #707682);
       display: inline-block;
       flex: 0 0 auto;
@@ -140,13 +142,13 @@ function injectHudCSS() {
     .hud-tile-flags {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: clamp(6px, 1.4cqmin, 14px);
       font-variant-numeric: tabular-nums;
       color: var(--hud-muted, #707682);
       white-space: nowrap;
     }
     .hud-acc-tag {
-      padding: 0 4px;
+      padding: 0 clamp(4px, 0.9cqw, 10px);
       border: 1px solid var(--hud-border, #343840);
       opacity: 0.3;
     }
@@ -172,8 +174,8 @@ function injectHudCSS() {
     .hud-tile-doodad {
       position: relative;
       flex: 1 1 58%;
-      min-height: 62px;
-      padding: 4px 6px;
+      min-height: 48px;
+      padding: clamp(4px, 1.5cqh, 18px) clamp(6px, 1.8cqw, 20px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -184,30 +186,31 @@ function injectHudCSS() {
     .hud-doodad-svg {
       width: 100%;
       height: 100%;
-      max-height: 92px;
+      max-width: 92%;
+      max-height: 86%;
       display: block;
     }
     .hud-doodad-meta {
       position: absolute;
-      left: 6px;
-      bottom: 3px;
-      font-size: 9px;
+      left: clamp(6px, 1.5cqw, 16px);
+      bottom: clamp(3px, 1cqh, 10px);
+      font-size: clamp(9px, 2cqmin, 19px);
       letter-spacing: 0.05em;
       color: var(--hud-muted, #707682);
       pointer-events: none;
     }
     .hud-bitmatrix {
       position: absolute;
-      top: 5px;
-      right: 5px;
+      top: clamp(5px, 1.4cqh, 14px);
+      right: clamp(5px, 1.4cqw, 14px);
       display: grid;
-      grid-template-columns: repeat(4, 3px);
-      gap: 2px;
+      grid-template-columns: repeat(4, clamp(3px, 0.85cqmin, 8px));
+      gap: clamp(2px, 0.5cqmin, 5px);
       pointer-events: none;
     }
     .hud-bit {
-      width: 3px;
-      height: 3px;
+      width: clamp(3px, 0.85cqmin, 8px);
+      height: clamp(3px, 0.85cqmin, 8px);
       background: var(--hud-border, #343840);
     }
     .hud-bit[data-on="true"] {
@@ -222,11 +225,11 @@ function injectHudCSS() {
     }
     .hud-stat {
       background: var(--hud-surface, #181a1d);
-      padding: 2px 5px;
+      padding: clamp(2px, 0.9cqh, 10px) clamp(5px, 1.3cqw, 14px);
       display: flex;
       justify-content: space-between;
       gap: 4px;
-      font-size: 9px;
+      font-size: clamp(9px, 2cqmin, 19px);
       font-variant-numeric: tabular-nums;
       min-width: 0;
     }
@@ -242,14 +245,14 @@ function injectHudCSS() {
     .hud-tile-stream {
       min-width: 0;
       min-height: 0;
-      padding: 4px 6px;
+      padding: clamp(4px, 1.4cqh, 16px) clamp(6px, 1.8cqw, 20px);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      gap: 2px;
+      gap: clamp(2px, 0.7cqh, 8px);
       overflow: hidden;
       background: var(--hud-bg, #121315);
-      font-size: 9.5px;
+      font-size: clamp(9.5px, 2.1cqmin, 20px);
       font-variant-numeric: tabular-nums;
     }
     .hud-stream-line {
@@ -269,11 +272,11 @@ function injectHudCSS() {
     .hud-tile-steps {
       flex: 0 0 auto;
       min-height: 30px;
-      height: clamp(30px, 18%, 56px);
+      height: clamp(32px, 18cqh, 110px);
       display: grid;
       grid-template-columns: repeat(16, minmax(0, 1fr));
-      gap: 3px;
-      padding: 4px 6px;
+      gap: clamp(3px, 0.6cqw, 8px);
+      padding: clamp(4px, 1cqh, 12px) clamp(6px, 1.2cqw, 16px);
       background: var(--hud-elevated, #202226);
       border-top: 1px solid var(--hud-border, #343840);
     }
@@ -281,8 +284,8 @@ function injectHudCSS() {
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      padding-bottom: 2px;
-      font-size: 9px;
+      padding-bottom: clamp(2px, 0.6cqh, 8px);
+      font-size: clamp(8.5px, 1.9cqmin, 20px);
       line-height: 1;
       font-variant-numeric: tabular-nums;
       background: var(--hud-bg, #121315);
@@ -290,6 +293,27 @@ function injectHudCSS() {
       color: var(--hud-muted, #707682);
       opacity: 0.7;
       user-select: none;
+    }
+    @container hud-tile (min-width: 680px) {
+      .hud-tile-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @container hud-tile (max-width: 340px) and (min-height: 320px) {
+      .hud-tile-split {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.25fr 0.75fr;
+      }
+      .hud-tile-left {
+        border-right: none;
+        border-bottom: 1px solid var(--hud-border, #343840);
+      }
+    }
+    @container hud-tile (max-width: 320px) {
+      .hud-tile-steps {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        height: clamp(48px, 24cqh, 96px);
+      }
     }
     .hud-step-cell[data-beat-start="true"] {
       border-left-color: var(--hud-border-hot, #8d94a1);
@@ -369,6 +393,7 @@ export class HudVisualsApp extends HTMLElement {
     this._morphMode = "2bar";
     this._slowEnergy = 0;
     this._blendEnabled = false;
+    this._hideInactive = true;
     this._lastMorphStamp = "";
     this._rafId = null;
     this._lastFrameMs = 0;
@@ -617,9 +642,34 @@ export class HudVisualsApp extends HTMLElement {
     blendBtn.addEventListener("click", () => this.setBlendEnabled(!this._blendEnabled));
     this._blendBtn = blendBtn;
 
-    lookCard.append(lookLbl, palRow, blendBtn);
+    const hideInactiveBtn = document.createElement("button");
+    hideInactiveBtn.type = "button";
+    hideInactiveBtn.className = "vhud-btn";
+    hideInactiveBtn.setAttribute("data-hud-hide-inactive", "");
+    hideInactiveBtn.dataset.active = String(this._hideInactive);
+    hideInactiveBtn.textContent = this._hideInactive ? "Hide Muted / Empty: ON" : "Hide Muted / Empty: OFF";
+    hideInactiveBtn.addEventListener("click", () => this.setHideInactive(!this._hideInactive));
+    this._hideInactiveBtn = hideInactiveBtn;
+
+    lookCard.append(lookLbl, palRow, blendBtn, hideInactiveBtn);
     wrap.append(layoutCard, lookCard);
     return wrap;
+  }
+
+  setHideInactive(on) {
+    this._hideInactive = !!on;
+    if (this._hideInactiveBtn) {
+      this._hideInactiveBtn.dataset.active = String(this._hideInactive);
+      this._hideInactiveBtn.textContent = this._hideInactive
+        ? "Hide Muted / Empty: ON"
+        : "Hide Muted / Empty: OFF";
+    }
+    this._rebuildTiles();
+  }
+
+  _visibleSlots() {
+    if (!this._hideInactive) return this.bus.slots;
+    return this.bus.slots.filter((s) => s.active !== false && s.audible !== false && s.hasPattern !== false);
   }
 
   _toggleFullscreen() {
@@ -687,8 +737,12 @@ export class HudVisualsApp extends HTMLElement {
 
   _rebuildTiles() {
     if (!this._grid) return;
-    const slots = this.bus.slots;
-    const nextSig = slots.map((s) => `${s.id ?? `slot:${s.slot}`}:${s.slot}:${s.instrument}:${s.name}:${s.color}`).join("|");
+    const allSlots = this.bus.slots;
+    const slots = this._visibleSlots();
+    const stateTag = allSlots.length > 0 ? "some" : "empty";
+    const nextSig = `${stateTag}|${slots
+      .map((s) => `${s.id ?? `slot:${s.slot}`}:${s.slot}:${s.instrument}:${s.name}:${s.color}`)
+      .join("|")}`;
     if (nextSig === this._lastSlotSig && this._grid.children.length > 0 && (slots.length === 0 || this._tiles.size === slots.length)) {
       return;
     }
@@ -696,9 +750,14 @@ export class HudVisualsApp extends HTMLElement {
     this._grid.innerHTML = "";
     this._tiles.clear();
     if (!slots.length) {
+      this._grid.style.gridTemplateColumns = "1fr";
+      this._grid.style.gridTemplateRows = "1fr";
       const empty = document.createElement("div");
       empty.className = "hud-tile";
-      empty.innerHTML = `<div class="hud-tile-head"><span>CH.00 // AWAITING STREAM</span><span>IDLE</span></div>`;
+      empty.innerHTML =
+        allSlots.length > 0
+          ? `<div class="hud-tile-head"><span>CH.00 // ALL TRACKS MUTED OR EMPTY</span><span>STANDBY</span></div>`
+          : `<div class="hud-tile-head"><span>CH.00 // AWAITING STREAM</span><span>IDLE</span></div>`;
       this._grid.appendChild(empty);
       return;
     }

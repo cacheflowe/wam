@@ -7,6 +7,7 @@
  * as usual. Moved verbatim from controls-base.js (architecture-refactor Phase 3).
  */
 import { describePattern, generateNotesForSteps, generatePattern } from "../../global/pattern-gen.js";
+import { patternNameForIndex } from "../../global/pattern-track.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
 import { markUserGesture } from "../../global/user-gesture.js";
@@ -190,6 +191,25 @@ export class Playback {
     if (this._muteHandle?.isMuted?.()) return false;
     if (this._channel) return this._channel.audible;
     return true;
+  }
+  /** True when this instrument has at least one active step in its playable patterns (or is a continuous/step-less instrument). */
+  get hasActivePattern() {
+    const sp = this._seqPanel;
+    if (!sp?.seq) return true;
+    if (sp.patterns) {
+      const names = new Set();
+      if (Array.isArray(sp.chain) && sp.chain.length > 0) {
+        for (const idx of sp.chain) names.add(patternNameForIndex(idx));
+      } else {
+        names.add("A");
+      }
+      if (sp.playingPattern) names.add(sp.playingPattern);
+      for (const name of names) {
+        if (sp.patternHasSteps(name)) return true;
+      }
+      return false;
+    }
+    return Boolean(sp.seq.steps?.some((s) => s.active));
   }
   /** Solo on/off, same path as the strip's Solo button (re-applies solo across all panels, saves). */
   setSoloed(on) {

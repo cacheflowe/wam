@@ -46,6 +46,7 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     localStorage.clear();
+    delete globalThis._syncRole;
   });
 
   it("tracks live parameter values & normalized sweeps in VisualBus and VisualSyncAdapter", () => {
@@ -348,5 +349,100 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     expect(steps[6].dataset.pulse).toBe("true");
 
     hud.remove();
+  });
+
+  it("hides muted, solo-suppressed, and empty-pattern tracks so 1-2 active instruments fill the viewport with container-query styling", () => {
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+
+    // Container query rules are injected for .hud-tile
+    const styleText = Array.from(document.querySelectorAll("style"))
+      .map((s) => s.textContent)
+      .join("\n");
+    expect(styleText).toContain("container-type: size");
+    expect(styleText).toContain("@container hud-tile");
+
+    // 4 instruments: only slot 1 (Kick) is audible + hasPattern; Acid muted, Snare empty, Hat solo-suppressed
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", audible: true, hasPattern: true, active: true },
+      { slot: 2, id: 2, instrument: "acid", name: "Acid", audible: false, hasPattern: true, active: false },
+      { slot: 3, id: 3, instrument: "snare", name: "Snare", audible: true, hasPattern: false, active: false },
+      { slot: 4, id: 4, instrument: "hihat", name: "Hat", audible: false, hasPattern: true, active: false },
+    ]);
+
+    expect(hud.querySelectorAll(".hud-tile")).toHaveLength(1);
+    expect(hud.querySelector('.hud-tile[data-slot-key="1"]')).toBeTruthy();
+    expect(hud._grid.style.gridTemplateColumns.split(" ")).toHaveLength(1);
+
+    // Waking an audible empty-pattern instrument via manual trigger brings it onto the grid -> 2-up layout
+    hud.sync.recordEvent(StoreKeys.TRIGGER, { id: 3, slot: 3, instrument: "snare", velocity: 0.9, step: 4 }, "bc");
+    expect(hud.querySelectorAll(".hud-tile")).toHaveLength(2);
+    expect(hud._grid.style.gridTemplateColumns.split(" ")).toHaveLength(2);
+
+    // When all instruments are muted/empty -> STANDBY message instead of empty blank grid
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 1, instrument: "kick", name: "Kick", audible: false, hasPattern: true, active: false },
+      { slot: 2, id: 2, instrument: "acid", name: "Acid", audible: true, hasPattern: false, active: false },
+    ]);
+    expect(hud.querySelectorAll('.hud-tile[data-slot-key]')).toHaveLength(0);
+    expect(hud._grid.textContent).toContain("ALL TRACKS MUTED OR EMPTY");
+
+    // Toggling Hide Muted / Empty OFF reveals all 2 tracks
+    hud.querySelector("[data-hud-hide-inactive]").click();
+    expect(hud.querySelectorAll('.hud-tile[data-slot-key]')).toHaveLength(2);
+
+    hud.remove();
+  });
+
+  it("<playground-app> publishes audible, hasPattern, and active flags on instruments.list across pattern, mute, and solo changes", async () => {
+    const published = [];
+    const prevStore = window._store;
+    globalThis._syncRole = "host";
+    window._store = {
+      set(k, v) {
+        if (k === StoreKeys.INSTRUMENTS_LIST) published.push(v);
+      },
+      get() { return null; },
+      addListener() {},
+      removeListener() {},
+    };
+    const pg = document.createElement("playground-app");
+    document.body.appendChild(pg);
+
+    await pg._applyState(
+      { instruments: [{ id: "kick", state: {} }, { id: "snare", state: {} }] },
+      { save: false },
+    );
+    const kickEntry = pg._instruments[0];
+    const snareEntry = pg._instruments[1];
+
+    // Clear kick pattern so it has 0 active steps; keep snare active on step 0
+    kickEntry.ctrl._seqPanel.clearActivePattern();
+    snareEntry.ctrl._seqPanel.seq.updateStep(0, { active: true });
+    pg._publishInstrumentList(true);
+    let snap = published.at(-1);
+    expect(snap[0]).toMatchObject({ instrument: "kick", audible: true, hasPattern: false, active: false });
+    expect(snap[1]).toMatchObject({ instrument: "snare", audible: true, hasPattern: true, active: true });
+
+    // Adding a step on kick marks it active; soloing kick marks snare inaudible & inactive
+    kickEntry.ctrl._seqPanel.seq.updateStep(0, { active: true });
+    kickEntry.ctrl.setSoloed(true);
+    pg._publishInstrumentList(true);
+    snap = published.at(-1);
+    expect(snap[0]).toMatchObject({ instrument: "kick", audible: true, hasPattern: true, active: true });
+    expect(snap[1]).toMatchObject({ instrument: "snare", audible: false, hasPattern: true, active: false });
+
+    // Un-solo kick and mute kick -> kick inactive, snare active
+    kickEntry.ctrl.setSoloed(false);
+    kickEntry.ctrl.toggleMute();
+    pg._publishInstrumentList(true);
+    snap = published.at(-1);
+    expect(snap[0]).toMatchObject({ instrument: "kick", audible: false, hasPattern: true, active: false });
+    expect(snap[1]).toMatchObject({ instrument: "snare", audible: true, hasPattern: true, active: true });
+
+    pg.remove();
+    if (prevStore !== undefined) window._store = prevStore;
+    else delete window._store;
   });
 });

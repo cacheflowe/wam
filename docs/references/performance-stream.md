@@ -81,12 +81,12 @@ Without a connection the playground uses a local AppStore and the same keys are 
 
 ```json
 [
-  { "slot": 1, "id": 0, "instrument": "kick", "name": "Kick", "color": "#f44" },
-  { "slot": 2, "id": 1, "instrument": "acid", "name": "Acid", "color": "#8f0" }
+  { "slot": 1, "id": 0, "instrument": "kick", "name": "Kick", "color": "#f44", "audible": true, "hasPattern": true, "active": true },
+  { "slot": 2, "id": 1, "instrument": "acid", "name": "Acid", "color": "#8f0", "audible": true, "hasPattern": true, "active": true }
 ]
 ```
 
-Build your layout from this (e.g. one visual lane per slot), then animate from `trigger`.
+Build your layout from this (e.g. one visual lane per slot, or filter by `active` / `audible` / `hasPattern` to hide muted, solo-suppressed, and empty-pattern tracks), then animate from `trigger`.
 
 ### `param.change`
 
