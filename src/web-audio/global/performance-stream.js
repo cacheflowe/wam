@@ -22,6 +22,7 @@
  */
 
 import { StoreKeys } from "./store-keys.js";
+import { getBroadcastBridge } from "./broadcast-bridge.js";
 
 export const STREAM_KEYS = Object.freeze({
   TRIGGER: StoreKeys.TRIGGER,
@@ -41,10 +42,13 @@ export class PerformanceStream {
     getStore = () => globalThis._store ?? null,
     canPublish = () => true,
     setTimer = (fn, ms) => setTimeout(fn, ms),
+    bridge = undefined,
   } = {}) {
     this._getStore = getStore;
     this._canPublish = canPublish;
     this._setTimer = setTimer;
+    this._bridge = bridge;
+    this._bridgeWired = false;
     this._ctx = null;
     this.enabled = true;
     /** Keys switched off individually (e.g. from the Sync drawer). */
@@ -52,6 +56,36 @@ export class PerformanceStream {
     /** Extra visual delay (ms), + or −, to line visuals up with what you hear. */
     this.offsetMs = 0;
     this._paramThrottle = new Map();
+    this._snapshot = {
+      instruments: null,
+      songName: null,
+      playing: null,
+      bpm: null,
+    };
+  }
+
+  _ensureBridge() {
+    if (this._bridge === null) return null;
+    if (this._bridge === undefined) {
+      this._bridge = getBroadcastBridge();
+    }
+    if (this._bridge && !this._bridgeWired) {
+      this._bridgeWired = true;
+      this._bridge.onSnapshotRequest(() => this.replaySnapshot());
+    }
+    return this._bridge;
+  }
+
+  /** Replay last known structure/song/transport snapshot over BroadcastBridge (e.g. new iframe mount). */
+  replaySnapshot() {
+    if (!this.enabled || !this._canPublish()) return;
+    const bridge = this._ensureBridge();
+    if (!bridge) return;
+    const s = this._snapshot;
+    if (Array.isArray(s.instruments)) bridge.publish(STREAM_KEYS.INSTRUMENTS, s.instruments);
+    if (s.songName != null) bridge.publish(StoreKeys.SONG_NAME, s.songName);
+    if (typeof s.bpm === "number") bridge.publish(StoreKeys.TRANSPORT_BPM, s.bpm);
+    if (typeof s.playing === "boolean") bridge.publish(StoreKeys.TRANSPORT_PLAYING, s.playing);
   }
 
   /** AudioContext used to convert scheduled audio times into wall-clock delays. */
@@ -90,6 +124,7 @@ export class PerformanceStream {
 
   /** Publish the slot → instrument table (persisted, so late joiners get it). */
   instruments(list) {
+    this._snapshot.instruments = Array.isArray(list) ? list : null;
     if (this.disabledKeys.has(STREAM_KEYS.INSTRUMENTS)) return;
     this.publish(STREAM_KEYS.INSTRUMENTS, list, { sendOnly: false });
   }
@@ -134,6 +169,7 @@ export class PerformanceStream {
 
   /** Publish the active song name (persisted so late joiners/visualizers get it). */
   songName(name) {
+    this._snapshot.songName = name ?? null;
     this.publish(StoreKeys.SONG_NAME, name ?? null, { sendOnly: false });
   }
 
@@ -143,9 +179,11 @@ export class PerformanceStream {
    */
   transportState({ playing, bpm } = {}, { echoLocal = true } = {}) {
     if (typeof playing === "boolean") {
+      this._snapshot.playing = playing;
       this.publish(StoreKeys.TRANSPORT_PLAYING, playing, { sendOnly: true, echoLocal });
     }
     if (typeof bpm === "number" && Number.isFinite(bpm)) {
+      this._snapshot.bpm = bpm;
       this.publish(StoreKeys.TRANSPORT_BPM, bpm, { sendOnly: true, echoLocal });
     }
   }
@@ -165,8 +203,12 @@ export class PerformanceStream {
    *   for in-page listeners when `echoLocal` is true; persisted keys come back via echo.
    */
   publish(key, value, { sendOnly = false, echoLocal = true } = {}) {
+    if (!this.enabled || !this._canPublish()) return;
+    const bridge = this._ensureBridge();
+    bridge?.publish(key, value);
+
     const store = this._getStore();
-    if (!store || !this.enabled || !this._canPublish()) return;
+    if (!store) return;
     const distributed = typeof store.isConnected === "function";
     if (!distributed) {
       if (echoLocal) store.set(key, value);

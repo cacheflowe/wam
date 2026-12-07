@@ -1,0 +1,142 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { BroadcastBridge, SNAPSHOT_REQUEST_KEY } from "../src/web-audio/global/broadcast-bridge.js";
+import { PerformanceStream } from "../src/web-audio/global/performance-stream.js";
+import { VisualBus } from "../src/visuals/engine/visual-bus.js";
+import { VisualSyncAdapter } from "../src/visuals/engine/sync-adapter.js";
+import { StoreKeys } from "../src/web-audio/global/store-keys.js";
+import "../src/app/playground.js";
+
+function makeMockChannelHub() {
+  const peers = new Map();
+  return (name) => {
+    if (!peers.has(name)) peers.set(name, new Set());
+    const listeners = new Set();
+    const port = {
+      addEventListener(type, fn) {
+        if (type === "message") listeners.add(fn);
+      },
+      removeEventListener(type, fn) {
+        if (type === "message") listeners.delete(fn);
+      },
+      postMessage(raw) {
+        for (const other of peers.get(name)) {
+          if (other === port) continue;
+          for (const fn of other._listeners) fn({ data: raw });
+        }
+      },
+      close() {
+        peers.get(name)?.delete(port);
+        listeners.clear();
+      },
+      _listeners: listeners,
+    };
+    peers.get(name).add(port);
+    return port;
+  };
+}
+
+describe("BroadcastBridge & embeddable Visuals iframe panel", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("uses the AppStoreBroadcastChannel { key, value, store: true, type } envelope, filters self-echo, and handles snapshot requests", () => {
+    const hub = makeMockChannelHub();
+    const host = new BroadcastBridge({ channelName: "test-ch", createChannel: hub });
+    const viewer = new BroadcastBridge({ channelName: "test-ch", createChannel: hub });
+
+    const seen = [];
+    let snapshotReqs = 0;
+    const rawEnvelopes = [];
+
+    // Spy raw envelope on host channel
+    const observerPort = hub("test-ch");
+    observerPort.addEventListener("message", (e) => rawEnvelopes.push(JSON.parse(e.data)));
+
+    viewer.subscribe((key, value) => seen.push({ key, value }));
+    host.onSnapshotRequest(() => {
+      snapshotReqs++;
+      host.publish("song.name", "Acid Dusk");
+    });
+
+    host.publish("bpm", 132);
+    expect(seen).toEqual([{ key: "bpm", value: 132 }]);
+    expect(rawEnvelopes[0]).toMatchObject({ key: "bpm", value: 132, store: true, type: "number" });
+
+    // Viewer requests snapshot -> host receives it (viewer does not self-echo) and replies
+    viewer.requestSnapshot();
+    expect(snapshotReqs).toBe(1);
+    expect(seen.at(-1)).toEqual({ key: "song.name", value: "Acid Dusk" });
+    expect(seen.some((m) => m.key === SNAPSHOT_REQUEST_KEY)).toBe(false);
+
+    host.dispose();
+    viewer.dispose();
+    observerPort.close();
+  });
+
+  it("PerformanceStream + VisualSyncAdapter stream triggers, beats, and late-join snapshots over BroadcastChannel", () => {
+    const hub = makeMockChannelHub();
+    const hostBridge = new BroadcastBridge({ channelName: "live-vis", createChannel: hub });
+    const stream = new PerformanceStream({
+      getStore: () => null, // works even with zero WebSocket / local store
+      bridge: hostBridge,
+    });
+
+    const slots = [{ slot: 1, id: 10, instrument: "acid", name: "Acid", color: "#8f0" }];
+    stream.instruments(slots);
+    stream.songName("Neon Dub");
+    stream.transportState({ playing: true, bpm: 134 });
+
+    // Late-opening visual iframe creates VisualSyncAdapter on same channel -> requests & receives snapshot
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, { broadcastChannel: "live-vis", createChannel: hub });
+    sync.start();
+
+    expect(sync.status).toBe("local");
+    expect(bus.slots.map((s) => s.name)).toEqual(["Acid"]);
+    expect(bus.clock.bpm).toBe(134);
+    expect(bus.clock.playing).toBe(true);
+    expect(bus.songName).toBe("Neon Dub");
+
+    // Live beat + trigger stream directly into VisualBus
+    stream.beat({ bar: 1, beat: 2, step: 8, bpm: 134 }, 0);
+    stream.note({ id: 10, slot: 1, instrument: "acid", name: "Acid", color: "#8f0", velocity: 0.9, note: 48 }, 0);
+    expect(bus.clock.bar).toBe(1);
+    expect(bus.slotEnv.get(10).lastNote).toBe(48);
+    expect(bus.typeEnv.get("acid").lastNote).toBe(48);
+    expect(sync.messages[0].source).toBe("bc");
+    expect(sync.messages[0].key).toBe(StoreKeys.TRIGGER);
+
+    sync.dispose();
+    hostBridge.dispose();
+  });
+
+  it("<playground-app> toggles an embedded Visuals iframe lazily (?embed=1#hud-visuals-app <-> ?embed=1#visuals-app) and tears down when closed", () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    expect(app._mainVisualsSlot.hidden).toBe(true);
+    expect(app._visualsBody.querySelector("iframe")).toBeNull();
+
+    // Opening Visuals mounts embedded Data HUD iframe
+    app.toggleVisuals(true);
+    expect(app._mainVisualsSlot.hidden).toBe(false);
+    expect(app._visualsToggleBtn.hasAttribute("data-active")).toBe(true);
+    let iframe = app._visualsBody.querySelector("iframe.wam-vis-iframe");
+    expect(iframe).toBeTruthy();
+    expect(iframe.getAttribute("src")).toBe("?embed=1#hud-visuals-app");
+    expect(app._visHudBtn.hasAttribute("data-active")).toBe(true);
+
+    // Switching to 3D Stage updates iframe src cleanly
+    app.setVisualsMode("3d");
+    expect(iframe.getAttribute("src")).toBe("?embed=1#visuals-app");
+    expect(app._vis3dBtn.hasAttribute("data-active")).toBe(true);
+    expect(app._visPopoutLink.getAttribute("href")).toBe("#visuals-app");
+
+    // Closing tears down the iframe so visuals consume zero CPU/GPU while closed
+    app._mainVisualsSlot.querySelector("[data-vis-close]").click();
+    expect(app._mainVisualsSlot.hidden).toBe(true);
+    expect(app._visualsBody.querySelector("iframe")).toBeNull();
+    expect(app._visualsToggleBtn.hasAttribute("data-active")).toBe(false);
+  });
+});

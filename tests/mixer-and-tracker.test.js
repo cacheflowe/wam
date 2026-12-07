@@ -185,7 +185,7 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     document.body.appendChild(app);
 
     const chips = [...app._viewBar.querySelectorAll(".wam-view-chip")].map((b) => b.textContent);
-    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "🎚 Mixer"]);
+    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "🎚 Mixer", "◈ Visuals"]);
     expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
 
     expect(app._showRack).toBe(true);

@@ -633,6 +633,26 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-view-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600; }
+      .wam-main-visuals-slot { margin-bottom: 8px; }
+      .wam-vis-panel {
+        border: 1px solid var(--wam-border-panel, #282840);
+        border-radius: var(--wam-radius-panel, 6px);
+        background: var(--wam-bg-panel, #090a0d);
+        overflow: hidden;
+      }
+      .wam-vis-panel-head {
+        display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+        background: var(--wam-bg-elevated, #141422);
+        border-bottom: 1px solid var(--wam-border-panel, #242438);
+        font-size: .72rem;
+      }
+      .wam-vis-panel-title { font-weight: 600; color: var(--wam-text-secondary, #bcbce0); margin-right: 4px; }
+      .wam-vis-panel-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+      .wam-vis-panel-body {
+        height: 240px; min-height: 140px; max-height: 70vh;
+        resize: vertical; overflow: hidden; background: #090a0d;
+      }
+      .wam-vis-iframe { width: 100%; height: 100%; border: 0; display: block; background: #090a0d; }
       .wam-main-tracker-slot { margin-bottom: 8px; }
       /* Slim bottom footer bar + docked hardware/sequencer sheet */
       .wam-footer-bar {
@@ -1327,9 +1347,11 @@ export default class PlaygroundApp extends HTMLElement {
     palette.appendChild(pasteInstBtn);
     this._drawer.addPanel("add", palette, "Add Instrument", { tabLabel: "+ Add" });
 
-    // Workspace view bar: 3 independent toggles (Rack, Tracker, Mixer) on the left
+    // Workspace view bar: 4 independent toggles (Rack, Tracker, Mixer, Visuals) on the left
     this._showRack = true;
     this._showTracker = false;
+    this._showVisuals = false;
+    this._visualsMode = "hud"; // "hud" | "3d"
     this._viewMode = "rack"; // derived ("rack" | "tracker" | "split") for legacy callers
     const viewBar = document.createElement("div");
     viewBar.className = "wam-view-bar";
@@ -1357,10 +1379,65 @@ export default class PlaygroundApp extends HTMLElement {
       "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & Level Trim)",
       () => this.toggleMixer(),
     );
+    this._visualsToggleBtn = mkViewToggle(
+      "visuals",
+      "◈ Visuals",
+      "Show or hide embedded Visuals panel (Data HUD / 3D Stage)",
+      () => this.toggleVisuals(),
+    );
 
     viewBar.append(viewLeft);
     this._viewBar = viewBar;
     main.appendChild(viewBar);
+
+    this._mainVisualsSlot = document.createElement("div");
+    this._mainVisualsSlot.className = "wam-main-visuals-slot";
+    this._mainVisualsSlot.hidden = true;
+    const visPanel = document.createElement("div");
+    visPanel.className = "wam-vis-panel";
+    const visHead = document.createElement("div");
+    visHead.className = "wam-vis-panel-head";
+    const visTitle = document.createElement("span");
+    visTitle.className = "wam-vis-panel-title";
+    visTitle.textContent = "Visuals";
+
+    const mkVisKind = (kind, label, tip) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-view-chip";
+      b.dataset.visKind = kind;
+      b.textContent = label;
+      b.title = tip;
+      b.addEventListener("click", () => this.setVisualsMode(kind));
+      return b;
+    };
+    this._visHudBtn = mkVisKind("hud", "Data HUD", "Embed lightweight HTML/SVG Data HUD");
+    this._vis3dBtn = mkVisKind("3d", "3D Stage", "Embed React Three Fiber 3D Visuals");
+
+    const visActions = document.createElement("span");
+    visActions.className = "wam-vis-panel-actions";
+    this._visPopoutLink = document.createElement("a");
+    this._visPopoutLink.className = "wam-view-chip";
+    this._visPopoutLink.target = "_blank";
+    this._visPopoutLink.rel = "noopener";
+    this._visPopoutLink.textContent = "↗";
+    this._visPopoutLink.title = "Open in full tab";
+    this._visPopoutLink.style.cssText = "display:inline-flex;align-items:center;text-decoration:none;";
+    const visCloseBtn = document.createElement("button");
+    visCloseBtn.type = "button";
+    visCloseBtn.className = "wam-view-chip";
+    visCloseBtn.dataset.visClose = "";
+    visCloseBtn.textContent = "✕";
+    visCloseBtn.title = "Close Visuals panel";
+    visCloseBtn.addEventListener("click", () => this.toggleVisuals(false));
+    visActions.append(this._visPopoutLink, visCloseBtn);
+
+    visHead.append(visTitle, this._visHudBtn, this._vis3dBtn, visActions);
+    this._visualsBody = document.createElement("div");
+    this._visualsBody.className = "wam-vis-panel-body";
+    visPanel.append(visHead, this._visualsBody);
+    this._mainVisualsSlot.appendChild(visPanel);
+    main.appendChild(this._mainVisualsSlot);
 
     this._mainTrackerSlot = document.createElement("div");
     this._mainTrackerSlot.className = "wam-main-tracker-slot";
@@ -1547,6 +1624,25 @@ export default class PlaygroundApp extends HTMLElement {
     return this._showTracker;
   }
 
+  /** Toggle the embedded Visuals iframe panel (`#hud-visuals-app` or `#visuals-app`). */
+  toggleVisuals(force) {
+    this._showVisuals = typeof force === "boolean" ? force : !this._showVisuals;
+    this._syncWorkspaceViews();
+    return this._showVisuals;
+  }
+
+  /** Switch embedded Visuals panel between `"hud"` (Data HUD) and `"3d"` (3D Stage). */
+  setVisualsMode(kind) {
+    if (kind !== "hud" && kind !== "3d") return;
+    this._visualsMode = kind;
+    this._syncWorkspaceViews();
+  }
+
+  _visualsUrl({ embed = true } = {}) {
+    const hash = this._visualsMode === "3d" ? "#visuals-app" : "#hud-visuals-app";
+    return embed ? `?embed=1${hash}` : hash;
+  }
+
   /** Legacy helper: set preset view mode ("rack", "tracker", or "split"). */
   setViewMode(mode) {
     if (!["rack", "tracker", "split"].includes(mode)) return;
@@ -1578,6 +1674,34 @@ export default class PlaygroundApp extends HTMLElement {
     this._rackToggleBtn?.toggleAttribute("data-active", showRack);
     this._trackerToggleBtn?.toggleAttribute("data-active", showTracker);
     this._mixerToggleBtn?.toggleAttribute("data-active", !!this._mixerOpen);
+    this._visualsToggleBtn?.toggleAttribute("data-active", !!this._showVisuals);
+    this._visHudBtn?.toggleAttribute("data-active", this._visualsMode === "hud");
+    this._vis3dBtn?.toggleAttribute("data-active", this._visualsMode === "3d");
+    if (this._visPopoutLink) {
+      this._visPopoutLink.href = this._visualsUrl({ embed: false });
+    }
+
+    if (this._mainVisualsSlot && this._visualsBody) {
+      this._mainVisualsSlot.hidden = !this._showVisuals;
+      if (this._showVisuals) {
+        const targetSrc = this._visualsUrl({ embed: true });
+        let iframe = this._visualsBody.querySelector("iframe.wam-vis-iframe");
+        if (!iframe) {
+          iframe = document.createElement("iframe");
+          iframe.className = "wam-vis-iframe";
+          iframe.title = "WAM Visuals";
+          iframe.addEventListener("load", () => performanceStream.replaySnapshot());
+          this._visualsBody.replaceChildren(iframe);
+        }
+        if (iframe.getAttribute("src") !== targetSrc) {
+          iframe.setAttribute("src", targetSrc);
+        }
+        performanceStream.replaySnapshot();
+      } else if (this._visualsBody.childElementCount > 0) {
+        // Tear down iframe when hidden so visuals consume zero CPU/GPU while closed.
+        this._visualsBody.replaceChildren();
+      }
+    }
 
     if (this._mainTrackerSlot) {
       this._mainTrackerSlot.hidden = !showTracker;

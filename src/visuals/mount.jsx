@@ -48,13 +48,26 @@ function VisualsAppRoot({ container }) {
   const [materialMode, setMaterialMode] = useState("auto");
   const [slotOverrides, setSlotOverrides] = useState({});
   const [fxConfig, setFxConfig] = useState(createDefaultFxConfig);
-  const [hudVisible, setHudVisible] = useState(true);
+  const [hudVisible, setHudVisible] = useState(() => {
+    try {
+      return !(new URLSearchParams(location.search).get("embed") === "1" || location.hash.includes("embed"));
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     const unsubBus = bus.onStructureChange(() => setSlots([...bus.slots]));
+    const unsubSync = sync.onChange((adapter) => {
+      const latest = adapter.messages[0];
+      if (latest && (latest.source === "ws" || latest.source === "bc") && sim.running) {
+        sim.stop();
+      }
+    });
     sync.start();
     return () => {
       unsubBus();
+      unsubSync();
       sim.dispose();
       sync.dispose();
     };

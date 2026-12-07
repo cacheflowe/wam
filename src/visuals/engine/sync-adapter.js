@@ -4,6 +4,7 @@
  * server URL & channel without mutating Playground's `wam_sync_settings` Host role.
  */
 import AppStoreDistributed from "oversite/src/app-store/app-store-distributed.mjs";
+import { BroadcastBridge, DEFAULT_BROADCAST_CHANNEL } from "../../web-audio/global/broadcast-bridge.js";
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
 
 export const PLAYGROUND_SYNC_KEY = "wam_sync_settings";
@@ -68,11 +69,15 @@ export function summarizeMessage(key, value) {
 }
 
 export class VisualSyncAdapter {
-  constructor(bus, { createStore = null, search = undefined } = {}) {
+  constructor(bus, { createStore = null, createChannel = null, broadcastChannel = DEFAULT_BROADCAST_CHANNEL, search = undefined } = {}) {
     this.bus = bus;
     this._createStore =
       createStore ||
       ((url, senderId, channel, authKey) => new AppStoreDistributed(url, senderId, channel, authKey || null));
+    this._createChannel = createChannel;
+    this._broadcastChannel = broadcastChannel;
+    this._bc = null;
+    this._unsubBc = null;
     this.settings = loadVisualSyncDefaults(search);
     this.store = null;
     this.status = "off"; // "off" | "connecting" | "connected"
@@ -185,6 +190,18 @@ export class VisualSyncAdapter {
       this.store.addListener(this._storeListener);
       this._hydrateFromStore(this.store);
     }
+
+    if (!this._bc) {
+      this._bc = new BroadcastBridge({
+        channelName: this._broadcastChannel,
+        createChannel: this._createChannel,
+      });
+      this._unsubBc = this._bc.subscribe((key, value) => {
+        if (this.status === "off") this.status = "local";
+        this._handleMessage(key, value, "bc");
+      });
+      this._bc.requestSnapshot();
+    }
   }
 
   _hydrateFromStore(store) {
@@ -247,6 +264,10 @@ export class VisualSyncAdapter {
 
   dispose() {
     this.disconnect({ keepEnabled: false, save: false });
+    this._unsubBc?.();
+    this._unsubBc = null;
+    this._bc?.dispose?.();
+    this._bc = null;
     this._listeners.clear();
   }
 }

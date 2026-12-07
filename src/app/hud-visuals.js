@@ -392,6 +392,15 @@ const BLEND_SPECS = Object.freeze([
   { mode: "difference", bg: "transparent", border: "2px solid var(--hud-overlay-a, #c8ccd4)", opacity: 0.65 },
 ]);
 
+function isEmbeddedMode() {
+  if (typeof location === "undefined") return false;
+  try {
+    return new URLSearchParams(location.search).get("embed") === "1" || location.hash.includes("embed");
+  } catch {
+    return false;
+  }
+}
+
 export class HudVisualsApp extends HTMLElement {
   constructor() {
     super();
@@ -405,7 +414,7 @@ export class HudVisualsApp extends HTMLElement {
     this._morphMode = "2bar";
     this._slowEnergy = 0;
     this._blendEnabled = true;
-    this._controlsHidden = false;
+    this._controlsHidden = isEmbeddedMode();
     this._lastMorphStamp = "";
     this._rafId = null;
     this._lastFrameMs = 0;
@@ -424,6 +433,7 @@ export class HudVisualsApp extends HTMLElement {
 
     const root = document.createElement("div");
     root.className = "hud-root";
+    if (this._controlsHidden) root.dataset.controlsHidden = "true";
     this._root = root;
 
     // ---- Top bar ----
@@ -589,7 +599,7 @@ export class HudVisualsApp extends HTMLElement {
         this._syncControlButtons();
         const latest = adapter.messages[0];
         if (latest) {
-          if (latest.source === "ws" && this.sim.running) {
+          if ((latest.source === "ws" || latest.source === "bc") && this.sim.running) {
             this.sim.stop();
           }
           if (latest.key === StoreKeys.TRIGGER || latest.key === StoreKeys.PARAM_CHANGE) {
@@ -643,7 +653,7 @@ export class HudVisualsApp extends HTMLElement {
     const existingList = globalThis._store?.get?.(StoreKeys.INSTRUMENTS_LIST);
     if (Array.isArray(existingList) && existingList.length) {
       this.bus.setInstruments(existingList);
-    } else if (this.autoSim && !this.sync.settings.enabled && !this.bus.slots.length) {
+    } else if (this.autoSim && !this.sync.settings.enabled && !isEmbeddedMode() && !this.bus.slots.length) {
       this.sim.start();
     } else {
       this._rebuildTiles();
