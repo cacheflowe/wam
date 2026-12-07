@@ -6,7 +6,7 @@
  * or separate visual tabs with zero WebSocket server setup.
  */
 
-export const DEFAULT_BROADCAST_CHANNEL = "wam-performance-stream";
+export const DEFAULT_BROADCAST_CHANNEL = "wam";
 export const SNAPSHOT_REQUEST_KEY = "wam.request_snapshot";
 
 function makeSenderId() {
@@ -17,11 +17,12 @@ export class BroadcastBridge {
   /**
    * @param {object} [opts]
    * @param {string} [opts.channelName]
+   * @param {string|null} [opts.senderId]
    * @param {(name: string) => BroadcastChannel|null} [opts.createChannel]
    */
-  constructor({ channelName = DEFAULT_BROADCAST_CHANNEL, createChannel = null } = {}) {
-    this.channelName = channelName;
-    this.senderId = makeSenderId();
+  constructor({ channelName = DEFAULT_BROADCAST_CHANNEL, senderId = null, createChannel = null } = {}) {
+    this.channelName = channelName || DEFAULT_BROADCAST_CHANNEL;
+    this.senderId = senderId || makeSenderId();
     this._listeners = new Set();
     this._snapshotListeners = new Set();
     this.bc = null;
@@ -59,7 +60,9 @@ export class BroadcastBridge {
       }
     }
     if (!data || typeof data !== "object") return;
-    if (data.senderId && data.senderId === this.senderId) return;
+    const sender = data.sender ?? data.senderId ?? null;
+    if (sender && sender === this.senderId) return;
+    if (data.receiver && data.receiver !== this.senderId) return;
     if (!data.store || !data.key) return;
 
     if (data.key === SNAPSHOT_REQUEST_KEY) {
@@ -79,7 +82,7 @@ export class BroadcastBridge {
   }
 
   /** Publish `{ key, value, store: true, type }` matching AppStoreBroadcastChannel. */
-  publish(key, value) {
+  publish(key, value, { receiver = null, sendOnly = false } = {}) {
     if (!this.bc || !key) return;
     let type = "object";
     if (typeof value === "number") type = "number";
@@ -91,8 +94,11 @@ export class BroadcastBridge {
       value,
       store: true,
       type,
+      sender: this.senderId,
       senderId: this.senderId,
     };
+    if (receiver) envelope.receiver = receiver;
+    if (sendOnly) envelope.sendonly = true;
     try {
       this.bc.postMessage(JSON.stringify(envelope));
     } catch {

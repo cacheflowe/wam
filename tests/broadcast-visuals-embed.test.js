@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { BroadcastBridge, SNAPSHOT_REQUEST_KEY } from "../src/web-audio/global/broadcast-bridge.js";
 import { PerformanceStream } from "../src/web-audio/global/performance-stream.js";
+import { AppStoreBroadcast } from "../src/site/app-store-broadcast.js";
 import { VisualBus } from "../src/visuals/engine/visual-bus.js";
 import { VisualSyncAdapter } from "../src/visuals/engine/sync-adapter.js";
 import { StoreKeys } from "../src/web-audio/global/store-keys.js";
@@ -138,5 +139,56 @@ describe("BroadcastBridge & embeddable Visuals iframe panel", () => {
     expect(app._mainVisualsSlot.hidden).toBe(true);
     expect(app._visualsBody.querySelector("iframe")).toBeNull();
     expect(app._visualsToggleBtn.hasAttribute("data-active")).toBe(false);
+  });
+
+  it("PerformanceStream + AppStoreBroadcast + VisualSyncAdapter stream once (zero duplicates) and switch cleanly to distributed", () => {
+    const hub = makeMockChannelHub();
+    const hostStore = new AppStoreBroadcast("show-ch", "pg_host", { createChannel: hub, setGlobal: false });
+    const stream = new PerformanceStream({
+      getStore: () => hostStore,
+      bridge: new BroadcastBridge({ channelName: "unused", createChannel: hub }),
+    });
+    stream.bindStoreSnapshot(hostStore);
+
+    stream.instruments([{ slot: 1, id: 5, instrument: "kick", name: "Kick", color: "#f44" }]);
+    stream.songName("Broadcast Set");
+    stream.transportState({ playing: true, bpm: 130 }, { echoLocal: false });
+
+    const fakeWsStore = {
+      isConnected: () => false,
+      get: () => null,
+      addListener: () => {},
+      removeListener: () => {},
+      solidSocket: { dispose: vi.fn() },
+    };
+
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, {
+      search: "?sync=broadcast&channel=show-ch",
+      createChannel: hub,
+      createStore: () => fakeWsStore,
+    });
+    sync.start();
+
+    expect(sync.settings.transport).toBe("broadcast");
+    expect(sync.status).toBe("connected");
+    expect(bus.slots.map((s) => s.name)).toEqual(["Kick"]);
+    expect(bus.songName).toBe("Broadcast Set");
+    expect(bus.clock.bpm).toBe(130);
+
+    const beforeCount = sync.messages.length;
+    stream.note({ id: 5, slot: 1, instrument: "kick", velocity: 0.9, step: 0, bar: 0 }, 0);
+    expect(sync.messages).toHaveLength(beforeCount + 1); // no duplicate delivery
+    expect(sync.messages[0].source).toBe("bc");
+
+    // Switching VisualSyncAdapter to AppStoreDistributed disposes the active broadcast store cleanly
+    const bcDispose = vi.spyOn(sync.store, "dispose");
+    sync.connect({ transport: "distributed", url: "ws://localhost:3003/ws", channel: "show-ch" }, { save: false });
+    expect(bcDispose).toHaveBeenCalled();
+    expect(sync.settings.transport).toBe("distributed");
+
+    sync.dispose();
+    expect(fakeWsStore.solidSocket.dispose).toHaveBeenCalled();
+    hostStore.dispose();
   });
 });

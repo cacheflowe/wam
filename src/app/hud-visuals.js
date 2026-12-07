@@ -543,18 +543,41 @@ export class HudVisualsApp extends HTMLElement {
     const syncPop = document.createElement("div");
     syncPop.className = "hud-sync-popover";
     syncPop.hidden = true;
+    const transportSelect = document.createElement("select");
+    transportSelect.className = "hud-select";
+    transportSelect.setAttribute("data-hud-sync-transport", "");
+    transportSelect.title = "Sync transport (BroadcastChannel vs WebSocket)";
+    for (const [val, label] of [
+      ["broadcast", "BC"],
+      ["distributed", "WS"],
+    ]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = label;
+      transportSelect.appendChild(opt);
+    }
+    transportSelect.value = this.sync.settings.transport || "distributed";
     const urlInput = document.createElement("input");
     urlInput.className = "hud-input";
     urlInput.size = 24;
     urlInput.value = this.sync.settings.url || "ws://localhost:3003/ws";
+    const syncTransportVisibility = () => {
+      urlInput.hidden = transportSelect.value === "broadcast";
+    };
+    syncTransportVisibility();
+    transportSelect.addEventListener("change", syncTransportVisibility);
     const chInput = document.createElement("input");
     chInput.className = "hud-input";
     chInput.size = 10;
     chInput.value = this.sync.settings.channel || "wam";
     const connBtn = mkBtn("CONNECT", {
       onClick: () => {
-        if (this.sync.status === "off") {
-          this.sync.connect({ url: urlInput.value.trim(), channel: chInput.value.trim() });
+        if (this.sync.status === "off" || this.sync.status === "local") {
+          this.sync.connect({
+            transport: transportSelect.value,
+            url: urlInput.value.trim(),
+            channel: chInput.value.trim() || "wam",
+          });
         } else {
           this.sync.disconnect({ save: true });
         }
@@ -563,7 +586,7 @@ export class HudVisualsApp extends HTMLElement {
       },
     });
     this._syncConnBtn = connBtn;
-    syncPop.append(urlInput, chInput, connBtn);
+    syncPop.append(transportSelect, urlInput, chInput, connBtn);
     this._syncPopover = syncPop;
 
     // ---- Main subdivided grid ----
@@ -742,11 +765,13 @@ export class HudVisualsApp extends HTMLElement {
     }
     if (this._syncBtn) {
       const st = this.sync.status;
-      this._syncBtn.textContent = `SYNC:${st.toUpperCase()}`;
-      this._syncBtn.dataset.active = String(st === "connected");
+      const modeTag = st === "connected" ? (this.sync.settings.transport === "broadcast" ? "BC" : "WS") : st.toUpperCase();
+      this._syncBtn.textContent = `SYNC:${modeTag}`;
+      this._syncBtn.dataset.active = String(st === "connected" || st === "local");
     }
     if (this._syncConnBtn) {
-      this._syncConnBtn.textContent = this.sync.status === "off" ? "CONNECT" : "DISCONNECT";
+      this._syncConnBtn.textContent =
+        this.sync.status === "off" || this.sync.status === "local" ? "CONNECT" : "DISCONNECT";
     }
   }
 

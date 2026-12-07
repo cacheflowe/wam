@@ -1,9 +1,12 @@
 /**
- * VisualSyncAdapter — Connects `#visuals-app` as an Observer to the Oversite
- * WebSocket `AppStoreDistributed` performance stream, reusing Playground's saved
- * server URL & channel without mutating Playground's `wam_sync_settings` Host role.
+ * VisualSyncAdapter — Connects `#visuals-app` or `#hud-visuals-app` as an
+ * Observer to either:
+ * - AppStoreBroadcast (`BroadcastChannel`, zero-server same-browser sync), or
+ * - AppStoreDistributed (Oversite WebSocket server sync),
+ * reusing Playground's saved defaults without mutating Playground's Host role.
  */
 import AppStoreDistributed from "oversite/src/app-store/app-store-distributed.mjs";
+import { AppStoreBroadcast } from "../../site/app-store-broadcast.js";
 import { BroadcastBridge, DEFAULT_BROADCAST_CHANNEL } from "../../web-audio/global/broadcast-bridge.js";
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
 
@@ -22,11 +25,16 @@ function readJsonStorage(key) {
   }
 }
 
+function normalizeTransport(value) {
+  return value === "broadcast" ? "broadcast" : "distributed";
+}
+
 export function loadVisualSyncDefaults(search = typeof location !== "undefined" ? location.search : "") {
   const pg = readJsonStorage(PLAYGROUND_SYNC_KEY) || {};
   const vis = readJsonStorage(VISUALS_SYNC_KEY) || {};
   const settings = {
     enabled: Boolean(vis.enabled ?? pg.enabled ?? false),
+    transport: normalizeTransport(vis.transport || pg.transport),
     url: vis.url || pg.url || "ws://localhost:3003/ws",
     channel: vis.channel || pg.channel || "wam",
     authKey: vis.authKey ?? pg.authKey ?? "",
@@ -35,9 +43,18 @@ export function loadVisualSyncDefaults(search = typeof location !== "undefined" 
 
   try {
     const params = new URLSearchParams(search || "");
-    if (params.get("sync")) {
+    const syncParam = params.get("sync");
+    const transportParam = params.get("transport");
+    if (syncParam) {
       settings.enabled = true;
-      settings.url = params.get("sync");
+      if (syncParam.trim().toLowerCase() === "broadcast") {
+        settings.transport = "broadcast";
+      } else {
+        settings.transport = "distributed";
+        settings.url = syncParam;
+      }
+    } else if (transportParam === "broadcast" || transportParam === "distributed") {
+      settings.transport = transportParam;
     }
     if (params.get("channel")) settings.channel = params.get("channel");
     if (params.get("authKey")) settings.authKey = params.get("authKey");
@@ -69,18 +86,31 @@ export function summarizeMessage(key, value) {
 }
 
 export class VisualSyncAdapter {
-  constructor(bus, { createStore = null, createChannel = null, broadcastChannel = DEFAULT_BROADCAST_CHANNEL, search = undefined } = {}) {
+  constructor(
+    bus,
+    {
+      createStore = null,
+      createBroadcastStore = null,
+      createChannel = null,
+      broadcastChannel = null,
+      search = undefined,
+    } = {},
+  ) {
     this.bus = bus;
     this._createStore =
       createStore ||
       ((url, senderId, channel, authKey) => new AppStoreDistributed(url, senderId, channel, authKey || null));
+    this._createBroadcastStore =
+      createBroadcastStore ||
+      ((channel, senderId) =>
+        new AppStoreBroadcast(channel, senderId, { createChannel: this._createChannel, setGlobal: false }));
     this._createChannel = createChannel;
     this._broadcastChannel = broadcastChannel;
     this._bc = null;
     this._unsubBc = null;
     this.settings = loadVisualSyncDefaults(search);
     this.store = null;
-    this.status = "off"; // "off" | "connecting" | "connected"
+    this.status = "off"; // "off" | "local" | "connecting" | "connected"
     this.messages = [];
     this.logPaused = false;
     this._seq = 0;
@@ -88,6 +118,9 @@ export class VisualSyncAdapter {
 
     this._storeListener = {
       storeUpdated: (key, value) => this._handleMessage(key, value, "ws"),
+    };
+    this._bcStoreListener = {
+      storeUpdated: (key, value) => this._handleMessage(key, value, "bc"),
     };
   }
 
@@ -181,27 +214,38 @@ export class VisualSyncAdapter {
     this._notify();
   }
 
-  /** Connect if settings are enabled, otherwise attach read-only to window._store if present. */
+  _ensureFallbackBc() {
+    if (this._bc) return;
+    this._bc = new BroadcastBridge({
+      channelName: this._broadcastChannel || this.settings.channel || DEFAULT_BROADCAST_CHANNEL,
+      createChannel: this._createChannel,
+    });
+    this._unsubBc = this._bc.subscribe((key, value) => {
+      if (this.status === "off") this.status = "local";
+      this._handleMessage(key, value, "bc");
+    });
+    this._bc.requestSnapshot();
+  }
+
+  _disposeFallbackBc() {
+    this._unsubBc?.();
+    this._unsubBc = null;
+    this._bc?.dispose?.();
+    this._bc = null;
+  }
+
+  /** Connect if settings are enabled, otherwise listen locally via window._store + fallback BroadcastChannel. */
   start() {
-    if (this.settings.enabled && this.settings.url) {
+    if (this.settings.enabled && (this.settings.transport === "broadcast" || this.settings.url)) {
       this.connect(this.settings, { save: false });
-    } else if (typeof globalThis !== "undefined" && globalThis._store?.addListener) {
+      return;
+    }
+    if (typeof globalThis !== "undefined" && globalThis._store?.addListener) {
       this.store = globalThis._store;
       this.store.addListener(this._storeListener);
       this._hydrateFromStore(this.store);
     }
-
-    if (!this._bc) {
-      this._bc = new BroadcastBridge({
-        channelName: this._broadcastChannel,
-        createChannel: this._createChannel,
-      });
-      this._unsubBc = this._bc.subscribe((key, value) => {
-        if (this.status === "off") this.status = "local";
-        this._handleMessage(key, value, "bc");
-      });
-      this._bc.requestSnapshot();
-    }
+    this._ensureFallbackBc();
   }
 
   _hydrateFromStore(store) {
@@ -218,8 +262,10 @@ export class VisualSyncAdapter {
 
   connect(patch = {}, { save = true } = {}) {
     Object.assign(this.settings, patch, { enabled: true });
+    this.settings.transport = normalizeTransport(this.settings.transport);
     if (save) this._saveVisualSettings();
     this.disconnect({ keepEnabled: true });
+    this._disposeFallbackBc();
 
     // Force Observer role so #visuals-app never competes with Playground's Host stream
     if (typeof globalThis !== "undefined") {
@@ -228,6 +274,18 @@ export class VisualSyncAdapter {
 
     const baseName = (this.settings.name || "wam_visuals").replace(/[^\w-]/g, "_");
     const senderId = `${baseName}_observer_${Math.random().toString(36).slice(2, 6)}`;
+
+    if (this.settings.transport === "broadcast") {
+      const store = this._createBroadcastStore(this.settings.channel || DEFAULT_BROADCAST_CHANNEL, senderId);
+      this.store = store;
+      this.status = store?.isConnected?.() ? "connected" : "off";
+      store?.addListener?.(this._bcStoreListener);
+      this._hydrateFromStore(store);
+      store?.requestSnapshot?.();
+      this._notify();
+      return;
+    }
+
     const store = this._createStore(
       this.settings.url,
       senderId,
@@ -248,6 +306,8 @@ export class VisualSyncAdapter {
     }
     if (this.store) {
       this.store.removeListener?.(this._storeListener);
+      this.store.removeListener?.(this._bcStoreListener);
+      this.store.dispose?.();
       this.store.solidSocket?.dispose?.();
       this.store = null;
     }
@@ -264,10 +324,7 @@ export class VisualSyncAdapter {
 
   dispose() {
     this.disconnect({ keepEnabled: false, save: false });
-    this._unsubBc?.();
-    this._unsubBc = null;
-    this._bc?.dispose?.();
-    this._bc = null;
+    this._disposeFallbackBc();
     this._listeners.clear();
   }
 }

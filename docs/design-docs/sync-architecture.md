@@ -11,7 +11,7 @@ Let other clients observe and control a wam session in real time:
 - another musician **jamming** on their own UI,
 - an external system (e.g. TouchDesigner) **observing** the performance.
 
-The bus is Oversite [`AppStoreDistributed`](../../.ai/skills/oversite-app-store.md) over WebSocket. Use only its public API (`set`, `get`, `getData(key).sender`); never send raw socket messages.
+The bus is [Oversite `AppStore`](../../.ai/skills/oversite-app-store.md) via either **`AppStoreBroadcast`** (`BroadcastChannel` in [src/site/app-store-broadcast.js](../../src/site/app-store-broadcast.js) for same-browser tabs and embedded iframes with zero server) or **`AppStoreDistributed`** (Oversite WebSocket server for cross-machine sync). Use only the public store API (`set`, `get`, `getData(key).sender`); never bypass it with ad-hoc socket messages.
 
 ## Two data flows, opposite requirements
 

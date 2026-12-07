@@ -1,23 +1,29 @@
 /**
  * SyncManager — owns the global AppStore (window._store) and its optional
- * connection to an Oversite server (AppStoreDistributed over WebSocket).
+ * distributed connection via either:
+ * - AppStoreBroadcast (BroadcastChannel — same browser tabs/iframes, zero server)
+ * - AppStoreDistributed (Oversite WebSocket server — cross-machine sync)
  *
- * - Settings persist in localStorage; `?sync=<ws-url>&channel=&role=&name=`
- *   URL params override them for the current session (handy for test tabs).
- * - connect()/disconnect() HOT-SWAP the store: every listener, named-key
- *   listener and state value moves to the new store, so components that
- *   subscribed at startup (transport bridge, performance-stream consumers,
- *   in-page sketches) keep working and the music never stops.
- * - Uses only AppStoreDistributed's public API (constructor, set/getData,
- *   isConnected, the appstore_connected/disconnected keys). Bridges tell remote
- *   updates from local ones with `isRemote(key)` (getData() holds the sender).
+ * - Settings persist in localStorage; `?sync=broadcast&channel=...` or
+ *   `?sync=<ws-url>&channel=&role=&name=` URL params override them for the session.
+ * - connect()/disconnect()/transport switching HOT-SWAP the store: every listener,
+ *   named-key listener and state value moves to the new store, so components that
+ *   subscribed at startup keep working and the music never stops.
+ * - Uses only the public store surface (set/getData, isConnected, connected/disconnected
+ *   keys). Bridges distinguish remote updates from local ones with `isRemote(key)`.
  *
  * Site-level (depends on oversite); the web-audio library never imports this.
  */
 import AppStore from "oversite/src/app-store/app-store-.mjs";
 import AppStoreDistributed from "oversite/src/app-store/app-store-distributed.mjs";
+import { AppStoreBroadcast } from "./app-store-broadcast.js";
 
 const STORAGE_KEY = "wam_sync_settings";
+
+export const TRANSPORTS = Object.freeze({
+  broadcast: "AppStoreBroadcast — BroadcastChannel (same browser)",
+  distributed: "AppStoreDistributed — Oversite WebSocket server",
+});
 
 export const ROLES = Object.freeze({
   host: "Host — plays the audio, publishes notes/beats",
@@ -28,6 +34,7 @@ export const ROLES = Object.freeze({
 
 export const DEFAULT_SETTINGS = Object.freeze({
   enabled: false,
+  transport: "distributed",
   url: "ws://localhost:3003/ws",
   channel: "wam",
   role: "host",
@@ -41,32 +48,51 @@ export const DEFAULT_SETTINGS = Object.freeze({
   offsetMs: 0, // visual timing nudge for the performance stream
 });
 
-const CONNECTION_KEYS = ["enabled", "url", "channel", "role", "name", "authKey"];
+const CONNECTION_KEYS = ["enabled", "transport", "url", "channel", "role", "name", "authKey"];
+
+function normalizeTransport(value) {
+  return value === "broadcast" ? "broadcast" : "distributed";
+}
 
 export class SyncManager extends EventTarget {
-  constructor() {
+  constructor({ createBroadcastChannel = null, createDistributedStore = null } = {}) {
     super();
     this.settings = { ...DEFAULT_SETTINGS };
     this._sessionOverride = false;
     this._seenData = {}; // key → last getData() object seen by isRemote()
+    this._createBroadcastChannel = createBroadcastChannel;
+    this._createDistributedStore = createDistributedStore;
   }
 
   /** Load settings (localStorage, then URL params) and create the store. Call once at startup. */
-  init() {
+  init(search = typeof location !== "undefined" ? location.search : "") {
     try {
       Object.assign(this.settings, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
     } catch {}
-    const params = new URLSearchParams(location.search);
-    if (params.get("sync")) {
+    this.settings.transport = normalizeTransport(this.settings.transport);
+
+    const params = new URLSearchParams(search || "");
+    const syncParam = params.get("sync");
+    const transportParam = params.get("transport");
+    if (syncParam) {
       this._sessionOverride = true;
+      const isBc = syncParam.trim().toLowerCase() === "broadcast";
       Object.assign(this.settings, {
         enabled: true,
-        url: params.get("sync"),
+        transport: isBc ? "broadcast" : "distributed",
+        url: isBc ? this.settings.url : syncParam,
         channel: params.get("channel") || this.settings.channel,
         role: params.get("role") || this.settings.role,
         name: params.get("name") || this.settings.name,
       });
+    } else if (transportParam === "broadcast" || transportParam === "distributed") {
+      this._sessionOverride = true;
+      this.settings.transport = transportParam;
+      if (params.get("channel")) this.settings.channel = params.get("channel");
+      if (params.get("role")) this.settings.role = params.get("role");
+      if (params.get("name")) this.settings.name = params.get("name");
     }
+
     this._apply();
     // Connection status via AppStoreDistributed's own keys. Registered once;
     // store swaps carry named listeners over.
@@ -96,6 +122,14 @@ export class SyncManager extends EventTarget {
     return this.settings.enabled ? this.settings.role : "host";
   }
 
+  get transport() {
+    return normalizeTransport(this.settings.transport);
+  }
+
+  get isBroadcast() {
+    return Boolean(this.store?.isBroadcast);
+  }
+
   get senderId() {
     return this.store?.senderId ?? null;
   }
@@ -111,10 +145,10 @@ export class SyncManager extends EventTarget {
   }
 
   /**
-   * Did the latest update of `key` arrive from another client over the socket?
-   * AppStoreDistributed records every inbound message (with its sender) in
-   * getData(key) before notifying listeners; local set()s don't touch it. Call
-   * from inside a store listener. Our own echoes count as not remote.
+   * Did the latest update of `key` arrive from another client over the active transport?
+   * Both AppStoreDistributed and AppStoreBroadcast record inbound messages (with their
+   * sender) in getData(key) before notifying listeners; local set()s don't touch it.
+   * Call from inside a store listener. Our own echoes count as not remote.
    */
   isRemote(key) {
     const store = this.store;
@@ -125,26 +159,39 @@ export class SyncManager extends EventTarget {
   }
 
   /** Problems that will stop the connection before it starts (shown in the UI). */
-  get warnings() {
+  getWarnings(settings = this.settings) {
+    const transport = normalizeTransport(settings.transport);
+    if (transport === "broadcast") {
+      if (typeof BroadcastChannel !== "function" && !this._createBroadcastChannel) {
+        return ["BroadcastChannel is unavailable in this browser — switch to AppStoreDistributed (WebSocket)."];
+      }
+      return [];
+    }
+
     const out = [];
     let u = null;
     try {
-      u = new URL(this.settings.url);
+      u = new URL(settings.url);
     } catch {
       return ["Server URL isn't a valid URL (e.g. ws://localhost:3003/ws)."];
     }
     if (!/^wss?:$/.test(u.protocol)) out.push("Server URL should start with ws:// or wss://.");
     const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
-    if (location.protocol === "https:" && u.protocol === "ws:" && !local) {
+    if (typeof location !== "undefined" && location.protocol === "https:" && u.protocol === "ws:" && !local) {
       out.push("This page is https, so the browser will block an insecure ws:// connection to another host — use wss://.");
     }
     return out;
+  }
+
+  get warnings() {
+    return this.getWarnings(this.settings);
   }
 
   /** Merge + save settings; reconnect only if connection settings changed. */
   update(patch, { save = true } = {}) {
     const before = { ...this.settings };
     Object.assign(this.settings, patch);
+    this.settings.transport = normalizeTransport(this.settings.transport);
     if (save) this.save();
     if (CONNECTION_KEYS.some((k) => before[k] !== this.settings[k])) this._apply();
     else this._changed();
@@ -164,7 +211,7 @@ export class SyncManager extends EventTarget {
   /** A link that opens this page with the current connection settings (for another tab/machine). */
   shareLink(role = this.settings.role) {
     const u = new URL(location.href);
-    u.searchParams.set("sync", this.settings.url);
+    u.searchParams.set("sync", this.transport === "broadcast" ? "broadcast" : this.settings.url);
     u.searchParams.set("channel", this.settings.channel);
     u.searchParams.set("role", role);
     return u.toString();
@@ -177,10 +224,18 @@ export class SyncManager extends EventTarget {
     const s = this.settings;
     window._syncRole = this.role;
     let next;
-    if (s.enabled && s.url) {
+    if (s.enabled && this.transport === "broadcast") {
       const name = (s.name || "wam").replace(/[^\w-]/g, "_");
       const senderId = `${name}_${s.role}_${Math.random().toString(36).slice(2, 6)}`;
-      next = new AppStoreDistributed(s.url, senderId, s.channel || "default", s.authKey || null);
+      next = new AppStoreBroadcast(s.channel || "wam", senderId, {
+        createChannel: this._createBroadcastChannel,
+      });
+    } else if (s.enabled && s.url) {
+      const name = (s.name || "wam").replace(/[^\w-]/g, "_");
+      const senderId = `${name}_${s.role}_${Math.random().toString(36).slice(2, 6)}`;
+      next = this._createDistributedStore
+        ? this._createDistributedStore(s.url, senderId, s.channel || "default", s.authKey || null)
+        : new AppStoreDistributed(s.url, senderId, s.channel || "default", s.authKey || null);
     } else {
       next = new AppStore();
     }
@@ -197,18 +252,22 @@ export class SyncManager extends EventTarget {
   }
 
   /**
-   * Retire a replaced store. AppStoreDistributed has no dispose()/close() yet
-   * (oversite gap — see tech-debt tracker); SolidSocket.dispose() stops its
-   * reconnect loop and message handling, but the underlying WebSocket stays
-   * open until the page unloads.
+   * Retire a replaced store. AppStoreBroadcast closes its BroadcastChannel via
+   * dispose(); AppStoreDistributed's SolidSocket.dispose() stops its reconnect
+   * loop and message handling.
    */
   _dispose(store) {
+    store?.dispose?.();
     store?.solidSocket?.dispose?.();
   }
 
   _changed() {
     window._syncRole = this.role;
-    this.dispatchEvent(new CustomEvent("change", { detail: { settings: { ...this.settings }, status: this.status } }));
+    this.dispatchEvent(
+      new CustomEvent("change", {
+        detail: { settings: { ...this.settings }, status: this.status, transport: this.transport },
+      }),
+    );
   }
 }
 

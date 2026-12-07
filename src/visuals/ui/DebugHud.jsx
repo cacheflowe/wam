@@ -146,6 +146,7 @@ export default function DebugHud({
 }) {
   const [tab, setTab] = useState("stream");
   const [filter, setFilter] = useState("all");
+  const [transport, setTransport] = useState(sync.settings.transport || "distributed");
   const [url, setUrl] = useState(sync.settings.url);
   const [channel, setChannel] = useState(sync.settings.channel);
   const [snap, setSnap] = useState(() => ({
@@ -292,33 +293,46 @@ export default function DebugHud({
             <div style={STYLES.sectionCard}>
               <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
                 <span style={{ color: "#94a3b8", textTransform: "uppercase", fontSize: 10 }}>
-                  Oversite Observer ({snap.status})
+                  Sync Observer ({snap.status})
                 </span>
                 <a href="#playground-app" style={{ color: "#93c5fd", textDecoration: "none", fontSize: 10 }}>
                   Playground ↗
                 </a>
               </div>
               <div style={STYLES.row}>
-                <input
+                <select
                   style={{ ...STYLES.input, flex: 2 }}
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="ws://localhost:3003/ws"
-                  aria-label="Oversite WebSocket URL"
-                />
+                  value={transport}
+                  onChange={(e) => setTransport(e.target.value)}
+                  aria-label="Sync Transport"
+                >
+                  <option value="broadcast">AppStoreBroadcast (BroadcastChannel)</option>
+                  <option value="distributed">AppStoreDistributed (WebSocket)</option>
+                </select>
                 <input
                   style={{ ...STYLES.input, flex: 1 }}
                   value={channel}
                   onChange={(e) => setChannel(e.target.value)}
                   placeholder="wam"
-                  aria-label="Oversite Channel"
+                  aria-label="Sync Channel"
                 />
               </div>
+              {transport === "distributed" && (
+                <div style={STYLES.row}>
+                  <input
+                    style={{ ...STYLES.input, flex: 1 }}
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="ws://localhost:3003/ws"
+                    aria-label="Oversite WebSocket URL"
+                  />
+                </div>
+              )}
               <div style={STYLES.row}>
                 <button
                   type="button"
                   style={{ ...STYLES.btn, flex: 1, borderColor: "#475569" }}
-                  onClick={() => sync.connect({ url: url.trim(), channel: channel.trim() || "wam" })}
+                  onClick={() => sync.connect({ transport, url: url.trim(), channel: channel.trim() || "wam" })}
                 >
                   Connect Observer
                 </button>

@@ -48,7 +48,10 @@ export class PerformanceStream {
     this._canPublish = canPublish;
     this._setTimer = setTimer;
     this._bridge = bridge;
+    this._customBridge = bridge !== undefined;
+    this._broadcastChannelName = null;
     this._bridgeWired = false;
+    this._unsubStoreSnapshot = null;
     this._ctx = null;
     this.enabled = true;
     /** Keys switched off individually (e.g. from the Sync drawer). */
@@ -67,21 +70,50 @@ export class PerformanceStream {
   _ensureBridge() {
     if (this._bridge === null) return null;
     if (this._bridge === undefined) {
-      this._bridge = getBroadcastBridge();
+      this._bridge = getBroadcastBridge(this._broadcastChannelName || undefined);
     }
     if (this._bridge && !this._bridgeWired) {
       this._bridgeWired = true;
-      this._bridge.onSnapshotRequest(() => this.replaySnapshot());
+      this._bridge.onSnapshotRequest(() => {
+        if (!this._getStore()?.isBroadcast) this.replaySnapshot();
+      });
     }
     return this._bridge;
   }
 
-  /** Replay last known structure/song/transport snapshot over BroadcastBridge (e.g. new iframe mount). */
+  /** Listen for snapshot requests on an active AppStoreBroadcast store. */
+  bindStoreSnapshot(store) {
+    this._unsubStoreSnapshot?.();
+    this._unsubStoreSnapshot = null;
+    if (typeof store?.onSnapshotRequest === "function") {
+      this._unsubStoreSnapshot = store.onSnapshotRequest(() => this.replaySnapshot());
+    }
+  }
+
+  /** Keep the fallback BroadcastBridge channel aligned with Sync settings. */
+  setBroadcastChannel(channelName) {
+    if (this._customBridge) return;
+    const next = channelName || "wam";
+    if (this._broadcastChannelName === next) return;
+    this._broadcastChannelName = next;
+    this._bridge = undefined;
+    this._bridgeWired = false;
+  }
+
+  /** Replay last known structure/song/transport snapshot over BroadcastChannel (e.g. new iframe mount). */
   replaySnapshot() {
     if (!this.enabled || !this._canPublish()) return;
+    const s = this._snapshot;
+    const store = this._getStore();
+    if (store?.isBroadcast && typeof store.isConnected === "function" && store.isConnected()) {
+      if (Array.isArray(s.instruments)) store.set(STREAM_KEYS.INSTRUMENTS, s.instruments, true, null, true);
+      if (s.songName != null) store.set(StoreKeys.SONG_NAME, s.songName, true, null, true);
+      if (typeof s.bpm === "number") store.set(StoreKeys.TRANSPORT_BPM, s.bpm, true, null, true);
+      if (typeof s.playing === "boolean") store.set(StoreKeys.TRANSPORT_PLAYING, s.playing, true, null, true);
+      return;
+    }
     const bridge = this._ensureBridge();
     if (!bridge) return;
-    const s = this._snapshot;
     if (Array.isArray(s.instruments)) bridge.publish(STREAM_KEYS.INSTRUMENTS, s.instruments);
     if (s.songName != null) bridge.publish(StoreKeys.SONG_NAME, s.songName);
     if (typeof s.bpm === "number") bridge.publish(StoreKeys.TRANSPORT_BPM, s.bpm);
@@ -197,20 +229,24 @@ export class PerformanceStream {
 
   /**
    * Send one key through the store's own API.
-   * - Local AppStore: set(key, value) — in-page listeners get it.
-   * - AppStoreDistributed: set(key, value, true, null, sendOnly). High-rate keys
-   *   are sendOnly (relayed to everyone but us), so we also set() them locally
-   *   for in-page listeners when `echoLocal` is true; persisted keys come back via echo.
+   * - Local AppStore (no `isConnected`): set(key, value) locally + fallback BroadcastBridge
+   *   so embedded same-origin visuals still work out of the box.
+   * - Distributed / AppStoreBroadcast: set(key, value, true, null, sendOnly).
+   *   High-rate keys are sendOnly and also set() locally when `echoLocal` is true.
    */
   publish(key, value, { sendOnly = false, echoLocal = true } = {}) {
     if (!this.enabled || !this._canPublish()) return;
-    const bridge = this._ensureBridge();
-    bridge?.publish(key, value);
 
     const store = this._getStore();
-    if (!store) return;
+    if (!store) {
+      const bridge = this._ensureBridge();
+      bridge?.publish(key, value);
+      return;
+    }
     const distributed = typeof store.isConnected === "function";
     if (!distributed) {
+      const bridge = this._ensureBridge();
+      bridge?.publish(key, value);
       if (echoLocal) store.set(key, value);
       return;
     }

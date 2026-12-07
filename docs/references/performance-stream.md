@@ -6,14 +6,16 @@ Source: [src/web-audio/global/performance-stream.js](../../src/web-audio/global/
 
 ## Connecting
 
-1. Run an Oversite server (default `ws://localhost:3003/ws`). The channel you use must be allowed by that server's config — a stock server only allows `default` and `dashboard`.
-2. In the playground, open **⇄ Sync** (drawer) → set **Server URL**, **Channel**, a client **name** and **Role** → **Connect / Apply**. Settings are saved in localStorage and reconnect on the next visit. The status dot shows connected / connecting (retries every 5 s) / local only.
-   - Changing the server or channel swaps the connection live — subscriptions carry over and the music keeps playing.
-   - **Copy link for another client** copies a URL (`?sync=…&channel=…&role=…`) that opens another tab/machine on the same server; URL params override saved settings for that tab only.
+You can switch transports in **⇄ Sync** (or the visuals sync popovers / `?sync=` query param):
+
+- **`AppStoreBroadcast` (`BroadcastChannel`)** — zero-server sync across same-browser tabs and embedded `<iframe>` visuals. Pick **Transport → AppStoreBroadcast**, set **Channel** (default `wam`) and **Role** → **Connect / Apply**, or share `?sync=broadcast&channel=wam&role=observer`.
+- **`AppStoreDistributed` (Oversite WebSocket)** — cross-machine sync (TouchDesigner, external displays, remote clients). Run an Oversite server (default `ws://localhost:3003/ws`), pick **Transport → AppStoreDistributed**, set **Server URL**, **Channel**, **Name**, **Role** → **Connect / Apply**. The channel you use must be allowed by that server's config — a stock server only allows `default` and `dashboard`.
+   - Changing transports, server, or channel swaps `window._store` live — subscriptions carry over and the music keeps playing.
+   - **Copy link for another client** copies a URL (`?sync=broadcast&channel=…&role=…` or `?sync=ws://…&channel=…&role=…`) that opens another tab/machine with matching settings; URL params override saved settings for that tab only.
    - From an `https` page the browser blocks `ws://` to anything but localhost — use `wss://` for remote servers (the panel warns).
-   - Console: `_syncManager.settings`, `_syncManager.status`, `_syncManager.update({ … })`.
+   - Console: `_syncManager.settings`, `_syncManager.status`, `_syncManager.transport`, `_syncManager.update({ … })`.
 3. Choose what this client shares under **Share over the connection**: notes, beats, instrument slots, and optionally **transport** (play/stop + BPM, both ways). Only the **Host** role publishes notes/beats/slots, so they're never duplicated; **Observer** clients only listen.
-4. Connect your visualizer to the same server + channel. It just listens.
+4. Connect your visualizer to the same transport + channel (or let the embedded iframe / local playground page listen automatically).
 
 Without a connection the playground uses a local AppStore and the same keys are delivered to in-page listeners (`window._store`) — handy for a p5 sketch running inside the page.
 

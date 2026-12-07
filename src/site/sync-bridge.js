@@ -70,6 +70,8 @@ export function applyStreamSettings(settings = syncManager.settings) {
   performanceStream.setKeyEnabled(STREAM_KEYS.BEAT, settings.streamBeats);
   performanceStream.setKeyEnabled(STREAM_KEYS.INSTRUMENTS, settings.streamInstruments);
   performanceStream.offsetMs = Number(settings.offsetMs) || 0;
+  performanceStream.setBroadcastChannel(settings.channel || "wam");
+  performanceStream.bindStoreSnapshot(syncManager.store);
 }
 
 /**
