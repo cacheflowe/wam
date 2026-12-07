@@ -29,10 +29,10 @@ describe("PresetCurator workbench", () => {
     document.body.appendChild(liveCtrl);
     liveCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { color: "#8f0" });
 
-    // Slim live controls retained: ◀ ▶ steppers, Rand, Mutate, Undo/Redo, Save
+    // Slim live controls retained: ◀ ▶ steppers, Rand, Mutate, Undo/Redo, Save, Export/Import
     expect(liveCtrl.querySelectorAll(".wam-preset-row .wam-preset-step")).toHaveLength(2);
     const btnLabels = [...liveCtrl.querySelectorAll(".wam-preset-actions button")].map((b) => b.textContent);
-    expect(btnLabels).toEqual(["⚄ Rand", "≈ Mutate", "↶", "↷", "💾 Save"]);
+    expect(btnLabels).toEqual(["⚄ Rand", "≈ Mutate", "↶", "↷", "💾 Save", "⬇", "⬆"]);
 
     // Heavy curation UI & per-section lock icons omitted in live performance mode
     expect(liveCtrl.querySelector(".wam-curate-panel")).toBeNull();
