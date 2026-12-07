@@ -307,4 +307,46 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     hostStore.dispose();
     hud.remove();
   });
+
+  it("latches each instrument's active sequencer step until its next trigger while tracking the playhead", () => {
+    const hud = document.createElement("hud-visuals-app");
+    hud.autoSim = false;
+    document.body.appendChild(hud);
+
+    hud.pushStreamEvent(StoreKeys.INSTRUMENTS_LIST, [
+      { slot: 1, id: 7, instrument: "kick", name: "Kick", color: "#f44" },
+    ]);
+    const steps = hud.querySelectorAll('.hud-tile[data-slot-key="7"] .hud-step-cell');
+    expect(steps).toHaveLength(16);
+    expect(steps[0].textContent).toBe("01");
+    expect(steps[0].dataset.beatStart).toBe("true");
+    expect([...steps].some((s) => s.dataset.active === "true")).toBe(false);
+
+    // Hit on step 2 latches step 2 with pulse=true while envelope is hot
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 2, beat: 0, bar: 0, bpm: 128 });
+    hud.pushStreamEvent(StoreKeys.TRIGGER, { id: 7, slot: 1, instrument: "kick", velocity: 1, step: 2, bar: 0 });
+    hud.tickFrame(0.016, performance.now());
+    expect(steps[2].dataset.active).toBe("true");
+    expect(steps[2].dataset.pulse).toBe("true");
+    expect(steps[2].dataset.playhead).toBe("true");
+
+    // Advance playhead to step 5 and let envelope decay (bus.tick clamps dt <= 0.1s per frame) -> step 2 stays latched active!
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 5, beat: 1, bar: 0, bpm: 128 });
+    hud.tickFrame(0.1, performance.now() + 200);
+    hud.tickFrame(0.1, performance.now() + 300);
+    expect(steps[2].dataset.active).toBe("true");
+    expect(steps[2].dataset.pulse).toBe("false");
+    expect(steps[5].dataset.playhead).toBe("true");
+    expect(steps[5].dataset.active).toBe("false");
+
+    // Next trigger on step 6 transfers the active latch cleanly
+    hud.pushStreamEvent(StoreKeys.TRANSPORT_BEAT, { step: 6, beat: 1, bar: 0, bpm: 128 });
+    hud.pushStreamEvent(StoreKeys.TRIGGER, { id: 7, slot: 1, instrument: "kick", velocity: 0.9, step: 6, bar: 0 });
+    hud.tickFrame(0.016, performance.now() + 550);
+    expect(steps[2].dataset.active).toBe("false");
+    expect(steps[6].dataset.active).toBe("true");
+    expect(steps[6].dataset.pulse).toBe("true");
+
+    hud.remove();
+  });
 });

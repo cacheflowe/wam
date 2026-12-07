@@ -267,24 +267,53 @@ function injectHudCSS() {
       color: var(--hud-accent, #aeb4c0);
     }
     .hud-tile-steps {
-      height: 11px;
+      flex: 0 0 auto;
+      min-height: 30px;
+      height: clamp(30px, 18%, 56px);
       display: grid;
-      grid-template-columns: repeat(16, 1fr);
-      gap: 2px;
-      padding: 2px 4px;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 3px;
+      padding: 4px 6px;
       background: var(--hud-elevated, #202226);
+      border-top: 1px solid var(--hud-border, #343840);
     }
     .hud-step-cell {
-      background: var(--hud-border, #343840);
-      opacity: 0.45;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 2px;
+      font-size: 9px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      background: var(--hud-bg, #121315);
+      border: 1px solid var(--hud-border, #343840);
+      color: var(--hud-muted, #707682);
+      opacity: 0.7;
+      user-select: none;
+    }
+    .hud-step-cell[data-beat-start="true"] {
+      border-left-color: var(--hud-border-hot, #8d94a1);
+    }
+    .hud-step-cell[data-recent="true"] {
+      background: var(--hud-surface, #181a1d);
+      border-color: var(--hud-text, #c2c7d0);
+      color: var(--hud-text, #c2c7d0);
+      opacity: 0.9;
+    }
+    .hud-step-cell[data-playhead="true"] {
+      box-shadow: inset 0 2px 0 var(--hud-text, #c2c7d0);
+      opacity: 1;
     }
     .hud-step-cell[data-active="true"] {
       background: var(--hud-accent, #aeb4c0);
+      border-color: var(--hud-accent, #aeb4c0);
+      color: var(--hud-bg, #121315);
+      font-weight: 700;
       opacity: 1;
     }
-    .hud-step-cell[data-recent="true"] {
-      background: var(--hud-text, #c2c7d0);
-      opacity: 0.72;
+    .hud-step-cell[data-pulse="true"] {
+      box-shadow: 0 0 10px var(--hud-accent, #aeb4c0);
+      filter: brightness(1.18);
     }
     .hud-blend-layer {
       position: absolute;
@@ -760,6 +789,8 @@ export class HudVisualsApp extends HTMLElement {
       for (let st = 0; st < 16; st++) {
         const c = document.createElement("span");
         c.className = "hud-step-cell";
+        c.textContent = String(st + 1).padStart(2, "0");
+        if (st % 4 === 0) c.dataset.beatStart = "true";
         stepsBar.appendChild(c);
         stepCells.push(c);
       }
@@ -925,10 +956,14 @@ export class HudVisualsApp extends HTMLElement {
       entry.statEls.PH_D.textContent = telem.phaseDelta;
       entry.statEls.BUS.textContent = telem.busLoad;
 
+      const latchedStep =
+        (env.hitCount ?? 0) > 0 && typeof env.step === "number" ? ((env.step % 16) + 16) % 16 : -1;
       for (let st = 0; st < 16; st++) {
         const cell = entry.stepCells[st];
-        cell.dataset.active = String(clock.step === st && isHit);
         cell.dataset.recent = String(hitSteps.has(st));
+        cell.dataset.playhead = String(Boolean(clock.playing) && clock.step === st);
+        cell.dataset.active = String(st === latchedStep);
+        cell.dataset.pulse = String(st === latchedStep && isHit);
       }
     }
 

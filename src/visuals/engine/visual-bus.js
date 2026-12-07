@@ -254,8 +254,8 @@ export class VisualBus {
     if (payload.color) env.color = payload.color;
     env.hitCount += 1;
     env.lastHitAt = nowMs;
-    if (typeof payload.step === "number") env.step = payload.step;
-    if (typeof payload.bar === "number") env.bar = payload.bar;
+    env.step = typeof payload.step === "number" ? ((payload.step % 16) + 16) % 16 : this.clock.step;
+    env.bar = typeof payload.bar === "number" ? payload.bar : this.clock.bar;
     if (payload.params) this._mergeParams(env, payload.params);
 
     env.recentHits.push({
