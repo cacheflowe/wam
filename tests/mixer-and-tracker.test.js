@@ -148,6 +148,8 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(acidCtrl.sequencer.steps[2].ratchet).toBe(2);
 
     // Switch Acid column to pattern B from tracker header
+    acidCtrl._seqPanel.addPattern({ select: false, recordUndo: false });
+    tracker.render();
     const patB = tracker.querySelector('.wam-trk-colhead[data-col="0"] [data-pattern="B"]');
     patB.click();
     expect(acidCtrl.editedPattern).toBe("B");

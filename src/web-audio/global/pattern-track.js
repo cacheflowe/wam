@@ -23,6 +23,47 @@ import { meetsBarCondition } from "./sequencer-conditions.js";
 export const STEPS = 16;
 export const PATTERN_NAMES = Object.freeze(["A", "B", "C", "D"]);
 
+/**
+ * Bijective base-26 pattern name for 0-based index:
+ * 0 → "A", 1 → "B", …, 25 → "Z", 26 → "AA", 27 → "AB", …
+ */
+export function patternNameForIndex(index) {
+  let n = Math.floor(Number(index));
+  if (!Number.isFinite(n) || n < 0) return "A";
+  let out = "";
+  while (n >= 0) {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  }
+  return out;
+}
+
+/**
+ * 0-based index for a pattern name ("A" → 0, "Z" → 25, "AA" → 26).
+ * Returns -1 for invalid/non-alphabetic names.
+ */
+export function patternIndexForName(name) {
+  if (typeof name !== "string" || !/^[A-Za-z]+$/.test(name)) return -1;
+  const up = name.toUpperCase();
+  let val = 0;
+  for (let i = 0; i < up.length; i++) {
+    val = val * 26 + (up.charCodeAt(i) - 64);
+  }
+  return val - 1;
+}
+
+/** Sort pattern keys in canonical A..Z, AA..ZZ order (unknown names sorted last). */
+export function sortPatternNames(names) {
+  return [...(names ?? [])].sort((a, b) => {
+    const ia = patternIndexForName(a);
+    const ib = patternIndexForName(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return String(a).localeCompare(String(b));
+  });
+}
+
 /** Ticks per pattern cycle for a speed multiplier. */
 export function cycleLength(speed = 1) {
   return speed === 2 ? 8 : speed === 0.5 ? 32 : 16;
@@ -111,10 +152,21 @@ export class PatternTrack {
     return trackPosition(tick, { ...this.params, speed: this.speed, chainLength: this.activeChain.length });
   }
 
+  /** Sorted pattern names currently stored on this track. */
+  get patternNames() {
+    return sortPatternNames(Object.keys(this.patterns ?? {}));
+  }
+
+  _resolvePatternName(index) {
+    const candidate = patternNameForIndex(index);
+    if (this.patterns?.[candidate]) return candidate;
+    return this.patternNames[0] ?? "A";
+  }
+
   /** Name of the pattern sounding at `tick`. */
   patternAt(tick) {
     const pos = this.position(tick);
-    return PATTERN_NAMES[this.activeChain[pos.chainIndex]] ?? "A";
+    return this._resolvePatternName(this.activeChain[pos.chainIndex]);
   }
 
   /** True when the next tick starts a new cycle (or playback hasn't advanced yet). */
@@ -124,15 +176,15 @@ export class PatternTrack {
 
   /** Queue a pattern to loop alone (chain = [it]) from the next cycle start — immediately if on a boundary. */
   launch(name) {
-    const idx = PATTERN_NAMES.indexOf(name);
-    if (idx < 0) return false;
+    const idx = patternIndexForName(name);
+    if (idx < 0 || !this.patterns?.[name]) return false;
     this._queued = idx;
     if (this.atCycleBoundary) this._applyQueued();
     return true;
   }
 
   get queued() {
-    return this._queued != null ? PATTERN_NAMES[this._queued] : null;
+    return this._queued != null ? patternNameForIndex(this._queued) : null;
   }
 
   /** Launching replaces the chain IN PLACE with the launched pattern, so a UI sharing the array sees it. */
@@ -159,12 +211,12 @@ export class PatternTrack {
     let launched = null;
     const len = cycleLength(this.speed);
     if (this._queued != null && tick % len === 0) {
-      launched = PATTERN_NAMES[this._queued];
+      launched = this._resolvePatternName(this._queued);
       this._applyQueued();
     }
     const pos = this.position(tick);
     const chain = this.activeChain;
-    const patternName = PATTERN_NAMES[chain[pos.chainIndex]] ?? "A";
+    const patternName = this._resolvePatternName(chain[pos.chainIndex]);
     const steps = this.patterns[patternName]?.steps ?? [];
     const swing = Math.max(0, Math.min(75, Number(this.params?.swing) || 0)) / 100;
     const jitterSec = Math.max(0, Math.min(20, Number(this.params?.jitter) || 0)) / 1000;

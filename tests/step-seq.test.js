@@ -92,12 +92,13 @@ describe("wam-step-seq toggleStep", () => {
     expect(sel.value).toBe("62");
   });
 
-  it("setNoteOptions syncs Patterns A–D and instrument.steps across tabs", () => {
+  it("setNoteOptions syncs dynamic patterns and instrument.steps across tabs", () => {
     const ctx = new AudioContext();
     const acid = new WebAudioSynthAcid(ctx);
     const ctrl = document.createElement("wam-synth-acid-controls");
     document.body.appendChild(ctrl);
     ctrl.bind(acid, ctx, {});
+    ctrl._seqPanel.addPattern({ select: false });
     ctrl._seqPanel.patterns.B.steps[0].note = undefined;
 
     ctrl.setScale(26, "Major"); // D Major

@@ -132,8 +132,10 @@ small {
 
 .wam-pattern-tabs {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 4px;
-  flex-shrink: 0;
+  flex-shrink: 1;
 }
 
 /* Pattern tabs need position context for playing indicator. Stretched to the
@@ -274,7 +276,8 @@ small {
   line-height: 1;
 }
 
-.wam-pattern-row .wam-pattern-tab {
+.wam-pattern-row .wam-pattern-tab,
+.wam-pattern-row .wam-pattern-add-btn {
   height: var(--wam-pattern-tab-h, 19px);
   min-height: var(--wam-pattern-tab-h, 19px);
 }

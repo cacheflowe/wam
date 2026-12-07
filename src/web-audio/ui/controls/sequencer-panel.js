@@ -11,10 +11,11 @@ import { createCtrl, createSection } from "../controls-factory.js";
 import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
+import { patternIndexForName, patternNameForIndex, sortPatternNames } from "../../global/pattern-track.js";
 import { undoHistory } from "../../global/undo-history.js";
 import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 
-const PATTERN_NAMES = ["A", "B", "C", "D"];
+const MAX_CHAIN_LENGTH = 64;
 
 export class SequencerPanel {
   constructor(host) {
@@ -27,6 +28,8 @@ export class SequencerPanel {
     this.speedMultiplier = 1;
     this.patternTabs = {};
     this.miniStripDots = {};
+    this._patternTabsWrap = null;
+    this._removePatternBtn = null;
     this.chainBarEl = null;
     this.chainPills = [];
     this.speedSelect = null;
@@ -68,9 +71,9 @@ export class SequencerPanel {
     }
   }
 
-  /** Pattern names this panel currently holds (empty when unmounted). */
+  /** Pattern names this panel currently holds (sorted A..Z, AA.., empty when unmounted). */
   get patternNames() {
-    return this.patterns ? PATTERN_NAMES.filter((n) => this.patterns[n]) : [];
+    return this.patterns ? sortPatternNames(Object.keys(this.patterns).filter((n) => this.patterns[n])) : [];
   }
 
   /** Does pattern `name` have at least one active step? */
@@ -80,7 +83,7 @@ export class SequencerPanel {
 
   /** Name of the pattern tab currently selected for editing. */
   editedPatternName() {
-    return Object.entries(this.patternTabs).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? "A";
+    return Object.entries(this.patternTabs).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? this.patternNames[0] ?? "A";
   }
 
   /** Build the Sequencer section (Speed, Density, Rotate, Rot.Bars). */
@@ -348,11 +351,9 @@ export class SequencerPanel {
     // Compact display is a real-time layout preference, not serialized song data.
     this.seq.compact = true;
 
+    // Tracks start with a single pattern A; additional patterns (B, C, ..., AA..) are created on demand.
     this.patterns = {
       A: { steps: instrumentSteps },
-      B: { steps: instrumentSteps.map((s) => ({ ...s, active: false })) },
-      C: { steps: instrumentSteps.map((s) => ({ ...s, active: false })) },
-      D: { steps: instrumentSteps.map((s) => ({ ...s, active: false })) },
     };
     this.chain = [0];
     this.chainPosition = 0;
@@ -383,7 +384,7 @@ export class SequencerPanel {
         }
         const vals = opts.map(([, m]) => m);
         const edited = this.editedPatternName();
-        for (const name of PATTERN_NAMES) {
+        for (const name of this.patternNames) {
           const steps = this.patterns?.[name]?.steps;
           if (!steps || name === edited) continue;
           for (const s of steps) {
@@ -455,44 +456,16 @@ export class SequencerPanel {
     patSystemEl.classList.add("wam-patterns-system");
 
     const patternsWrap = createCtrl("Patterns", {
-      tooltip: "A/B/C/D — click to edit. Dot shows which pattern is currently playing.",
+      tooltip: "Click pattern to edit · + creates a new pattern · dot shows which pattern is playing.",
     });
     const tabs = document.createElement("div");
     tabs.className = "wam-pattern-tabs";
-    this.patternTabs = {};
-    this.miniStripDots = {};
-
-    for (const name of PATTERN_NAMES) {
-      const col = document.createElement("div");
-      col.className = "wam-pattern-col";
-
-      const tab = this._makeActionBtn();
-      tab.className += " wam-pattern-tab";
-      tab.textContent = name;
-      tab.title = `${name} — click to edit`;
-      this._stylePatternTab(tab, name === "A", false);
-      tab.addEventListener("click", () => this.selectPattern(name));
-      col.appendChild(tab);
-      this.patternTabs[name] = tab;
-
-      const miniStrip = document.createElement("div");
-      miniStrip.className = "wam-mini-strip";
-      const dots = [];
-      for (let i = 0; i < 16; i++) {
-        const dot = document.createElement("span");
-        dot.className = "wam-mini-dot";
-        miniStrip.appendChild(dot);
-        dots.push(dot);
-      }
-      col.appendChild(miniStrip);
-      this.miniStripDots[name] = dots;
-      tabs.appendChild(col);
-    }
+    this._patternTabsWrap = tabs;
     patternsWrap.appendChild(tabs);
     patSystemCtrls.appendChild(patternsWrap);
 
     const chainWrap = createCtrl("Chain", {
-      tooltip: "Bar playback order — click pill to cycle A–D, × or right-click to remove, + to append.",
+      tooltip: "Bar playback order — click pill to cycle patterns (Shift reverses), × or right-click to remove, + to append.",
     });
     chainWrap.classList.add("wam-subgroup-sep");
     this.chainBarEl = document.createElement("div");
@@ -503,22 +476,28 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainWrap);
 
     const patOpsWrap = createCtrl("Pattern", {
-      tooltip: "⧉ Copy active pattern to next empty tab  ·  ✕ Clear active pattern (undoable)",
+      tooltip: "⧉ Copy active pattern (to next empty or new slot) · ✕ Clear steps · − Remove pattern",
     });
     patOpsWrap.classList.add("wam-subgroup-sep");
     const patOpsCol = document.createElement("div");
     patOpsCol.className = "wam-pattern-ops";
-    for (const [text, title, extraClass, fn] of [
-      ["\u29c9", "Copy active pattern to next empty tab — undoable", null, () => this.copyActivePattern()],
-      ["\u2715", "Clear active pattern — undoable", "wam-action-btn-danger", () => this.clearActivePattern()],
+    for (const [text, title, extraClass, attr, fn] of [
+      ["\u29c9", "Copy active pattern to next empty tab or new pattern — undoable", null, null, () => this.copyActivePattern()],
+      ["\u2715", "Clear active pattern — undoable", "wam-action-btn-danger", null, () => this.clearActivePattern()],
+      ["\u2212", "Remove active pattern (when > 1 pattern exists) — undoable", "wam-action-btn-danger", "data-pattern-remove", () => this.removePattern()],
     ]) {
       const btn = this._makeActionBtn();
       btn.textContent = text;
       btn.title = title;
       if (extraClass) btn.classList.add(extraClass);
+      if (attr) {
+        btn.setAttribute(attr, "");
+        this._removePatternBtn = btn;
+      }
       btn.addEventListener("click", fn);
       patOpsCol.appendChild(btn);
     }
+    this._renderPatternTabs();
     patOpsWrap.appendChild(patOpsCol);
     patSystemCtrls.appendChild(patOpsWrap);
 
@@ -550,6 +529,63 @@ export class SequencerPanel {
     patternRow.appendChild(patSystemEl);
 
     this._stepsSectionEl.after(patternRow);
+  }
+
+  _nextPatternName() {
+    let idx = 0;
+    while (this.patterns?.[patternNameForIndex(idx)]) idx++;
+    return patternNameForIndex(idx);
+  }
+
+  _renderPatternTabs() {
+    const tabs = this._patternTabsWrap;
+    if (!tabs) return;
+    const prevEdited = Object.entries(this.patternTabs).find(([, t]) => t.hasAttribute("data-active"))?.[0] ?? null;
+    const names = this.patternNames;
+    const activeName = prevEdited && this.patterns?.[prevEdited] ? prevEdited : (names[0] ?? "A");
+
+    tabs.innerHTML = "";
+    this.patternTabs = {};
+    this.miniStripDots = {};
+
+    for (const name of names) {
+      const col = document.createElement("div");
+      col.className = "wam-pattern-col";
+
+      const tab = this._makeActionBtn();
+      tab.className += " wam-pattern-tab";
+      tab.textContent = name;
+      tab.title = `${name} — click to edit`;
+      this._stylePatternTab(tab, name === activeName, this.playingPattern === name);
+      tab.addEventListener("click", () => this.selectPattern(name));
+      col.appendChild(tab);
+      this.patternTabs[name] = tab;
+
+      const miniStrip = document.createElement("div");
+      miniStrip.className = "wam-mini-strip";
+      const dots = [];
+      for (let i = 0; i < 16; i++) {
+        const dot = document.createElement("span");
+        dot.className = "wam-mini-dot";
+        miniStrip.appendChild(dot);
+        dots.push(dot);
+      }
+      col.appendChild(miniStrip);
+      this.miniStripDots[name] = dots;
+      tabs.appendChild(col);
+    }
+
+    const addBtn = this._makeActionBtn();
+    addBtn.className += " wam-pattern-add-btn";
+    addBtn.textContent = "+";
+    addBtn.title = "Add new empty pattern — undoable";
+    addBtn.setAttribute("data-pattern-add", "");
+    addBtn.addEventListener("click", () => this.addPattern());
+    tabs.appendChild(addBtn);
+
+    if (this._removePatternBtn) {
+      this._removePatternBtn.disabled = names.length <= 1;
+    }
   }
 
   _makeActionBtn() {
@@ -632,7 +668,8 @@ export class SequencerPanel {
     track.reset();
     if (pending) this.onPatternLaunched(pending);
     this.chainPosition = 0;
-    this.playingPattern = PATTERN_NAMES[this.chain?.[0] ?? 0];
+    const firstName = patternNameForIndex(this.chain?.[0] ?? 0);
+    this.playingPattern = this.patterns?.[firstName] ? firstName : (this.patternNames[0] ?? "A");
     this.clearPlayhead();
   }
 
@@ -643,18 +680,19 @@ export class SequencerPanel {
     this.chainPills = [];
 
     this.chain.forEach((idx, pos) => {
+      const pName = patternNameForIndex(idx);
       const pill = this._makeActionBtn();
       pill.className += " wam-chain-pill";
       const pillNum = document.createElement("span");
       pillNum.className = "wam-chain-num";
       pillNum.textContent = pos + 1;
       pill.appendChild(pillNum);
-      pill.appendChild(document.createTextNode(PATTERN_NAMES[idx]));
-      pill.title = `Bar ${pos + 1}: ${PATTERN_NAMES[idx]} (click to cycle, right-click to remove)`;
+      pill.appendChild(document.createTextNode(pName));
+      pill.title = `Bar ${pos + 1}: ${pName} (click to cycle, Shift-click reverse, right-click to remove)`;
       pill.toggleAttribute("data-playing", pos === this.chainPosition);
       pill.addEventListener("click", (e) => {
         e.stopPropagation();
-        this._cycleChainEntry(pos);
+        this._cycleChainEntry(pos, e.shiftKey ? -1 : 1);
       });
 
       pill.addEventListener("contextmenu", (e) => {
@@ -821,8 +859,129 @@ export class SequencerPanel {
     this._host?._emitChange?.();
   }
 
+  _snapshotAllPatterns() {
+    const ev = this._host?.__evolver ?? null;
+    const patterns = {};
+    for (const [name, pat] of Object.entries(this.patterns ?? {})) {
+      if (pat) patterns[name] = { ...pat, steps: this._cloneSteps(pat.steps) };
+    }
+    const homes = {};
+    if (ev) {
+      for (const name of Object.keys(patterns)) {
+        const h = ev.home(name);
+        if (h) homes[name] = this._cloneSteps(h);
+      }
+    }
+    return {
+      patterns,
+      homes,
+      variation: ev?.variation ? { ...ev.variation } : null,
+      chain: [...(this.chain ?? [0])],
+      chainPosition: this.chainPosition,
+      playingPattern: this.playingPattern,
+      edited: this.editedPatternName(),
+    };
+  }
+
+  _restoreAllPatterns(snap) {
+    if (!snap?.patterns) return;
+    const nextPatterns = {};
+    for (const [name, pat] of Object.entries(snap.patterns)) {
+      if (pat) nextPatterns[name] = { ...pat, steps: this._cloneSteps(pat.steps) };
+    }
+    this.patterns = nextPatterns;
+    this.chain = [...(snap.chain ?? [0])];
+    this.chainPosition = Math.max(0, Math.min(snap.chainPosition ?? 0, Math.max(0, this.chain.length - 1)));
+    this.playingPattern = nextPatterns[snap.playingPattern] ? snap.playingPattern : (this.patternNames[0] ?? "A");
+    this._renderPatternTabs();
+    const color = this._host._defaultColor?.() || "#0f0";
+    this.updateChainBar(color);
+    const target = nextPatterns[snap.edited] ? snap.edited : (this.patternNames[0] ?? "A");
+    this.selectPattern(target);
+    const ev = this._host?.__evolver ?? null;
+    if (ev && snap.homes) {
+      ev.variation = snap.variation ? { ...snap.variation } : null;
+      for (const [name, h] of Object.entries(snap.homes)) {
+        if (nextPatterns[name]) ev.setHome(name, h);
+      }
+    }
+    this.refreshAllMiniStrips();
+    this.pianoRoll?.sync();
+    this._refreshEvolveButtons();
+    this._host?._emitChange?.();
+  }
+
+  addPattern({ select = true, steps = null, recordUndo = true } = {}) {
+    if (!this.patterns) return null;
+    const before = recordUndo ? this._snapshotAllPatterns() : null;
+    const epoch = this._restoreEpoch;
+    const name = this._nextPatternName();
+    const baseSteps = steps
+      ? this._cloneSteps(steps)
+      : (this.patterns[this.editedPatternName()]?.steps ?? this.patterns[this.patternNames[0]]?.steps ?? this.seq?.steps ?? []).map((s) =>
+          s.locks ? { ...s, active: false, locks: { ...s.locks } } : { ...s, active: false },
+        );
+    this.patterns[name] = { steps: baseSteps };
+    this._renderPatternTabs();
+    if (select) this.selectPattern(name);
+    this.refreshAllMiniStrips();
+    this._host?._emitChange?.();
+    if (recordUndo && before) {
+      const after = this._snapshotAllPatterns();
+      recordAction({
+        scope: this,
+        label: `${this._trackPrefix()}Add Pat ${name}`,
+        display: `+ Pattern ${name}`,
+        beforeDisplay: `${Object.keys(before.patterns).length} patterns`,
+        undo: () => this._restoreAllPatterns(before),
+        redo: () => this._restoreAllPatterns(after),
+        valid: () => !!(this.seq?.isConnected && this._restoreEpoch === epoch),
+      });
+    }
+    return name;
+  }
+
+  removePattern(name = this.editedPatternName()) {
+    const names = this.patternNames;
+    if (names.length <= 1 || !this.patterns?.[name]) return false;
+    const before = this._snapshotAllPatterns();
+    const epoch = this._restoreEpoch;
+    const rmPos = names.indexOf(name);
+    const rmIdx = patternIndexForName(name);
+    delete this.patterns[name];
+
+    const remaining = this.patternNames;
+    const fallbackName = remaining[Math.min(rmPos, remaining.length - 1)] ?? remaining[0] ?? "A";
+    const fallbackIdx = Math.max(0, patternIndexForName(fallbackName));
+    const prunedChain = (this.chain ?? [0]).filter((idx) => idx !== rmIdx);
+    this.chain = prunedChain.length ? prunedChain : [fallbackIdx];
+    this.chainPosition = Math.min(this.chainPosition, Math.max(0, this.chain.length - 1));
+    if (this.playingPattern === name || !this.patterns[this.playingPattern]) {
+      const playingCand = patternNameForIndex(this.chain[this.chainPosition] ?? fallbackIdx);
+      this.playingPattern = this.patterns[playingCand] ? playingCand : fallbackName;
+    }
+
+    this._renderPatternTabs();
+    this.updateChainBar(this._host._defaultColor?.() || "#0f0");
+    this.selectPattern(fallbackName);
+    this.refreshAllMiniStrips();
+    this._host?._emitChange?.();
+
+    const after = this._snapshotAllPatterns();
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}Remove Pat ${name}`,
+      display: `− Pattern ${name}`,
+      beforeDisplay: `Had ${name}`,
+      undo: () => this._restoreAllPatterns(before),
+      redo: () => this._restoreAllPatterns(after),
+      valid: () => !!(this.seq?.isConnected && this._restoreEpoch === epoch),
+    });
+    return true;
+  }
+
   _formatChain(chain) {
-    const seq = chain.map((i) => PATTERN_NAMES[i] ?? "A").join("·");
+    const seq = chain.map((i) => patternNameForIndex(i)).join("·");
     return `${seq} (${chain.length} bar${chain.length === 1 ? "" : "s"})`;
   }
 
@@ -840,12 +999,17 @@ export class SequencerPanel {
     });
   }
 
-  _cycleChainEntry(pos) {
+  _cycleChainEntry(pos, dir = 1) {
     if (pos < 0 || pos >= this.chain.length) return;
+    const indices = this.patternNames.map(patternIndexForName).filter((i) => i >= 0);
+    if (indices.length <= 1) return;
     const before = this._snapshotChain();
-    const prevName = PATTERN_NAMES[this.chain[pos]] ?? "A";
-    this.chain[pos] = (this.chain[pos] + 1) % 4;
-    const nextName = PATTERN_NAMES[this.chain[pos]] ?? "A";
+    const curVal = this.chain[pos];
+    const prevName = patternNameForIndex(curVal);
+    const curSlot = indices.indexOf(curVal);
+    const nextSlot = curSlot < 0 ? 0 : (((curSlot + dir) % indices.length) + indices.length) % indices.length;
+    this.chain[pos] = indices[nextSlot];
+    const nextName = patternNameForIndex(this.chain[pos]);
     this.updateChainBar(this._host._defaultColor?.() || "#0f0");
     this._host._emitChange();
     const after = this._snapshotChain();
@@ -853,9 +1017,10 @@ export class SequencerPanel {
   }
 
   addChainEntry() {
-    if (this.chain.length >= 16) return;
+    if (this.chain.length >= MAX_CHAIN_LENGTH) return;
     const before = this._snapshotChain();
-    this.chain.push(0);
+    const editedIdx = patternIndexForName(this.editedPatternName());
+    this.chain.push(editedIdx >= 0 ? editedIdx : 0);
     this.updateChainBar(this._host._defaultColor?.() || "#0f0");
     this._host._emitChange();
     const after = this._snapshotChain();
@@ -875,20 +1040,43 @@ export class SequencerPanel {
 
   copyActivePattern() {
     const activeName = this.editedPatternName();
-    const activeIdx = activeName ? PATTERN_NAMES.indexOf(activeName) : -1;
-    if (activeIdx < 0 || !this.patterns?.[activeName]) return null;
+    if (!activeName || !this.patterns?.[activeName]) return null;
+    const names = this.patternNames;
+    const activePos = names.indexOf(activeName);
     let targetName = null;
-    for (let offset = 1; offset < PATTERN_NAMES.length; offset++) {
-      const candidate = PATTERN_NAMES[(activeIdx + offset) % PATTERN_NAMES.length];
+    for (let offset = 1; offset < names.length; offset++) {
+      const candidate = names[(activePos + offset) % names.length];
       if (this.patterns[candidate] && !this.patternHasSteps(candidate)) {
         targetName = candidate;
         break;
       }
     }
-    if (!targetName) return null;
-    const before = this._snapshotPattern(targetName);
+
     const epoch = this._restoreEpoch;
-    this.patterns[targetName].steps = this.patterns[activeName].steps.map((s) => ({ ...s }));
+    if (!targetName) {
+      const beforeAll = this._snapshotAllPatterns();
+      targetName = this._nextPatternName();
+      this.patterns[targetName] = { steps: this._cloneSteps(this.patterns[activeName].steps) };
+      this._renderPatternTabs();
+      this._host.__evolver?.userEdited(targetName);
+      this.refreshAllMiniStrips();
+      this._refreshEvolveButtons();
+      this._host._emitChange();
+      const afterAll = this._snapshotAllPatterns();
+      recordAction({
+        scope: this,
+        label: `${this._trackPrefix()}Copy Pat ${activeName} → ${targetName}`,
+        display: `Copied ${activeName} → ${targetName}`,
+        beforeDisplay: `No ${targetName}`,
+        undo: () => this._restoreAllPatterns(beforeAll),
+        redo: () => this._restoreAllPatterns(afterAll),
+        valid: () => !!(this.seq?.isConnected && this._restoreEpoch === epoch),
+      });
+      return targetName;
+    }
+
+    const before = this._snapshotPattern(targetName);
+    this.patterns[targetName].steps = this._cloneSteps(this.patterns[activeName].steps);
     this._host.__evolver?.userEdited(targetName);
     this.refreshMiniStrip(targetName);
     this._refreshEvolveButtons();
@@ -969,7 +1157,7 @@ export class SequencerPanel {
   }
 
   duplicateChain() {
-    if (this.chain.length * 2 > 16) return;
+    if (this.chain.length * 2 > MAX_CHAIN_LENGTH) return;
     const before = this._snapshotChain();
     this.chain = this.chain.concat([...this.chain]);
     this.updateChainBar(this._host._defaultColor?.() || "#0f0");
@@ -979,14 +1167,16 @@ export class SequencerPanel {
   }
 
   resetChain() {
+    const firstName = this.patternNames[0] ?? "A";
+    const firstIdx = Math.max(0, patternIndexForName(firstName));
     const before = this._snapshotChain();
-    this.chain = [0];
+    this.chain = [firstIdx];
     this.chainPosition = 0;
-    this.playingPattern = "A";
+    this.playingPattern = firstName;
     const color = this._host._defaultColor?.() || "#0f0";
     this.updateChainBar(color);
     this.updateTabPlayingIndicators(color);
-    this.selectPattern("A");
+    this.selectPattern(firstName);
     this._host._emitChange();
     const after = this._snapshotChain();
     this._recordChainAction(before, after, "Reset Chain", this._formatChain(after.chain), this._formatChain(before.chain), { restoreEdited: true });
@@ -1025,9 +1215,20 @@ export class SequencerPanel {
       for (const [k, pat] of Object.entries(obj.patterns)) {
         nextPatterns[k] = pat ? { ...pat, steps: this._cloneSteps(pat.steps) } : pat;
       }
+      if (Object.keys(nextPatterns).length === 0) {
+        nextPatterns.A = { steps: this._cloneSteps(this.seq.steps) };
+      }
       this.patterns = nextPatterns;
-      this.chain = [...(obj.chain ?? [0])];
-      const activeName = PATTERN_NAMES[this.chain[this.chainPosition] ?? 0];
+      const validNames = this.patternNames;
+      const fallbackIdx = Math.max(0, patternIndexForName(validNames[0] ?? "A"));
+      this.chain = (obj.chain?.length ? obj.chain : [fallbackIdx]).map((idx) =>
+        this.patterns[patternNameForIndex(idx)] ? idx : fallbackIdx,
+      );
+      this.chainPosition = Math.max(0, Math.min(this.chainPosition, this.chain.length - 1));
+      const candidateName = patternNameForIndex(this.chain[this.chainPosition] ?? fallbackIdx);
+      const activeName = this.patterns[candidateName] ? candidateName : (validNames[0] ?? "A");
+      if (!this.patterns[this.playingPattern]) this.playingPattern = activeName;
+      this._renderPatternTabs();
       const color = this._host._defaultColor?.() || "#0f0";
       this.updateChainBar(color);
       Object.entries(this.patternTabs).forEach(([n, tab]) => {
@@ -1041,8 +1242,12 @@ export class SequencerPanel {
     } else if (obj.steps) {
       this._restoreEpoch++;
       if (this.patterns) {
-        this.patterns.A.steps = this._cloneSteps(obj.steps);
+        this.patterns = { A: { steps: this._cloneSteps(obj.steps) } };
         this.chain = [0];
+        this.chainPosition = 0;
+        this.playingPattern = "A";
+        this._renderPatternTabs();
+        this.updateChainBar(this._host._defaultColor?.() || "#0f0");
         this.seq.steps = this.patterns.A.steps;
         instrument.steps = this._cloneSteps(obj.steps);
         this.refreshAllMiniStrips();

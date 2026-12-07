@@ -491,7 +491,7 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     expect(panel.patterns.A.steps.every((s) => !s.active)).toBe(true);
 
     // Switch to Pattern B, then click seqUndoBtn → switches back to Pattern A and restores steps
-    panel.selectPattern("B");
+    panel.addPattern({ select: true, recordUndo: false });
     expect(panel.editedPatternName()).toBe("B");
     panel.seqUndoBtn.click();
     expect(panel.editedPatternName()).toBe("A");
@@ -505,16 +505,18 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     expect(clone(panel.patterns.A.steps)).toEqual(originalA);
 
     // Clearing an already-empty pattern is a no-op
-    panel.selectPattern("C");
-    panel.patterns.C.steps = panel.patterns.C.steps.map((s) => ({ ...s, active: false }));
+    const patC = panel.addPattern({ select: true, recordUndo: false });
+    panel.patterns[patC].steps = panel.patterns[patC].steps.map((s) => ({ ...s, active: false }));
     undoHistory.clear();
     panel.clearActivePattern();
     expect(undoHistory.canUndo).toBe(false);
   });
 
-  it("copies the active pattern only to the next empty pattern (undoable & no-op when full)", () => {
+  it("copies the active pattern to the next empty slot or dynamically creates a new pattern (undoable)", () => {
     const ctrl = mkAcid("Acid");
     const panel = ctrl._seqPanel;
+    panel.addPattern({ select: false, recordUndo: false }); // B
+    panel.addPattern({ select: false, recordUndo: false }); // C
     panel.seq.updateStep(1, { active: true, note: 43 });
     panel.selectPattern("B");
     panel.seq.updateStep(2, { active: true, note: 50 });
@@ -525,24 +527,26 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     const initialA = clone(panel.patterns.A.steps);
     const initialB = clone(panel.patterns.B.steps);
     const emptyC = clone(panel.patterns.C.steps);
-    const emptyD = clone(panel.patterns.D.steps);
 
     // First copy skips non-empty B and copies A → C only
     expect(panel.copyActivePattern()).toBe("C");
     expect(clone(panel.patterns.B.steps)).toEqual(initialB);
     expect(clone(panel.patterns.C.steps)).toEqual(initialA);
-    expect(clone(panel.patterns.D.steps)).toEqual(emptyD);
+    expect(panel.patterns.D).toBeUndefined();
 
-    // Second copy fills D
+    // Second copy creates D dynamically when C is occupied
     expect(panel.copyActivePattern()).toBe("D");
     expect(clone(panel.patterns.D.steps)).toEqual(initialA);
 
-    // Third copy finds no empty tab → safe no-op
-    expect(panel.copyActivePattern()).toBeNull();
+    // Third copy creates E dynamically (unlimited patterns beyond 4)
+    expect(panel.copyActivePattern()).toBe("E");
+    expect(clone(panel.patterns.E.steps)).toEqual(initialA);
 
-    // Undo restores D to empty, second undo restores C to empty, redo re-applies
+    // Undo removes E, then D, then restores C to empty; redo brings them back
     undoHistory.undo();
-    expect(clone(panel.patterns.D.steps)).toEqual(emptyD);
+    expect(panel.patterns.E).toBeUndefined();
+    undoHistory.undo();
+    expect(panel.patterns.D).toBeUndefined();
     undoHistory.undo();
     expect(clone(panel.patterns.C.steps)).toEqual(emptyC);
 
@@ -550,11 +554,14 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     expect(clone(panel.patterns.C.steps)).toEqual(initialA);
     undoHistory.redo();
     expect(clone(panel.patterns.D.steps)).toEqual(initialA);
+    undoHistory.redo();
+    expect(clone(panel.patterns.E.steps)).toEqual(initialA);
   });
 
   it("undoes and redoes all chain operations (add, cycle, remove, duplicate, reset)", () => {
     const ctrl = mkAcid("Acid");
     const panel = ctrl._seqPanel;
+    panel.addPattern({ select: false, recordUndo: false }); // B
 
     panel.addChainEntry();
     expect(panel.chain).toEqual([0, 0]);
@@ -611,7 +618,7 @@ describe("robust sequencer undo / redo (clear, copy, chain, cross-pattern, scopi
     flushGestures();
 
     // Switch to Pattern B, capture its initial step 5, edit Step 5 there too so B differs from A
-    panel.selectPattern("B");
+    panel.addPattern({ select: true, recordUndo: false }); // B
     const initialB5 = clone(panel.patterns.B.steps[5]);
     seq.updateStep(5, { active: true, note: 60 });
     flushGestures();
