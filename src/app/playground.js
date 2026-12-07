@@ -1327,39 +1327,38 @@ export default class PlaygroundApp extends HTMLElement {
     palette.appendChild(pasteInstBtn);
     this._drawer.addPanel("add", palette, "Add Instrument", { tabLabel: "+ Add" });
 
-    // Workspace view bar: Rack / Tracker / Split + bottom-docked Mixer toggle
-    this._viewMode = "rack"; // "rack" | "tracker" | "split"
+    // Workspace view bar: 3 independent toggles (Rack, Tracker, Mixer) on the left
+    this._showRack = true;
+    this._showTracker = false;
+    this._viewMode = "rack"; // derived ("rack" | "tracker" | "split") for legacy callers
     const viewBar = document.createElement("div");
     viewBar.className = "wam-view-bar";
 
     const viewLeft = document.createElement("div");
     viewLeft.className = "wam-view-group";
-    const mkViewChip = (mode, label, tip) => {
+    const mkViewToggle = (id, label, tip, onClick) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "wam-view-chip";
-      b.dataset.viewMode = mode;
+      b.dataset.viewToggle = id;
       b.textContent = label;
       b.title = tip;
-      b.addEventListener("click", () => this.setViewMode(mode));
+      b.addEventListener("click", onClick);
       viewLeft.appendChild(b);
       return b;
     };
-    mkViewChip("rack", "🎛 Rack", "Instrument channel strips & controls");
-    mkViewChip("tracker", "▦ Tracker", "Vertical Renoise/M8-style pattern editor across all tracks");
-    mkViewChip("split", "◫ Split", "Show Tracker above the Instrument Rack");
+    this._rackToggleBtn = mkViewToggle("rack", "🎛 Rack", "Show or hide Instrument Rack", () => this.toggleRack());
+    this._trackerToggleBtn = mkViewToggle("tracker", "▦ Tracker", "Show or hide Tracker pattern editor", () =>
+      this.toggleTracker(),
+    );
+    this._mixerToggleBtn = mkViewToggle(
+      "mixer",
+      "🎚 Mixer",
+      "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & Level Trim)",
+      () => this.toggleMixer(),
+    );
 
-    const viewRight = document.createElement("div");
-    viewRight.className = "wam-view-group";
-    this._mixerToggleBtn = document.createElement("button");
-    this._mixerToggleBtn.type = "button";
-    this._mixerToggleBtn.className = "wam-view-chip";
-    this._mixerToggleBtn.textContent = "🎚 Mixer & Trim";
-    this._mixerToggleBtn.title = "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & All-Tracks ± Level Trim)";
-    this._mixerToggleBtn.addEventListener("click", () => this.toggleMixer());
-    viewRight.appendChild(this._mixerToggleBtn);
-
-    viewBar.append(viewLeft, viewRight);
+    viewBar.append(viewLeft);
     this._viewBar = viewBar;
     main.appendChild(viewBar);
 
@@ -1534,10 +1533,25 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
-  /** Switch main workspace between `"rack"`, `"tracker"`, and `"split"`. */
+  /** Toggle the Instrument Rack panel independently. */
+  toggleRack(force) {
+    this._showRack = typeof force === "boolean" ? force : !this._showRack;
+    this._syncWorkspaceViews();
+    return this._showRack;
+  }
+
+  /** Toggle the Tracker pattern editor independently. */
+  toggleTracker(force) {
+    this._showTracker = typeof force === "boolean" ? force : !this._showTracker;
+    this._syncWorkspaceViews();
+    return this._showTracker;
+  }
+
+  /** Legacy helper: set preset view mode ("rack", "tracker", or "split"). */
   setViewMode(mode) {
     if (!["rack", "tracker", "split"].includes(mode)) return;
-    this._viewMode = mode;
+    this._showRack = mode === "rack" || mode === "split";
+    this._showTracker = mode === "tracker" || mode === "split";
     this._syncWorkspaceViews();
   }
 
@@ -1557,14 +1571,12 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   _syncWorkspaceViews() {
-    const showTracker = this._viewMode === "tracker" || this._viewMode === "split";
-    const showRack = this._viewMode === "rack" || this._viewMode === "split";
+    const showRack = !!this._showRack;
+    const showTracker = !!this._showTracker;
+    this._viewMode = showRack && showTracker ? "split" : showTracker ? "tracker" : "rack";
 
-    if (this._viewBar) {
-      this._viewBar.querySelectorAll("[data-view-mode]").forEach((btn) => {
-        btn.toggleAttribute("data-active", btn.dataset.viewMode === this._viewMode);
-      });
-    }
+    this._rackToggleBtn?.toggleAttribute("data-active", showRack);
+    this._trackerToggleBtn?.toggleAttribute("data-active", showTracker);
     this._mixerToggleBtn?.toggleAttribute("data-active", !!this._mixerOpen);
 
     if (this._mainTrackerSlot) {

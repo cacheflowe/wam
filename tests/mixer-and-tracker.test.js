@@ -180,20 +180,38 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(acidCtrl.sequencer.steps[7].ratchet).toBe(2);
   });
 
-  it("toggles Rack / Tracker / Split and Mixer in <playground-app>", () => {
+  it("toggles Rack, Tracker, and Mixer independently from the left view bar (no Split button)", () => {
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
 
-    expect(app._viewMode).toBe("rack");
+    const chips = [...app._viewBar.querySelectorAll(".wam-view-chip")].map((b) => b.textContent);
+    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "🎚 Mixer"]);
+    expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
+
+    expect(app._showRack).toBe(true);
+    expect(app._showTracker).toBe(false);
     expect(app._mainTrackerSlot.hidden).toBe(true);
     expect(app._listWrap.hidden).toBe(false);
 
-    app.setViewMode("tracker");
+    // Turn Tracker on alongside Rack (independent toggles)
+    app._trackerToggleBtn.click();
+    expect(app._showRack).toBe(true);
+    expect(app._showTracker).toBe(true);
     expect(app._mainTrackerSlot.hidden).toBe(false);
-    expect(app._listWrap.hidden).toBe(true);
+    expect(app._listWrap.hidden).toBe(false);
+    expect(app._viewMode).toBe("split");
 
-    app.setViewMode("split");
+    // Hide Rack while keeping Tracker open
+    app._rackToggleBtn.click();
+    expect(app._showRack).toBe(false);
+    expect(app._showTracker).toBe(true);
+    expect(app._listWrap.hidden).toBe(true);
     expect(app._mainTrackerSlot.hidden).toBe(false);
+    expect(app._viewMode).toBe("tracker");
+
+    // Legacy setViewMode keeps working
+    app.setViewMode("rack");
+    expect(app._mainTrackerSlot.hidden).toBe(true);
     expect(app._listWrap.hidden).toBe(false);
 
     app.toggleMixer(true);

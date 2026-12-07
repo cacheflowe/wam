@@ -74,7 +74,7 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     document.body.appendChild(wf);
     const strokeSpy = vi.fn();
     wf._ctx2d = { clearRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: strokeSpy };
-    wf.init(analyser, "#0f0", { fixed: true, fixedWidth: 64, fixedHeight: 20 });
+    wf.init(analyser, "#0f0", { mode: "waveform", fixed: true, fixedWidth: 64, fixedHeight: 20 });
 
     // Initial flat centerline drawn once
     expect(strokeSpy).toHaveBeenCalledTimes(1);
@@ -91,5 +91,41 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     wf._draw();
     expect(strokeSpy).toHaveBeenCalledTimes(2);
     expect(wf._idleDrawn).toBe(false);
+  });
+
+  it("defaults to responsive EQ bars with dynamic bin count scaled by canvas width", () => {
+    expect(WebAudioWaveform.MODES[0]).toBe("bars");
+    expect(WebAudioWaveform.barCountForWidth(64)).toBe(6);
+    expect(WebAudioWaveform.barCountForWidth(128)).toBe(13);
+    expect(WebAudioWaveform.barCountForWidth(400)).toBe(24);
+
+    let level = 0;
+    const analyser = {
+      fftSize: 0,
+      frequencyBinCount: 256,
+      getByteTimeDomainData() {},
+      getByteFrequencyData(buf) { buf.fill(level); },
+    };
+
+    const wf = document.createElement("wam-waveform");
+    document.body.appendChild(wf);
+    const fillRect = vi.fn();
+    const clearRect = vi.fn();
+    wf._ctx2d = { clearRect, fillRect, fillStyle: "" };
+    wf.init(analyser, "#0f0", { fixed: true, fixedWidth: 64, fixedHeight: 20 });
+
+    expect(wf.mode).toBe("bars");
+    expect(wf._idleDrawn).toBe(true);
+    expect(fillRect).not.toHaveBeenCalled();
+
+    level = 180;
+    wf._draw();
+    expect(fillRect).toHaveBeenCalledTimes(6);
+
+    // Larger canvas renders proportionally more bars up to the 24-bar cap
+    fillRect.mockClear();
+    wf._canvas.width = 160;
+    wf._draw();
+    expect(fillRect).toHaveBeenCalledTimes(16);
   });
 });

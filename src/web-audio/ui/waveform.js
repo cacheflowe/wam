@@ -2,9 +2,9 @@
  * WebAudioWaveform — audio visualizer web component.
  *
  * Three display modes, cycled by clicking:
- *   - "waveform"    — oscilloscope-style time-domain display (default)
+ *   - "bars"        — responsive FFT EQ bar graph (default)
+ *   - "waveform"    — oscilloscope-style time-domain display
  *   - "spectrogram" — scrolling frequency waterfall
- *   - "bars"        — FFT EQ bar graph
  *
  * Reads data from an AnalyserNode and draws to a canvas at ~60fps via
  * requestAnimationFrame. Resizes responsively via ResizeObserver.
@@ -87,7 +87,7 @@ export default class WebAudioWaveform extends HTMLElement {
     this._color = "#00ff00";
     this._colorRGB = [0, 255, 0]; // parsed RGB for spectrogram pixel fills
     this._ro = null;
-    this._mode = "waveform";
+    this._mode = "bars";
     this._inViewport = true;
     this._silentFrames = 0;
     this._idleDrawn = false;
@@ -132,21 +132,25 @@ export default class WebAudioWaveform extends HTMLElement {
     this._idleDrawn = false;
   }
 
-  static MODES = ["waveform", "spectrogram", "bars"];
+  static MODES = ["bars", "waveform", "spectrogram"];
+
+  static barCountForWidth(w) {
+    return Math.max(6, Math.min(24, Math.round(Math.max(1, Number(w) || 0) / 10)));
+  }
 
   _onClick = () => {
     const modes = WebAudioWaveform.MODES;
     this.mode = modes[(modes.indexOf(this._mode) + 1) % modes.length];
   };
 
-  /** @param {"waveform"|"spectrogram"|"bars"} m */
+  /** @param {"bars"|"waveform"|"spectrogram"} m */
   set mode(m) {
     if (m === this._mode) return;
     this._mode = m;
     this._silentFrames = 0;
     this._idleDrawn = false;
     if (this._analyser) {
-      this._analyser.fftSize = m === "waveform" ? 512 : 2048;
+      this._analyser.fftSize = m === "spectrogram" ? 2048 : 512;
       this._data = new Uint8Array(this._analyser.frequencyBinCount);
       this._freqData = new Uint8Array(this._analyser.frequencyBinCount);
     }
@@ -164,7 +168,7 @@ export default class WebAudioWaveform extends HTMLElement {
    * @param {AnalyserNode} analyserNode
    * @param {string} [color="#00ff00"]
    * @param {object} [options]
-   * @param {"waveform"|"spectrogram"|"bars"} [options.mode="waveform"]
+   * @param {"bars"|"waveform"|"spectrogram"} [options.mode="bars"]
    * @param {boolean} [options.fixed]   Fix canvas at a small resolution; CSS controls display size.
    *   When true the ResizeObserver is disconnected so canvas pixel dimensions never change.
    *   Keeps per-frame drawing work constant regardless of how CSS stretches the element.
@@ -175,7 +179,7 @@ export default class WebAudioWaveform extends HTMLElement {
     this._analyser = analyserNode;
     this._color = color;
     this._colorRGB = WebAudioWaveform._parseColor(color);
-    this._mode = options.mode ?? "waveform";
+    this._mode = options.mode ?? "bars";
 
     this._fixed = !!options.fixed;
     if (options.fixed && this._canvas) {
@@ -184,7 +188,7 @@ export default class WebAudioWaveform extends HTMLElement {
       this._canvas.height = options.fixedHeight ?? 36;
     }
 
-    this._analyser.fftSize = this._mode === "waveform" ? 512 : 2048;
+    this._analyser.fftSize = this._mode === "spectrogram" ? 2048 : 512;
     this._data = new Uint8Array(this._analyser.frequencyBinCount);
     this._freqData = new Uint8Array(this._analyser.frequencyBinCount);
     this._silentFrames = 0;
@@ -313,27 +317,35 @@ export default class WebAudioWaveform extends HTMLElement {
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
     ctx.clearRect(0, 0, w, h);
 
-    // Group frequency bins into bars that fit the canvas width
-    const gap = 1;
-    const barWidth = Math.max(2, Math.floor(w / 64) - gap);
-    const numBars = Math.floor(w / (barWidth + gap));
+    // Dynamically scale bar count with canvas width (6..24 bars)
+    const numBars = WebAudioWaveform.barCountForWidth(w);
+    const gap = w < 72 ? 1 : 2;
+    const barWidth = Math.max(2, (w - gap * (numBars - 1)) / numBars);
     const [r, g, b] = this._colorRGB;
+    const useLog = len >= numBars * 2;
+    const maxLogBin = Math.max(2, Math.floor(len * 0.65));
 
     for (let i = 0; i < numBars; i++) {
-      // Map bars to frequency bins (use lower ~75% of spectrum to skip empty high bins)
-      const binStart = Math.floor((i / numBars) * len * 0.75);
-      const binEnd = Math.floor(((i + 1) / numBars) * len * 0.75);
+      let binStart;
+      let binEnd;
+      if (useLog) {
+        binStart = Math.min(len - 1, Math.floor(Math.pow(maxLogBin, i / numBars)));
+        binEnd = Math.max(binStart + 1, Math.min(len, Math.ceil(Math.pow(maxLogBin, (i + 1) / numBars))));
+      } else {
+        binStart = Math.floor((i / numBars) * len);
+        binEnd = Math.max(binStart + 1, Math.floor(((i + 1) / numBars) * len));
+      }
       let sum = 0;
       const count = Math.max(1, binEnd - binStart);
       for (let j = binStart; j < binEnd; j++) sum += this._freqData[j];
       const intensity = sum / count / 255;
 
       const barH = intensity * h;
-      const x = i * (barWidth + gap);
+      const x = Math.round(i * (barWidth + gap));
       // Brighter bars at higher intensity
       const bright = 0.3 + intensity * 0.7;
       ctx.fillStyle = `rgb(${Math.round(r * bright)},${Math.round(g * bright)},${Math.round(b * bright)})`;
-      ctx.fillRect(x, h - barH, barWidth, barH);
+      ctx.fillRect(x, h - barH, Math.max(1, Math.floor(barWidth)), barH);
     }
   }
 
