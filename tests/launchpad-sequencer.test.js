@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import {
   padNumber,
   padCell,
@@ -10,9 +10,10 @@ import {
   rgbLedsMessage,
   programmerModeMessage,
   pickLaunchpadPort,
+  pickLaunchpadUnits,
   hexToRgb127,
 } from "../src/web-audio/midi/launchpad-mini-mk3.js";
-import { LaunchpadSequencer, WINDOW_SIZE, MODES, HOLD_MS } from "../src/web-audio/midi/launchpad-sequencer.js";
+import { LaunchpadSequencer, WINDOW_SIZE, DUAL_WINDOW_SIZE, MODES, HOLD_MS, SWAP_STORAGE_KEY } from "../src/web-audio/midi/launchpad-sequencer.js";
 
 describe("launchpad-mini-mk3 map", () => {
   it("numbers pads from the top-left in programmer layout (81 top-left, 18 bottom-right)", () => {
@@ -62,6 +63,56 @@ describe("launchpad-mini-mk3 map", () => {
     const win = [{ name: "LPMiniMK3 MIDI" }, { name: "MIDIOUT2 (LPMiniMK3 MIDI)" }];
     expect(pickLaunchpadPort(win).name).toMatch(/MIDIOUT2/);
     expect(pickLaunchpadPort([{ name: "Launch Control XL" }])).toBeNull();
+  });
+
+  it("groups multiple Launchpad Mini MK3 units cleanly on Windows and macOS", () => {
+    const winUnits = pickLaunchpadUnits(
+      [
+        { name: "LPMiniMK3 MIDI", state: "connected" },
+        { name: "MIDIIN2 (LPMiniMK3 MIDI)", state: "connected" },
+        { name: "2- LPMiniMK3 MIDI", state: "connected" },
+        { name: "MIDIIN2 (2- LPMiniMK3 MIDI)", state: "connected" },
+      ],
+      [
+        { name: "LPMiniMK3 MIDI", state: "connected" },
+        { name: "MIDIOUT2 (LPMiniMK3 MIDI)", state: "connected" },
+        { name: "2- LPMiniMK3 MIDI", state: "connected" },
+        { name: "MIDIOUT2 (2- LPMiniMK3 MIDI)", state: "connected" },
+      ],
+    );
+    expect(winUnits).toHaveLength(2);
+    expect(winUnits[0].output.name).toBe("MIDIOUT2 (LPMiniMK3 MIDI)");
+    expect(winUnits[1].output.name).toBe("MIDIOUT2 (2- LPMiniMK3 MIDI)");
+
+    const suffixUnits = pickLaunchpadUnits(
+      [
+        { name: "MIDIIN2 (LPMiniMK3 MIDI)", state: "connected" },
+        { name: "MIDIIN2 (LPMiniMK3 MIDI) (2)", state: "connected" },
+      ],
+      [
+        { name: "MIDIOUT2 (LPMiniMK3 MIDI)", state: "connected" },
+        { name: "MIDIOUT2 (LPMiniMK3 MIDI) (2)", state: "connected" },
+      ],
+    );
+    expect(suffixUnits).toHaveLength(2);
+
+    const macUnits = pickLaunchpadUnits(
+      [
+        { id: "m1-daw", name: "Launchpad Mini MK3 LPMiniMK3 DAW In", state: "connected" },
+        { id: "m1-midi", name: "Launchpad Mini MK3 LPMiniMK3 MIDI In", state: "connected" },
+        { id: "m2-daw", name: "Launchpad Mini MK3 LPMiniMK3 DAW In", state: "connected" },
+        { id: "m2-midi", name: "Launchpad Mini MK3 LPMiniMK3 MIDI In", state: "connected" },
+      ],
+      [
+        { id: "o1-daw", name: "Launchpad Mini MK3 LPMiniMK3 DAW Out", state: "connected" },
+        { id: "o1-midi", name: "Launchpad Mini MK3 LPMiniMK3 MIDI Out", state: "connected" },
+        { id: "o2-daw", name: "Launchpad Mini MK3 LPMiniMK3 DAW Out", state: "connected" },
+        { id: "o2-midi", name: "Launchpad Mini MK3 LPMiniMK3 MIDI Out", state: "connected" },
+      ],
+    );
+    expect(macUnits).toHaveLength(2);
+    expect(macUnits[0].output.id).toBe("o1-midi");
+    expect(macUnits[1].output.id).toBe("o2-midi");
   });
 });
 
@@ -129,6 +180,7 @@ describe("LaunchpadSequencer", () => {
   let target, lp, ctrls, inPort, outPort;
 
   beforeEach(() => {
+    localStorage.clear();
     target = new EventTarget();
     lp = new LaunchpadSequencer(target);
     ctrls = Array.from({ length: 6 }, (_, i) => new FakeCtrl(["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"][i], [i]));
@@ -137,6 +189,11 @@ describe("LaunchpadSequencer", () => {
     inPort = fakePort("LPMiniMK3 MIDI In");
     outPort = fakePort("LPMiniMK3 MIDI Out");
     lp.adoptAccess(fakeAccess({ inputs: [inPort], outputs: [outPort] }));
+  });
+
+  afterEach(() => {
+    lp?.stop?.();
+    localStorage.clear();
   });
 
   it("enters programmer mode on connect", () => {
@@ -284,5 +341,92 @@ describe("LaunchpadSequencer", () => {
     lp.stop();
     expect(outPort.sent.at(-1)).toEqual(programmerModeMessage(false));
     expect(lp.connected).toBe(false);
+  });
+
+  it("spreads 16 steps across 2 Launchpads (8 instruments × 1 row) with swap L↔R and dual JAM", () => {
+    lp.stop();
+    localStorage.clear();
+
+    const dualTarget = new EventTarget();
+    const dualLp = new LaunchpadSequencer(dualTarget);
+    const tenCtrls = Array.from({ length: 10 }, (_, i) =>
+      new FakeCtrl("#ff4400", i === 5 ? [0, 10] : [i % 8]),
+    );
+    dualLp.setInstrumentsProvider(() => tenCtrls);
+    dualLp.start();
+
+    const inL = fakePort("LPMiniMK3 MIDI");
+    const outL = fakePort("MIDIOUT2 (LPMiniMK3 MIDI)");
+    const inR = fakePort("2- LPMiniMK3 MIDI");
+    const outR = fakePort("MIDIOUT2 (2- LPMiniMK3 MIDI)");
+    dualLp.adoptAccess(fakeAccess({ inputs: [inL, inR], outputs: [outL, outR] }));
+
+    expect(dualLp.dual).toBe(true);
+    expect(dualLp.unitCount).toBe(2);
+    expect(dualLp.windowSize).toBe(DUAL_WINDOW_SIZE);
+    expect(outL.sent[0]).toEqual(programmerModeMessage(true));
+    expect(outR.sent[0]).toEqual(programmerModeMessage(true));
+
+    dualLp.refresh();
+    const ledsL = ledsSent(outL);
+    const ledsR = ledsSent(outR);
+    // Instrument 5 sits on row 5 across both units: step 0 on Left, step 10 (col 2) on Right
+    expect(ledsL.get(padNumber(5, 0))[0]).toBe(127);
+    expect(ledsR.get(padNumber(5, 2))[0]).toBe(127);
+
+    // Pad presses: Left row 5 col 3 -> step 3; Right row 5 col 4 -> step 12 (8 + 4)
+    press(inL, [0x90, padNumber(5, 3), 127]);
+    press(inR, [0x90, padNumber(5, 4), 127]);
+    expect(tenCtrls[5].sequencer.steps[3].active).toBe(true);
+    expect(tenCtrls[5].sequencer.steps[12].active).toBe(true);
+
+    // Side buttons: Left SIDE[5] = Focus, Right SIDE[5] = Mute/Solo
+    let focused = null;
+    tenCtrls[5].addEventListener("wam-instrument-focus", (e) => (focused = e.detail.controls));
+    press(inL, [0xb0, SIDE[5], 127]);
+    expect(focused).toBe(tenCtrls[5]);
+
+    press(inR, [0xb0, SIDE[5], 127]);
+    press(inR, [0xb0, SIDE[5], 0]);
+    expect(tenCtrls[5].muted).toBe(true);
+
+    // Hold Right SIDE[5] for HOLD_MS solos instrument 5 momentarily
+    vi.useFakeTimers();
+    try {
+      press(inR, [0xb0, SIDE[5], 127]);
+      vi.advanceTimersByTime(HOLD_MS + 10);
+      expect(tenCtrls[5].soloed).toBe(true);
+      press(inR, [0xb0, SIDE[5], 0]);
+      expect(tenCtrls[5].soloed).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Pressing TOP.USER swaps L <-> R roles and persists to localStorage
+    press(inL, [0xb0, TOP.USER, 127]);
+    expect(dualLp.swapped).toBe(true);
+    expect(localStorage.getItem(SWAP_STORAGE_KEY)).toBe("1");
+    expect(dualLp.boundPorts.units[0].output).toBe(outR);
+    expect(dualLp.boundPorts.units[1].output).toBe(outL);
+
+    // Now inR owns steps 1..8 (row 1 col 6 -> step 6)
+    press(inR, [0x90, padNumber(1, 6), 127]);
+    expect(tenCtrls[1].sequencer.steps[6].active).toBe(true);
+
+    // Swap back cleanly
+    dualLp.swapUnits();
+    expect(dualLp.swapped).toBe(false);
+    expect(localStorage.getItem(SWAP_STORAGE_KEY)).toBeNull();
+
+    // Dual JAM spans 32 instruments (0..15 Left, 16..31 Right)
+    for (let i = 0; i < 20; i++) tenCtrls.push(new FakeCtrl("#fff"));
+    dualLp.setMode(MODES.JAM);
+    expect(dualLp.windowSize).toBe(32);
+    press(inR, [0x90, padNumber(0, 0), 127]);
+    expect(tenCtrls[16].jams).toBe(1);
+
+    dualLp.stop();
+    expect(outL.sent.at(-1)).toEqual(programmerModeMessage(false));
+    expect(outR.sent.at(-1)).toEqual(programmerModeMessage(false));
   });
 });

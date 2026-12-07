@@ -36,8 +36,7 @@ import {
   programmerModeMessage,
   rgbLedsMessage,
   MAX_LEDS_PER_MESSAGE,
-  isLaunchpadMiniPort,
-  pickLaunchpadPort,
+  pickLaunchpadUnits,
   parseLaunchpadMessage,
   hexToRgb127,
 } from "./launchpad-mini-mk3.js";
@@ -46,8 +45,12 @@ import { dispatchCommand } from "../input/input-bindings.js";
 
 export const MODES = Object.freeze({ STEPS: "steps", JAM: "jam" });
 
-/** STEPS: instruments visible at once (2 rows each). */
+/** STEPS: instruments visible at once on a single Launchpad (2 rows each). */
 export const WINDOW_SIZE = 4;
+/** STEPS (dual): instruments visible at once across 2 Launchpads (1 row each, 16 steps wide). */
+export const DUAL_WINDOW_SIZE = 8;
+/** Storage key for persisting L↔R Launchpad order swap. */
+export const SWAP_STORAGE_KEY = "wam:launchpad-swap";
 /** JAM: 2×2 pads per instrument → 4 columns × 4 rows. */
 export const JAM_COLS = 4;
 export const JAM_PAGE = 16;
@@ -67,6 +70,7 @@ const NAV_ON = [40, 40, 40];
 const PLAY = [0, 60, 0];
 const JAM_MODE_ON = [127, 50, 0];
 const JAM_MODE_OFF = [20, 8, 0];
+const SWAP_ON = [0, 32, 48];
 
 const LANE_LEVEL = 0.07; // STEPS: inactive step, faint lane in the instrument color
 const SILENT_LEVEL = 0.3; // active step / jam pad of a muted (or solo-suppressed) instrument
@@ -83,9 +87,11 @@ export class LaunchpadSequencer {
     this._offset = 0; // STEPS window start (instrument index)
     this._jamOffset = 0; // JAM page start (multiple of JAM_COLS)
     this._access = null;
-    this._inputs = [];
-    this._output = null;
-    this._lastSent = new Map(); // led number → "r,g,b"
+    this._rawUnits = [];
+    this._units = [];
+    this._inputBindings = []; // [{ port, handler }]
+    this._lastSentByOut = new Map(); // outputPort → Map(ledNumber → "r,g,b")
+    this._swapped = this._loadSwapped();
     this._frame = null;
     this._playheads = new Map(); // step-seq element → playing index
     this._flashUntil = new Map(); // ctrl → timestamp
@@ -104,9 +110,25 @@ export class LaunchpadSequencer {
     };
     this._onTrigger = (e) => this._flash(e.target);
     this._onChange = () => this.requestRefresh();
-    this._onMidi = (e) => this._handleMessage(e.data);
     this._onStateChange = () => this._selectPorts();
-    this._onPageHide = () => this._send(programmerModeMessage(false));
+    this._onPageHide = () => {
+      for (const u of this._units) this._sendTo(u.output, programmerModeMessage(false));
+    };
+  }
+
+  _loadSwapped() {
+    try {
+      return localStorage.getItem(SWAP_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  _saveSwapped(on) {
+    try {
+      if (on) localStorage.setItem(SWAP_STORAGE_KEY, "1");
+      else localStorage.removeItem(SWAP_STORAGE_KEY);
+    } catch {}
   }
 
   // ---- Lifecycle ----
@@ -134,17 +156,19 @@ export class LaunchpadSequencer {
     globalThis.removeEventListener?.("pagehide", this._onPageHide);
     for (const h of this._muteHolds.values()) clearTimeout(h.timer);
     this._muteHolds.clear();
-    this._send(programmerModeMessage(false));
+    for (const u of this._units) this._sendTo(u.output, programmerModeMessage(false));
     this._detachInputs();
     this._access?.removeEventListener?.("statechange", this._onStateChange);
     this._access = null;
-    this._output = null;
+    this._rawUnits = [];
+    this._units = [];
+    this._lastSentByOut.clear();
     if (this._frame != null && hasRAF) cancelAnimationFrame(this._frame);
     this._frame = null;
     this._started = false;
   }
 
-  /** Adopt the app's (sysex-enabled) MIDIAccess and auto-select the Launchpad. */
+  /** Adopt the app's (sysex-enabled) MIDIAccess and auto-select the Launchpad(s). */
   adoptAccess(access) {
     if (!access || this._access === access) return;
     this._access = access;
@@ -152,14 +176,56 @@ export class LaunchpadSequencer {
     this._selectPorts();
   }
 
-  /** True while a Launchpad Mini MK3 output is selected. */
-  get connected() {
-    return !!this._output;
+  /** Number of detected Launchpad Mini MK3 units (0, 1, or 2). */
+  get unitCount() {
+    return this._units.length;
   }
 
-  /** Currently bound Launchpad input/output ports. */
+  /** True when 2 Launchpad Mini MK3 units are active in 16-step wide mode. */
+  get dual() {
+    return this._units.length >= 2;
+  }
+
+  /** True when Left and Right Launchpad assignments are swapped. */
+  get swapped() {
+    return this._swapped;
+  }
+
+  /** True while at least one Launchpad Mini MK3 output is selected. */
+  get connected() {
+    return this._units.some((u) => !!u.output);
+  }
+
+  /** Currently bound Launchpad input/output ports and per-unit assignments. */
   get boundPorts() {
-    return { inputs: [...this._inputs], output: this._output };
+    return {
+      inputs: this._units.flatMap((u) => u.inputs),
+      output: this._units[0]?.output ?? null,
+      outputs: this._units.map((u) => u.output).filter(Boolean),
+      units: this._units.map((u) => ({
+        index: u.index,
+        role: u.role,
+        inputs: [...u.inputs],
+        output: u.output,
+      })),
+    };
+  }
+
+  /** Set whether Left and Right Launchpads are swapped, persisted in localStorage. */
+  setSwapped(on) {
+    const next = !!on;
+    if (next === this._swapped) return;
+    this._swapped = next;
+    this._saveSwapped(next);
+    this._applyUnitOrder();
+    this._lastSentByOut.clear();
+    this._announce();
+    this.requestRefresh();
+  }
+
+  /** Toggle Left ↔ Right physical Launchpad assignment. */
+  swapUnits() {
+    this.setSwapped(!this._swapped);
   }
 
   /** Re-scan ports on the adopted MIDIAccess. */
@@ -204,14 +270,31 @@ export class LaunchpadSequencer {
     return this._mode === MODES.JAM ? this._clampJam(this._jamOffset) : this._clampSteps(this._offset);
   }
 
-  /** Instruments visible at once in the current mode. */
-  get windowSize() {
-    return this._mode === MODES.JAM ? JAM_PAGE : WINDOW_SIZE;
+  get _stepsWindowSize() {
+    return this.dual ? DUAL_WINDOW_SIZE : WINDOW_SIZE;
   }
 
-  /** Snapshot for UIs: { mode, offset, size, count, connected }. */
+  get _jamPageSize() {
+    return this.dual ? JAM_PAGE * 2 : JAM_PAGE;
+  }
+
+  /** Instruments visible at once in the current mode. */
+  get windowSize() {
+    return this._mode === MODES.JAM ? this._jamPageSize : this._stepsWindowSize;
+  }
+
+  /** Snapshot for UIs: { mode, offset, size, count, connected, dual, unitCount, swapped }. */
   get state() {
-    return { mode: this._mode, offset: this.offset, size: this.windowSize, count: this.instruments.length, connected: this.connected };
+    return {
+      mode: this._mode,
+      offset: this.offset,
+      size: this.windowSize,
+      count: this.instruments.length,
+      connected: this.connected,
+      dual: this.dual,
+      unitCount: this.unitCount,
+      swapped: this._swapped,
+    };
   }
 
   setOffset(n) {
@@ -238,13 +321,13 @@ export class LaunchpadSequencer {
   }
 
   _clampSteps(n) {
-    const max = Math.max(0, this.instruments.length - WINDOW_SIZE);
+    const max = Math.max(0, this.instruments.length - this._stepsWindowSize);
     return Math.max(0, Math.min(max, n | 0));
   }
 
   _clampJam(n) {
     const rows = Math.ceil(this.instruments.length / JAM_COLS);
-    const maxRow = Math.max(0, rows - JAM_PAGE / JAM_COLS);
+    const maxRow = Math.max(0, rows - this._jamPageSize / JAM_COLS);
     const row = Math.max(0, Math.min(maxRow, Math.floor((n | 0) / JAM_COLS)));
     return row * JAM_COLS;
   }
@@ -253,12 +336,14 @@ export class LaunchpadSequencer {
   _followFocus(ctrl) {
     const i = ctrl ? this.instruments.indexOf(ctrl) : -1;
     if (i < 0) return;
+    const sw = this._stepsWindowSize;
     const off = this._clampSteps(this._offset);
     if (i < off) this._offset = i;
-    else if (i >= off + WINDOW_SIZE) this._offset = i - WINDOW_SIZE + 1;
+    else if (i >= off + sw) this._offset = i - sw + 1;
+    const jp = this._jamPageSize;
     const jo = this._clampJam(this._jamOffset);
     if (i < jo) this._jamOffset = Math.floor(i / JAM_COLS) * JAM_COLS;
-    else if (i >= jo + JAM_PAGE) this._jamOffset = (Math.floor(i / JAM_COLS) - JAM_PAGE / JAM_COLS + 1) * JAM_COLS;
+    else if (i >= jo + jp) this._jamOffset = (Math.floor(i / JAM_COLS) - jp / JAM_COLS + 1) * JAM_COLS;
     this.requestRefresh();
   }
 
@@ -358,31 +443,46 @@ export class LaunchpadSequencer {
 
   // ---- Input ----
 
-  _handleMessage(data) {
+  _handleMessage(data, unitIndex = 0) {
     const msg = parseLaunchpadMessage(data);
     if (!msg) return;
     const off = this.offset;
     const jam = this._mode === MODES.JAM;
+    const dual = this.dual;
 
     // Mute buttons need the release too (tap vs hold).
-    if (msg.kind === "side" && !jam && msg.row % 2 === 1) {
-      const idx = off + Math.floor(msg.row / 2);
-      return msg.pressed ? this.muteDown(idx) : this.muteUp(idx);
+    if (msg.kind === "side" && !jam) {
+      if (dual) {
+        if (unitIndex === 1) return msg.pressed ? this.muteDown(off + msg.row) : this.muteUp(off + msg.row);
+        if (!msg.pressed) return;
+        return this.focus(off + msg.row); // Left unit side buttons = Focus
+      }
+      if (msg.row % 2 === 1) {
+        const idx = off + Math.floor(msg.row / 2);
+        return msg.pressed ? this.muteDown(idx) : this.muteUp(idx);
+      }
     }
     if (!msg.pressed) return;
 
     if (msg.kind === "pad") {
       if (jam) {
-        const instIdx = off + Math.floor(msg.row / 2) * JAM_COLS + Math.floor(msg.col / 2);
+        const instIdx =
+          off +
+          (dual ? unitIndex * JAM_PAGE : 0) +
+          Math.floor(msg.row / 2) * JAM_COLS +
+          Math.floor(msg.col / 2);
         const subIdx = (msg.row % 2) * 2 + (msg.col % 2);
         return this.jam(instIdx, subIdx);
+      }
+      if (dual) {
+        return this.toggleStep(off + msg.row, unitIndex * STEPS_PER_ROW + msg.col);
       }
       const slot = Math.floor(msg.row / 2);
       const step = (msg.row % 2) * STEPS_PER_ROW + msg.col;
       return this.toggleStep(off + slot, step);
     }
     if (msg.kind === "side") {
-      if (!jam) this.focus(off + Math.floor(msg.row / 2)); // upper row of a pair
+      if (!jam && !dual) this.focus(off + Math.floor(msg.row / 2)); // upper row of a pair
       return;
     }
     if (msg.kind === "top") {
@@ -393,6 +493,9 @@ export class LaunchpadSequencer {
         case TOP.RIGHT: return this.page(1);
         case TOP.SESSION: return dispatchCommand(COMMANDS.PLAY_STOP);
         case TOP.DRUMS: return this.toggleMode();
+        case TOP.USER:
+          if (dual) this.swapUnits();
+          return;
       }
     }
   }
@@ -401,42 +504,61 @@ export class LaunchpadSequencer {
 
   _selectPorts() {
     const outs = [...(this._access?.outputs?.values?.() ?? [])].filter((p) => p.state !== "disconnected");
-    const ins = [...(this._access?.inputs?.values?.() ?? [])].filter((p) => p.state !== "disconnected" && isLaunchpadMiniPort(p));
-    const out = pickLaunchpadPort(outs);
-    const wasConnected = this.connected;
+    const ins = [...(this._access?.inputs?.values?.() ?? [])].filter((p) => p.state !== "disconnected");
+    const prevOuts = new Set(this._units.map((u) => u.output).filter(Boolean));
+    const wasSig = `${this.connected}|${this._units.length}|${this._swapped}|${this._units.map((u) => `${u.role}:${u.output?.id ?? ""}`).join(",")}`;
 
-    // Listen on every Launchpad input: which interface carries programmer-mode
-    // presses varies by platform, and a press only ever arrives on one.
-    const same = ins.length === this._inputs.length && ins.every((p) => this._inputs.includes(p));
-    if (!same) {
-      this._detachInputs();
-      for (const p of ins) {
+    this._rawUnits = pickLaunchpadUnits(ins, outs).slice(0, 2);
+    this._applyUnitOrder();
+
+    for (const u of this._units) {
+      if (u.output && !prevOuts.has(u.output)) {
+        this._sendTo(u.output, programmerModeMessage(true));
+      }
+    }
+
+    const nextSig = `${this.connected}|${this._units.length}|${this._swapped}|${this._units.map((u) => `${u.role}:${u.output?.id ?? ""}`).join(",")}`;
+    if (nextSig !== wasSig) {
+      this._lastSentByOut.clear();
+      this._announce();
+      this.requestRefresh();
+    }
+  }
+
+  _applyUnitOrder() {
+    this._detachInputs();
+    const ordered =
+      this._rawUnits.length >= 2 && this._swapped ? [this._rawUnits[1], this._rawUnits[0]] : [...this._rawUnits];
+    const isDual = ordered.length >= 2;
+    this._units = ordered.map((u, idx) => ({
+      index: idx,
+      role: isDual ? (idx === 0 ? "L" : "R") : "SINGLE",
+      key: u.key,
+      inputs: [...u.inputs],
+      output: u.output ?? null,
+    }));
+
+    for (const u of this._units) {
+      for (const p of u.inputs) {
         p.open?.()?.catch?.(() => {});
-        p.addEventListener?.("midimessage", this._onMidi);
-      }
-      this._inputs = ins;
-    }
-
-    if (out !== this._output) {
-      this._output = out ?? null;
-      this._lastSent.clear();
-      if (this._output) {
-        this._send(programmerModeMessage(true));
-        this.requestRefresh();
+        const handler = (e) => this._handleMessage(e.data, u.index);
+        p.addEventListener?.("midimessage", handler);
+        this._inputBindings.push({ port: p, handler });
       }
     }
-    if (wasConnected !== this.connected) this._announce();
   }
 
   _detachInputs() {
-    for (const p of this._inputs) p.removeEventListener?.("midimessage", this._onMidi);
-    this._inputs = [];
+    for (const { port, handler } of this._inputBindings) {
+      port.removeEventListener?.("midimessage", handler);
+    }
+    this._inputBindings = [];
   }
 
-  _send(bytes) {
-    if (!this._output) return false;
+  _sendTo(output, bytes) {
+    if (!output) return false;
     try {
-      this._output.send(bytes);
+      output.send(bytes);
       return true;
     } catch {
       return false;
@@ -475,26 +597,35 @@ export class LaunchpadSequencer {
         console.error(err);
       }
     }
-    if (!this._output) return;
-    const frame = this.frame();
-    const changed = [];
-    for (const [led, rgb] of frame) {
-      const key = rgb.join(",");
-      if (this._lastSent.get(led) === key) continue;
-      this._lastSent.set(led, key);
-      changed.push([led, rgb]);
-    }
-    for (let i = 0; i < changed.length; i += MAX_LEDS_PER_MESSAGE) {
-      this._send(rgbLedsMessage(changed.slice(i, i + MAX_LEDS_PER_MESSAGE)));
+    if (!this.connected) return;
+    for (const u of this._units) {
+      if (!u.output) continue;
+      let cache = this._lastSentByOut.get(u.output);
+      if (!cache) {
+        cache = new Map();
+        this._lastSentByOut.set(u.output, cache);
+      }
+      const frame = this.frame(u.index);
+      const changed = [];
+      for (const [led, rgb] of frame) {
+        const key = rgb.join(",");
+        if (cache.get(led) === key) continue;
+        cache.set(led, key);
+        changed.push([led, rgb]);
+      }
+      for (let i = 0; i < changed.length; i += MAX_LEDS_PER_MESSAGE) {
+        this._sendTo(u.output, rgbLedsMessage(changed.slice(i, i + MAX_LEDS_PER_MESSAGE)));
+      }
     }
   }
 
-  /** Every LED's color for the current state: Map(ledNumber → [r,g,b]). Pure read. */
-  frame() {
+  /** Every LED's color for the given unit (0 = Left/Single, 1 = Right): Map(ledNumber → [r,g,b]). Pure read. */
+  frame(unitIndex = 0) {
     const leds = new Map();
     const list = this.instruments;
     const anySoloed = list.some((c) => c.soloed);
-    if (this._mode === MODES.JAM) this._jamFrame(leds, list, anySoloed);
+    if (this._mode === MODES.JAM) this._jamFrame(leds, list, anySoloed, unitIndex);
+    else if (this.dual) this._dualStepsFrame(leds, list, anySoloed, unitIndex);
     else this._stepsFrame(leds, list, anySoloed);
 
     const off = this.offset;
@@ -505,10 +636,38 @@ export class LaunchpadSequencer {
     leds.set(TOP.RIGHT, more ? NAV_ON : OFF);
     leds.set(TOP.SESSION, PLAY);
     leds.set(TOP.DRUMS, this._mode === MODES.JAM ? JAM_MODE_ON : JAM_MODE_OFF);
-    for (const n of [TOP.KEYS, TOP.USER]) leds.set(n, OFF);
+    leds.set(TOP.KEYS, OFF);
+    leds.set(TOP.USER, this.dual ? SWAP_ON : OFF);
     const focused = list.find((c) => c?.focused) ?? null;
     leds.set(LOGO, focused ? hexToRgb127(focused.color ?? "#0f0", 0.6) : OFF);
     return leds;
+  }
+
+  _dualStepsFrame(leds, list, anySoloed, unitIndex = 0) {
+    const off = this.offset;
+    const stepBase = unitIndex * STEPS_PER_ROW;
+    for (let row = 0; row < DUAL_WINDOW_SIZE; row++) {
+      const ctrl = list[off + row];
+      const steps = ctrl?.sequencer?.steps ?? [];
+      const color = ctrl?.color ?? "#0f0";
+      const silenced = this.isSilenced(ctrl, anySoloed);
+      const head = this.playheadOf(ctrl);
+      for (let col = 0; col < STEPS_PER_ROW; col++) {
+        const i = stepBase + col;
+        let rgb = OFF;
+        if (ctrl && i < steps.length) {
+          const active = !!steps[i]?.active;
+          if (i === head) rgb = active ? WHITE : PLAYHEAD_EMPTY;
+          else if (active) rgb = hexToRgb127(color, silenced ? SILENT_LEVEL : 1);
+          else rgb = hexToRgb127(color, LANE_LEVEL);
+        }
+        leds.set(padNumber(row, col), rgb);
+      }
+      const side = SIDE[row];
+      if (!ctrl) leds.set(side, OFF);
+      else if (unitIndex === 0) leds.set(side, hexToRgb127(color, ctrl.focused ? 1 : 0.15));
+      else leds.set(side, ctrl.soloed ? SOLO_ON : ctrl.muted ? MUTE_ON : MUTE_OFF);
+    }
   }
 
   _stepsFrame(leds, list, anySoloed) {
@@ -541,8 +700,8 @@ export class LaunchpadSequencer {
     }
   }
 
-  _jamFrame(leds, list, anySoloed) {
-    const off = this.offset;
+  _jamFrame(leds, list, anySoloed, unitIndex = 0) {
+    const off = this.offset + (this.dual ? unitIndex * JAM_PAGE : 0);
     const quadLevels = [1.0, 0.72, 0.85, 0.58];
     for (let i = 0; i < JAM_PAGE; i++) {
       const ctrl = list[off + i];
@@ -581,7 +740,7 @@ export class LaunchpadSequencer {
   /** Tell UIs about the window (deduped). */
   _announce() {
     const s = this.state;
-    const key = `${s.mode}|${s.offset}|${s.count}|${s.connected}`;
+    const key = `${s.mode}|${s.offset}|${s.size}|${s.count}|${s.connected}|${s.dual}|${s.swapped}`;
     if (key === this._lastAnnounced) return;
     this._lastAnnounced = key;
     this._target.dispatchEvent(new CustomEvent("wam-launchpad-state", { detail: s }));

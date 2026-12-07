@@ -103,6 +103,74 @@ export function pickLaunchpadPort(ports) {
 }
 
 /**
+ * Normalize a Launchpad Mini MK3 port name to a physical-unit bucket key so
+ * interfaces belonging to the same hardware unit group together across OSes:
+ *   Windows unit 1: "LPMiniMK3 MIDI" / "MIDIIN2 (LPMiniMK3 MIDI)" -> "lpminimk3"
+ *   Windows unit 2: "2- LPMiniMK3 MIDI" / "MIDIIN2 (2- LPMiniMK3 MIDI)" -> "2- lpminimk3"
+ *   macOS unit 1:   "Launchpad Mini MK3 LPMiniMK3 DAW Out" / "... MIDI In" -> "launchpad mini mk3 lpminimk3"
+ */
+export function launchpadUnitKey(name = "") {
+  const raw = String(name ?? "").trim();
+  if (!raw) return "lpminimk3";
+  const unwrapped = raw.replace(/\bMIDI(?:IN|OUT)\d*\s*\(([^)]+)\)/gi, "$1");
+  const key = unwrapped
+    .replace(/\b(?:DAW|MIDI)\b/gi, " ")
+    .replace(/\b(?:In|Out)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  return key || raw.toLowerCase();
+}
+
+/**
+ * Group Launchpad Mini MK3 inputs and outputs into per-device descriptors:
+ * `[{ key, inputs, output }]`.
+ */
+export function pickLaunchpadUnits(inputs = [], outputs = []) {
+  const ins = [...inputs].filter((p) => p?.state !== "disconnected" && isLaunchpadMiniPort(p));
+  const outs = [...outputs].filter((p) => p?.state !== "disconnected" && isLaunchpadMiniPort(p));
+
+  const buckets = new Map();
+  const getBucket = (key) => {
+    let b = buckets.get(key);
+    if (!b) {
+      b = { key, ins: [], outs: [] };
+      buckets.set(key, b);
+    }
+    return b;
+  };
+  for (const p of ins) getBucket(launchpadUnitKey(p.name)).ins.push(p);
+  for (const p of outs) getBucket(launchpadUnitKey(p.name)).outs.push(p);
+
+  const units = [];
+  for (const { key, ins: bIns, outs: bOuts } of buckets.values()) {
+    const numberedOuts = bOuts.filter((p) => /MIDIOUT2/i.test(p.name));
+    const notDawOuts = bOuts.filter((p) => !/\bDAW\b/i.test(p.name));
+    const progOuts = numberedOuts.length
+      ? numberedOuts
+      : notDawOuts.length > 0 && notDawOuts.length < bOuts.length
+        ? notDawOuts
+        : bOuts;
+
+    if (progOuts.length > 1) {
+      const midiIns = bIns.filter((p) => !/\bDAW\b/i.test(p.name));
+      const dawIns = bIns.filter((p) => /\bDAW\b/i.test(p.name));
+      for (let i = 0; i < progOuts.length; i++) {
+        const unitIns = midiIns.length || dawIns.length
+          ? [midiIns[i], dawIns[i]].filter(Boolean)
+          : bIns[i]
+            ? [bIns[i]]
+            : [];
+        units.push({ key: `${key}#${i + 1}`, inputs: unitIns, output: progOuts[i] ?? null });
+      }
+    } else {
+      units.push({ key, inputs: [...bIns], output: progOuts[0] ?? null });
+    }
+  }
+  return units;
+}
+
+/**
  * Parse a raw MIDI message from the device into a button event.
  * @param {Uint8Array|number[]} data
  * @returns {{kind:"pad", row:number, col:number, pressed:boolean} |

@@ -1,10 +1,11 @@
 /**
  * <wam-midi-monitor> — MIDI device inventory and live debug console for the MIDI drawer.
  *
- * Shows every Web MIDI input and output port (including dedicated Launchpad /
- * Launchkey / LCXL ports and unrecognized devices), driver ownership, open/connection
- * state, interactive debug actions (Connect/Rescan, Open All, Listen All raw sniffer,
- * per-port Open/Use/Ping, Test Signal injection), focused instrument, and event log.
+ * Groups connected Web MIDI Inputs and Outputs into a clean scannable list,
+ * lights each Input's live activity LED automatically whenever MIDI arrives (using
+ * non-destructive `addEventListener("midimessage")` without forcing closed ports open),
+ * displays driver ownership (including dual Launchpad `LP L` / `LP R`), and exposes
+ * Connect/Rescan, Open All, Listen All (Raw Log), Test Signal, Open/Use, and Ping controls.
  *
  * Reuses `<wam-midi-input-picker>`'s single `MIDIAccess` (never calls `requestMIDIAccess`).
  */
@@ -27,14 +28,14 @@ function injectCSS() {
     wam-midi-monitor {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      gap: 0.55rem;
       font: 11.5px/1.35 ui-monospace, Menlo, Consolas, monospace;
       color: #c8c8e0;
     }
     wam-midi-monitor .wmm-section {
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: 0.45rem;
       padding: 0.5rem 0.6rem;
       border: 1px solid var(--wam-border-section, #26293d);
       border-radius: var(--wam-radius-section, 5px);
@@ -45,17 +46,18 @@ function injectCSS() {
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
+      flex-wrap: wrap;
     }
     wam-midi-monitor .wmm-title {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       color: #9b8dff;
     }
     wam-midi-monitor .wmm-status {
-      font-size: 0.74rem;
-      color: #b8b8d8;
+      font-size: 0.7rem;
+      color: #9aa0c4;
     }
     wam-midi-monitor .wmm-status[data-error="true"] {
       color: #ff7a8a;
@@ -67,13 +69,13 @@ function injectCSS() {
     }
     wam-midi-monitor .wmm-btn {
       font: inherit;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       line-height: 1.1;
       padding: 4px 7px;
       margin: 0;
       width: auto;
       border-radius: 4px;
-      border: 1px solid var(--wam-border-ctrl, #343652);
+      border: 1px solid var(--wam-border-ctrl, #30324c);
       background: var(--wam-bg-elevated, #1a1d2e);
       color: #d6d6f0;
       cursor: pointer;
@@ -83,57 +85,86 @@ function injectCSS() {
       color: #fff;
     }
     wam-midi-monitor .wmm-btn[data-active="true"] {
-      background: #233f2e;
-      border-color: #5cd68d;
-      color: #b9ffd3;
+      background: #1f3c2c;
+      border-color: #4ade80;
+      color: #bbf7d0;
     }
     wam-midi-monitor .wmm-btn-sm {
-      padding: 2px 5px;
-      font-size: 0.66rem;
+      padding: 2px 6px;
+      font-size: 0.64rem;
+      background: transparent;
+      border-color: #2c2f48;
+      color: #a6add0;
+    }
+    wam-midi-monitor .wmm-btn-sm:hover {
+      background: #1f2338;
+      border-color: #5c6390;
+      color: #fff;
     }
     wam-midi-monitor .wmm-devices {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 0.45rem;
+    }
+    wam-midi-monitor .wmm-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    wam-midi-monitor .wmm-group-head {
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #7d83a8;
+      padding: 0 2px;
+    }
+    wam-midi-monitor .wmm-table {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #22253a;
+      border-radius: 4px;
+      background: rgba(8, 10, 18, 0.55);
+      overflow: hidden;
     }
     wam-midi-monitor .wmm-port {
       display: flex;
       flex-direction: column;
-      gap: 3px;
-      padding: 4px 6px;
-      border-radius: 4px;
-      background: rgba(8, 10, 18, 0.55);
-      border: 1px solid #22253a;
+      gap: 2px;
+      padding: 4px 7px;
+      border-top: 1px solid #1b1e30;
+    }
+    wam-midi-monitor .wmm-port:first-child {
+      border-top: none;
     }
     wam-midi-monitor .wmm-port-top {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       min-width: 0;
     }
     wam-midi-monitor .wmm-dot {
-      width: 7px;
-      height: 7px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      flex: 0 0 7px;
-      background: #32364a;
+      flex: 0 0 8px;
+      background: transparent;
+      border: 1px solid #484d6c;
+      transition: background 90ms ease, box-shadow 90ms ease, border-color 90ms ease;
+    }
+    wam-midi-monitor .wmm-dot[data-open="true"] {
+      background: #234733;
+      border-color: #3e7a58;
+    }
+    wam-midi-monitor .wmm-dot[data-state="disconnected"] {
+      border-color: #6b2935;
+      background: #2c1419;
     }
     wam-midi-monitor .wmm-dot[data-hot="true"] {
-      background: #6f6;
-      box-shadow: 0 0 6px rgba(102, 255, 102, 0.9);
-    }
-    wam-midi-monitor .wmm-dir {
-      font-size: 0.64rem;
-      font-weight: 700;
-      padding: 1px 4px;
-      border-radius: 3px;
-      background: #22263e;
-      color: #9bb8ff;
-      flex: 0 0 auto;
-    }
-    wam-midi-monitor .wmm-dir[data-dir="output"] {
-      background: #2a2138;
-      color: #dfb6ff;
+      background: #4ade80;
+      border-color: #bbf7d0;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.95);
+      transition: none;
     }
     wam-midi-monitor .wmm-port-name {
       flex: 1 1 auto;
@@ -141,56 +172,64 @@ function injectCSS() {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: #eef;
-      font-weight: 600;
-    }
-    wam-midi-monitor .wmm-port-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px;
+      color: #e6e8f8;
+      font-weight: 500;
     }
     wam-midi-monitor .wmm-badge {
-      font-size: 0.64rem;
+      font-size: 0.62rem;
+      line-height: 1.15;
       padding: 1px 5px;
-      border-radius: 3px;
-      border: 1px solid #2d314a;
+      border-radius: 999px;
+      border: 1px solid #2b3048;
       background: #171a2b;
-      color: #a6b0d0;
-    }
-    wam-midi-monitor .wmm-badge[data-owner="unclaimed"] {
-      border-color: #5b4c24;
-      color: #f3c868;
+      color: #9ba6c8;
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     wam-midi-monitor .wmm-badge[data-owner="active"] {
-      border-color: #325e46;
+      border-color: #2f6c47;
+      background: #13281d;
       color: #84f2b0;
     }
-    wam-midi-monitor .wmm-badge[data-state="disconnected"],
-    wam-midi-monitor .wmm-badge[data-state="error"] {
+    wam-midi-monitor .wmm-badge[data-owner="dual"] {
+      border-color: #464886;
+      background: #1b1d3d;
+      color: #c3c7ff;
+    }
+    wam-midi-monitor .wmm-badge[data-owner="unclaimed"] {
+      border-color: transparent;
+      background: transparent;
+      color: #5c6282;
+    }
+    wam-midi-monitor .wmm-badge[data-state="closed"] {
+      border-color: #4b4024;
+      color: #d6b66f;
+    }
+    wam-midi-monitor .wmm-badge[data-state="disconnected"] {
       border-color: #6b2935;
       color: #ff8e9e;
     }
     wam-midi-monitor .wmm-actions {
-      margin-left: auto;
       display: inline-flex;
-      gap: 4px;
+      gap: 3px;
       flex: 0 0 auto;
     }
     wam-midi-monitor .wmm-port-last {
-      font-size: 0.68rem;
-      color: #8fd3ff;
+      padding-left: 14px;
+      font-size: 0.66rem;
+      color: #7cd4ff;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     wam-midi-monitor .wmm-port-err {
-      font-size: 0.68rem;
+      padding-left: 14px;
+      font-size: 0.66rem;
       color: #ff8e9e;
       word-break: break-word;
     }
     wam-midi-monitor .wmm-hint {
-      font-size: 0.68rem;
+      font-size: 0.67rem;
       color: #d6b66f;
       opacity: 0.9;
     }
@@ -211,7 +250,7 @@ function injectCSS() {
     }
     wam-midi-monitor .wmm-line .wmm-src { color: #6cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     wam-midi-monitor .wmm-line .wmm-val { color: #8f8; flex: 0 0 auto; }
-    wam-midi-monitor .wmm-empty { opacity: 0.55; }
+    wam-midi-monitor .wmm-empty { opacity: 0.55; padding: 2px 4px; }
   `;
   document.head.appendChild(style);
 }
@@ -227,12 +266,15 @@ export default class WamMidiMonitor extends HTMLElement {
     this._drivers = {};
     this._lines = [];
     this._sniffing = false;
-    this._portSniffers = new Map();
-    this._portStats = new Map();
-    this._dotTimers = new Map();
+    this._loggedPorts = new Set(); // ports explicitly opened via per-port Open button
+    this._activityListeners = new Map(); // portKey → { port, handler }
+    this._rowEls = new Map(); // `${dir}:${portKey}` → { dot, lastEl }
+    this._portStats = new Map(); // portKey → { count, lastText, error, activeUntil, lastRawMs }
+    this._dotTimers = new Map(); // dotKey → timeoutId
     this._boundPicker = null;
     this._boundAccess = null;
     this._docBound = false;
+    this._lastDeviceSig = "";
 
     this._onControlInput = (e) => this._appendControlInput(e.detail);
     this._onCommand = (e) => {
@@ -246,14 +288,26 @@ export default class WamMidiMonitor extends HTMLElement {
       if (!d || d.note == null) return;
       this._pushLine(d.recorded ? "keys:rec" : "keys:live", `note ${d.note} vel ${Math.round((d.velocity ?? 1) * 127)}`);
     };
+    this._onDocMidiMessage = (e) => {
+      const d = e.detail;
+      if (!d?.inputId) return;
+      const key = String(d.inputId);
+      const stat = this._portStats.get(key);
+      if (stat && Date.now() - (stat.lastRawMs || 0) <= 5) {
+        this._flashDot("input", key);
+        return;
+      }
+      const desc = formatMidiMessage(d) || d.type || "midi";
+      this._recordPortSignal("input", key, d.inputName || key, desc, "");
+    };
     this._onFocus = (e) => this._setFocus(e.detail?.controls);
     this._onDriversChanged = () => {
       this._syncAccessListener();
-      if (this._sniffing) this._syncSniffers();
+      this._syncActivityListeners();
       this._renderDevices();
     };
     this._onAccessStateChange = () => {
-      this._syncSniffers();
+      this._syncActivityListeners();
       this._renderDevices();
     };
   }
@@ -266,7 +320,7 @@ export default class WamMidiMonitor extends HTMLElement {
     if (this.isConnected) {
       this._bindPickerListeners();
       this._syncAccessListener();
-      if (this._sniffing) this._syncSniffers();
+      this._syncActivityListeners();
       this._renderDevices();
     }
     return this;
@@ -276,7 +330,6 @@ export default class WamMidiMonitor extends HTMLElement {
     injectCSS();
     this.innerHTML = "";
 
-    // 1. Device inventory + debug toolbar section
     const devSec = document.createElement("div");
     devSec.className = "wmm-section";
 
@@ -284,12 +337,12 @@ export default class WamMidiMonitor extends HTMLElement {
     head.className = "wmm-head";
     const title = document.createElement("span");
     title.className = "wmm-title";
-    title.textContent = "MIDI Devices & Debug";
-    head.appendChild(title);
+    title.textContent = "MIDI Devices";
 
-    this._statusEl = document.createElement("div");
+    this._statusEl = document.createElement("span");
     this._statusEl.className = "wmm-status";
     this._statusEl.setAttribute("data-wmm-status", "");
+    head.append(title, this._statusEl);
 
     const toolbar = document.createElement("div");
     toolbar.className = "wmm-toolbar";
@@ -309,9 +362,8 @@ export default class WamMidiMonitor extends HTMLElement {
     this._hintEl.className = "wmm-hint";
     this._hintEl.hidden = true;
 
-    devSec.append(head, this._statusEl, toolbar, this._devicesEl, this._hintEl);
+    devSec.append(head, toolbar, this._devicesEl, this._hintEl);
 
-    // 2. Focus + live signal log section
     const logSec = document.createElement("div");
     logSec.className = "wmm-section";
 
@@ -333,6 +385,7 @@ export default class WamMidiMonitor extends HTMLElement {
     this._bindDocListeners();
     this._bindPickerListeners();
     this._syncAccessListener();
+    this._syncActivityListeners();
     this._renderDevices();
   }
 
@@ -340,7 +393,9 @@ export default class WamMidiMonitor extends HTMLElement {
     this._unbindDocListeners();
     this._unbindPickerListeners();
     this._detachAccessListener();
-    this._detachAllSniffers();
+    this._detachAllActivityListeners();
+    this._loggedPorts.clear();
+    this._rowEls.clear();
     for (const timer of this._dotTimers.values()) clearTimeout(timer);
     this._dotTimers.clear();
   }
@@ -361,6 +416,7 @@ export default class WamMidiMonitor extends HTMLElement {
     document.addEventListener("wam-control-input", this._onControlInput);
     document.addEventListener("wam-command", this._onCommand);
     document.addEventListener("wam-midi-note", this._onMidiNote);
+    document.addEventListener("wam-midi-message", this._onDocMidiMessage);
     document.addEventListener("wam-instrument-focus-change", this._onFocus);
     document.addEventListener("wam-lcxl-connection", this._onDriversChanged);
     document.addEventListener("wam-launchpad-state", this._onDriversChanged);
@@ -373,6 +429,7 @@ export default class WamMidiMonitor extends HTMLElement {
     document.removeEventListener("wam-control-input", this._onControlInput);
     document.removeEventListener("wam-command", this._onCommand);
     document.removeEventListener("wam-midi-note", this._onMidiNote);
+    document.removeEventListener("wam-midi-message", this._onDocMidiMessage);
     document.removeEventListener("wam-instrument-focus-change", this._onFocus);
     document.removeEventListener("wam-lcxl-connection", this._onDriversChanged);
     document.removeEventListener("wam-launchpad-state", this._onDriversChanged);
@@ -410,13 +467,15 @@ export default class WamMidiMonitor extends HTMLElement {
   }
 
   async _handleRescan() {
+    this._lastDeviceSig = "";
     const picker = this._picker;
     const access = picker?.rescan ? await picker.rescan() : await picker?.requestAccess?.();
     this._drivers.ledFeedback?.rescanPorts?.();
     this._drivers.launchpadSequencer?.rescanPorts?.();
     this._drivers.launchkeyController?.rescanPorts?.();
     this._syncAccessListener();
-    if (this._sniffing) await this._syncSniffers();
+    this._syncActivityListeners();
+    if (this._sniffing) await this._openAllInputs();
     this._renderDevices();
     if (access) {
       const ins = [...(access.inputs?.values?.() ?? [])].length;
@@ -428,6 +487,7 @@ export default class WamMidiMonitor extends HTMLElement {
   }
 
   async _handleOpenAll() {
+    this._lastDeviceSig = "";
     let access = this._picker?.midiAccess ?? null;
     if (!access && this._picker) {
       access = await (this._picker.rescan ? this._picker.rescan() : this._picker.requestAccess?.());
@@ -441,8 +501,16 @@ export default class WamMidiMonitor extends HTMLElement {
       (p) => p.state !== "disconnected",
     );
     await Promise.all(ports.map((p) => this._openPort(p)));
+    this._syncActivityListeners();
     this._renderDevices();
     this._pushLine("debug:open-all", `opened ${ports.length} ports`);
+  }
+
+  async _openAllInputs() {
+    const access = this._picker?.midiAccess;
+    if (!access) return;
+    const inputs = [...(access.inputs?.values?.() ?? [])].filter((p) => p.state !== "disconnected");
+    await Promise.all(inputs.map((p) => this._openPort(p)));
   }
 
   async toggleSniffAll(force) {
@@ -456,9 +524,8 @@ export default class WamMidiMonitor extends HTMLElement {
         await (this._picker.rescan ? this._picker.rescan() : this._picker.requestAccess?.());
         this._syncAccessListener();
       }
-      await this._syncSniffers();
-    } else {
-      this._detachAllSniffers();
+      this._syncActivityListeners();
+      await this._openAllInputs();
     }
     this._renderDevices();
   }
@@ -480,6 +547,7 @@ export default class WamMidiMonitor extends HTMLElement {
   }
 
   clearDebug() {
+    this._lastDeviceSig = "";
     this._lines = [];
     for (const stat of this._portStats.values()) {
       stat.count = 0;
@@ -491,13 +559,16 @@ export default class WamMidiMonitor extends HTMLElement {
     this._renderDevices();
   }
 
-  async _openPort(port, { attachListener = false } = {}) {
+  async _openPort(port, { enableRawLog = false } = {}) {
     if (!port) return;
-    const stat = this._ensureStat(port.id);
+    this._lastDeviceSig = "";
+    const key = String(port.id ?? "");
+    const stat = this._ensureStat(key);
+    if (enableRawLog) this._loggedPorts.add(key);
     try {
       if (typeof port.open === "function") await port.open();
       stat.error = null;
-      if (attachListener) this._attachPortSniffer(port);
+      this._syncActivityListeners();
     } catch (err) {
       stat.error = err?.message || String(err || "open failed");
       this._pushLine(`err:${port.name || port.id}`, stat.error);
@@ -506,7 +577,9 @@ export default class WamMidiMonitor extends HTMLElement {
 
   async _pingOutput(port) {
     if (!port) return;
-    const stat = this._ensureStat(port.id);
+    this._lastDeviceSig = "";
+    const key = String(port.id ?? "");
+    const stat = this._ensureStat(key);
     try {
       if (port.connection !== "open" && typeof port.open === "function") {
         await port.open();
@@ -520,7 +593,7 @@ export default class WamMidiMonitor extends HTMLElement {
       stat.error = null;
       stat.count += 1;
       stat.lastText = `#${stat.count} · ping ch1 note 60 [90 3c 40]`;
-      this._flashPortDot(port.id);
+      this._flashDot("output", key);
       this._pushLine(`ping:${port.name || port.id}`, "ch1 note 60 vel 64");
     } catch (err) {
       stat.error = err?.message || String(err || "send failed");
@@ -533,74 +606,90 @@ export default class WamMidiMonitor extends HTMLElement {
     const key = String(portId ?? "");
     let stat = this._portStats.get(key);
     if (!stat) {
-      stat = { count: 0, lastText: "", error: null, activeUntil: 0 };
+      stat = { count: 0, lastText: "", error: null, activeUntil: 0, lastRawMs: 0 };
       this._portStats.set(key, stat);
     }
     return stat;
   }
 
-  _attachPortSniffer(port) {
-    if (!port || port.id == null) return;
-    const key = String(port.id);
-    const existing = this._portSniffers.get(key);
-    if (existing && existing.port === port) return;
-    if (existing) {
-      existing.port.removeEventListener?.("midimessage", existing.handler);
-      this._portSniffers.delete(key);
+  /** Passively attach `addEventListener("midimessage")` to every connected input so IN dots always flash live. */
+  _syncActivityListeners() {
+    const access = this._picker?.midiAccess ?? null;
+    if (!access) {
+      this._detachAllActivityListeners();
+      return;
     }
-    const handler = (ev) => this._handleSniffedMessage(port, ev?.data ?? ev);
-    port.addEventListener?.("midimessage", handler);
-    this._portSniffers.set(key, { port, handler });
-  }
-
-  async _syncSniffers() {
-    const access = this._picker?.midiAccess;
-    if (!access || !this._sniffing) return;
     const inputs = [...(access.inputs?.values?.() ?? [])].filter((p) => p.state !== "disconnected");
-    const activeKeys = new Set(inputs.map((p) => String(p.id)));
-    for (const [key, entry] of this._portSniffers.entries()) {
-      if (!activeKeys.has(key)) {
+    const activeKeys = new Set(inputs.map((p) => String(p.id ?? "")));
+    for (const [key, entry] of this._activityListeners.entries()) {
+      const current = inputs.find((p) => String(p.id ?? "") === key);
+      if (!activeKeys.has(key) || current !== entry.port) {
         entry.port.removeEventListener?.("midimessage", entry.handler);
-        this._portSniffers.delete(key);
+        this._activityListeners.delete(key);
       }
     }
-    await Promise.all(inputs.map((p) => this._openPort(p, { attachListener: true })));
+    for (const port of inputs) {
+      const key = String(port.id ?? "");
+      if (this._activityListeners.has(key)) continue;
+      const handler = (ev) => this._handleInputActivity(port, ev?.data ?? ev);
+      port.addEventListener?.("midimessage", handler);
+      this._activityListeners.set(key, { port, handler });
+    }
   }
 
-  _detachAllSniffers() {
-    for (const entry of this._portSniffers.values()) {
+  _detachAllActivityListeners() {
+    for (const entry of this._activityListeners.values()) {
       entry.port.removeEventListener?.("midimessage", entry.handler);
     }
-    this._portSniffers.clear();
+    this._activityListeners.clear();
   }
 
-  _handleSniffedMessage(port, data) {
+  _handleInputActivity(port, data) {
+    const key = String(port.id ?? "");
     const parsed = parseMidiMessage(data);
     const hex = formatMidiBytes(data);
     const desc = parsed ? formatMidiMessage(parsed) : "raw";
-    const stat = this._ensureStat(port.id);
-    stat.count += 1;
-    stat.lastText = `#${stat.count} · ${desc}${hex ? ` [${hex}]` : ""}`;
-    this._flashPortDot(port.id);
-    this._pushLine(`raw:${port.name || port.id}`, `${desc}${hex ? ` [${hex}]` : ""}`);
-    this._renderDevices();
+    const stat = this._ensureStat(key);
+    stat.lastRawMs = Date.now();
+    this._recordPortSignal("input", key, port.name || key, desc, hex);
   }
 
-  _flashPortDot(portId) {
+  _recordPortSignal(dir, key, labelName, desc, hex) {
+    const stat = this._ensureStat(key);
+    stat.count += 1;
+    stat.lastText = `#${stat.count} · ${desc}${hex ? ` [${hex}]` : ""}`;
+    this._flashDot(dir, key);
+
+    // Update row UI in-place without rebuilding DOM nodes or breaking clicks
+    const rowRef = this._rowEls.get(`${dir}:${key}`);
+    if (rowRef?.lastEl) {
+      rowRef.lastEl.textContent = stat.lastText;
+      rowRef.lastEl.hidden = false;
+    }
+
+    if (dir === "input" && (this._sniffing || this._loggedPorts.has(key))) {
+      this._pushLine(`raw:${labelName}`, `${desc}${hex ? ` [${hex}]` : ""}`);
+    }
+  }
+
+  _flashDot(dir, portId) {
     const key = String(portId ?? "");
     const stat = this._ensureStat(key);
-    stat.activeUntil = Date.now() + 180;
-    const prev = this._dotTimers.get(key);
+    const dotKey = `${dir}:${key}`;
+    stat.activeUntil = Date.now() + 220;
+
+    const rowRef = this._rowEls.get(dotKey);
+    if (rowRef?.dot) rowRef.dot.dataset.hot = "true";
+
+    const prev = this._dotTimers.get(dotKey);
     if (prev) clearTimeout(prev);
     this._dotTimers.set(
-      key,
+      dotKey,
       setTimeout(() => {
-        this._dotTimers.delete(key);
-        const dot = [...this._devicesEl.querySelectorAll("[data-wmm-port-id]")].find(
-          (el) => el.getAttribute("data-wmm-port-id") === key,
-        )?.querySelector("[data-wmm-dot]");
-        if (dot) dot.dataset.hot = "false";
-      }, 190),
+        this._dotTimers.delete(dotKey);
+        const cur = this._rowEls.get(dotKey);
+        if (cur?.dot) cur.dot.dataset.hot = "false";
+      }, 230),
     );
   }
 
@@ -609,30 +698,165 @@ export default class WamMidiMonitor extends HTMLElement {
     const { ledFeedback, launchpadSequencer, launchkeyController } = this._drivers;
     if (dir === "input") {
       if (samePort(this._picker?.selectedInput, port)) {
-        owners.push({ label: "PICKER", kind: "active" });
+        owners.push({ label: "PICKER", kind: "active", title: "Selected in MIDI Input Picker" });
       }
-      if (launchpadSequencer?.boundPorts?.inputs?.some((p) => samePort(p, port))) {
-        owners.push({ label: "LAUNCHPAD", kind: "active" });
+      const lpUnits = launchpadSequencer?.boundPorts?.units ?? [];
+      const lpUnit = lpUnits.find((u) => u.inputs?.some((p) => samePort(p, port)));
+      if (lpUnit) {
+        const isDual = lpUnits.length >= 2;
+        owners.push({
+          label: isDual ? `LP ${lpUnit.role}` : "LP",
+          kind: isDual ? "dual" : "active",
+          title:
+            lpUnit.role === "L"
+              ? "Launchpad Left (Steps 1–8 · Side = Focus)"
+              : lpUnit.role === "R"
+                ? "Launchpad Right (Steps 9–16 · Side = Mute/Solo)"
+                : "Launchpad Mini MK3",
+        });
+      } else if (launchpadSequencer?.boundPorts?.inputs?.some((p) => samePort(p, port))) {
+        owners.push({ label: "LP", kind: "active", title: "Launchpad Mini MK3" });
       }
       if (samePort(launchkeyController?.boundPorts?.midiIn, port)) {
-        owners.push({ label: "LK KEYS", kind: "active" });
+        owners.push({ label: "LK KEYS", kind: "active", title: "Launchkey 25 Keys" });
       }
       if (samePort(launchkeyController?.boundPorts?.dawIn, port)) {
-        owners.push({ label: "LK DAW", kind: "active" });
+        owners.push({ label: "LK DAW", kind: "active", title: "Launchkey DAW Pads & Knobs" });
       }
     } else {
       if (samePort(ledFeedback?.output?.output, port)) {
-        owners.push({ label: "LCXL LED", kind: "active" });
+        owners.push({ label: "LCXL LED", kind: "active", title: "Launch Control XL LEDs" });
       }
-      if (samePort(launchpadSequencer?.boundPorts?.output, port)) {
-        owners.push({ label: "LAUNCHPAD", kind: "active" });
+      const lpUnits = launchpadSequencer?.boundPorts?.units ?? [];
+      const lpUnit = lpUnits.find((u) => samePort(u.output, port));
+      if (lpUnit) {
+        const isDual = lpUnits.length >= 2;
+        owners.push({
+          label: isDual ? `LP ${lpUnit.role}` : "LP",
+          kind: isDual ? "dual" : "active",
+          title:
+            lpUnit.role === "L"
+              ? "Launchpad Left Output (Steps 1–8)"
+              : lpUnit.role === "R"
+                ? "Launchpad Right Output (Steps 9–16)"
+                : "Launchpad Mini MK3 Output",
+        });
+      } else if (samePort(launchpadSequencer?.boundPorts?.output, port)) {
+        owners.push({ label: "LP", kind: "active", title: "Launchpad Mini MK3 Output" });
       }
       if (samePort(launchkeyController?.boundPorts?.dawOut, port)) {
-        owners.push({ label: "LK DAW", kind: "active" });
+        owners.push({ label: "LK DAW", kind: "active", title: "Launchkey DAW LEDs" });
       }
     }
-    if (!owners.length) owners.push({ label: "UNCLAIMED", kind: "unclaimed" });
+    if (!owners.length) owners.push({ label: "—", kind: "unclaimed", title: "Unclaimed by any driver" });
     return owners;
+  }
+
+  _buildPortRow(port, dir, now) {
+    const key = String(port.id ?? "");
+    const row = document.createElement("div");
+    row.className = "wmm-port";
+    row.setAttribute("data-wmm-port-id", key);
+    row.setAttribute("data-wmm-dir", dir);
+
+    const top = document.createElement("div");
+    top.className = "wmm-port-top";
+
+    const stat = this._portStats.get(key);
+    const stateStr = port.state || "connected";
+    const connStr = port.connection || "unknown";
+
+    const dot = document.createElement("span");
+    dot.className = "wmm-dot";
+    dot.setAttribute("data-wmm-dot", "");
+    if (connStr === "open") dot.dataset.open = "true";
+    if (stateStr === "disconnected") dot.dataset.state = "disconnected";
+    dot.dataset.hot = String(!!stat && stat.activeUntil > now);
+    dot.title = `${dir.toUpperCase()} · ${stateStr} · ${connStr}`;
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "wmm-port-name";
+    nameEl.textContent = port.name || String(port.id || "MIDI Port");
+    nameEl.title = `${port.name || key}${port.manufacturer ? ` · ${port.manufacturer}` : ""} · ${stateStr}/${connStr} · id:${key}`;
+
+    top.append(dot, nameEl);
+
+    for (const own of this._ownersForPort(port, dir)) {
+      const b = document.createElement("span");
+      b.className = "wmm-badge";
+      b.dataset.owner = own.kind;
+      b.textContent = own.label;
+      b.title = own.title;
+      top.appendChild(b);
+    }
+
+    if (stateStr === "disconnected" || connStr === "closed") {
+      const st = document.createElement("span");
+      st.className = "wmm-badge";
+      st.dataset.state = stateStr === "disconnected" ? "disconnected" : "closed";
+      st.textContent = stateStr === "disconnected" ? "unplugged" : "closed";
+      top.appendChild(st);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "wmm-actions";
+    if (dir === "input") {
+      if (
+        this._picker &&
+        stateStr !== "disconnected" &&
+        !isDedicatedControllerPort(port) &&
+        !samePort(this._picker.selectedInput, port)
+      ) {
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = "wmm-btn wmm-btn-sm";
+        useBtn.setAttribute("data-wmm-port-use", "");
+        useBtn.textContent = "Use";
+        useBtn.title = "Route this input into WAM MIDI learn & synth play";
+        useBtn.addEventListener("click", () => this._picker.selectInputById?.(port.id));
+        actions.appendChild(useBtn);
+      }
+      if (stateStr !== "disconnected") {
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "wmm-btn wmm-btn-sm";
+        openBtn.setAttribute("data-wmm-port-open", "");
+        openBtn.textContent = connStr === "open" ? "Test" : "Open";
+        openBtn.title = "Open port and log incoming packets from this device";
+        openBtn.addEventListener("click", async () => {
+          await this._openPort(port, { enableRawLog: true });
+          this._renderDevices();
+        });
+        actions.appendChild(openBtn);
+      }
+    } else if (stateStr !== "disconnected") {
+      const pingBtn = document.createElement("button");
+      pingBtn.type = "button";
+      pingBtn.className = "wmm-btn wmm-btn-sm";
+      pingBtn.setAttribute("data-wmm-port-ping", "");
+      pingBtn.textContent = "Ping";
+      pingBtn.title = "Send a short Ch1 Note 60 ping to this output";
+      pingBtn.addEventListener("click", () => this._pingOutput(port));
+      actions.appendChild(pingBtn);
+    }
+    if (actions.childElementCount > 0) top.appendChild(actions);
+
+    const lastEl = document.createElement("div");
+    lastEl.className = "wmm-port-last";
+    lastEl.setAttribute("data-wmm-port-last", "");
+    lastEl.textContent = stat?.lastText || "";
+    lastEl.hidden = !stat?.lastText;
+
+    const errEl = document.createElement("div");
+    errEl.className = "wmm-port-err";
+    errEl.setAttribute("data-wmm-port-error", "");
+    errEl.textContent = stat?.error ? `Error: ${stat.error}` : "";
+    errEl.hidden = !stat?.error;
+
+    row.append(top, lastEl, errEl);
+    this._rowEls.set(`${dir}:${key}`, { dot, lastEl });
+
+    return { row, needHint: !!stat?.error || connStr === "closed" };
   }
 
   _renderDevices() {
@@ -644,7 +868,9 @@ export default class WamMidiMonitor extends HTMLElement {
     const lastError = this._picker?.lastError ?? null;
 
     if (!webMidiAvailable) {
-      this._statusEl.textContent = "Web MIDI API unavailable in this browser";
+      this._lastDeviceSig = "noapi";
+      this._rowEls.clear();
+      this._statusEl.textContent = "Web MIDI unavailable";
       this._statusEl.dataset.error = "true";
       this._devicesEl.replaceChildren();
       this._hintEl.hidden = true;
@@ -652,30 +878,35 @@ export default class WamMidiMonitor extends HTMLElement {
     }
 
     if (lastError) {
-      this._statusEl.textContent = `MIDI Error: ${lastError}`;
+      this._statusEl.textContent = `Error: ${lastError}`;
       this._statusEl.dataset.error = "true";
     } else if (!access) {
-      this._statusEl.textContent = "Not connected — click Connect / Rescan";
+      this._statusEl.textContent = "Not connected";
       this._statusEl.dataset.error = "false";
     } else {
       const inputs = [...(access.inputs?.values?.() ?? [])];
       const outputs = [...(access.outputs?.values?.() ?? [])];
       const sysex = access.sysexEnabled === true ? "on" : access.sysexEnabled === false ? "off" : "?";
-      this._statusEl.textContent = `Connected · ${inputs.length} in / ${outputs.length} out · SysEx: ${sysex}`;
+      this._statusEl.textContent = `${inputs.length} in / ${outputs.length} out · SysEx: ${sysex}`;
       this._statusEl.dataset.error = "false";
     }
 
     if (!access) {
+      const sig = `noacc:${lastError || ""}`;
+      if (sig === this._lastDeviceSig) return;
+      this._lastDeviceSig = sig;
+      this._rowEls.clear();
       this._devicesEl.replaceChildren();
       this._hintEl.hidden = true;
       return;
     }
 
-    const inputs = [...(access.inputs?.values?.() ?? [])].map((port) => ({ port, dir: "input" }));
-    const outputs = [...(access.outputs?.values?.() ?? [])].map((port) => ({ port, dir: "output" }));
-    const allPorts = [...inputs, ...outputs];
-
-    if (!allPorts.length) {
+    const inputs = [...(access.inputs?.values?.() ?? [])];
+    const outputs = [...(access.outputs?.values?.() ?? [])];
+    if (!inputs.length && !outputs.length) {
+      if (this._lastDeviceSig === "empty") return;
+      this._lastDeviceSig = "empty";
+      this._rowEls.clear();
       const empty = document.createElement("div");
       empty.className = "wmm-empty";
       empty.textContent = "No MIDI ports reported by browser.";
@@ -684,122 +915,47 @@ export default class WamMidiMonitor extends HTMLElement {
       return;
     }
 
+    const portSig = (port, dir) => {
+      const key = String(port.id ?? "");
+      const stat = this._portStats.get(key);
+      const owners = this._ownersForPort(port, dir).map((o) => `${o.label}:${o.kind}`).join(",");
+      return `${dir}:${key}:${port.name || ""}:${port.state || ""}:${port.connection || ""}:${owners}:${stat?.error || ""}`;
+    };
+    const nextSig = `${lastError || ""}|${inputs.map((p) => portSig(p, "input")).join(";")}|${outputs.map((p) => portSig(p, "output")).join(";")}`;
+    if (nextSig === this._lastDeviceSig) return;
+    this._lastDeviceSig = nextSig;
+    this._rowEls.clear();
+
     const frag = document.createDocumentFragment();
     let showLockHint = false;
     const now = Date.now();
 
-    for (const { port, dir } of allPorts) {
-      const row = document.createElement("div");
-      row.className = "wmm-port";
-      row.setAttribute("data-wmm-port-id", String(port.id ?? ""));
-      row.setAttribute("data-wmm-dir", dir);
+    const addGroup = (label, ports, dir) => {
+      if (!ports.length) return;
+      const group = document.createElement("div");
+      group.className = "wmm-group";
 
-      const top = document.createElement("div");
-      top.className = "wmm-port-top";
+      const gh = document.createElement("div");
+      gh.className = "wmm-group-head";
+      gh.textContent = `${label} (${ports.length})`;
 
-      const stat = this._portStats.get(String(port.id ?? ""));
-      const dot = document.createElement("span");
-      dot.className = "wmm-dot";
-      dot.setAttribute("data-wmm-dot", "");
-      dot.dataset.hot = String(!!stat && stat.activeUntil > now);
-
-      const dirTag = document.createElement("span");
-      dirTag.className = "wmm-dir";
-      dirTag.dataset.dir = dir;
-      dirTag.textContent = dir === "input" ? "IN" : "OUT";
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "wmm-port-name";
-      const displayName = port.name || String(port.id || "MIDI Port");
-      nameEl.textContent = port.manufacturer ? `${displayName} (${port.manufacturer})` : displayName;
-      nameEl.title = `id: ${port.id ?? "?"}${port.manufacturer ? ` · mfr: ${port.manufacturer}` : ""}`;
-
-      const actions = document.createElement("div");
-      actions.className = "wmm-actions";
-
-      if (dir === "input") {
-        const openBtn = document.createElement("button");
-        openBtn.type = "button";
-        openBtn.className = "wmm-btn wmm-btn-sm";
-        openBtn.setAttribute("data-wmm-port-open", "");
-        openBtn.textContent = "Open";
-        openBtn.addEventListener("click", async () => {
-          await this._openPort(port, { attachListener: true });
-          this._renderDevices();
-        });
-        actions.appendChild(openBtn);
-
-        if (
-          this._picker &&
-          port.state !== "disconnected" &&
-          !isDedicatedControllerPort(port) &&
-          !samePort(this._picker.selectedInput, port)
-        ) {
-          const useBtn = document.createElement("button");
-          useBtn.type = "button";
-          useBtn.className = "wmm-btn wmm-btn-sm";
-          useBtn.setAttribute("data-wmm-port-use", "");
-          useBtn.textContent = "Use";
-          useBtn.addEventListener("click", () => this._picker.selectInputById?.(port.id));
-          actions.appendChild(useBtn);
-        }
-      } else if (port.state !== "disconnected") {
-        const pingBtn = document.createElement("button");
-        pingBtn.type = "button";
-        pingBtn.className = "wmm-btn wmm-btn-sm";
-        pingBtn.setAttribute("data-wmm-port-ping", "");
-        pingBtn.textContent = "Ping";
-        pingBtn.addEventListener("click", () => this._pingOutput(port));
-        actions.appendChild(pingBtn);
+      const table = document.createElement("div");
+      table.className = "wmm-table";
+      for (const port of ports) {
+        const built = this._buildPortRow(port, dir, now);
+        if (built.needHint) showLockHint = true;
+        table.appendChild(built.row);
       }
+      group.append(gh, table);
+      frag.appendChild(group);
+    };
 
-      top.append(dot, dirTag, nameEl, actions);
-
-      const meta = document.createElement("div");
-      meta.className = "wmm-port-meta";
-
-      for (const own of this._ownersForPort(port, dir)) {
-        const b = document.createElement("span");
-        b.className = "wmm-badge";
-        b.dataset.owner = own.kind;
-        b.textContent = own.label;
-        meta.appendChild(b);
-      }
-
-      const stBadge = document.createElement("span");
-      stBadge.className = "wmm-badge";
-      const stateStr = port.state || "connected";
-      const connStr = port.connection || "unknown";
-      stBadge.textContent = `${stateStr} · ${connStr}`;
-      if (stateStr === "disconnected") stBadge.dataset.state = "disconnected";
-      meta.appendChild(stBadge);
-
-      if (stat?.error || connStr === "closed") showLockHint = true;
-
-      row.append(top, meta);
-
-      if (stat?.lastText) {
-        const lastEl = document.createElement("div");
-        lastEl.className = "wmm-port-last";
-        lastEl.setAttribute("data-wmm-port-last", "");
-        lastEl.textContent = stat.lastText;
-        row.appendChild(lastEl);
-      }
-
-      if (stat?.error) {
-        const errEl = document.createElement("div");
-        errEl.className = "wmm-port-err";
-        errEl.setAttribute("data-wmm-port-error", "");
-        errEl.textContent = `Error: ${stat.error}`;
-        row.appendChild(errEl);
-      }
-
-      frag.appendChild(row);
-    }
+    addGroup("Inputs", inputs, "input");
+    addGroup("Outputs", outputs, "output");
 
     this._devicesEl.replaceChildren(frag);
     this._hintEl.textContent =
-      "Closed or failing ports on Windows are often locked exclusively by another DAW/MIDI app or need a USB replug.";
+      "Closed or failing ports on Windows are often held exclusively by another DAW/MIDI app or need a USB replug.";
     this._hintEl.hidden = !showLockHint;
   }
 

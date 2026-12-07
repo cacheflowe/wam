@@ -133,6 +133,7 @@ export class WamSequencerOverview extends HTMLElement {
           <button type="button" class="wam-midi-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
         </span>
         <span class="wam-midi-actions">
+          <button type="button" class="wam-midi-chip" data-lp-swap hidden title="Swap Left (steps 1–8) and Right (steps 9–16) Launchpads">Swap L↔R</button>
           <span class="wam-midi-group">
             <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
             <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
@@ -146,6 +147,7 @@ export class WamSequencerOverview extends HTMLElement {
     this._body = this.querySelector(".wam-so-body");
     this._status = this.querySelector(".wam-midi-status");
     this._info = this.querySelector(".wam-midi-info");
+    this._swapBtn = this.querySelector("[data-lp-swap]");
     this._up = this.querySelector('[data-nav="-1"]');
     this._down = this.querySelector('[data-nav="1"]');
     this._tabs = [...this.querySelectorAll("[data-mode]")];
@@ -161,6 +163,11 @@ export class WamSequencerOverview extends HTMLElement {
   _handlePress(e) {
     const d = this._driver;
     if (!d || e.button > 0) return;
+    const swapBtn = e.target.closest("[data-lp-swap]");
+    if (swapBtn) {
+      d.swapUnits?.();
+      return;
+    }
     const nav = e.target.closest("[data-nav]");
     if (nav) {
       if (!nav.disabled) d.scroll(Number(nav.dataset.nav));
@@ -314,13 +321,18 @@ export class WamSequencerOverview extends HTMLElement {
     const d = this._driver;
     const seqList = d?.instruments ?? [];
     const list = d?.allInstruments ?? seqList;
-    const { mode = MODES.STEPS, offset = 0, size = 4, connected = false } = d?.state ?? {};
+    const { mode = MODES.STEPS, offset = 0, size = 4, connected = false, dual = false, swapped = false } = d?.state ?? {};
     if (mode !== this._builtMode || list.length !== this._list.length || list.some((c, i) => c !== this._list[i])) {
       this._rebuild(list, seqList, mode);
     }
     const last = Math.min(seqList.length, offset + size) - 1;
 
-    setMidiStatus(this._status, connected);
+    setMidiStatus(this._status, connected, dual ? "● Connected ×2" : undefined);
+    if (this._swapBtn) {
+      this._swapBtn.hidden = !dual;
+      this._swapBtn.toggleAttribute("data-active", swapped);
+      this._swapBtn.toggleAttribute("data-on", swapped);
+    }
     this._up.disabled = offset <= 0;
     this._down.disabled = offset + size >= seqList.length;
     for (const t of this._tabs) {
@@ -331,9 +343,12 @@ export class WamSequencerOverview extends HTMLElement {
 
     if (this._info) {
       if (mode === MODES.JAM) {
-        this._info.textContent = "Jam pads · Tap to trigger (instant stopped, next step playing)";
+        this._info.textContent = dual
+          ? "2× Launchpad Jam · Tap pads to trigger (up to 32 tracks)"
+          : "Jam pads · Tap to trigger (instant stopped, next step playing)";
       } else if (seqList.length > 0) {
-        this._info.innerHTML = `Steps · Window <b>${offset + 1}–${Math.max(offset + 1, last + 1)}</b> of ${seqList.length} · Hold M = solo`;
+        const prefix = dual ? "2× Launchpad (1–8 | 9–16)" : "Steps";
+        this._info.innerHTML = `${prefix} · Window <b>${offset + 1}–${Math.max(offset + 1, last + 1)}</b> of ${seqList.length} · Hold M = solo`;
       } else {
         this._info.textContent = "Steps · Click a track name to focus";
       }
