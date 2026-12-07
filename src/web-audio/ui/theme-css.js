@@ -92,6 +92,7 @@ export function injectThemeCSS() {
       --wam-radius-panel: 6px;
       --wam-radius-section: 5px;
       --wam-radius-ctrl: 3px;
+      --wam-radius-pill: 999px;
 
       /* Control Height & Layout Grid (Option A: Compact 42px / Standard 58px) */
       --wam-section-pad-y: 5px;
@@ -329,6 +330,7 @@ export function injectThemeCSS() {
       --wam-radius-panel: 0px;
       --wam-radius-section: 0px;
       --wam-radius-ctrl: 0px;
+      --wam-radius-pill: 0px;
       --wam-bg-app: #141517;
       --wam-bg-surface: #1a1b1e;
       --wam-bg-elevated: #222428;
@@ -374,6 +376,15 @@ export function injectThemeCSS() {
       .wam-fx-pill, .wam-ctrl-pill, .wam-seq-pill, .wam-pat-tab,
       .wam-pr-chip, .wam-pr-btn, .wam-step, .wam-step-btn,
       .wam-drawer-panel, .wam-hud-card, .wam-mixer-ch,
+      wam-hardware-map, wam-sequencer-overview, wam-launchkey-map,
+      .wam-midi-frame, .wam-midi-status, .wam-midi-tab, .wam-midi-chip,
+      .wam-hw-btn, .wam-hw-track, .wam-hw-ebar,
+      .wam-so-row, .wam-so-cell, .wam-so-mute, .wam-so-pad, .wam-so-subpad, .wam-so-name::before,
+      .wam-lk-pad, .wam-lk-btn, .wam-lk-keys, .wam-lk-wkey, .wam-lk-bkey,
+      .wam-value-hud, .wam-vh-card, .wam-vh-nub, .wam-vh-btn, .wam-toast, .wam-palette-btn,
+      .wam-drop-overlay-card, .wam-evolve-panel fieldset,
+      .wam-slicer-stage, .wam-slicer-wave-wrap, .wam-slicer-pad,
+      .wam-looper-stage, .wam-looper-wave-wrap, .wam-mini-dot,
       button, select, input
     ) {
       border-radius: 0 !important;

@@ -8,9 +8,7 @@ Last reviewed: 2026-12-05
 | # | Item | Impact | Priority |
 |---|---|---|---|
 | 1 | Almost no ARIA on controls (only `drawer.js` and `midi-input-picker.js` use `aria-*`) | Keyboard-only and screen-reader users can't use the UI | Medium |
-| 2 | No AudioWorklet error recovery: `addModule` failures in pitch-shift / time-stretch aren't caught (sidechain compressor now guards failures and stays on dry bypass) | Pitch-shift / time-stretch fail silently | Medium |
 | 4 | Most effect classes lack JSDoc | Harder to use the FX API | Low |
-| 5 | A knob draws an SVG circle with NaN cx/cy when all instrument types are added and mutated or preset-stepped. Predates the Phase 3 split | Console noise; possibly a blank knob | Low |
 | 6 | User presets and autosaved songs live in localStorage (~5 MB per origin). Move them to IndexedDB | A full store makes saves fail | Low |
 | 7 | oversite ≤ 1.0.11 `AppStoreDistributed.set()` labels object/array values `"type": "number"` (upstream bug). wam still sends `trigger` / `transport.beat` / `instruments.list` through `set()` (API-only rule) | Strongly-typed receivers (Java/Arduino) mis-type these keys | Low (upstream) |
 | 8 | oversite `AppStoreDistributed` has no `dispose()`/`close()`. Switching server/channel leaves the old WebSocket open until page unload | A ghost idle client on the old server | Low (upstream) |
@@ -22,7 +20,7 @@ Last reviewed: 2026-12-05
 
 ## Resolved
 
-Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading.
+Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading, AudioWorklet dry-bypass/failure recovery in `pitch-shift.js` & `time-stretch.js` (#2), and `<wam-knob>` finite SVG `cx`/`cy` guard (#5).
 
 ## Adding items
 

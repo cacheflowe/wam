@@ -34,54 +34,69 @@ export default class WebAudioPitchShift {
   constructor(ctx) {
     this.ctx = ctx;
     this._node = null;
+    this._bypass = null;
     this._ready = false;
+    this._failed = false;
 
     this._initPromise = this._init();
   }
 
   async _init() {
-    const url = new URL("./pitch-shift.worklet.js", import.meta.url);
-    await this.ctx.audioWorklet.addModule(url);
+    try {
+      const url = new URL("./pitch-shift.worklet.js", import.meta.url);
+      await this.ctx.audioWorklet.addModule(url);
 
-    this._node = new AudioWorkletNode(this.ctx, "pitch-shift-processor", {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-    });
+      this._node = new AudioWorkletNode(this.ctx, "pitch-shift-processor", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
 
-    this._ready = true;
+      this._ready = true;
+    } catch (err) {
+      this._failed = true;
+      this._ready = false;
+      this._bypass = this.ctx.createGain();
+      this._node = this._bypass;
+      console.warn("[WebAudioPitchShift] AudioWorklet unavailable, falling back to dry bypass:", err?.message || err);
+    }
   }
 
-  /** Resolves when the AudioWorklet module is loaded. */
+  /** True when the AudioWorklet failed to initialize and fell back to dry bypass. */
+  get failed() {
+    return this._failed;
+  }
+
+  /** Resolves when the AudioWorklet module is loaded (or dry bypass is ready). */
   get ready() {
     return this._initPromise;
   }
 
-  /** The AudioWorkletNode — connect sources to this. */
+  /** The AudioWorkletNode (or dry bypass GainNode) — connect sources to this. */
   get input() {
     return this._node;
   }
 
   get pitchShift() {
-    return this._node?.parameters.get("pitchShift")?.value ?? 0;
+    return this._node?.parameters?.get?.("pitchShift")?.value ?? 0;
   }
 
   set pitchShift(v) {
-    const param = this._node?.parameters.get("pitchShift");
+    const param = this._node?.parameters?.get?.("pitchShift");
     if (param) param.setValueAtTime(v, this.ctx.currentTime);
   }
 
   get grainSize() {
-    return this._node?.parameters.get("grainSize")?.value ?? 512;
+    return this._node?.parameters?.get?.("grainSize")?.value ?? 512;
   }
 
   set grainSize(v) {
-    const param = this._node?.parameters.get("grainSize");
+    const param = this._node?.parameters?.get?.("grainSize");
     if (param) param.setValueAtTime(v, this.ctx.currentTime);
   }
 
   connect(node) {
-    this._node.connect(node.input ?? node);
+    this._node?.connect?.(node.input ?? node);
     return this;
   }
 

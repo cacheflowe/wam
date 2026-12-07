@@ -54,7 +54,7 @@ const CSS = /* css */ `
 
   /* Fader: vertical track filled from the bottom, slot name under it. */
   .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; user-select: none; }
-  .wam-hw-track { width: 14px; height: 64px; border-radius: 3px; background: var(--wam-bg-well, #2a2a35); position: relative; overflow: hidden; border: 1px solid var(--wam-border-ctrl, #383848); }
+  .wam-hw-track { width: 14px; height: 64px; border-radius: var(--wam-radius-ctrl, 3px); background: var(--wam-bg-well, #2a2a35); position: relative; overflow: hidden; border: 1px solid var(--wam-border-ctrl, #383848); }
   .wam-hw-fader[data-fader] .wam-hw-track { cursor: ns-resize; touch-action: none; }
   .wam-hw-fader[data-fader] .wam-hw-track:hover { border-color: #667; }
   .wam-hw-fader[data-fader] .wam-hw-flabel { cursor: pointer; }
@@ -70,7 +70,7 @@ const CSS = /* css */ `
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     min-height: 30px; padding: 2px;
     display: flex; align-items: center; justify-content: center; text-align: center;
-    border: 1px solid var(--wam-border-ctrl, #333344); border-radius: 4px; background: var(--wam-bg-elevated, #1d1d27);
+    border: 1px solid var(--wam-border-ctrl, #333344); border-radius: var(--wam-radius-ctrl, 4px); background: var(--wam-bg-elevated, #1d1d27);
     font-size: 0.6rem; line-height: 1.1; overflow: hidden; word-break: break-word;
   }
   .wam-hw-btn:hover { border-color: #778; }
@@ -92,7 +92,7 @@ const CSS = /* css */ `
 
   .wam-hw-evolve { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
   .wam-hw-energy { display: flex; align-items: center; gap: 6px; }
-  .wam-hw-ebar { flex: 1; height: 6px; border-radius: 3px; background: #2a2a35; overflow: hidden; }
+  .wam-hw-ebar { flex: 1; height: 6px; border-radius: var(--wam-radius-ctrl, 3px); background: #2a2a35; overflow: hidden; }
   .wam-hw-ebar > i { display: block; height: 100%; background: linear-gradient(90deg, #3c9a4b, #e6c229 60%, #e05a2a); }
   .wam-hw-log { margin: 0; padding-left: 1.1rem; opacity: .8; font-size: 0.62rem; }
   @media (max-width: 640px) {

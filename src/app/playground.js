@@ -562,7 +562,7 @@ export default class PlaygroundApp extends HTMLElement {
         height: 28px; min-height: 28px;
         display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
         background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
-        padding: 0 .7rem; border-radius: 4px; cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
+        padding: 0 .7rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
       }
       .wam-launcher:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-launcher[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
@@ -592,7 +592,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-palette-btn {
         background: color-mix(in srgb, var(--btn-color) 14%, transparent);
         border: 1px solid color-mix(in srgb, var(--btn-color) 40%, transparent);
-        color: var(--btn-color); padding: .35rem .75rem; border-radius: 4px; cursor: pointer; font-size: .8rem;
+        color: var(--btn-color); padding: .35rem .75rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem;
       }
       .wam-palette-btn:hover { background: color-mix(in srgb, var(--btn-color) 28%, transparent); }
       .wam-midi-opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #c8c8e0; }
@@ -618,7 +618,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-col-toggles { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
       .wam-col-chip {
         font-family: inherit; font-size: .7rem; line-height: 1.3; padding: 2px 8px; margin: 0; width: auto;
-        border-radius: 4px; cursor: pointer; background: var(--wam-bg-elevated, #181826); border: 1px solid var(--wam-border-ctrl, #33334c); color: var(--wam-text-secondary, #b8b8d8);
+        border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; background: var(--wam-bg-elevated, #181826); border: 1px solid var(--wam-border-ctrl, #33334c); color: var(--wam-text-secondary, #b8b8d8);
       }
       .wam-col-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-view-bar {
@@ -628,7 +628,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-view-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
       .wam-view-chip {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
-        padding: 0 9px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
+        padding: 0 9px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
         background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap;
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
@@ -648,7 +648,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-footer-btn {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
-        padding: 0 8px; margin: 0; width: auto; border-radius: 4px; cursor: pointer;
+        padding: 0 8px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
         background: var(--wam-bg-elevated, #19192b); border: 1px solid var(--wam-border-ctrl, #343454); color: var(--wam-text-primary, #cfcff0);
         display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto;
         touch-action: manipulation;
@@ -680,7 +680,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-dock-close {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 20px; min-height: 20px;
-        padding: 0 6px; margin: 0; width: auto; border-radius: 3px; cursor: pointer;
+        padding: 0 6px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer;
         background: transparent; border: 1px solid var(--wam-border-ctrl, #343454); color: var(--wam-text-secondary, #9a9ab8);
       }
       @media (pointer: coarse), (max-width: 640px) {
@@ -701,7 +701,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-evolve-panel input, .wam-evolve-panel select { margin: 0; }
       .wam-evolve-panel select { width: auto; }
       .wam-evolve-panel small { opacity: .6; }
-      .wam-evolve-panel fieldset { margin: 0; padding: .5rem .7rem; border: 1px solid #2a2a3a; border-radius: 6px; }
+      .wam-evolve-panel fieldset { margin: 0; padding: .5rem .7rem; border: 1px solid #2a2a3a; border-radius: var(--wam-radius-section, 6px); }
       .wam-evolve-panel legend { font-size: .72rem; opacity: .7; }
       .wam-evolve-panel .ev-tracks { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
       .wam-evolve-panel .wam-ev-track { display: flex; gap: .3rem; align-items: center; margin: 0; font-size: .78rem; }
@@ -724,7 +724,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-drop-overlay[hidden] { display: none; }
       .wam-drop-overlay-card {
         display: flex; flex-direction: column; align-items: center; gap: .35rem;
-        padding: 1.25rem 2rem; border-radius: 10px;
+        padding: 1.25rem 2rem; border-radius: var(--wam-radius-panel, 10px);
         background: rgba(24, 20, 38, 0.96); border: 1px solid #f8a;
         color: #f8e8ff; text-align: center;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -903,7 +903,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Launchkey Mini MK3 status + Note Entry toggles (shared knobs + 25 keys)
     const lkBox = document.createElement("div");
     lkBox.className = "wam-midi-opt";
-    lkBox.style.cssText = "display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px 8px;border:1px solid #26293d;border-radius:5px;background:#131522;";
+    lkBox.style.cssText = "display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px 8px;border:1px solid var(--wam-border-section, #26293d);border-radius:var(--wam-radius-section, 5px);background:var(--wam-bg-surface, #131522);";
     const lkStatus = document.createElement("small");
     lkStatus.className = "wam-lk-status";
     const lkRecLbl = document.createElement("label");

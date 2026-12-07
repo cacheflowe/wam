@@ -519,7 +519,7 @@ export function injectControlsCSS() {
     /* ---- Channel strip (base used by <wam-transport>; instruments add [data-instrument-strip]) ---- */
     .wam-channel-strip {
       display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; padding: 4px 10px;
-      border-bottom: 1px solid var(--wam-border-divider, #1d1d1d); border-radius: 5px 5px 0 0; overflow: visible;
+      border-bottom: 1px solid var(--wam-border-divider, #1d1d1d); border-radius: var(--wam-radius-section, 5px) var(--wam-radius-section, 5px) 0 0; overflow: visible;
       position: sticky; top: 0; z-index: 10; background: var(--wam-bg-panel, #141414);
     }
     .wam-strip-name-group { display: flex; align-items: center; gap: 5px; flex: 0 1 150px; min-width: 72px; overflow: hidden; }
@@ -531,7 +531,7 @@ export function injectControlsCSS() {
     [data-collapsed] > .wam-channel-strip .wam-strip-chevron { transform: rotate(-90deg); }
     .wam-strip-viz-group { display: flex; align-items: center; gap: 4px; flex: 0 1 68px; max-width: 68px; min-width: 0; overflow: hidden; }
     .wam-strip-viz-group wam-level-meter { flex-shrink: 0; }
-    .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: 20px; min-width: 0; background: #080808; border-radius: 2px; }
+    .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: 20px; min-width: 0; background: #080808; border-radius: var(--wam-radius-ctrl, 2px); }
     .wam-strip-jam-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
     .wam-strip-jam-group:empty { display: none; }
     .wam-strip-mix-group { display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 120px; }
@@ -544,14 +544,14 @@ export function injectControlsCSS() {
     .wam-strip-remove-btn {
       font-family: monospace; font-size: 0.72rem; line-height: 1; height: 20px; min-height: 20px;
       padding: 0 5px; margin: 0 0 0 2px; background: transparent; color: #755;
-      border: 1px solid #332426; border-radius: 3px; cursor: pointer; flex: 0 0 auto;
+      border: 1px solid #332426; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer; flex: 0 0 auto;
     }
     .wam-strip-remove-btn:hover { background: #5a1820; border-color: #c44; color: #fee; }
     .wam-strip-copy-btn {
       display: inline-flex; align-items: center; justify-content: center;
       font-family: monospace; font-size: 0.68rem; line-height: 1; height: 19px; min-height: 19px;
       width: 22px; padding: 0; margin: 0; background: transparent; color: #789;
-      border: 1px solid #2b2d3c; border-radius: 3px; cursor: pointer; flex: 0 0 auto;
+      border: 1px solid #2b2d3c; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer; flex: 0 0 auto;
     }
     .wam-strip-copy-btn:hover { color: #eef; border-color: #68a; background: #1e2438; }
     .wam-strip-drag-handle {
@@ -565,7 +565,7 @@ export function injectControlsCSS() {
       display: inline-flex; align-items: center; justify-content: center;
       font-family: monospace; font-size: 0.56rem; line-height: 1;
       width: 18px; height: 19px; min-height: 19px; padding: 0; margin: 0;
-      background: transparent; color: #667; border: 1px solid #2b2d3c; border-radius: 3px; cursor: pointer;
+      background: transparent; color: #667; border: 1px solid #2b2d3c; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer;
     }
     .wam-strip-move-btn:hover:not(:disabled) { color: #ddd; border-color: #556; background: #1e2030; }
     .wam-strip-move-btn:disabled { opacity: 0.25; cursor: default; }
@@ -575,7 +575,7 @@ export function injectControlsCSS() {
       border-left: 3px solid var(--slider-accent, #0f0);
     }
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] {
-      border-bottom-color: transparent; border-radius: 5px; position: relative;
+      border-bottom-color: transparent; border-radius: var(--wam-radius-section, 5px); position: relative;
     }
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn,
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-copy-btn,

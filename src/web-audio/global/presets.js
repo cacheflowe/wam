@@ -89,3 +89,85 @@ export async function deletePresetFromRepo(instrumentId, name) {
   });
   if (!res.ok) throw new Error(`[WAM] preset delete failed: ${res.status} ${await res.text()}`);
 }
+
+export const USER_PRESET_KEY_PREFIX = "wam-user-presets-";
+
+/**
+ * Collect every instrument's user presets saved in `storage` into one portable JSON bundle.
+ */
+export function serializeUserPresetsBundle(storage = globalThis.localStorage) {
+  const instruments = {};
+  if (storage) {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key || !key.startsWith(USER_PRESET_KEY_PREFIX)) continue;
+      const clsName = key.slice(USER_PRESET_KEY_PREFIX.length);
+      if (!clsName) continue;
+      try {
+        const parsed = JSON.parse(storage.getItem(key) || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+          instruments[clsName] = parsed;
+        }
+      } catch {
+        // ignore corrupted entry
+      }
+    }
+  }
+  return {
+    format: "wam-user-presets",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    instruments,
+  };
+}
+
+/**
+ * Validate and import user presets from a parsed object or JSON string (supports both
+ * the multi-instrument `{ format: "wam-user-presets", instruments: {...} }` bundle and
+ * single-instrument `{ PresetName: params }` maps when `fallbackInstrument` is supplied).
+ */
+export function importUserPresetsBundle(rawJson, { storage = globalThis.localStorage, fallbackInstrument = null } = {}) {
+  const data = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Preset JSON must be an object");
+  }
+
+  let mapByInstrument;
+  if (data.instruments && typeof data.instruments === "object" && !Array.isArray(data.instruments)) {
+    mapByInstrument = data.instruments;
+  } else if (fallbackInstrument) {
+    mapByInstrument = { [fallbackInstrument]: data };
+  } else {
+    throw new Error("Invalid preset bundle format (missing instruments map)");
+  }
+
+  let importedCount = 0;
+  const instrumentNames = [];
+  for (const [clsName, presets] of Object.entries(mapByInstrument)) {
+    if (!clsName || !presets || typeof presets !== "object" || Array.isArray(presets)) continue;
+    const key = `${USER_PRESET_KEY_PREFIX}${clsName}`;
+    let existing = {};
+    try {
+      const raw = storage?.getItem?.(key);
+      if (raw) existing = JSON.parse(raw) || {};
+    } catch {
+      existing = {};
+    }
+    let addedHere = 0;
+    for (const [presetName, params] of Object.entries(presets)) {
+      if (!presetName || !params || typeof params !== "object" || Array.isArray(params)) continue;
+      existing[presetName] = params;
+      addedHere += 1;
+      importedCount += 1;
+    }
+    if (addedHere > 0) {
+      storage?.setItem?.(key, JSON.stringify(existing));
+      instrumentNames.push(clsName);
+    }
+  }
+
+  if (importedCount === 0) {
+    throw new Error("No valid preset entries found in JSON");
+  }
+  return { importedCount, instrumentNames };
+}

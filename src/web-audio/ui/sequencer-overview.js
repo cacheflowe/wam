@@ -21,19 +21,19 @@ const CSS = /* css */ `
   .wam-so-row { display: grid; grid-template-columns: 92px 1fr 22px; align-items: center; gap: 6px;
     padding: 2px 4px; border-left: 2px solid transparent; border-right: 2px solid transparent; }
   .wam-so-row[data-win] { border-color: #8a8aa8; background: #ffffff06; }
-  .wam-so-row[data-win-first] { border-top: 2px solid #8a8aa8; border-radius: 4px 4px 0 0; }
-  .wam-so-row[data-win-last] { border-bottom: 2px solid #8a8aa8; border-radius: 0 0 4px 4px; }
-  .wam-so-row[data-win-first][data-win-last] { border-radius: 4px; }
+  .wam-so-row[data-win-first] { border-top: 2px solid #8a8aa8; border-radius: var(--wam-radius-ctrl, 4px) var(--wam-radius-ctrl, 4px) 0 0; }
+  .wam-so-row[data-win-last] { border-bottom: 2px solid #8a8aa8; border-radius: 0 0 var(--wam-radius-ctrl, 4px) var(--wam-radius-ctrl, 4px); }
+  .wam-so-row[data-win-first][data-win-last] { border-radius: var(--wam-radius-ctrl, 4px); }
   .wam-so-name { display: flex; align-items: center; gap: 4px; min-width: 0; cursor: pointer;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wam-so-name::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 2px;
+  .wam-so-name::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: var(--wam-radius-ctrl, 2px);
     background: color-mix(in srgb, var(--c) 45%, #222); transition: background 80ms; }
   .wam-so-row[data-flash] .wam-so-name::before,
   .wam-so-row[data-focused] .wam-so-name::before { background: var(--c); }
   .wam-so-row[data-focused] .wam-so-name { color: #fff; font-weight: 600; }
   .wam-so-noseq { font-size: .6rem; opacity: .45; font-style: italic; padding: 0 4px; }
   .wam-so-steps { display: grid; grid-template-columns: repeat(8, 1fr) 4px repeat(8, 1fr); gap: 2px; }
-  .wam-so-cell { height: 12px; border-radius: 2px; cursor: pointer;
+  .wam-so-cell { height: 12px; border-radius: var(--wam-radius-ctrl, 2px); cursor: pointer;
     background: color-mix(in srgb, var(--c) 14%, var(--wam-bg-well, #15151e)); }
   .wam-so-cell:nth-child(4n+1) { box-shadow: inset 1px 0 0 #ffffff14; }
   .wam-so-cell[data-on] { background: var(--c); }
@@ -41,7 +41,7 @@ const CSS = /* css */ `
   .wam-so-cell[data-on][data-head] { background: #fff; }
   .wam-so-row[data-silenced] .wam-so-cell[data-on] { opacity: .35; }
   .wam-so-gap { pointer-events: none; }
-  .wam-so-mute { font-size: .62rem; text-align: center; cursor: pointer; border-radius: 3px;
+  .wam-so-mute { font-size: .62rem; text-align: center; cursor: pointer; border-radius: var(--wam-radius-ctrl, 3px);
     border: 1px solid var(--wam-border-ctrl, #333345); opacity: .6; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; touch-action: manipulation; }
   .wam-so-row[data-muted] .wam-so-mute { background: #a22; border-color: #c44; color: #fff; opacity: 1; }
@@ -49,7 +49,7 @@ const CSS = /* css */ `
 
   /* Jam */
   .wam-so-jam { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .wam-so-pad { aspect-ratio: 1.6; border-radius: 4px; cursor: pointer; display: flex; align-items: flex-end;
+  .wam-so-pad { aspect-ratio: 1.6; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; display: flex; align-items: flex-end;
     padding: 3px 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
     color: #fff; font-size: .62rem; border: 1px solid color-mix(in srgb, var(--c) 60%, #333344);
     background: color-mix(in srgb, var(--c) 28%, #1d1d27); transition: background 60ms, border-color 60ms;
@@ -64,7 +64,7 @@ const CSS = /* css */ `
     padding: 3px; align-items: stretch; }
   .wam-so-pad-title { grid-column: 1 / -1; font-size: .56rem; line-height: 1.1; overflow: hidden;
     white-space: nowrap; text-overflow: ellipsis; opacity: .9; }
-  .wam-so-subpad { border-radius: 2px; display: flex; align-items: center; justify-content: center;
+  .wam-so-subpad { border-radius: var(--wam-radius-ctrl, 2px); display: flex; align-items: center; justify-content: center;
     font-size: .56rem; font-family: monospace; color: #e2e8f0;
     background: color-mix(in srgb, var(--c) 18%, #14141d); border: 1px solid color-mix(in srgb, var(--c) 45%, #2a2a3a);
     transition: background 60ms, color 60ms; }

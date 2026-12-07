@@ -6,7 +6,17 @@
  * Composed by WebAudioControlsBase (as `this._presetPanel`).
  */
 import { MUTATE_AMOUNTS, SoundHistory, captureValues, mutateValues, randomizeValues } from "../../global/sound-design.js";
-import { canWritePresets, deletePresetFromRepo, presetParamDefs, presetTags, removePreset, savePresetToRepo, upsertPreset } from "../../global/presets.js";
+import {
+  canWritePresets,
+  deletePresetFromRepo,
+  importUserPresetsBundle,
+  presetParamDefs,
+  presetTags,
+  removePreset,
+  savePresetToRepo,
+  serializeUserPresetsBundle,
+  upsertPreset,
+} from "../../global/presets.js";
 import { quantize, scaleFromNormalized } from "../../global/param-schema.js";
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
@@ -185,6 +195,30 @@ export class PresetPanel {
           this.saveCurrentAsPreset(),
         ),
       );
+      const exportBtn = mkBtn("⬇", "Download all saved user presets as a .json file", () =>
+        this.downloadUserPresetsJson(),
+      );
+      exportBtn.setAttribute("data-preset-export", "");
+      const importInput = document.createElement("input");
+      importInput.type = "file";
+      importInput.accept = ".json,application/json";
+      importInput.hidden = true;
+      importInput.setAttribute("data-preset-import-input", "");
+      const importBtn = mkBtn("⬆", "Import user presets from a .json file", () => importInput.click());
+      importBtn.setAttribute("data-preset-import", "");
+      importInput.addEventListener("change", async () => {
+        const file = importInput.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          this.importUserPresetsJson(text);
+        } catch (err) {
+          alert?.(`Preset import failed: ${err?.message || err}`);
+        } finally {
+          importInput.value = "";
+        }
+      });
+      actionsRow.append(exportBtn, importBtn, importInput);
     }
     if (inlineCuration) {
       actionsRow.appendChild(
@@ -433,6 +467,35 @@ export class PresetPanel {
       alert(`${names.length} preset(s) copied to clipboard.`);
       console.log(`[WAM] Exported ${names.length} user presets for ${this._host._instrument?.constructor.name}:\n${json}`);
     });
+  }
+
+  downloadUserPresetsJson() {
+    const bundle = serializeUserPresetsBundle();
+    const clsName = this._host?._instrument?.constructor?.name;
+    if (clsName && Object.keys(bundle.instruments).length === 0) {
+      // Offer the currently tweaked patch if no user presets were saved yet
+      const curName = this.select?.value ? `${this.select.value} (Custom)` : "Custom";
+      bundle.instruments[clsName] = { [curName]: this.captureSoundPreset() };
+    }
+    const json = JSON.stringify(bundle, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL?.(blob);
+    if (url) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "wam-presets.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL?.(url), 1000);
+    }
+    return bundle;
+  }
+
+  importUserPresetsJson(rawJson) {
+    const res = importUserPresetsBundle(rawJson, {
+      fallbackInstrument: this._host?._instrument?.constructor?.name ?? null,
+    });
+    this.refreshUserOptions();
+    return res;
   }
 
   // ---- Sound design (randomize / mutate / undo / section locks) ----

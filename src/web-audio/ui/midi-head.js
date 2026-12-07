@@ -27,7 +27,7 @@ export const MIDI_HEAD_CSS = /* css */ `
     color: var(--wam-text-primary, #c8c8e0);
     background: var(--wam-bg-surface, #101018);
     border: 1px solid var(--wam-border-panel, #27273a);
-    border-radius: 10px;
+    border-radius: var(--wam-radius-panel, 10px);
     padding: 8px 9px 10px;
     box-shadow: var(--wam-shadow-panel, 0 3px 12px rgba(0, 0, 0, 0.28));
   }
@@ -69,7 +69,7 @@ export const MIDI_HEAD_CSS = /* css */ `
     font-size: 0.6rem;
     font-weight: 600;
     padding: 1px 7px;
-    border-radius: 999px;
+    border-radius: var(--wam-radius-pill, 999px);
     background: var(--wam-bg-pill, #191924);
     border: 1px solid var(--wam-border-ctrl, #303044);
     color: var(--wam-text-secondary, #8e8eae);
@@ -115,9 +115,9 @@ export const MIDI_HEAD_CSS = /* css */ `
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
-  .wam-midi-tabs > .wam-midi-tab:first-child { border-radius: 4px 0 0 4px; }
-  .wam-midi-tabs > .wam-midi-tab:last-child { border-radius: 0 4px 4px 0; }
-  .wam-midi-tabs > .wam-midi-tab:only-child { border-radius: 4px; }
+  .wam-midi-tabs > .wam-midi-tab:first-child { border-radius: var(--wam-radius-ctrl, 4px) 0 0 var(--wam-radius-ctrl, 4px); }
+  .wam-midi-tabs > .wam-midi-tab:last-child { border-radius: 0 var(--wam-radius-ctrl, 4px) var(--wam-radius-ctrl, 4px) 0; }
+  .wam-midi-tabs > .wam-midi-tab:only-child { border-radius: var(--wam-radius-ctrl, 4px); }
   .wam-midi-tabs > .wam-midi-tab:not(:first-child) { border-left: 0; }
   .wam-midi-tab:hover:not([data-active]):not([data-on]),
   .wam-midi-chip:hover:not(:disabled):not([data-active]) {
@@ -133,7 +133,7 @@ export const MIDI_HEAD_CSS = /* css */ `
 
   /* Standalone state / navigation chips (Rec, Scale, Oct -/+, ▲/▼, ◀/▶) */
   .wam-midi-chip {
-    border-radius: 4px;
+    border-radius: var(--wam-radius-ctrl, 4px);
   }
   .wam-midi-chip:disabled {
     opacity: 0.3;
@@ -198,7 +198,7 @@ export const MIDI_HEAD_CSS = /* css */ `
   .wam-midi-frame {
     background: var(--wam-bg-well, #15151f);
     border: 1px solid var(--wam-border-panel, #2a2a3c);
-    border-radius: 8px;
+    border-radius: var(--wam-radius-section, 8px);
     padding: 7px 6px;
   }
   .wam-midi-8x-grid {

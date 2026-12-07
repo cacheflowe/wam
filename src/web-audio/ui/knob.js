@@ -105,7 +105,8 @@ export default class WebAudioKnob extends HTMLElement {
     }
     if (!this._built) return;
     if (name === "value") {
-      const num = parseFloat(val);
+      const parsed = parseFloat(val);
+      const num = Number.isFinite(parsed) ? parsed : (Number.isFinite(this._logMin) ? this._logMin : 0);
       this._setDisplayValue(num);
       this._renderArc(this._valueToNorm(num));
     } else if (name === "label") {
@@ -118,9 +119,12 @@ export default class WebAudioKnob extends HTMLElement {
       else this.removeAttribute("data-size");
     } else if (name === "min" || name === "max" || name === "scale") {
       this._isLog = this.getAttribute("scale") === "log";
-      this._logMin = parseFloat(this.getAttribute("min") || "0");
-      this._logMax = parseFloat(this.getAttribute("max") || "1");
-      const num = parseFloat(this.getAttribute("value") || this._logMin);
+      const parsedMin = parseFloat(this.getAttribute("min") || "0");
+      const parsedMax = parseFloat(this.getAttribute("max") || "1");
+      this._logMin = Number.isFinite(parsedMin) ? parsedMin : 0;
+      this._logMax = Number.isFinite(parsedMax) ? parsedMax : 1;
+      const parsedVal = parseFloat(this.getAttribute("value") || "");
+      const num = Number.isFinite(parsedVal) ? parsedVal : this._logMin;
       this._renderArc(this._valueToNorm(num));
     }
   }
@@ -134,7 +138,8 @@ export default class WebAudioKnob extends HTMLElement {
   }
 
   set value(v) {
-    const num = typeof v === "number" ? v : parseFloat(v);
+    const raw = typeof v === "number" ? v : parseFloat(v);
+    const num = Number.isFinite(raw) ? raw : (Number.isFinite(this._logMin) ? this._logMin : 0);
     this.setAttribute("value", num);
     if (!this._built) return;
     this._setDisplayValue(num);
@@ -302,11 +307,15 @@ export default class WebAudioKnob extends HTMLElement {
 
   _valueToNorm(value) {
     if (!Number.isFinite(value)) return 0;
-    if (this._isLog) return clamp01(this._toSlider(value));
+    if (this._isLog) {
+      const logNorm = this._toSlider(value);
+      return Number.isFinite(logNorm) ? clamp01(logNorm) : 0;
+    }
     const min = parseFloat(this.getAttribute("min") || "0");
     const max = parseFloat(this.getAttribute("max") || "1");
-    if (max === min) return 0;
-    return clamp01((value - min) / (max - min));
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max === min) return 0;
+    const raw = (value - min) / (max - min);
+    return Number.isFinite(raw) ? clamp01(raw) : 0;
   }
 
   _snapToStep(value, step, min) {
@@ -326,15 +335,17 @@ export default class WebAudioKnob extends HTMLElement {
   // ---- SVG arc rendering ----
 
   _renderArc(norm) {
+    if (!this._svgArc || !this._svgDot) return;
+    const n = Number.isFinite(norm) ? clamp01(norm) : 0;
     const svgSize = 40;
     const cx = svgSize / 2;
     const cy = svgSize / 2;
     const r = 16;
 
-    const endAngle = WebAudioKnob.ARC_START + norm * WebAudioKnob.ARC_RANGE;
+    const endAngle = WebAudioKnob.ARC_START + n * WebAudioKnob.ARC_RANGE;
 
     // Value arc — only draw if there's meaningful fill
-    if (norm > 0.005) {
+    if (n > 0.005) {
       this._svgArc.setAttribute("d", this._describeArc(cx, cy, r, WebAudioKnob.ARC_START, endAngle));
       this._svgArc.style.display = "";
     } else {
@@ -344,8 +355,10 @@ export default class WebAudioKnob extends HTMLElement {
     // Position dot
     const dotAngle = endAngle;
     const rad = (dotAngle * Math.PI) / 180;
-    this._svgDot.setAttribute("cx", cx + r * Math.cos(rad));
-    this._svgDot.setAttribute("cy", cy + r * Math.sin(rad));
+    const dotCx = cx + r * Math.cos(rad);
+    const dotCy = cy + r * Math.sin(rad);
+    this._svgDot.setAttribute("cx", Number.isFinite(dotCx) ? dotCx : cx);
+    this._svgDot.setAttribute("cy", Number.isFinite(dotCy) ? dotCy : cy);
   }
 
   _describeArc(cx, cy, r, startAngle, endAngle) {

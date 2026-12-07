@@ -30,6 +30,7 @@ export default class WebAudioTimeStretch {
     this.ctx = ctx;
     this._node = null;
     this._ready = false;
+    this._failed = false;
     this._pendingBuffer = null;
     this._pendingMessages = [];
 
@@ -43,36 +44,48 @@ export default class WebAudioTimeStretch {
   }
 
   async _init() {
-    const url = new URL("./time-stretch.worklet.js", import.meta.url);
-    await this.ctx.audioWorklet.addModule(url);
+    try {
+      const url = new URL("./time-stretch.worklet.js", import.meta.url);
+      await this.ctx.audioWorklet.addModule(url);
 
-    this._node = new AudioWorkletNode(this.ctx, "time-stretch-processor", {
-      numberOfInputs: 0,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      processorOptions: {
-        sampleRate: this.ctx.sampleRate,
-      },
-    });
-    this._node.connect(this._out);
+      this._node = new AudioWorkletNode(this.ctx, "time-stretch-processor", {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        processorOptions: {
+          sampleRate: this.ctx.sampleRate,
+        },
+      });
+      this._node.connect(this._out);
 
-    this._node.port.onmessage = (e) => {
-      if (e.data.type === "ended") {
-        this.onended?.();
+      this._node.port.onmessage = (e) => {
+        if (e.data.type === "ended") {
+          this.onended?.();
+        }
+      };
+
+      this._ready = true;
+
+      // Flush anything queued before the worklet was ready
+      if (this._pendingBuffer) {
+        this._sendBuffer(this._pendingBuffer);
+        this._pendingBuffer = null;
       }
-    };
-
-    this._ready = true;
-
-    // Flush anything queued before the worklet was ready
-    if (this._pendingBuffer) {
-      this._sendBuffer(this._pendingBuffer);
+      for (const msg of this._pendingMessages) {
+        this._node.port.postMessage(msg);
+      }
+      this._pendingMessages = [];
+    } catch (err) {
+      this._failed = true;
+      this._ready = false;
       this._pendingBuffer = null;
+      this._pendingMessages = [];
+      console.warn("[WebAudioTimeStretch] AudioWorklet unavailable:", err?.message || err);
     }
-    for (const msg of this._pendingMessages) {
-      this._node.port.postMessage(msg);
-    }
-    this._pendingMessages = [];
+  }
+
+  get failed() {
+    return this._failed;
   }
 
   // ---- Ready ----
@@ -90,6 +103,7 @@ export default class WebAudioTimeStretch {
    * @param {AudioBuffer} audioBuffer
    */
   setBuffer(audioBuffer) {
+    if (this._failed) return;
     if (!this._ready) {
       this._pendingBuffer = audioBuffer;
       return;
@@ -98,6 +112,7 @@ export default class WebAudioTimeStretch {
   }
 
   _sendBuffer(audioBuffer) {
+    if (this._failed || !this._node) return;
     const channels = [];
     const transferList = [];
     for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
@@ -131,7 +146,8 @@ export default class WebAudioTimeStretch {
   }
 
   _postOrQueue(msg) {
-    if (this._ready) {
+    if (this._failed) return;
+    if (this._ready && this._node) {
       this._node.port.postMessage(msg);
     } else {
       this._pendingMessages.push(msg);
@@ -141,26 +157,26 @@ export default class WebAudioTimeStretch {
   // ---- AudioParam accessors ----
 
   get timeStretch() {
-    return this._node?.parameters.get("timeStretch")?.value ?? 1.0;
+    return this._node?.parameters?.get?.("timeStretch")?.value ?? 1.0;
   }
   set timeStretch(v) {
-    const param = this._node?.parameters.get("timeStretch");
+    const param = this._node?.parameters?.get?.("timeStretch");
     if (param) param.setValueAtTime(v, this.ctx.currentTime);
   }
 
   get pitchShift() {
-    return this._node?.parameters.get("pitchShift")?.value ?? 0;
+    return this._node?.parameters?.get?.("pitchShift")?.value ?? 0;
   }
   set pitchShift(v) {
-    const param = this._node?.parameters.get("pitchShift");
+    const param = this._node?.parameters?.get?.("pitchShift");
     if (param) param.setValueAtTime(v, this.ctx.currentTime);
   }
 
   get grainSize() {
-    return this._node?.parameters.get("grainSize")?.value ?? 0.06;
+    return this._node?.parameters?.get?.("grainSize")?.value ?? 0.06;
   }
   set grainSize(v) {
-    const param = this._node?.parameters.get("grainSize");
+    const param = this._node?.parameters?.get?.("grainSize");
     if (param) param.setValueAtTime(v, this.ctx.currentTime);
   }
 

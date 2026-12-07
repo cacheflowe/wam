@@ -41,8 +41,12 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     expect(monolithBlock).toContain("--wam-radius-panel: 0px;");
     expect(monolithBlock).toContain("--wam-radius-section: 0px;");
     expect(monolithBlock).toContain("--wam-radius-ctrl: 0px;");
+    expect(monolithBlock).toContain("--wam-radius-pill: 0px;");
     expect(monolithBlock).toContain("--wam-text-primary: #c4c8d0;");
     expect(monolithBlock).not.toContain("--wam-text-primary: #ffffff;");
+    for (const sel of [".wam-midi-frame", ".wam-hw-btn", ".wam-so-pad", ".wam-lk-pad", ".wam-vh-card"]) {
+      expect(monolithBlock).toContain(sel);
+    }
   });
 
   it("applyTheme & initTheme update dataset.wamTheme, persist to localStorage, and fire THEME_CHANGE", () => {

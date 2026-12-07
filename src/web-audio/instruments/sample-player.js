@@ -1,5 +1,5 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, sampleLabelFromFile, readFileAsDataUri } from "../global/sample-utils.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
@@ -640,7 +640,32 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       await this._instrument.ensureSampleLoaded(key);
       this._instrument.triggerDrum(0.9, 0.5, ctx.currentTime);
     });
-    actionRow.append(randBtn, playBtn);
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "audio/*";
+    fileInput.hidden = true;
+    fileInput.setAttribute("data-sample-file-input", "");
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className = "wam-wave-btn";
+    loadBtn.textContent = "📂 LOAD";
+    loadBtn.title = "Load an audio file (WAV/MP3/OGG/FLAC) from disk";
+    loadBtn.setAttribute("data-sample-file-btn", "");
+    loadBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const dataUri = await readFileAsDataUri(file);
+        const ok = await this.loadEmbeddedSample(file.name, dataUri);
+        if (ok) this._auditionIfRunning(this._instrument?.activeSampleKey);
+      } catch (err) {
+        console.warn("[Sampler] Failed to read selected audio file:", err);
+      } finally {
+        fileInput.value = "";
+      }
+    });
+    actionRow.append(randBtn, playBtn, loadBtn, fileInput);
     randWrap.appendChild(actionRow);
     sampleCtrl.appendChild(randWrap);
 

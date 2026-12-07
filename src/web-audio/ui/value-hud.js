@@ -40,7 +40,7 @@ const CSS = /* css */ `
   wam-value-hud .wam-vh-card {
     pointer-events: auto; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;
     margin-top: 6px;
-    background: var(--wam-bg-overlay, rgba(24, 24, 40, 0.96)); color: var(--wam-text-primary, #fff); border: 1px solid var(--wam-border-active, #4a4a7a); border-radius: 10px;
+    background: var(--wam-bg-overlay, rgba(24, 24, 40, 0.96)); color: var(--wam-text-primary, #fff); border: 1px solid var(--wam-border-active, #4a4a7a); border-radius: var(--wam-radius-panel, 10px);
     padding: 6px 10px; box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0, 0, 0, 0.45)); font-size: 0.8rem;
   }
   wam-value-hud .wam-vh-info {
@@ -52,7 +52,7 @@ const CSS = /* css */ `
   wam-value-hud .wam-vh-nub {
     pointer-events: auto; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 3px;
     background: var(--wam-bg-overlay, rgba(20, 20, 34, 0.92)); border: 1px solid var(--wam-border-ctrl, #3a3a5c); border-top: none;
-    border-radius: 0 0 10px 10px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+    border-radius: 0 0 var(--wam-radius-panel, 10px) var(--wam-radius-panel, 10px); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
   }
   wam-value-hud[data-active] .wam-vh-nub {
     border-color: var(--wam-border-active, #4a4a7a);
@@ -63,11 +63,11 @@ const CSS = /* css */ `
   wam-value-hud .wam-vh-note { width: 100%; text-align: center; color: var(--wam-ui-accent, #8fd); font-size: 0.72rem; }
   wam-value-hud .wam-vh-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation; flex: 0 0 auto; white-space: nowrap;
-    min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: 6px; text-align: center; line-height: 32px;
+    min-width: 36px; min-height: 32px; padding: 0 8px; border-radius: var(--wam-radius-ctrl, 6px); text-align: center; line-height: 32px;
     background: var(--wam-bg-elevated, #2a2a44); border: 1px solid var(--wam-border-ctrl, #44446a); color: var(--wam-text-primary, #fff); font-size: 0.85rem;
   }
   wam-value-hud .wam-vh-btn.wam-vh-nub-btn {
-    min-width: 28px; min-height: 22px; line-height: 22px; padding: 0 6px; font-size: 0.78rem; border-radius: 5px;
+    min-width: 28px; min-height: 22px; line-height: 22px; padding: 0 6px; font-size: 0.78rem; border-radius: var(--wam-radius-ctrl, 5px);
   }
   wam-value-hud .wam-vh-btn:hover { border-color: var(--wam-border-ctrl-hover, #88a); }
   wam-value-hud .wam-vh-btn[disabled] { opacity: 0.3; cursor: default; }

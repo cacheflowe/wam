@@ -47,7 +47,7 @@ function injectTransportCSS() {
     wam-transport .wam-strip-jam-group { order: -1; }
     wam-transport .wam-strip-viz-group {
       order: 0; flex: 1 1 70px; min-width: 56px; max-width: 140px;
-      background: var(--wam-bg-well, #0a0a12); border: 1px solid var(--wam-border-panel, #222236); border-radius: 4px; padding: 1px 4px;
+      background: var(--wam-bg-well, #0a0a12); border: 1px solid var(--wam-border-panel, #222236); border-radius: var(--wam-radius-ctrl, 4px); padding: 1px 4px;
     }
     wam-transport .wam-strip-viz-group wam-waveform { flex: 1; height: 18px; }
     wam-transport .wam-strip-bpm-group { order: 0; flex: 1.5 1 130px; min-width: 112px; }
@@ -58,7 +58,7 @@ function injectTransportCSS() {
     wam-transport .wam-strip-nav-group { margin-left: 0; align-items: center; }
     wam-transport .wam-play-btn {
       height: 24px; min-height: 24px; padding: 0 10px; margin: 0;
-      font-weight: 600; border-radius: 4px;
+      font-weight: 600; border-radius: var(--wam-radius-ctrl, 4px);
     }
     wam-transport .wam-play-btn.wam-playing {
       background: #193824; border-color: #3cb54f; color: #8ef5a2;
@@ -88,7 +88,7 @@ function injectTransportCSS() {
       grid-column: 2; grid-row: 2; text-align: left; line-height: 1; font-size: 0.62rem; font-variant-numeric: tabular-nums;
     }
     wam-transport .wam-toggle-btn {
-      margin: 0; height: 21px; min-height: 21px; padding: 0 7px; font-size: 0.68rem; border-radius: 4px;
+      margin: 0; height: 21px; min-height: 21px; padding: 0 7px; font-size: 0.68rem; border-radius: var(--wam-radius-ctrl, 4px);
     }
     wam-transport .wam-section-fx { border-top: 1px solid var(--wam-border-divider, #24243a); }
   `;

@@ -18,7 +18,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
 
   .wam-lk-pad {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    min-height: 34px; padding: 2px 3px; border-radius: 4px;
+    min-height: 34px; padding: 2px 3px; border-radius: var(--wam-radius-ctrl, 4px);
     border: 1px solid var(--wam-border-ctrl, #333344); background: var(--wam-bg-elevated, #1d1d27); color: var(--wam-text-primary, #c8c8e0);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; position: relative; overflow: hidden; transition: background 60ms, border-color 60ms;
@@ -44,7 +44,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
 
   .wam-lk-btn {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    min-height: 24px; padding: 1px 3px; border-radius: 4px;
+    min-height: 24px; padding: 1px 3px; border-radius: var(--wam-radius-ctrl, 4px);
     border: 1px solid var(--wam-border-ctrl, #333344); background: var(--wam-bg-elevated, #1d1d27); color: var(--wam-text-primary, #c8c8e0);
     display: flex; align-items: center; justify-content: center; text-align: center;
     font-size: 0.56rem; font-weight: 600;
@@ -55,11 +55,11 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-btn[data-lit="cyan"] { background: #164e63; border-color: #38bdf8; color: #fff; }
 
   /* 25-key 2-octave mini-keyboard */
-  .wam-lk-keys { position: relative; height: 48px; margin-top: 2px; border-radius: 4px; overflow: hidden; }
+  .wam-lk-keys { position: relative; height: 48px; margin-top: 2px; border-radius: var(--wam-radius-ctrl, 4px); overflow: hidden; }
   .wam-lk-whites { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 2px; height: 100%; }
   .wam-lk-wkey {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    height: 100%; background: #d6d9e6; color: #222; border-radius: 0 0 3px 3px;
+    height: 100%; background: #d6d9e6; color: #222; border-radius: 0 0 var(--wam-radius-ctrl, 3px) var(--wam-radius-ctrl, 3px);
     display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px;
     font-size: 0.5rem; font-weight: 600;
   }
@@ -68,7 +68,7 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-bkey {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     position: absolute; top: 0; height: 60%; width: 4.5%; transform: translateX(-50%);
-    background: #14151e; border: 1px solid #2d3042; border-radius: 0 0 3px 3px; z-index: 2;
+    background: #14151e; border: 1px solid #2d3042; border-radius: 0 0 var(--wam-radius-ctrl, 3px) var(--wam-radius-ctrl, 3px); z-index: 2;
   }
   .wam-lk-bkey[data-pressed] { background: #38bdf8; border-color: #fff; }
 
