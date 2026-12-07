@@ -128,5 +128,19 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     wf._canvas.width = 320;
     wf._draw();
     expect(fillRect).toHaveBeenCalledTimes(64);
+
+    // Non-divisible widths render contiguous flush bars with zero gaps
+    for (const [w, expectedBins] of [[110, 32], [275, 64]]) {
+      fillRect.mockClear();
+      wf._canvas.width = w;
+      wf._draw();
+      expect(fillRect).toHaveBeenCalledTimes(expectedBins);
+      let prevEnd = 0;
+      for (const [x, , bw] of fillRect.mock.calls) {
+        expect(x).toBe(prevEnd);
+        prevEnd = x + bw;
+      }
+      expect(prevEnd).toBe(w);
+    }
   });
 });

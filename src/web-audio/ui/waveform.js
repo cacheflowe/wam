@@ -317,11 +317,9 @@ export default class WebAudioWaveform extends HTMLElement {
     const ctx = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
     ctx.clearRect(0, 0, w, h);
 
-    // Fixed 32 or 64 frequency bins fitted cleanly edge-to-edge across the canvas
+    // Fixed 32 or 64 frequency bins fitted flush edge-to-edge across the canvas
     const numBars = WebAudioWaveform.barCountForWidth(w);
     const slotW = w / numBars;
-    const gap = slotW >= 4 ? 1 : 0;
-    const barWidth = Math.max(1, Math.floor(slotW - gap));
     const [r, g, b] = this._colorRGB;
     const useLog = len >= numBars * 2;
     const maxLogBin = Math.max(2, Math.floor(len * 0.65));
@@ -342,11 +340,13 @@ export default class WebAudioWaveform extends HTMLElement {
       const intensity = sum / count / 255;
 
       const barH = intensity * h;
-      const x = Math.floor(i * slotW);
+      const x0 = Math.round(i * slotW);
+      const x1 = Math.round((i + 1) * slotW);
+      const barWidth = Math.max(1, x1 - x0);
       // Brighter bars at higher intensity
       const bright = 0.3 + intensity * 0.7;
       ctx.fillStyle = `rgb(${Math.round(r * bright)},${Math.round(g * bright)},${Math.round(b * bright)})`;
-      ctx.fillRect(x, h - barH, barWidth, barH);
+      ctx.fillRect(x0, h - barH, barWidth, barH);
     }
   }
 
