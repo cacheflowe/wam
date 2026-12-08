@@ -45,7 +45,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Song-writing rethink: Scene / Sequence-Bank combos (Tracker long-term — discuss)** | High | Rethink Tracker as a song-writing & performance tool with a bank of multi-instrument sequence preset combos (enabling/switching per-instrument sequences to progress through song sections); discuss design before coding |
 | **Vocoder polish & testing** | Low | Deprioritized specialty item; gate threshold added, remaining: latency & carrier routing |
 | **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)) |
-| **Audio/Visual 4-bar loop renderer & exporter** | Future | Render a seamless 4-bar looping audio + visual export of the active Playground arrangement (offline/real-time A/V capture paired with a visual component) |
+| **Audio/Visual 4-bar loop renderer & exporter** | *Done (2026-12-07)* | Seamless 4-bar looping WAV / WebM / MP4 capture paired with Data HUD or 3D Visuals (`loop-exporter.js`, `pcm-capture.worklet.js`, `loop-exporter-modal.js`) |
 | **Revisit global / automated Evolve (`Conductor`)** | Low | Re-evaluate mental model, UI visibility, and how automatic `Energy` / `Drift` variations behave across multi-pattern chains |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock (note input & step recording shipped via `launchkey-controller.js` + `Playback.playNote()`) |
 | **Inline Sampler file picker** | — | *Done (2026-12-06)* — inline `📂 LOAD` picker in `WebAudioSamplePlayerControls` (`sample-player.js`) alongside page-level audio drop |
@@ -57,6 +57,8 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Per-instrument animated graphics / doodads (Acid quacking duck & friends)** | Low | *Phase 1 Done (2026-12-06)* — SVG doodads ([instrument-doodads.js](../../src/visuals/hud/instrument-doodads.js)): Acid quacking duck (`cutoff` crouch stance + trigger beak/quack), piston, burst, cymbal, wave & radar; remaining: bespoke characters for more synth/drum instruments |
 | **Visualizer modes** | Medium | Corner position presets (LED panel capture); focused-knob full-view mode |
 | **Multi-section songs** | — | Moved to [active/tracker-mode.md](active/tracker-mode.md) |
+| **Synced device / tablet focused controller UI** | Medium | Full-screen modal focus mode for `<wam-hardware-map>` (LCXL), `<wam-sequencer-overview>` (Launchpad), and `<wam-launchkey-map>` (Launchkey) with container-responsive CSS (`@container`) so a synced tablet can act as a live knob-map legend or standalone touch controller when physical MIDI hardware isn't on hand |
+| **Global send / return FX bus** | Medium | Shared global send FX buses (Delay, Reverb, plus optional parallel glue/drive, dub filter-delay, stereo chorus/shimmer, and sidechain-ducked wet returns) fed by per-instrument FX send-mix controls |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |
 | **npm package publication** | Low | Named module exports per instrument |
 
@@ -77,6 +79,17 @@ Ideas captured for making each controller more self-sufficient when part of the 
 - **Launchkey Mini MK3 standalone fallback**: Add a knob-bank toggle (`Master / FX` vs `Focused Synth Top-8`, auto-defaulting to `Focused Synth` when LCXL isn't connected) and match Launchpad's tap-Mute / hold-Solo on `Stop/Solo/Mute`.
 - **Launchpad Mini MK3 (`Keys` / `User` buttons)**: Map the unused `Keys` top button to a scale-locked note grid (optional split with top 2 step rows for punching pitches without Launchkey), and consider `User` for 8-column LED volume faders / Perform pads (with `Swap L↔R` on long-press when dual Launchpads are connected).
 - **Launch Control XL (`MIXER` / `PERFORM` / `◀/▶`)**: Add hold-to-Solo on `MIXER` Mute buttons, add a `Master / FX / Evolve` page to `◀/▶` knob paging for running without Launchkey, and prune/repurpose underused `PERFORM` buttons (`Pattern A–D`, `Keep / Return`).
+
+### Synced Tablet Controller Focus & Global Send FX Notes (2026-12-08)
+
+- **Synced Device / Tablet Focused Controller UI**:
+  - Allow a synced client (or the main window) to pop `<wam-hardware-map>` (LCXL), `<wam-sequencer-overview>` (Launchpad), or `<wam-launchkey-map>` (Launchkey) into a full-viewport modal focus mode (potentially addressable via URL/sync view param so a tablet opens straight into a single controller).
+  - Dual purpose: (1) an always-readable live legend showing what physical knobs/pads currently control, and (2) a touch-playable replacement surface when physical MIDI hardware isn't connected.
+  - Refactor each controller UI's layout to use CSS container queries (`container-type: inline-size` / `@container`) and fluid sizing so knobs, faders, step pads, and labels scale up cleanly to fill tablet/desktop viewports rather than staying sized for narrow sidebars.
+- **Global Send / Return FX Bus**:
+  - Add shared master-level send/return buses alongside each instrument's insert `FxChain`, exposing per-instrument send-level knobs (pre- or post-fader) in the instrument FX section to mix each voice into the shared returns.
+  - Core candidates: **Global Delay** (BPM-synced ping-pong/stereo tape delay so all sent tracks share one cohesive echo space) and **Global Reverb** (shared room/hall/plate space that glues drums + synths together while saving CPU vs. per-track convolvers).
+  - Additional send-bus candidates to consider: **Parallel Saturation / Tape Glue** (New York-style parallel grit/compression return), **Dub Filter-Delay / Feedback Send** (resonant bandpass/highpass + tape delay with dub throw/feedback swell), **Stereo Chorus / Shimmer Wash** (wide modulated or pitch-shifted ambient tail), **Bitcrush / Lo-Fi Bus**, and **Sidechain-Ducked Wet Return** (routing the reverb/delay return through the existing sidechain ducking key so big washes pump cleanly around the kick).
 
 ### Humanization (remaining)
 
