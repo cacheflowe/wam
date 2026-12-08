@@ -32,7 +32,24 @@ function StageLoop({ bus, autoCycleBars, onCycleScene }) {
   return null;
 }
 
+function readStageUrlOptions() {
+  try {
+    const p = new URLSearchParams(location.search || "");
+    const rawBars = Number(p.get("loopBars"));
+    const scene = p.get("scene");
+    return {
+      exportMode: p.get("export") === "1",
+      loopBars: Number.isFinite(rawBars) && rawBars > 0 ? Math.round(rawBars) : 0,
+      scene: scene && SCENE_PRESETS.some((s) => s.id === scene) ? scene : null,
+      embedded: p.get("embed") === "1" || location.hash.includes("embed"),
+    };
+  } catch {
+    return { exportMode: false, loopBars: 0, scene: null, embedded: false };
+  }
+}
+
 function VisualsAppRoot({ container }) {
+  const urlOpts = useMemo(() => readStageUrlOptions(), []);
   const { bus, sync, sim } = useMemo(() => {
     const b = new VisualBus();
     const s = new VisualSyncAdapter(b);
@@ -41,20 +58,14 @@ function VisualsAppRoot({ container }) {
   }, []);
 
   const [slots, setSlots] = useState(() => bus.slots);
-  const [sceneId, setSceneId] = useState(SCENE_PRESETS[0].id);
+  const [sceneId, setSceneId] = useState(() => urlOpts.scene || SCENE_PRESETS[0].id);
   const [autoCycleBars, setAutoCycleBars] = useState(0);
   const [cameraMode, setCameraMode] = useState("director");
   const [cutBars, setCutBars] = useState(4);
   const [materialMode, setMaterialMode] = useState("auto");
   const [slotOverrides, setSlotOverrides] = useState({});
   const [fxConfig, setFxConfig] = useState(createDefaultFxConfig);
-  const [hudVisible, setHudVisible] = useState(() => {
-    try {
-      return !(new URLSearchParams(location.search).get("embed") === "1" || location.hash.includes("embed"));
-    } catch {
-      return true;
-    }
-  });
+  const [hudVisible, setHudVisible] = useState(() => !(urlOpts.embedded || urlOpts.exportMode));
 
   useEffect(() => {
     const unsubBus = bus.onStructureChange(() => setSlots([...bus.slots]));
@@ -126,6 +137,8 @@ function VisualsAppRoot({ container }) {
   const activeScene = getScenePreset(sceneId);
   const SceneComponent = activeScene.component;
 
+  const stageDpr = urlOpts.exportMode ? 1 : [1, 2];
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", background: "#050508", overflow: "hidden" }}>
       {activeScene.engine === "vgpu" ? (
@@ -139,44 +152,48 @@ function VisualsAppRoot({ container }) {
           cutBars={cutBars}
           materialMode={materialMode}
           fxConfig={fxConfig}
+          dpr={stageDpr}
+          loopBars={urlOpts.loopBars}
         />
       ) : (
         <Canvas
           shadows="percentage"
-          dpr={[1, 2]}
+          dpr={stageDpr}
           camera={{ position: [0, 3.1, 9.6], fov: 42, near: 0.1, far: 120 }}
           gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping }}
         >
           <color attach="background" args={["#050508"]} />
           <StageLoop bus={bus} autoCycleBars={autoCycleBars} onCycleScene={cycleNextScene} />
-          <CameraDirector bus={bus} mode={cameraMode} cutBars={cutBars} />
+          <CameraDirector bus={bus} mode={cameraMode} cutBars={cutBars} loopBars={urlOpts.loopBars} />
           <SceneComponent bus={bus} slots={slots} slotOverrides={slotOverrides} materialMode={materialMode} />
           <FxRack bus={bus} fxConfig={fxConfig} />
         </Canvas>
       )}
 
-      <DebugHud
-        bus={bus}
-        sync={sync}
-        sim={sim}
-        visible={hudVisible}
-        onToggleVisible={() => setHudVisible((v) => !v)}
-        sceneId={sceneId}
-        onSelectScene={setSceneId}
-        autoCycleBars={autoCycleBars}
-        onChangeAutoCycleBars={setAutoCycleBars}
-        cameraMode={cameraMode}
-        onChangeCameraMode={setCameraMode}
-        cutBars={cutBars}
-        onChangeCutBars={setCutBars}
-        materialMode={materialMode}
-        onChangeMaterialMode={setMaterialMode}
-        slotOverrides={slotOverrides}
-        onChangeSlotModule={handleChangeSlotModule}
-        fxConfig={fxConfig}
-        onUpdateFx={handleUpdateFx}
-        onToggleFullscreen={toggleFullscreen}
-      />
+      {!urlOpts.exportMode && (
+        <DebugHud
+          bus={bus}
+          sync={sync}
+          sim={sim}
+          visible={hudVisible}
+          onToggleVisible={() => setHudVisible((v) => !v)}
+          sceneId={sceneId}
+          onSelectScene={setSceneId}
+          autoCycleBars={autoCycleBars}
+          onChangeAutoCycleBars={setAutoCycleBars}
+          cameraMode={cameraMode}
+          onChangeCameraMode={setCameraMode}
+          cutBars={cutBars}
+          onChangeCutBars={setCutBars}
+          materialMode={materialMode}
+          onChangeMaterialMode={setMaterialMode}
+          slotOverrides={slotOverrides}
+          onChangeSlotModule={handleChangeSlotModule}
+          fxConfig={fxConfig}
+          onUpdateFx={handleUpdateFx}
+          onToggleFullscreen={toggleFullscreen}
+        />
+      )}
     </div>
   );
 }

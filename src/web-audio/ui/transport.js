@@ -390,6 +390,11 @@ export class WebAudioTransportControls extends HTMLElement {
     return this._out;
   }
 
+  /** Master post-FX AudioNode (before destination) for loop PCM taps. */
+  get masterOutputNode() {
+    return this._fxUnit?.output ?? this._fxUnit ?? this._out ?? null;
+  }
+
   /** Post-limiter AnalyserNode for Master VU meters (transport & mixer). */
   get meterAnalyser() {
     return this._meterAnalyser ?? null;

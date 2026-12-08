@@ -479,6 +479,23 @@ function isEmbeddedMode() {
   }
 }
 
+export function readHudUrlOptions(search = typeof location !== "undefined" ? location.search : "") {
+  try {
+    const p = new URLSearchParams(search || "");
+    const rawBars = Number(p.get("loopBars"));
+    const palette = p.get("palette");
+    const morph = p.get("morph");
+    return {
+      exportMode: p.get("export") === "1",
+      loopBars: Number.isFinite(rawBars) && rawBars > 0 ? Math.round(rawBars) : 0,
+      palette: palette && HUD_PALETTES[palette] ? palette : null,
+      morph: morph && MORPH_MODES.includes(morph) ? morph : null,
+    };
+  } catch {
+    return { exportMode: false, loopBars: 0, palette: null, morph: null };
+  }
+}
+
 export class HudVisualsApp extends HTMLElement {
   constructor() {
     super();
@@ -490,6 +507,8 @@ export class HudVisualsApp extends HTMLElement {
     this._paletteId = "chroma";
     this._layoutIndex = 0;
     this._morphMode = "2bar";
+    this._exportMode = false;
+    this._loopBars = 0;
     this._slowEnergy = 0;
     this._blendEnabled = false;
     this._hideInactive = true;
@@ -518,6 +537,12 @@ export class HudVisualsApp extends HTMLElement {
   }
 
   connectedCallback() {
+    const urlOpts = readHudUrlOptions();
+    if (urlOpts.exportMode) this._exportMode = true;
+    if (urlOpts.loopBars > 0) this._loopBars = urlOpts.loopBars;
+    if (urlOpts.palette) this._paletteId = urlOpts.palette;
+    if (urlOpts.morph) this._morphMode = urlOpts.morph;
+
     injectHudCSS();
     this.innerHTML = "";
 
@@ -561,6 +586,7 @@ export class HudVisualsApp extends HTMLElement {
       onToggleFullscreen: () => this._toggleFullscreen(),
     });
     this._visualHud = visualHud;
+    if (this._exportMode) visualHud.hidden = true;
 
     root.append(grid, blendLayer, visualHud);
     this.appendChild(root);
@@ -1293,22 +1319,35 @@ export class HudVisualsApp extends HTMLElement {
     const clock = this.bus.clock;
     const elapsed = Math.max(0, (nowMs - this._startMs) / 1000);
 
-    // Beat-synced morph cadence check
-    let stamp = "";
-    if (this._morphMode === "beat") stamp = `${clock.bar}:${clock.beat}`;
-    else if (this._morphMode === "bar") stamp = `${clock.bar}`;
-    else if (this._morphMode === "2bar") stamp = `${Math.floor(clock.bar / 2)}`;
-    else if (this._morphMode === "4bar") stamp = `${Math.floor(clock.bar / 4)}`;
+    const loopBars = this._loopBars > 0 ? this._loopBars : 0;
+    const wrappedBar = loopBars > 0 ? (((clock.bar % loopBars) + loopBars) % loopBars) : 0;
+    const loopPhase = loopBars > 0 ? (wrappedBar + (clock.barPhase ?? 0)) / loopBars : null;
 
-    if (stamp && stamp !== this._lastMorphStamp && this._morphMode !== "off") {
-      if (this._lastMorphStamp !== "") {
-        this._layoutIndex = (this._layoutIndex + 1) % LAYOUT_PRESETS.length;
+    if (loopBars > 0) {
+      if (this._morphMode !== "off") {
+        const stepBars =
+          this._morphMode === "beat" ? 0.25 : this._morphMode === "bar" ? 1 : this._morphMode === "2bar" ? 2 : 4;
+        const posInLoop = wrappedBar + (clock.beat ?? 0) * 0.25;
+        this._layoutIndex = Math.floor(posInLoop / stepBars) % LAYOUT_PRESETS.length;
       }
-      this._lastMorphStamp = stamp;
+    } else {
+      // Beat-synced morph cadence check
+      let stamp = "";
+      if (this._morphMode === "beat") stamp = `${clock.bar}:${clock.beat}`;
+      else if (this._morphMode === "bar") stamp = `${clock.bar}`;
+      else if (this._morphMode === "2bar") stamp = `${Math.floor(clock.bar / 2)}`;
+      else if (this._morphMode === "4bar") stamp = `${Math.floor(clock.bar / 4)}`;
+
+      if (stamp && stamp !== this._lastMorphStamp && this._morphMode !== "off") {
+        if (this._lastMorphStamp !== "") {
+          this._layoutIndex = (this._layoutIndex + 1) % LAYOUT_PRESETS.length;
+        }
+        this._lastMorphStamp = stamp;
+      }
     }
 
     this._slowEnergy += (this.bus.pulses.any - this._slowEnergy) * Math.min(1, dt * 1.4);
-    const gridDriftPhase = elapsed * 0.065;
+    const gridDriftPhase = loopPhase != null ? loopPhase : elapsed * 0.065;
     this._applyGridTemplate(gridDriftPhase, this._slowEnergy);
 
     for (const entry of this._tiles.values()) {
@@ -1317,8 +1356,10 @@ export class HudVisualsApp extends HTMLElement {
       const isHit = energy > 0.28;
       entry.el.dataset.hit = String(isHit);
 
-      // Slow inner subdivision drift (multi-second breathing, not rapid beat strobing)
-      const osc = Math.sin(elapsed * 0.3 + (entry.slot.slot ?? 1) * 1.1);
+      // Slow inner subdivision drift (multi-second breathing or loop-locked wave)
+      const osc = loopPhase != null
+        ? Math.sin(loopPhase * Math.PI * 2 + (entry.slot.slot ?? 1) * 1.1)
+        : Math.sin(elapsed * 0.3 + (entry.slot.slot ?? 1) * 1.1);
       const aW = Math.max(0.75, 1.04 + osc * 0.14 + this._slowEnergy * 0.08);
       const bW = Math.max(0.65, 0.96 - osc * 0.1);
       entry.el.style.setProperty("--hud-inner-a", `${aW.toFixed(3)}fr`);

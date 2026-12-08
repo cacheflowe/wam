@@ -86,6 +86,11 @@ export default class WebAudioRecorderControls extends HTMLElement {
     return this._videoRecording;
   }
 
+  /** Capture MediaStream fed by the master post-FX output. */
+  get mediaStream() {
+    return this._dest?.stream ?? null;
+  }
+
   /** Elapsed recording time in seconds (audio or video, whichever is active). */
   get elapsed() {
     if (!this._recording && !this._videoRecording) return 0;

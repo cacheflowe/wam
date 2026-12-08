@@ -24,6 +24,7 @@ export default function CameraDirector({
   bus,
   mode = "director",
   cutBars = 4,
+  loopBars = 0,
   presets = SHOTS,
 }) {
   const { camera, size } = useThree();
@@ -53,11 +54,16 @@ export default function CameraDirector({
     }
 
     const shots = presets.length ? presets : SHOTS;
+    const safeLoop = Math.max(0, Math.round(Number(loopBars) || 0));
+    const wrappedBar = safeLoop > 0 ? (((bus.clock.bar % safeLoop) + safeLoop) % safeLoop) : bus.clock.bar;
+    const loopPhase = safeLoop > 0 ? (wrappedBar + (bus.clock.barPhase ?? 0)) / safeLoop : null;
+
     if (mode === "director") {
-      const bar = bus.clock.bar;
       const interval = Math.max(1, Number(cutBars) || 4);
-      if (bus.clock.playing && bus.clock.downbeat && bar !== lastCutBar.current && bar % interval === 0) {
-        lastCutBar.current = bar;
+      if (safeLoop > 0) {
+        shotIndex.current = Math.floor(wrappedBar / interval) % shots.length;
+      } else if (bus.clock.playing && bus.clock.downbeat && wrappedBar !== lastCutBar.current && wrappedBar % interval === 0) {
+        lastCutBar.current = wrappedBar;
         shotIndex.current = (shotIndex.current + 1) % shots.length;
       }
     } else {
@@ -67,7 +73,9 @@ export default function CameraDirector({
     const shot = shots[shotIndex.current % shots.length];
     const t = state.clock.elapsedTime;
     const kick = bus.evalRule("kick");
-    const drift = mode === "director" ? Math.sin(t * 0.28) * 0.55 : 0;
+    const drift = mode === "director"
+      ? (loopPhase != null ? Math.sin(loopPhase * Math.PI * 2) * 0.55 : Math.sin(t * 0.28) * 0.55)
+      : 0;
     const impulseZ = -kick * 0.22;
 
     const rawX = shot.pos[0] + drift;

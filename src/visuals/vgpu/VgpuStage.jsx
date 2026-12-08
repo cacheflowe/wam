@@ -17,6 +17,8 @@ export default function VgpuStage({
   cutBars,
   materialMode,
   fxConfig,
+  dpr = [1, 2],
+  loopBars = 0,
 }) {
   const canvasRef = useRef(null);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -28,6 +30,7 @@ export default function VgpuStage({
     cutBars,
     materialMode,
     fxConfig,
+    loopBars,
   });
   liveRef.current = {
     autoCycleBars,
@@ -36,6 +39,7 @@ export default function VgpuStage({
     cutBars,
     materialMode,
     fxConfig,
+    loopBars,
   };
 
   useEffect(() => {
@@ -79,7 +83,7 @@ export default function VgpuStage({
         }
 
         canvasSurface = vgpu.surface(gpu, canvas, {
-          dpr: [1, 2],
+          dpr,
           autoResize: true,
           clearColor: [0, 0, 0, 1],
           label: `wam.${scenePreset.id}`,
@@ -133,6 +137,7 @@ export default function VgpuStage({
             fxConfig: cur.fxConfig,
             mirrorState,
             camState,
+            loopBars: cur.loopBars,
           });
 
           scene.render(f, uniformValues);

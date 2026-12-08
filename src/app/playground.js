@@ -51,6 +51,7 @@ import "../web-audio/ui/drawer.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
+import "../web-audio/ui/loop-exporter-modal.js";
 import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
 
@@ -513,6 +514,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap?.();
     this._teardownLaunchkeyUi?.();
     this._teardownThemeSync?.();
+    this._loopExporter?.remove?.();
+    this._loopExporter = null;
     this._unmountPlayFab?.();
   }
 
@@ -1316,10 +1319,20 @@ export default class PlaygroundApp extends HTMLElement {
     // ---- Record panel (drawer): populated after transport init ----
     this._recordPanelEl = document.createElement("div");
     this._recordPanelEl.className = "wam-drawer-stack-tight";
+    this._recordRecorderSlot = document.createElement("div");
     const recordHint = document.createElement("p");
     recordHint.className = "wam-record-hint";
     recordHint.textContent = "Recorder appears here once audio is initialized.";
-    this._recordPanelEl.appendChild(recordHint);
+    this._recordRecorderSlot.appendChild(recordHint);
+    const exportLoopBtn = document.createElement("button");
+    exportLoopBtn.type = "button";
+    exportLoopBtn.className = "wam-palette-btn";
+    exportLoopBtn.setAttribute("data-open-loop-exporter", "");
+    exportLoopBtn.style.setProperty("--btn-color", "#9b8dff");
+    exportLoopBtn.textContent = "🎞 Export A/V Loop (4-Bar)";
+    exportLoopBtn.title = "Open aspect-locked seamless 2/4/8-bar Audio + Visuals exporter";
+    exportLoopBtn.addEventListener("click", () => this._openLoopExporter());
+    this._recordPanelEl.append(this._recordRecorderSlot, exportLoopBtn);
     this._drawer.addPanel("record", this._recordPanelEl, "Record", { tabLabel: "⏺ Record" });
 
     for (const def of INSTRUMENT_TYPES) {
@@ -1730,6 +1743,25 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
+  _openLoopExporter() {
+    this._initAudio();
+    this._drawer?.close?.();
+    if (!this._loopExporter) {
+      this._loopExporter = document.createElement("wam-loop-exporter");
+      this._loopExporter.configure({
+        getContext: () => this._ctx,
+        getClock: () => this._clock,
+        getTransport: () => this._transportEl,
+        getAudioNode: () => this._transportEl?.masterOutputNode ?? null,
+        getAudioStream: () => this._transportEl?.recorder?.mediaStream ?? null,
+        getSongName: () => this._currentSongName || "wam-loop",
+        onSnapshotReplay: () => performanceStream.replaySnapshot(),
+      });
+      this.appendChild(this._loopExporter);
+    }
+    this._loopExporter.open({ source: this._visualsMode || "hud" });
+  }
+
   // ---- Audio ----
 
   _initAudio() {
@@ -1752,9 +1784,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._transportEl.connect(this._ctx.destination);
 
     // Move recorder controls into the shared side drawer instead of the transport strip area.
-    if (this._recordPanelEl && this._transportEl.recorder) {
-      this._recordPanelEl.innerHTML = "";
-      this._recordPanelEl.appendChild(this._transportEl.recorder);
+    if (this._recordRecorderSlot && this._transportEl.recorder) {
+      this._recordRecorderSlot.replaceChildren(this._transportEl.recorder);
     }
 
     this._unmountPlayFab = mountPlayFab(this._transportEl, () => this._ctx.resume());

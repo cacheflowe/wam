@@ -76,6 +76,7 @@ export function packObsidianUniforms(
     fxConfig = {},
     mirrorState = null,
     camState = null,
+    loopBars = 0,
   } = {},
 ) {
   const state = camState || createCameraState();
@@ -94,9 +95,12 @@ export function packObsidianUniforms(
   const barPhase = bus?.clock?.barPhase ?? 0;
   const step = bus?.clock?.step ?? 0;
   const bar = bus?.clock?.bar ?? 0;
+  const safeLoop = Math.max(0, Math.round(Number(loopBars) || 0));
+  const wrappedBar = safeLoop > 0 ? (((bar % safeLoop) + safeLoop) % safeLoop) : bar;
+  const loopPhase = safeLoop > 0 ? (wrappedBar + barPhase) / safeLoop : null;
 
   // Camera tracking matching CameraDirector modes
-  const bucket = Math.floor(bar / Math.max(1, cutBars));
+  const bucket = Math.floor(wrappedBar / Math.max(1, cutBars));
   if (cameraMode === "director" && bucket !== state.lastCutBucket) {
     state.lastCutBucket = bucket;
     state.shotIndex = bucket % DIRECTOR_SHOTS.length;
@@ -119,7 +123,7 @@ export function packObsidianUniforms(
     goalFov = 42;
   } else {
     const shot = DIRECTOR_SHOTS[state.shotIndex % DIRECTOR_SHOTS.length];
-    const drift = timeSec * 0.14;
+    const drift = loopPhase != null ? loopPhase * Math.PI * 2 : timeSec * 0.14;
     goalPos = [
       shot.pos[0] + Math.sin(drift) * 0.35,
       shot.pos[1] + Math.cos(drift * 0.7) * 0.2,
