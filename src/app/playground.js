@@ -786,9 +786,6 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._transportEl = document.createElement("wam-transport");
     topBar.appendChild(this._transportEl);
-    // App health (audio / scheduler / main thread / MIDI) — collapsed status line under the transport.
-    this._perfEl = document.createElement("wam-perf-monitor");
-    topBar.appendChild(this._perfEl);
 
     const toolbar = document.createElement("div");
     toolbar.className = "wam-topbar-tools";
@@ -855,6 +852,11 @@ export default class PlaygroundApp extends HTMLElement {
     presetLabLink.textContent = "🧪 Sounds ↗";
     presetLabLink.title = "Open Preset Lab in a new tab to generate, curate & save synth presets";
     toolbar.appendChild(presetLabLink);
+    // App health (audio / scheduler / main thread / MIDI): a "● Health" launcher whose
+    // dot shows the status; the expanded panel opens above the instruments (bodyHost below).
+    this._perfEl = document.createElement("wam-perf-monitor");
+    this._perfEl.setAttribute("compact", "");
+    toolbar.appendChild(this._perfEl);
 
     this._currentSongLabel = document.createElement("span");
     this._currentSongLabel.className = "wam-song-label";

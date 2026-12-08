@@ -12,6 +12,11 @@
  *   const el = document.createElement("wam-perf-monitor");
  *   el.monitor = perfMonitor; // defaults to the shared instance
  *   el.bodyHost = slot;        // optional: render the expanded body there instead of inline
+ *   el.setAttribute("compact", ""); // optional: just a "● Health" launcher button (stats in its tooltip)
+ *
+ * Compact mode is for toolbars: the element is `display: contents`, so its
+ * button sits in the host's flex/grid row, and it takes the `wam-launcher`
+ * class (plus `data-active` while open). Pair it with a bodyHost.
  */
 import { perfMonitor as sharedMonitor, HEALTH } from "../global/perf-monitor.js";
 
@@ -44,16 +49,20 @@ function injectCSS() {
       background: var(--wam-bg-surface, #12121e); color: var(--wam-text-primary, #d8d8f0);
       border: 1px solid var(--wam-border-panel, #2c2c44); border-radius: 8px;
     }
-    wam-perf-monitor .wpm-head {
+    wam-perf-monitor[compact] { display: contents; }
+    wam-perf-monitor[compact] .wpm-summary, wam-perf-monitor[compact] .wpm-chev { display: none; }
+    wam-perf-monitor[compact] .wpm-head { gap: 5px; }
+    wam-perf-monitor:not([compact]) .wpm-head {
       all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%;
       padding: 4px 8px; cursor: pointer; min-height: 24px;
     }
-    wam-perf-monitor .wpm-head:focus-visible { outline: 1px solid var(--wam-ui-accent, #6366f1); }
+    wam-perf-monitor:not([compact]) .wpm-head:focus-visible { outline: 1px solid var(--wam-ui-accent, #6366f1); }
     wam-perf-monitor .wpm-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #555; }
     wam-perf-monitor[data-health="ok"] .wpm-dot { background: #3cb54f; }
     wam-perf-monitor[data-health="warn"] .wpm-dot { background: #e6b422; }
     wam-perf-monitor[data-health="bad"] .wpm-dot { background: #e5484d; box-shadow: 0 0 6px #e5484d; }
-    wam-perf-monitor .wpm-title { font-weight: 600; color: var(--wam-text-secondary, #a8a8c8); }
+    wam-perf-monitor[compact] .wpm-title { font-weight: inherit; color: inherit; }
+    wam-perf-monitor:not([compact]) .wpm-title { font-weight: 600; color: var(--wam-text-secondary, #a8a8c8); }
     wam-perf-monitor .wpm-summary {
       flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       color: var(--wam-text-muted, #7a7a9a); font-variant-numeric: tabular-nums;
@@ -164,6 +173,7 @@ export class WamPerfMonitor extends HTMLElement {
   set open(v) {
     this.toggleAttribute("open", !!v);
     this._head?.setAttribute("aria-expanded", String(!!v));
+    this._head?.toggleAttribute("data-active", !!v);
     if (this._body) this._body.hidden = !v;
     this._placeBody();
     try {
@@ -217,6 +227,7 @@ export class WamPerfMonitor extends HTMLElement {
         </div>
       </div>`;
     this._head = this.querySelector(".wpm-head");
+    if (this.hasAttribute("compact")) this._head.classList.add("wam-launcher");
     this._body = this.querySelector(".wpm-body");
     this._summary = this.querySelector(".wpm-summary");
     const b = this._body;
@@ -317,7 +328,8 @@ export class WamPerfMonitor extends HTMLElement {
     if (s.midi.outPerSec >= 0.5 || s.midi.inPerSec >= 0.5) bits.push(`midi ${s.midi.inPerSec.toFixed(0)}↓ ${s.midi.outPerSec.toFixed(0)}↑/s`);
     const worst = s.issues.find((i) => i.level === HEALTH.BAD) ?? s.issues.find((i) => i.level === HEALTH.WARN);
     this._summary.textContent = (worst ? `${worst.text} · ` : "") + bits.join(" · ");
-    this._head.title = worst ? worst.text : "All good";
+    this._head.title = `App health: ${worst ? worst.text : "all good"}
+${bits.join(" · ")}`;
 
     if (!this.open) return; // body only renders while expanded
 

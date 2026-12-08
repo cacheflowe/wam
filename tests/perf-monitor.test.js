@@ -232,6 +232,29 @@ describe("health panel extras", () => {
     expect(el).toBeInstanceOf(WamPerfMonitor);
   });
 
+  it("compact mode is a launcher button that opens the body in its host", () => {
+    try { localStorage.removeItem("wam_perf_monitor_open"); } catch {}
+    const el = document.createElement("wam-perf-monitor");
+    el.setAttribute("compact", "");
+    const host = document.createElement("div");
+    document.body.append(el, host);
+    el.bodyHost = host;
+    const btn = el.querySelector(".wpm-head");
+    expect(btn.classList.contains("wam-launcher")).toBe(true);
+    expect(btn.textContent).toContain("Health");
+    expect(host.children.length).toBe(0);
+    btn.click();
+    expect(el.open).toBe(true);
+    expect(btn.hasAttribute("data-active")).toBe(true);
+    expect(host.querySelector(".wpm-body")).not.toBeNull();
+    btn.click();
+    expect(btn.hasAttribute("data-active")).toBe(false);
+    expect(host.children.length).toBe(0);
+    el.remove();
+    host.remove();
+    try { localStorage.removeItem("wam_perf_monitor_open"); } catch {}
+  });
+
   it("VisibilityGate defers while hidden and runs onShow once visible", () => {
     const calls = [];
     let cb;

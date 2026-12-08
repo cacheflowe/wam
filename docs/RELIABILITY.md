@@ -39,7 +39,7 @@ Details: [references/launch-control-xl.md](references/launch-control-xl.md).
 **Recovery:** replug the device or restart the browser.
 
 ## Health monitor (diagnosing dropouts, glitches, dead audio)
-The playground shows a collapsible **Health** line under the transport (`<wam-perf-monitor>`, [ui/perf-monitor.js](../src/web-audio/ui/perf-monitor.js)), driven by the headless `perfMonitor` ([global/perf-monitor.js](../src/web-audio/global/perf-monitor.js)), which samples once a second. Expand it for stats, sparklines over about 2 minutes, and an incident log. **Copy report** puts a JSON bundle on the clipboard for issues or agent chats.
+The playground has a **● Health** launcher among the top-bar toolbar buttons; its dot is green, yellow or red, and its tooltip holds the one-line stats (`<wam-perf-monitor compact>`, [ui/perf-monitor.js](../src/web-audio/ui/perf-monitor.js)), driven by the headless `perfMonitor` ([global/perf-monitor.js](../src/web-audio/global/perf-monitor.js)), which samples once a second. Click it to open the full panel above the instruments: stats, sparklines over about 2 minutes, and an incident log. **Copy report** puts a JSON bundle on the clipboard for issues or agent chats.
 
 | Symptom | Stat to check |
 |---|---|
