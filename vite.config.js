@@ -20,6 +20,10 @@ export default {
     host: true,
     port: "8005",
     https: true,
+    // forward same-origin wss://<host>:8005/ws to the plain-ws Oversite relay (avoids mixed-content blocking over https)
+    proxy: {
+      "/ws": { target: "ws://localhost:3003", ws: true },
+    },
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "require-corp",
