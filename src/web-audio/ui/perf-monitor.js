@@ -17,6 +17,22 @@ import { perfMonitor as sharedMonitor, HEALTH } from "../global/perf-monitor.js"
 
 const OPEN_KEY = "wam_perf_monitor_open";
 
+/**
+ * Browser pages worth opening when audio misbehaves. Pages can't navigate to
+ * chrome:// URLs (Chrome blocks it), so those get a Copy button to paste into
+ * the address bar; https tools get a normal link.
+ */
+export const CHROME_TOOLS = [
+  { url: "chrome://media-internals/", label: "Media internals (Audio tab)", why: "Every audio stream Chrome has open, across all tabs, with per-stream logs." },
+  { url: "chrome://discards/", label: "Discards", why: "All tabs, which ones are audible, frozen or discarded; find stray tabs playing audio." },
+  { url: "chrome://settings/performance", label: "Performance settings", why: "Energy Saver throttles background work; Memory Saver discards tabs. Exempt localhost if it bites." },
+  { url: "chrome://gpu/", label: "GPU", why: "GPU process / WebGPU status for the 3D visuals." },
+  { url: "chrome://device-log/", label: "Device log", why: "USB device connect/disconnect events (MIDI controllers, audio interfaces)." },
+  { url: "chrome://process-internals/", label: "Process internals", why: "Which tabs and frames share a renderer process." },
+  { url: "chrome://tracing/", label: "Tracing (legacy)", why: "Record an 'audio' category trace when a glitch reproduces." },
+  { url: "https://ui.perfetto.dev/", label: "Perfetto", why: "Modern trace recorder/viewer; record with the audio + renderer categories.", link: true },
+];
+
 let _cssInjected = false;
 function injectCSS() {
   if (_cssInjected || typeof document === "undefined") return;
@@ -96,6 +112,16 @@ function injectCSS() {
       margin: 0; height: 21px; min-height: 21px; padding: 0 8px; font-size: 0.66rem; width: auto;
       border-radius: var(--wam-radius-ctrl, 4px);
     }
+    .wpm-body .wpm-tools { margin-top: 8px; }
+    .wpm-body .wpm-tools summary { cursor: pointer; color: var(--wam-text-secondary, #a8a8c8); font-size: 0.66rem; }
+    .wpm-body .wpm-tool { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 3px 0; border-bottom: 1px solid var(--wam-border-divider, #24243a); }
+    .wpm-body .wpm-tool code { font-size: 0.62rem; overflow-wrap: anywhere; }
+    .wpm-body .wpm-tool small { grid-column: 1; color: var(--wam-text-muted, #7a7a9a); font-size: 0.6rem; }
+    .wpm-body .wpm-tool button, .wpm-body .wpm-tool a {
+      grid-column: 2; grid-row: 1 / 3; align-self: center; margin: 0; height: 21px; min-height: 21px;
+      padding: 0 8px; font-size: 0.64rem; width: auto; line-height: 19px;
+    }
+    .wpm-body .wpm-tools-hint { color: var(--wam-text-muted, #7a7a9a); font-size: 0.6rem; margin: 2px 0 4px; }
     .wpm-body .wpm-note { color: var(--wam-text-muted, #7a7a9a); font-size: 0.6rem; }
   `;
   document.head.appendChild(style);
@@ -179,6 +205,11 @@ export class WamPerfMonitor extends HTMLElement {
         <div class="wpm-grid"></div>
         <div class="wpm-sparks"></div>
         <div class="wpm-log"></div>
+        <details class="wpm-tools">
+          <summary>Chrome tools</summary>
+          <p class="wpm-tools-hint">Chrome doesn't let pages open chrome:// links: copy one and paste it into the address bar. DevTools → More tools → WebAudio shows render capacity (audio-thread load).</p>
+          <div class="wpm-tools-list"></div>
+        </details>
         <div class="wpm-actions">
           <button type="button" class="secondary outline" data-act="copy">Copy report</button>
           <button type="button" class="secondary outline" data-act="clear">Clear</button>
@@ -206,6 +237,44 @@ export class WamPerfMonitor extends HTMLElement {
       sparkWrap.appendChild(box);
       return { def, canvas, value: label.lastElementChild };
     });
+
+    const toolList = b.querySelector(".wpm-tools-list");
+    for (const t of CHROME_TOOLS) {
+      const row = document.createElement("div");
+      row.className = "wpm-tool";
+      const code = document.createElement("code");
+      code.textContent = t.url;
+      code.title = t.label;
+      const why = document.createElement("small");
+      why.textContent = `${t.label}: ${t.why}`;
+      let act;
+      if (t.link) {
+        act = document.createElement("a");
+        act.href = t.url;
+        act.target = "_blank";
+        act.rel = "noopener";
+        act.setAttribute("role", "button");
+        act.className = "secondary outline";
+        act.textContent = "Open";
+      } else {
+        act = document.createElement("button");
+        act.type = "button";
+        act.className = "secondary outline";
+        act.textContent = "Copy";
+        act.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(t.url);
+            act.textContent = "Copied";
+          } catch {
+            act.textContent = "Select";
+            getSelection?.()?.selectAllChildren?.(code);
+          }
+          setTimeout(() => (act.textContent = "Copy"), 1500);
+        });
+      }
+      row.append(code, act, why);
+      toolList.appendChild(row);
+    }
 
     this._head.addEventListener("click", () => (this.open = !this.open));
     b.querySelector('[data-act="close"]').addEventListener("click", () => (this.open = false));

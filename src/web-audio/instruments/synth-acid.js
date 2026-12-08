@@ -478,16 +478,17 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
         this._lfoAnimId = null;
         return;
       }
-      const cutoffVal = this._instrument._effectiveCutoff(this._instrument._lfoStepPosition);
+      // Visual only: move the knob to show the sweep. No knob-input event: that
+      // would write the animated value into the saved cutoff and fire
+      // controls-change (autosave, mixer/tracker re-render, stream) every frame.
+      // Skipped while the tab or the knob isn't visible.
       const knob = this._sliders["cutoff"];
-      if (knob) {
-        knob.value = cutoffVal;
-        knob.dispatchEvent(
-          new CustomEvent("knob-input", {
-            bubbles: true,
-            detail: { param: "cutoff", label: knob.getAttribute("label"), value: cutoffVal },
-          }),
-        );
+      if (knob?.isConnected && !document.hidden && !knob.closest("[hidden]")) {
+        const cutoffVal = this._instrument._effectiveCutoff(this._instrument._lfoStepPosition);
+        if (cutoffVal !== this._lfoShownCutoff) {
+          this._lfoShownCutoff = cutoffVal;
+          knob.value = cutoffVal;
+        }
       }
       this._lfoAnimId = requestAnimationFrame(tick);
     };
@@ -495,6 +496,9 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
   }
 
   _stopLfoAnim() {
+    this._lfoShownCutoff = null;
+    const knob = this._sliders?.["cutoff"];
+    if (knob && this._instrument) knob.value = this._instrument.cutoff; // back to the baseline
     if (this._lfoAnimId) {
       cancelAnimationFrame(this._lfoAnimId);
       this._lfoAnimId = null;

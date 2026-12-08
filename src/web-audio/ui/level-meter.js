@@ -5,9 +5,43 @@
  *   const meter = document.createElement("wam-level-meter");
  *   container.appendChild(meter);
  *   meter.setAnalyser(ctx.createAnalyser());
+ *
+ * All auto-running meters share ONE requestAnimationFrame loop. A meter is
+ * skipped while the tab is hidden, while it's off screen or display:none
+ * (IntersectionObserver), and, once it has drawn an empty bar, while its
+ * input stays silent (re-probed every few frames). Manual meters (the mixer
+ * drives them with draw()) aren't in the loop.
  */
 export default class WebAudioLevelMeter extends HTMLElement {
   static #cssInjected = false;
+  static _active = new Set();
+  static _raf = null;
+  static _frame = 0;
+  static _io = null;
+
+  static get activeCount() {
+    return WebAudioLevelMeter._active.size;
+  }
+
+  static _observer() {
+    if (!WebAudioLevelMeter._io && typeof IntersectionObserver === "function") {
+      WebAudioLevelMeter._io = new IntersectionObserver((entries) => {
+        for (const e of entries) e.target._inViewport = e.isIntersecting;
+      });
+    }
+    return WebAudioLevelMeter._io;
+  }
+
+  static _tickAll() {
+    WebAudioLevelMeter._frame++;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const probe = WebAudioLevelMeter._frame % 6 === 0;
+    for (const m of WebAudioLevelMeter._active) {
+      if (!m._inViewport) continue;
+      if (m._idle && !probe) continue;
+      m._draw();
+    }
+  }
 
   constructor() {
     super();
@@ -24,6 +58,8 @@ export default class WebAudioLevelMeter extends HTMLElement {
     this._paused = false;
     this._peak = 0;
     this._peakHold = 0;
+    this._inViewport = true;
+    this._idle = false; // silent and already drawn empty
   }
 
   connectedCallback() {
@@ -82,21 +118,37 @@ export default class WebAudioLevelMeter extends HTMLElement {
   }
 
   _start() {
-    if (this._rafId || this._manual || this._paused) return;
-    const tick = () => {
-      if (this._manual || this._paused) {
-        this._rafId = null;
-        return;
-      }
-      this._rafId = requestAnimationFrame(tick);
-      this._draw();
-    };
-    tick();
+    if (this._manual || this._paused) return;
+    const C = WebAudioLevelMeter;
+    if (C._active.has(this)) return;
+    C._active.add(this);
+    this._rafId = true; // legacy flag: "running"
+    this._inViewport = true;
+    this._idle = false;
+    C._observer()?.observe(this);
+    if (C._raf == null && typeof requestAnimationFrame === "function") {
+      const tick = () => {
+        if (C._active.size === 0) {
+          C._raf = null;
+          return;
+        }
+        C._raf = requestAnimationFrame(tick);
+        C._tickAll();
+      };
+      C._raf = requestAnimationFrame(tick);
+    }
+    this._draw();
   }
 
   _stop() {
-    if (this._rafId != null) cancelAnimationFrame(this._rafId);
+    const C = WebAudioLevelMeter;
+    C._active.delete(this);
+    C._io?.unobserve(this);
     this._rafId = null;
+    if (C._active.size === 0 && C._raf != null) {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(C._raf);
+      C._raf = null;
+    }
   }
 
   _draw() {
@@ -107,6 +159,13 @@ export default class WebAudioLevelMeter extends HTMLElement {
     for (let i = 0; i < this._buffer.length; i++) sum += this._buffer[i] ** 2;
     const rms = Math.sqrt(sum / this._buffer.length);
     const level = Math.min(1, rms * 3.5);
+    // Silent with the peak marker gone: the canvas already shows an empty bar.
+    if (level < 1e-4 && this._peak <= 0.01) {
+      if (this._idle) return;
+      this._idle = true;
+    } else {
+      this._idle = false;
+    }
 
     if (level > this._peak) {
       this._peak = level;

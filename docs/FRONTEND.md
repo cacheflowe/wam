@@ -297,6 +297,15 @@ The component fires `step-change` events. Controls serialize/restore step state 
 2. **Spectrogram waterfall** — scrolling frequency content over time
 3. **FFT bars** — frequency magnitude bars
 
+## Rendering performance: don't work while unseen
+
+Every channel adds UI that animates or re-renders. These rules keep a 12-track song cheap on the main thread:
+
+- **Canvas animation uses one shared rAF loop per component type** (`<wam-waveform>`, `<wam-level-meter>`). A loop skips an element while `document.hidden`, while an IntersectionObserver reports it off screen or `display:none`, and while its input is silent (it draws the idle state once, then re-probes every 6th frame). The mixer drives its own meters (`manual: true`) and pauses them while closed.
+- **Views that rebuild their DOM on app events** (`<wam-mixer>`, `<wam-tracker>`) gate `requestRender()` with `VisibilityGate` ([ui/visibility-gate.js](../src/web-audio/ui/visibility-gate.js)). While hidden they only mark themselves dirty, then render once when they become visible. Per-step work, such as the tracker playhead, is coalesced to one paint per frame.
+- **Animation is visual only.** Moving a knob to show modulation (e.g. the acid filter LFO) sets `knob.value` directly. Never dispatch `knob-input` per frame: that writes the animated value into saved params and fires `controls-change` (autosave, mixer/tracker re-render, performance stream) 60 times a second.
+- **Closed visuals are torn down.** The embedded visuals iframe is removed when its panel closes.
+
 ## Input Abstraction & Learn
 
 Control input from the computer keyboard and MIDI hardware is normalized into a single source-agnostic stream so the "learn" system never has to special-case a device. The layer lives in [src/web-audio/input/](../src/web-audio/input/):

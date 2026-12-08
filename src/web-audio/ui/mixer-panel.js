@@ -6,6 +6,7 @@
 import { Events } from "../global/events.js";
 import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
+import { VisibilityGate } from "./visibility-gate.js";
 import { attachRangeFineDrag, startTrackDrag } from "./drag-control.js";
 import "./level-meter.js";
 
@@ -34,6 +35,8 @@ export class WamMixer extends HTMLElement {
     this._meterPool = new WeakMap();
     this._guard = new PressGuard(this, () => this.requestRender());
     this._onAnyChange = () => this.requestRender();
+    // Skip DOM rebuilds + meter drawing while the mixer can't be seen; catch up when shown.
+    this._vis = new VisibilityGate(this, () => this.render(), { onChange: () => this._syncMeterLoop() });
   }
 
   setInstrumentsProvider(fn) {
@@ -63,10 +66,12 @@ export class WamMixer extends HTMLElement {
       document.addEventListener(ev, this._onAnyChange);
     }
     this._guard.connect();
+    this._vis.connect();
     this.render();
   }
 
   disconnectedCallback() {
+    this._vis.disconnect();
     this._stopMeterLoop();
     this._transport?._meter?.setPaused?.(false);
     this._guard.disconnect();
@@ -82,7 +87,7 @@ export class WamMixer extends HTMLElement {
   }
 
   requestRender() {
-    if (this._dragging || this._raf != null || this._guard.shouldDefer()) return;
+    if (this._dragging || this._raf != null || this._guard.shouldDefer() || this._vis.defer()) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this._raf = raf(() => {
       this._raf = null;
@@ -209,6 +214,7 @@ export class WamMixer extends HTMLElement {
     return (
       this.isConnected &&
       this._active &&
+      this._vis.visible &&
       !this.closest("[hidden]") &&
       this._activeMeters.length > 0
     );

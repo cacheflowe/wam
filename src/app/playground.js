@@ -379,7 +379,11 @@ export default class PlaygroundApp extends HTMLElement {
     const snap = {};
     let hasAny = false;
     for (const k of keys) {
-      const v = Number(inst[k]);
+      // Acid filter LFO: report the swept cutoff (the LFO no longer writes it into inst.cutoff).
+      const v =
+        k === "cutoff" && inst.filterLfoActive && typeof inst._effectiveCutoff === "function"
+          ? Number(inst._effectiveCutoff(inst._lfoStepPosition))
+          : Number(inst[k]);
       if (!Number.isFinite(v)) continue;
       hasAny = true;
       snap[k] = Math.round(v * 1000) / 1000;

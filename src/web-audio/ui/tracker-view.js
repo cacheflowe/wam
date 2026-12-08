@@ -13,6 +13,7 @@ import { undoHistory } from "../global/undo-history.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { injectTrackerCSS } from "./tracker-css.js";
 import { PressGuard } from "./press-guard.js";
+import { VisibilityGate } from "./visibility-gate.js";
 import {
   captureTrackerSnapshot,
   copySelectionRect,
@@ -59,7 +60,18 @@ export class WamTracker extends HTMLElement {
 
     this._onAnyChange = () => this.requestRender();
     this._onUndoChange = () => this._updateUndoButtons();
-    this._onStepActive = () => this._paintPlayheads();
+    // STEP_ACTIVE fires once per instrument per step: paint at most once per frame, and only when visible.
+    this._onStepActive = () => {
+      if (!this._vis.visible || this._playheadRaf != null) return;
+      const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
+      this._playheadRaf = raf(() => {
+        this._playheadRaf = null;
+        this._paintPlayheads();
+      });
+    };
+    this._playheadRaf = null;
+    // Skip DOM rebuilds while the tracker can't be seen; catch up when shown.
+    this._vis = new VisibilityGate(this, () => this.render());
     this._onMidiNote = (e) => this._handleMidiNote(e.detail);
     // Re-render only when the Launchkey's own Rec / Scale toggles actually changed (its state event fires
     // every step; rebuilding the grid that often swallows taps on touch screens).
@@ -98,10 +110,12 @@ export class WamTracker extends HTMLElement {
     document.addEventListener(Events.LAUNCHKEY_STATE, this._onLaunchkeyState);
     document.addEventListener(Events.UNDO_CHANGE, this._onUndoChange);
     this._guard.connect();
+    this._vis.connect();
     this.render();
   }
 
   disconnectedCallback() {
+    this._vis.disconnect();
     this._guard.disconnect();
     for (const ev of [
       Events.CONTROLS_CHANGE,
@@ -124,7 +138,7 @@ export class WamTracker extends HTMLElement {
   }
 
   requestRender() {
-    if (this._raf != null || this._guard.shouldDefer()) return;
+    if (this._raf != null || this._guard.shouldDefer() || this._vis.defer()) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this._raf = raf(() => {
       this._raf = null;

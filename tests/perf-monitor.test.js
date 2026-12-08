@@ -213,3 +213,53 @@ describe("page audio tracker", () => {
     expect(pageAudioContexts().length).toBe(before + 1);
   });
 });
+
+import { WamPerfMonitor, CHROME_TOOLS } from "../src/web-audio/ui/perf-monitor.js";
+import { VisibilityGate } from "../src/web-audio/ui/visibility-gate.js";
+import WebAudioLevelMeter from "../src/web-audio/ui/level-meter.js";
+
+describe("health panel extras", () => {
+  it("lists Chrome tools: chrome:// URLs copy, https ones link", () => {
+    const el = document.createElement("wam-perf-monitor");
+    document.body.appendChild(el);
+    const rows = el._body.querySelectorAll(".wpm-tool");
+    expect(rows.length).toBe(CHROME_TOOLS.length);
+    expect(CHROME_TOOLS.some((t) => t.url.startsWith("chrome://media-internals"))).toBe(true);
+    const perfetto = [...rows].find((r) => r.textContent.includes("perfetto"));
+    expect(perfetto.querySelector("a").href).toContain("https://ui.perfetto.dev");
+    expect(rows[0].querySelector("button").textContent).toBe("Copy");
+    el.remove();
+    expect(el).toBeInstanceOf(WamPerfMonitor);
+  });
+
+  it("VisibilityGate defers while hidden and runs onShow once visible", () => {
+    const calls = [];
+    let cb;
+    globalThis.IntersectionObserver = class {
+      constructor(fn) { cb = fn; }
+      observe() {}
+      disconnect() {}
+    };
+    const gate = new VisibilityGate(document.createElement("div"), () => calls.push("show"));
+    gate.connect();
+    cb([{ isIntersecting: false }]);
+    expect(gate.defer()).toBe(true);
+    cb([{ isIntersecting: true }]);
+    expect(calls).toEqual(["show"]);
+    expect(gate.defer()).toBe(false);
+    delete globalThis.IntersectionObserver;
+  });
+
+  it("level meters share one loop and leave it when stopped", () => {
+    const an = { fftSize: 32, getFloatTimeDomainData: (b) => b.fill(0) };
+    const a = document.createElement("wam-level-meter");
+    const b = document.createElement("wam-level-meter");
+    document.body.append(a, b);
+    a.setAnalyser(an);
+    b.setAnalyser(an);
+    expect(WebAudioLevelMeter.activeCount).toBeGreaterThanOrEqual(2);
+    a.remove();
+    b.remove();
+    expect(WebAudioLevelMeter._active.has(a)).toBe(false);
+  });
+});
