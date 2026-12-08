@@ -59,6 +59,8 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Multi-section songs** | — | Moved to [active/tracker-mode.md](active/tracker-mode.md) |
 | **Synced device / tablet focused controller UI** | Medium | Full-screen modal focus mode for `<wam-hardware-map>` (LCXL), `<wam-sequencer-overview>` (Launchpad), and `<wam-launchkey-map>` (Launchkey) with container-responsive CSS (`@container`) so a synced tablet can act as a live knob-map legend or standalone touch controller when physical MIDI hardware isn't on hand |
 | **Global send / return FX bus** | Medium | Shared global send FX buses (Delay, Reverb, plus optional parallel glue/drive, dub filter-delay, stereo chorus/shimmer, and sidechain-ducked wet returns) fed by per-instrument FX send-mix controls |
+| **Visuals curation & polish** | Medium | Review every visual one-by-one (keep / remove / adjust); verify wide-format presentation (HUD grid columns + 3D camera framing landed 2026-12-08, needs per-visual check) |
+| **A/V loop capture hardening** | Medium | More real-world testing, more visual arrangements for export, and performance/fidelity optimization of the app while capturing |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |
 | **npm package publication** | Low | Named module exports per instrument |
 
@@ -90,6 +92,16 @@ Ideas captured for making each controller more self-sufficient when part of the 
   - Add shared master-level send/return buses alongside each instrument's insert `FxChain`, exposing per-instrument send-level knobs (pre- or post-fader) in the instrument FX section to mix each voice into the shared returns.
   - Core candidates: **Global Delay** (BPM-synced ping-pong/stereo tape delay so all sent tracks share one cohesive echo space) and **Global Reverb** (shared room/hall/plate space that glues drums + synths together while saving CPU vs. per-track convolvers).
   - Additional send-bus candidates to consider: **Parallel Saturation / Tape Glue** (New York-style parallel grit/compression return), **Dub Filter-Delay / Feedback Send** (resonant bandpass/highpass + tape delay with dub throw/feedback swell), **Stereo Chorus / Shimmer Wash** (wide modulated or pitch-shifted ambient tail), **Bitcrush / Lo-Fi Bus**, and **Sidechain-Ducked Wet Return** (routing the reverb/delay return through the existing sidechain ducking key so big washes pump cleanly around the kick).
+
+### Visuals & A/V Capture Follow-ups (2026-12-08)
+
+- **Visuals curation & polish**:
+  - Each visual gets its own conversation: decide keep / remove / adjust, then tune individually.
+  - Re-check wide-format presentation per visual (HUD grid columns and 3D camera framing for short/wide windows were addressed; may already be sufficient).
+- **A/V loop capture hardening**:
+  - Test the 4-bar exporter more broadly (instruments, songs, visual types, resolutions, browsers).
+  - Add more visual arrangements/layouts to export.
+  - Optimize for peak performance and fidelity during capture (e.g., pause or throttle non-essential UI work, fixed render resolution, frame-pacing and dropped-frame checks, encoder settings).
 
 ### Humanization (remaining)
 
