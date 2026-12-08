@@ -245,10 +245,17 @@ export default function DebugHud({
                 const key = String(slot.id ?? `slot:${slot.slot ?? idx}`);
                 const selectedMod = slotOverrides[key] || defaultModuleForInstrument(slot.instrument);
                 const energy = Math.min(1, slotEnergies[key] ?? 0);
+                const isOff = !!slotOverrides[`${key}:off`];
                 return (
-                  <div key={key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div key={key} style={{ display: "flex", flexDirection: "column", gap: 3, opacity: isOff ? 0.45 : 1 }}>
                     <div style={{ ...STYLES.row, justifyContent: "space-between" }}>
-                      <div style={STYLES.row}>
+                      <label style={{ ...STYLES.row, margin: 0, cursor: "pointer" }} title="Show / hide this visual">
+                        <input
+                          type="checkbox"
+                          checked={!isOff}
+                          onChange={(e) => onChangeSlotModule(`${key}:off`, !e.target.checked)}
+                          style={{ margin: 0 }}
+                        />
                         <span
                           style={{
                             width: 8,
@@ -260,7 +267,7 @@ export default function DebugHud({
                         <span>
                           #{slot.slot} {slot.name || slot.instrument}
                         </span>
-                      </div>
+                      </label>
                       <select
                         style={{ ...STYLES.input, width: 165 }}
                         value={selectedMod}

@@ -23,6 +23,7 @@ export default function InstrumentEnsemble({ bus, slots, slotOverrides = {} }) {
       {activeSlots.map((slot, idx) => {
         const key = String(slot.id ?? `slot:${slot.slot ?? idx}`);
         const modId = slotOverrides[key] || defaultModuleForInstrument(slot.instrument);
+        if (slotOverrides[`${key}:off`]) return null;
         const modDef = getVisualModule(modId);
         if (!modDef) return null;
         const Comp = modDef.component;
