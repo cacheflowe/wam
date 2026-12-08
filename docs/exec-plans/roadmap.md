@@ -40,7 +40,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Preset / Randomize / Save & Load Ctrl section split** | — | *Done (2026-12-07)* — split [preset-panel.js](../../src/web-audio/ui/controls/preset-panel.js) into 3 toggleable `Ctrl` sections (`Preset`, `Randomize`, `Save / Load`) |
 | **Unlimited dynamic sequencer patterns (`A..Z`, `AA..`)** | — | *Done (2026-12-07)* — tracks start with `A` only and add/copy/remove patterns on demand in [sequencer-panel.js](../../src/web-audio/ui/controls/sequencer-panel.js) & [pattern-track.js](../../src/web-audio/global/pattern-track.js) (`+` / `−`, undoable, 64-bar chain) |
 | **Sparse song JSON slimming** | — | *Done (2026-12-07)* — omitted default step fields (`compactStep` in [pattern-track.js](../../src/web-audio/global/pattern-track.js)), dry FX defaults ([fx-chain.js](../../src/web-audio/fx/fx-chain.js), [fx-unit.js](../../src/web-audio/fx/fx-unit.js)), and empty MIDI bindings with full legacy compatibility |
-| **MIDI hardware surface pruning / revisit (discuss)** | Medium | Review Launch Control XL / Launchpad / Launchkey mappings to trim unused features (such as LCXL pattern-launch buttons) in favor of the controls actively used live *(knobs unified onto `<wam-knob>` 2026-12-07)* |
+| **MIDI hardware surface pruning / revisit (discuss)** | Medium | Review Launch Control XL / Launchpad / Launchkey mappings to trim unused features (such as LCXL pattern-launch buttons) and improve single-controller fallback coverage *(notes below under MIDI Hardware Standalone & Pruning Notes)* |
 | **BroadcastChannel Visuals bridge & embedded `<iframe>` panel** | — | *Done (2026-12-07)* — [broadcast-bridge.js](../../src/web-audio/global/broadcast-bridge.js) (`AppStoreBroadcastChannel` envelope + snapshot replay) streams Playground into [sync-adapter.js](../../src/visuals/engine/sync-adapter.js) and a toggleable `◈ Visuals` `?embed=1` iframe panel in [playground.js](../../src/app/playground.js) with zero server setup |
 | **Song-writing rethink: Scene / Sequence-Bank combos (Tracker long-term — discuss)** | High | Rethink Tracker as a song-writing & performance tool with a bank of multi-instrument sequence preset combos (enabling/switching per-instrument sequences to progress through song sections); discuss design before coding |
 | **Vocoder polish & testing** | Low | Deprioritized specialty item; gate threshold added, remaining: latency & carrier routing |
@@ -69,6 +69,14 @@ Follow-up topics captured from live Playground use — tackle next / discuss bef
 3. **Randomize & Evolve discussion (discuss later)**: Notes-only randomize (`♪`) & step shift (`←`/`→`) shipped; revisit sequence randomizing & evolving in a dedicated conversation.
 
 *(Completed 2026-12-05: minimal collapsed mobile strip hiding Remove/Rename/Volume while keeping Mute/Solo, all new-instrument FX dry/off by default without touching saved songs, sequencer step shift `←`/`→`, notes-only randomize `♪`, Collapsible `Seq` pills + `Steps`/`Compact`, Big Sound FX `fx-saturator` / `fx-punch` / `fx-width` / `MasterLimiter` drive, compact intrinsic-width flex flow, single-instrument JSON Copy/Paste, Launchkey 2-mode redesign + live 25-key play, New Effects Batch EQ / Ping-Pong Delay toggle / Phaser / Tremolo / Auto-Wah, lazy FX activation + Reverb IR cache + pooled waveform loop + batched $O(N)$ song loading, alternate `<wam-piano-roll>` view + step properties bar, zero-glitch frame-sliced live song loading + `AudioBuffer`/knob SVG caches, and unified Tracker + FX Reset + Playground session undo.)*
+
+### MIDI Hardware Standalone & Pruning Notes (2026-12-07)
+
+Ideas captured for making each controller more self-sufficient when part of the 4-controller rig (LCXL, 2× Launchpad Mini MK3, Launchkey Mini MK3) is disconnected, plus surface cleanup:
+
+- **Launchkey Mini MK3 standalone fallback**: Add a knob-bank toggle (`Master / FX` vs `Focused Synth Top-8`, auto-defaulting to `Focused Synth` when LCXL isn't connected) and match Launchpad's tap-Mute / hold-Solo on `Stop/Solo/Mute`.
+- **Launchpad Mini MK3 (`Keys` / `User` buttons)**: Map the unused `Keys` top button to a scale-locked note grid (optional split with top 2 step rows for punching pitches without Launchkey), and consider `User` for 8-column LED volume faders / Perform pads (with `Swap L↔R` on long-press when dual Launchpads are connected).
+- **Launch Control XL (`MIXER` / `PERFORM` / `◀/▶`)**: Add hold-to-Solo on `MIXER` Mute buttons, add a `Master / FX / Evolve` page to `◀/▶` knob paging for running without Launchkey, and prune/repurpose underused `PERFORM` buttons (`Pattern A–D`, `Keep / Return`).
 
 ### Humanization (remaining)
 
