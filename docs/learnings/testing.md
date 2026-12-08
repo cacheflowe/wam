@@ -12,13 +12,13 @@
 resolves its own modules under both `d:/` and `D:/`, so it loads two copies of
 the runner, and the copy the test file imports never gets initialized.
 
-**Fix:** Run from an uppercase drive path:
+**Fix (permanent, 2026-12-07):** `npm test`, `npm run test:watch` and `npm run test:coverage`
+go through [scripts/vitest.js](../../scripts/vitest.js), which re-spawns vitest with an
+uppercase drive letter. Setting `root` or calling `process.chdir()` in `vitest.config.js` does
+**not** work, because vitest has already chosen its paths by then. Calling `npx vitest` directly from a
+lowercase-drive shell still breaks. Use the npm scripts, or run `Set-Location D:\workspace\wam` first.
 
-```powershell
-Set-Location D:\workspace\wam; npm test
-```
-
-Still present in vitest 5.1.0 (checked 2026-11-16).
+Still present in vitest 5.1.0 (checked 2026-12-07).
 
 ## Vite dev: `"./compile" is not exported … from package …\zod` after updating libs
 
