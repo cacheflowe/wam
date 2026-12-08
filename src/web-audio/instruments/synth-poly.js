@@ -1,6 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
+import { ParamTimeline } from "../global/dsp/param-timeline.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
@@ -209,7 +210,9 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
-    this._lastFreq = 0;
+    // Glide pitch (first chord note) over time, so glide starts from where the
+    // last chord's pitch actually is (it may still be mid-glide), not its target.
+    this._pitch = new ParamTimeline(null, 0);
     this._activeVoices = [];
     this._bpm = 120;
     this._scaleName = "Minor";
@@ -257,7 +260,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
   }
 
   reset() {
-    this._lastFreq = 0;
+    this._pitch.clear(0);
   }
 
   trigger(midiNotes, durationSec, velocity = 1, atTime = 0) {
@@ -266,11 +269,13 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     const shift = this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const notes = (Array.isArray(midiNotes) ? midiNotes : [midiNotes]).map((n) => n + shift);
     const peak = velocity / Math.sqrt(notes.length);
-    const prevFreq = this._lastFreq;
+    const prevFreq = this._pitch.holdAt(t);
 
     this._steal(notes.length);
     for (const midi of notes) this._voice(midi, durationSec, peak, t, prevFreq);
-    this._lastFreq = 440 * Math.pow(2, (notes[0] - 69) / 12);
+    const glideTo = 440 * Math.pow(2, (notes[0] - 69) / 12);
+    if (this.glide > 0 && prevFreq > 0) this._pitch.linearRampToValueAtTime(glideTo, t + this.glide);
+    else this._pitch.setValueAtTime(glideTo, t);
   }
 
   _steal(newCount) {

@@ -6,6 +6,7 @@ import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../u
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/sample-player.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 
 /** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
 function samplerNoteOptions(rootMidi, scaleName) {
@@ -141,7 +142,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 
     // Choke: when true, each new trigger kills previous voices
     this.choke = true;
-    this._activeVoices = []; // [{ source, gain }]
+    this._activeVoices = []; // [{ source, gain, env: ParamTimeline of gain.gain }]
 
     // Melodic/chord context for sequenced steps (mirrored from Controls on change)
     this._melodicMode = true;
@@ -365,9 +366,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     if (this.choke) {
       for (const v of this._activeVoices) {
         try {
-          v.gain.gain.cancelScheduledValues(t);
-          v.gain.gain.setValueAtTime(v.gain.gain.value, t);
-          v.gain.gain.linearRampToValueAtTime(0, t + 0.005);
+          v.env.fadeOut(t, 0.005, { to: 0 });
           v.source.stop(t + 0.01);
         } catch (_) {
           /* already stopped */
@@ -412,7 +411,8 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     const levelBoost = this.boost ?? 1;
     if (this.useEnvelope) {
       // ADSR envelope
-      const env = ctx.createGain();
+      const envNode = ctx.createGain();
+      const env = trackParam(envNode.gain);
       const a = this.attack;
       const d = this.decay;
       const s = this.sustain;
@@ -420,19 +420,19 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       const peakGain = velocity * levelBoost;
       const sustainGain = peakGain * s;
 
-      env.gain.setValueAtTime(0, t);
-      env.gain.linearRampToValueAtTime(peakGain, t + a);
-      env.gain.linearRampToValueAtTime(sustainGain, t + a + d);
+      env.setValueAtTime(0, t);
+      env.linearRampToValueAtTime(peakGain, t + a);
+      env.linearRampToValueAtTime(sustainGain, t + a + d);
 
       // Schedule release after duration
       const releaseStart = t + Math.max(duration, a + d);
-      env.gain.setValueAtTime(sustainGain, releaseStart);
-      env.gain.exponentialRampToValueAtTime(0.001, releaseStart + r);
+      env.setValueAtTime(sustainGain, releaseStart);
+      env.exponentialRampToValueAtTime(0.001, releaseStart + r);
 
-      source.connect(env);
-      env.connect(this._out);
+      source.connect(envNode);
+      envNode.connect(this._out);
 
-      const voice = { source, gain: env };
+      const voice = { source, gain: envNode, env };
       source.start(t);
       const bufferDuration = buffer.duration / playbackRate;
       const envDuration = releaseStart + r + 0.01 - t;
@@ -444,11 +444,12 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     } else {
       // No envelope — play sample at boosted velocity, let it finish naturally
       const gain = ctx.createGain();
-      gain.gain.value = velocity * levelBoost;
+      const env = trackParam(gain.gain);
+      env.value = velocity * levelBoost;
       source.connect(gain);
       gain.connect(this._out);
 
-      const voice = { source, gain };
+      const voice = { source, gain, env };
       source.start(t);
       source.onended = () => {
         this._activeVoices = this._activeVoices.filter((v) => v !== voice);

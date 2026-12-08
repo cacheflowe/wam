@@ -6,6 +6,7 @@ import { applyADSR } from "../global/dsp/envelope.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-pad.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 
 export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -111,6 +112,9 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     this._filter = ctx.createBiquadFilter();
     this._filter.type = "lowpass";
     this._filter.frequency.value = 14000;
+    // Shared by every voice; tracked so a retrigger can hold the sweep where it is.
+    this._cutoff = trackParam(this._filter.frequency);
+    this._filterFreq = 14000;
     this._filter.Q.value = 0.8;
     this._filter.connect(this._out);
 
@@ -136,12 +140,14 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     this.applyPreset(preset);
   }
 
+  /** The Cutoff setting, not `frequency.value` (in a browser that's the live, swept cutoff). */
   get filterFreq() {
-    return this._filter.frequency.value;
+    return this._filterFreq;
   }
   set filterFreq(v) {
-    this._filter.frequency.cancelScheduledValues(0);
-    this._filter.frequency.value = v;
+    this._filterFreq = v;
+    this._cutoff.cancelScheduledValues(0);
+    this._cutoff.value = v;
   }
 
   get filterQ() {
@@ -187,10 +193,14 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       const peakFreq = Math.max(20, Math.min(20000, baseFreq * Math.pow(2, this.filterEnvAmt)));
       const susFreq = baseFreq + (peakFreq - baseFreq) * this.filterSustain;
       const fAtk = Math.max(0.001, this.filterAttack);
-      this._filter.frequency.cancelScheduledValues(t);
-      this._filter.frequency.setValueAtTime(baseFreq, t);
-      this._filter.frequency.linearRampToValueAtTime(peakFreq, t + fAtk);
-      this._filter.frequency.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
+      // Retrigger the shared sweep: hold the cutoff wherever the last chord's
+      // sweep is at t (plain cancelScheduledValues would snap it back first),
+      // then a few ms into the new sweep's start instead of a hard step.
+      const c = this._cutoff;
+      c.holdAt(t);
+      c.linearRampToValueAtTime(baseFreq, t + Math.min(0.005, fAtk / 2));
+      c.linearRampToValueAtTime(peakFreq, t + fAtk);
+      c.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
     }
 
     if (this.lfoDepth > 0 && this.lfoDest === "filter") {

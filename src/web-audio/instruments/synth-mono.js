@@ -4,6 +4,7 @@ import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, enumStack } from "../ui/controls-base.js";
 import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
+import { ParamTimeline } from "../global/dsp/param-timeline.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-mono.json" with { type: "json" };
@@ -121,7 +122,9 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
-    this._lastFreq = 0;
+    // Glide pitch over time, so portamento starts from where the last note's
+    // pitch actually is (it may still be mid-glide), not from its target.
+    this._pitch = new ParamTimeline(null, 0);
     this.oscType = "sawtooth";
     this.attack = 0.02;
     this.decay = 0.2;
@@ -154,7 +157,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
   }
 
   reset() {
-    this._lastFreq = 0;
+    this._pitch.clear(0);
   }
 
   get drive() {
@@ -170,7 +173,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
     const t = atTime > 0 ? atTime : ctx.currentTime;
     const shifted = midiNote + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const freq = 440 * Math.pow(2, (shifted - 69) / 12);
-    const prevFreq = this._lastFreq;
+    const prevFreq = this._pitch.holdAt(t);
     const voices = Math.max(1, Math.round(this.unisonVoices));
     const stopTime = t + durationSec + Math.max(this.release, this.filterRelease) + 0.1;
 
@@ -193,7 +196,8 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
       stop: stopTime,
       dest: mixer,
     });
-    this._lastFreq = freq;
+    if (this.portamento > 0 && prevFreq > 0) this._pitch.linearRampToValueAtTime(freq, t + this.portamento);
+    else this._pitch.setValueAtTime(freq, t);
 
     // Sub oscillator — sine one octave below
     if (this.subGain > 0) {

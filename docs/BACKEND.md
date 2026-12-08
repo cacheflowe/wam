@@ -133,6 +133,9 @@ Common per-voice DSP is factored into standalone functions that **schedule on ex
 | `dsp/envelope.js` | `applyFilterEnv` | mono, poly | Octave-based ADSR filter sweep (`base·2^envAmt`). |
 | `dsp/oscillator.js` | `createUnisonOscBank` | mono, poly | Detuned unison oscillators with optional stereo pan spread and portamento glide. |
 | `dsp/distortion.js` | `makeSoftClipCurve` | acid, 808 | Soft-clip waveshaper curve. |
+| `dsp/param-timeline.js` | `trackParam`, `ParamTimeline` | 808, hi-hat, sample player, slicer, pad (shared cutoff); mono/poly (virtual glide pitch) | Wraps an AudioParam and mirrors what is scheduled on it: `valueAt(t)`, `holdAt(t)`, and `fadeOut(t, fade)` for click-free chokes at a lookahead time. Without a param it is a virtual timeline (glide starts from the pitch actually reached). |
+
+**Choking / retriggering a voice:** never `cancelScheduledValues(t)` + `setValueAtTime(param.value, t)`. Cancelling drops the ramp in progress, so the old voice pops back to its earlier level until `t`, and `.value` is the level now, not at `t`. Schedule the voice's envelope through `trackParam(...)` and call `fadeOut(t, …)` / `holdAt(t)`. Background: [learnings/web-audio-dsp.md](learnings/web-audio-dsp.md).
 
 `WebAudioSynthPoly` (the flagship subtractive synth) is built entirely on these primitives — it's the proof that the foundation supports new instruments.
 

@@ -512,7 +512,8 @@ exports[`WebAudioSynthMono DSP > amp/tremolo LFO path 1`] = `
 exports[`WebAudioSynthPad DSP > Default (single note) 1`] = `
 [
   "biquad#2.frequency.cancelScheduledValues(1)",
-  "biquad#2.frequency.setValueAtTime(8576.80142,1)",
+  "biquad#2.frequency.setValueAtTime(6500,1)",
+  "biquad#2.frequency.linearRampToValueAtTime(8576.80142,1.005)",
   "biquad#2.frequency.linearRampToValueAtTime(14933.078615,1.45)",
   "biquad#2.frequency.linearRampToValueAtTime(10801.498438,1.95)",
   "osc#3.frequency.value=0.6",
@@ -560,7 +561,8 @@ exports[`WebAudioSynthPad DSP > Default (single note) 1`] = `
 exports[`WebAudioSynthPad DSP > Default chord 1`] = `
 [
   "biquad#2.frequency.cancelScheduledValues(1)",
-  "biquad#2.frequency.setValueAtTime(8576.80142,1)",
+  "biquad#2.frequency.setValueAtTime(6500,1)",
+  "biquad#2.frequency.linearRampToValueAtTime(8576.80142,1.005)",
   "biquad#2.frequency.linearRampToValueAtTime(14933.078615,1.45)",
   "biquad#2.frequency.linearRampToValueAtTime(10801.498438,1.95)",
   "osc#3.frequency.value=0.6",
@@ -656,7 +658,8 @@ exports[`WebAudioSynthPad DSP > Default chord 1`] = `
 exports[`WebAudioSynthPad DSP > Strings (pitch LFO) 1`] = `
 [
   "biquad#2.frequency.cancelScheduledValues(1)",
-  "biquad#2.frequency.setValueAtTime(8647.410731,1)",
+  "biquad#2.frequency.setValueAtTime(6200,1)",
+  "biquad#2.frequency.linearRampToValueAtTime(8647.410731,1.005)",
   "biquad#2.frequency.linearRampToValueAtTime(13107.023703,1.65)",
   "biquad#2.frequency.linearRampToValueAtTime(10431.25592,2.25)",
   "osc#3.frequency.value=261.625565",
@@ -707,7 +710,8 @@ exports[`WebAudioSynthPad DSP > Strings (pitch LFO) 1`] = `
 exports[`WebAudioSynthPad DSP > Warm (dual-osc spread + filter env + vel→filter) 1`] = `
 [
   "biquad#2.frequency.cancelScheduledValues(1)",
-  "biquad#2.frequency.setValueAtTime(5991.986635,1)",
+  "biquad#2.frequency.setValueAtTime(4800,1)",
+  "biquad#2.frequency.linearRampToValueAtTime(5991.986635,1.005)",
   "biquad#2.frequency.linearRampToValueAtTime(11983.973269,1.3)",
   "biquad#2.frequency.linearRampToValueAtTime(7489.983293,1.75)",
   "osc#3.frequency.value=0.8",
@@ -755,7 +759,8 @@ exports[`WebAudioSynthPad DSP > Warm (dual-osc spread + filter env + vel→filte
 exports[`WebAudioSynthPad DSP > amp LFO path 1`] = `
 [
   "biquad#2.frequency.cancelScheduledValues(1)",
-  "biquad#2.frequency.setValueAtTime(8576.80142,1)",
+  "biquad#2.frequency.setValueAtTime(6500,1)",
+  "biquad#2.frequency.linearRampToValueAtTime(8576.80142,1.005)",
   "biquad#2.frequency.linearRampToValueAtTime(14933.078615,1.45)",
   "biquad#2.frequency.linearRampToValueAtTime(10801.498438,1.95)",
   "osc#3.frequency.value=261.625565",

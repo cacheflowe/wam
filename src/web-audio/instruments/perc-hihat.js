@@ -4,6 +4,7 @@ import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/perc-hihat.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 
 /**
  * WebAudioPercHihat — Modern 808/909-inspired hi-hat, shaker & cymbal voice.
@@ -82,7 +83,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     this._drive = 0.15;
     this._noiseBuffer = this._buildNoiseBuffer();
     this._lofiNoiseBuffer = this._buildLofiNoiseBuffer();
-    this._activeVoice = null; // { gain, start, peak, decay }
+    this._activeVoice = null; // { env: ParamTimeline (amp gain), start }
     this.isOpen = false;
 
     this._driveNode = ctx.createWaveShaper();
@@ -139,6 +140,18 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
   }
 
   /**
+   * Click-free choke of a ringing hat at `t` (open hat cut by the next hit):
+   * holds the level it will actually have at `t`, then fades
+   * (see global/dsp/param-timeline.js).
+   */
+  _chokeOpenHat(t, { to = 0.0001, curve = "linear" } = {}) {
+    const prev = this._activeVoice;
+    if (!prev) return;
+    this._activeVoice = null;
+    if (t >= prev.start) prev.env.fadeOut(t, 0.005, { to, curve });
+  }
+
+  /**
    * @param {number} [velocity]  0–1
    * @param {number} [atTime]    AudioContext time
    * @param {boolean} [open]     Force open (true) or closed (false). Uses this.isOpen if undefined.
@@ -155,18 +168,13 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     // Exact v1 hi-hat path when upgraded params are at their legacy defaults
     if (rawAtk <= 0.0001 && driveAmt <= 0.001 && bank === "808" && spreadAmt <= 0.001) {
       const legacyDecay = isOpen ? this.openDecay : this.decay;
-      if (this._activeVoice?.gain) {
-        const g = this._activeVoice.gain.gain;
-        g.cancelScheduledValues(t);
-        g.setValueAtTime(g.value, t);
-        g.exponentialRampToValueAtTime(0.001, t + 0.005);
-        this._activeVoice = null;
-      }
+      this._chokeOpenHat(t, { to: 0.001, curve: "exponential" });
       const amp = ctx.createGain();
-      amp.gain.setValueAtTime(velocity, t);
-      amp.gain.exponentialRampToValueAtTime(0.001, t + legacyDecay);
+      const env = trackParam(amp.gain);
+      env.setValueAtTime(velocity, t);
+      env.exponentialRampToValueAtTime(0.001, t + legacyDecay);
       amp.connect(this._out);
-      this._activeVoice = isOpen ? { gain: amp, start: t, peak: velocity, decay: legacyDecay } : null;
+      this._activeVoice = isOpen ? { env, start: t } : null;
 
       const hpf = ctx.createBiquadFilter();
       hpf.type = "highpass";
@@ -212,32 +220,19 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
     const decay = Math.max(0.01, baseDecay * (0.78 + vel * 0.28));
     const dest = driveAmt > 0.005 ? this._driveNode : this._out;
 
-    // Click-free choke of any ringing previous hat
-    if (this._activeVoice && t >= this._activeVoice.start) {
-      const prev = this._activeVoice;
-      const g = prev.gain.gain;
-      if (typeof g.cancelAndHoldAtTime === "function") {
-        g.cancelAndHoldAtTime(t);
-      } else {
-        g.cancelScheduledValues(t);
-        const elapsed = Math.max(0, t - prev.start);
-        const est = prev.peak * Math.exp((-elapsed / Math.max(0.01, prev.decay)) * 6.9);
-        g.setValueAtTime(Math.max(0.0005, Math.min(prev.peak, est)), t);
-      }
-      g.linearRampToValueAtTime(0.0001, t + 0.005);
-      this._activeVoice = null;
-    }
+    this._chokeOpenHat(t);
 
     const mix = Math.max(0, Math.min(1, this.metalMix ?? 0.5));
     const metalAmt = Math.sin(mix * Math.PI * 0.5);
     const noiseAmt = Math.cos(mix * Math.PI * 0.5);
 
     const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0005, t);
-    amp.gain.linearRampToValueAtTime(velocity, t + atk);
-    amp.gain.exponentialRampToValueAtTime(0.0005, t + atk + decay);
+    const env = trackParam(amp.gain);
+    env.setValueAtTime(0.0005, t);
+    env.linearRampToValueAtTime(velocity, t + atk);
+    env.exponentialRampToValueAtTime(0.0005, t + atk + decay);
     amp.connect(dest);
-    this._activeVoice = { gain: amp, start: t, peak: velocity, decay: atk + decay };
+    this._activeVoice = { env, start: t };
 
     const hpf = ctx.createBiquadFilter();
     hpf.type = "highpass";

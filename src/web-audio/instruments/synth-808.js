@@ -7,6 +7,7 @@ import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-808.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 
 /**
  * WebAudioSynth808 — Modern pitched 808 sub-bass synthesizer with portamento glide,
@@ -122,24 +123,25 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     this._chokeActiveVoice(atTime ?? this.ctx.currentTime);
   }
 
+  /**
+   * Click-free choke of the ringing Bass-mode voice at `atTime` (usually a
+   * future, lookahead-scheduled time). ParamTimeline.fadeOut holds the level
+   * the voice will actually have at that time (see global/dsp/param-timeline.js).
+   */
   _chokeActiveVoice(atTime) {
     const v = this._activeVoice;
     if (!v) return;
     this._activeVoice = null;
     const t = Math.max(0, atTime ?? this.ctx.currentTime);
     try {
-      v.vca.gain.cancelScheduledValues(t);
-      v.vca.gain.setValueAtTime(Math.max(0.0001, v.vca.gain.value ?? 1), t);
-      v.vca.gain.linearRampToValueAtTime(0.0001, t + 0.006);
+      v.amp.fadeOut(t, 0.006);
       v.osc.stop(t + 0.008);
     } catch {
       // already stopped
     }
-    if (v.subGain && v.subOsc) {
+    if (v.subAmp && v.subOsc) {
       try {
-        v.subGain.gain.cancelScheduledValues(t);
-        v.subGain.gain.setValueAtTime(Math.max(0.0001, v.subGain.gain.value ?? this.subOscMix), t);
-        v.subGain.gain.linearRampToValueAtTime(0.0001, t + 0.006);
+        v.subAmp.fadeOut(t, 0.006);
         v.subOsc.stop(t + 0.008);
       } catch {
         // already stopped
@@ -177,33 +179,39 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   trigger(midi, stepDurSec, atTime) {
     const ctx = this.ctx;
     const isBass = this.mode === "bass";
-    if (isBass) this._chokeActiveVoice(atTime);
 
     const shifted = midi + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const targetFreq = WebAudioInstrumentBase._midiToFreq(shifted);
-    const prevFreq = this._lastFreq;
+    // Glide from where the ringing voice actually is at atTime (it may still be
+    // mid-glide or mid-sweep), not from its target, so the pitch never jumps.
+    let prevFreq = this._lastFreq;
+    const prev = isBass ? this._activeVoice : null;
+    if (prev && atTime >= prev.start && atTime < prev.end) prevFreq = prev.freq.valueAt(atTime);
     this._lastFreq = targetFreq;
+    if (isBass) this._chokeActiveVoice(atTime);
 
     const osc = ctx.createOscillator();
     const dist = ctx.createWaveShaper();
     const vca = ctx.createGain();
+    const freq = trackParam(osc.frequency);
+    const amp = trackParam(vca.gain);
 
     osc.type = "sine";
 
     // Portamento glide from previous note when glide > 0, else 808 pitch drop
     if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
-      osc.frequency.setValueAtTime(prevFreq, atTime);
-      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.glide);
+      freq.setValueAtTime(prevFreq, atTime);
+      freq.exponentialRampToValueAtTime(targetFreq, atTime + this.glide);
     } else if (isBass) {
       const sweepSt = this.pitchSweepSemitones * 0.35;
       const startFreq = targetFreq * Math.pow(2, sweepSt / 12);
       const sweepDec = Math.max(0.008, Math.min(this.pitchDecay, 0.06));
-      osc.frequency.setValueAtTime(startFreq, atTime);
-      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + sweepDec);
+      freq.setValueAtTime(startFreq, atTime);
+      freq.exponentialRampToValueAtTime(targetFreq, atTime + sweepDec);
     } else {
       const startFreq = targetFreq * Math.pow(2, this.pitchSweepSemitones / 12);
-      osc.frequency.setValueAtTime(startFreq, atTime);
-      osc.frequency.exponentialRampToValueAtTime(targetFreq, atTime + this.pitchDecay);
+      freq.setValueAtTime(startFreq, atTime);
+      freq.exponentialRampToValueAtTime(targetFreq, atTime + this.pitchDecay);
     }
 
     dist.curve = this._distortionCurve;
@@ -215,17 +223,17 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
       const gateDur = Math.max(0.04, stepDurSec * 0.92);
       const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-      vca.gain.setValueAtTime(1.0, atTime);
-      vca.gain.setValueAtTime(0.95, atTime + gateDur);
-      vca.gain.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
+      amp.setValueAtTime(1.0, atTime);
+      amp.setValueAtTime(0.95, atTime + gateDur);
+      amp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       stopAt = atTime + gateDur + relDur + 0.05;
     } else {
-      vca.gain.setValueAtTime(1.0, atTime);
+      amp.setValueAtTime(1.0, atTime);
       const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
       if (holdDur > 0.002) {
-        vca.gain.setValueAtTime(0.95, atTime + holdDur);
+        amp.setValueAtTime(0.95, atTime + holdDur);
       }
-      vca.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+      amp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
       stopAt = atTime + this.decay + 0.05;
     }
 
@@ -254,9 +262,11 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     // Sub oscillator — one octave below, through tone filter (glides in lockstep)
     let subOsc = null;
     let subGain = null;
+    let subAmp = null;
     if (this.subOscMix > 0) {
       subOsc = ctx.createOscillator();
       subGain = ctx.createGain();
+      subAmp = trackParam(subGain.gain);
       subOsc.type = "sine";
       if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
         subOsc.frequency.setValueAtTime(prevFreq / 2, atTime);
@@ -264,14 +274,14 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       } else {
         subOsc.frequency.value = targetFreq / 2;
       }
-      subGain.gain.setValueAtTime(this.subOscMix, atTime);
+      subAmp.setValueAtTime(this.subOscMix, atTime);
       if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
         const gateDur = Math.max(0.04, stepDurSec * 0.92);
         const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-        subGain.gain.setValueAtTime(this.subOscMix, atTime + gateDur);
-        subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
+        subAmp.setValueAtTime(this.subOscMix, atTime + gateDur);
+        subAmp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       } else {
-        subGain.gain.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+        subAmp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
       }
       subOsc.connect(subGain);
       subGain.connect(this._filter);
@@ -285,7 +295,9 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       };
     }
 
-    const voice = isBass ? { osc, vca, subOsc, subGain } : null;
+    const voice = isBass
+      ? { osc, amp, freq, subOsc, subAmp, start: atTime, end: stopAt }
+      : null;
     if (voice) this._activeVoice = voice;
     osc.onended = () => {
       if (voice && this._activeVoice === voice) this._activeVoice = null;

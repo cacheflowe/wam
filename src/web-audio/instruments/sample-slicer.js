@@ -2,6 +2,7 @@ import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, sampleLabelFromFile, isAudioFile, readFileAsDataUri } from "../global/sample-utils.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { presetMap } from "../global/presets.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { Events } from "../global/events.js";
 import "../ui/step-seq.js";
@@ -630,9 +631,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     const t = Math.max(0, atTime ?? this.ctx.currentTime);
     for (const v of this._activeVoices) {
       try {
-        v.gain.gain.cancelScheduledValues(t);
-        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
-        v.gain.gain.linearRampToValueAtTime(0.0001, t + 0.004);
+        v.env.fadeOut(t, 0.004);
         v.source.stop(t + 0.006);
       } catch {
         // already stopped
@@ -689,31 +688,32 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     source.buffer = sourceBuf;
     source.playbackRate.setValueAtTime(rate, t);
 
-    const env = this.ctx.createGain();
+    const envNode = this.ctx.createGain();
+    const env = trackParam(envNode.gain);
     const peak = Math.max(0.001, Math.min(1, velocity) * (this.boost ?? 1));
     const atk = Math.min(this.attack ?? 0.002, realDur * 0.4);
     const rel = Math.min(this.release ?? 0.012, Math.max(0.003, realDur - atk));
     const fadeStart = Math.max(t + atk, t + realDur - rel);
 
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(peak, t + atk);
-    env.gain.setValueAtTime(peak, fadeStart);
-    env.gain.linearRampToValueAtTime(0.0001, t + realDur);
+    env.setValueAtTime(0.0001, t);
+    env.linearRampToValueAtTime(peak, t + atk);
+    env.setValueAtTime(peak, fadeStart);
+    env.linearRampToValueAtTime(0.0001, t + realDur);
 
-    source.connect(env);
-    env.connect(this._out);
+    source.connect(envNode);
+    envNode.connect(this._out);
 
     source.start(t, offset);
     source.stop(t + realDur + 0.005);
 
-    const voice = { source, gain: env };
+    const voice = { source, gain: envNode, env };
     this._activeVoices.push(voice);
     source.onended = () => {
       const idx = this._activeVoices.indexOf(voice);
       if (idx !== -1) this._activeVoices.splice(idx, 1);
       try {
         source.disconnect();
-        env.disconnect();
+        envNode.disconnect();
       } catch {
         // ignore
       }
