@@ -1,4 +1,5 @@
 import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.js";
+import { injectUiKitCSS } from "./ui-kit-css.js";
 
 const DB_NAME = "WamArrangementLibrary";
 const STORE_NAME = "arrangements";
@@ -22,12 +23,91 @@ function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
 }
 
+const SORT_KEY = "wam_songs_sort_bundled";
+/** Bundled-song sort modes: [id, label, tooltip]. Saved songs are always newest first. */
+const SORTS = [
+  ["recent", "Recent", "Most recently modified first"],
+  ["az", "A–Z", "Alphabetical"],
+];
+
+function readPref(key, fallback, allowed) {
+  try {
+    const v = localStorage.getItem(key);
+    if (allowed.includes(v)) return v;
+  } catch {}
+  return fallback;
+}
+
+function writePref(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+/** "just now" / "5m ago" / "3h ago" / "4d ago" / "Nov 3" / "Nov 3, 2025". */
+export function formatAge(ms, now = Date.now()) {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const s = Math.max(0, (now - ms) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  const d = new Date(ms);
+  const opts = { month: "short", day: "numeric" };
+  if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = "numeric";
+  return d.toLocaleDateString(undefined, opts);
+}
+
+/** "118 bpm · 7 tracks" from a song-meta entry or factsFromState(). */
+function songFacts({ bpm, instruments } = {}) {
+  const bits = [];
+  if (Number.isFinite(bpm)) bits.push(`${Math.round(bpm)} bpm`);
+  if (Number.isFinite(instruments)) bits.push(`${instruments} track${instruments === 1 ? "" : "s"}`);
+  return bits.join(" · ");
+}
+
+const factsFromState = (state) => ({ bpm: state?.transport?.bpm, instruments: state?.instruments?.length });
+
+let _cssInjected = false;
+function injectCSS() {
+  if (_cssInjected || typeof document === "undefined") return;
+  _cssInjected = true;
+  const s = document.createElement("style");
+  s.textContent = `
+    wam-arrangement-library { display: flex; flex-direction: column; gap: 8px; }
+    wam-arrangement-library .wam-al-section { display: flex; flex-direction: column; }
+    wam-arrangement-library .wam-al-section[hidden] { display: none; }
+    /* Each list scrolls within a moderate height; the panel itself never scrolls. */
+    wam-arrangement-library [data-song-list="bundled"] .wam-list { max-height: min(40vh, 360px); }
+    wam-arrangement-library [data-song-list="saved"] .wam-list { max-height: min(30vh, 260px); }
+    wam-arrangement-library .wam-al-field { display: flex; align-items: center; gap: 8px; margin: 0; }
+    wam-arrangement-library .wam-al-field > .wam-kit-title { flex: none; white-space: nowrap; }
+    wam-arrangement-library .wam-al-field > input.wam-input { flex: 1 1 auto; }
+    wam-arrangement-library .wam-al-sort { margin: 0 0 4px; }
+  `;
+  document.head.appendChild(s);
+}
+
+/**
+ * <wam-arrangement-library> — the Songs drawer panel: save/load/share the
+ * current song, the bundled songs (src/data/songs, with modified date, bpm and
+ * track count from `song.meta`, see vite-plugins/wam-song-meta.js), and
+ * arrangements saved in this browser (IndexedDB). Both lists filter by name
+ * and the bundled list sorts Recent / A–Z (remembered per browser); saved songs
+ * are newest first. Built from the shared UI kit (ui-kit-css.js).
+ *
+ * Events: arrangement-save {name, callback(state)}, arrangement-load {state, name, slug},
+ * arrangement-export {callback(state)}.
+ */
 export default class WebAudioArrangementLibrary extends HTMLElement {
   constructor() {
     super();
     this._built = false;
     this._sampleSongs = [];
+    this._savedItems = [];
     this._activeSampleSlug = "";
+    this._activeSavedId = "";
+    this._filter = "";
     this.repoSaveEnabled = canWriteSongs();
   }
 
@@ -38,88 +118,137 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
 
   _buildUI() {
     this._built = true;
-    this.classList.add("wam-panel");
-    this.style.cssText = `
-      display: block;
-      margin-bottom: 1.5rem;
-      border: 1px solid #ffffff18;
-      border-radius: 6px;
-      padding: 1rem;
-      background: #111116;
-    `;
+    injectUiKitCSS();
+    injectCSS();
 
-    const title = document.createElement("h3");
-    title.textContent = "Arrangement Library";
-    title.style.cssText = "margin: 0 0 1rem 0; font-size: 1rem; color: #bbc;";
-    this.appendChild(title);
-
-    const toolbar = document.createElement("div");
-    toolbar.style.cssText = "display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap;";
-    this.appendChild(toolbar);
-
-    this._nameInput = document.createElement("input");
-    this._nameInput.type = "text";
-    this._nameInput.placeholder = "Song name...";
-    this._nameInput.style.cssText =
-      "flex: 1 1 200px; padding: 0.25rem 0.5rem; background: #000; color: #fff; border: 1px solid #334; border-radius: 4px;";
-    toolbar.appendChild(this._nameInput);
-
-    const mkBtn = (label, color) => {
+    const mkBtn = (label, { title = "", tone = null, onClick } = {}) => {
       const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-btn";
       b.textContent = label;
-      b.style.cssText = `background: ${color}22; border: 1px solid ${color}66; color: ${color}; padding: 0.25rem 0.75rem; border-radius: 4px; cursor: pointer; font-size: 0.8rem; white-space: nowrap;`;
-      b.addEventListener("mouseover", () => (b.style.background = `${color}44`));
-      b.addEventListener("mouseout", () => (b.style.background = `${color}22`));
+      if (title) b.title = title;
+      if (tone) b.dataset.tone = tone;
+      if (onClick) b.addEventListener("click", onClick);
       return b;
     };
 
-    const saveBtn = mkBtn("Save Current", "#4f8");
-    saveBtn.addEventListener("click", () => this._handleSave());
-    toolbar.appendChild(saveBtn);
-
-    this._repoSaveBtn = mkBtn("💾 Save to Repo", "#3df");
-    this._repoSaveBtn.title = "Write src/data/songs/<slug>.json in the repo (dev server)";
+    // "Song title" label + field on one row, then Save (browser) + Save to repo (dev).
+    const titleField = document.createElement("label");
+    titleField.className = "wam-al-field";
+    const titleLabel = document.createElement("span");
+    titleLabel.className = "wam-kit-title";
+    titleLabel.textContent = "Song title";
+    this._nameInput = document.createElement("input");
+    this._nameInput.type = "text";
+    this._nameInput.className = "wam-input";
+    this._nameInput.placeholder = "Enter a title, then Save";
+    titleField.append(titleLabel, this._nameInput);
+    const saveRow = document.createElement("div");
+    saveRow.className = "wam-grid-2";
+    this._nameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") this._handleSave();
+    });
+    this._saveBtn = mkBtn("Save to browser", { tone: "accent", title: "Save the current song in this browser", onClick: () => this._handleSave() });
+    this._repoSaveBtn = mkBtn("💾 Save to repo", {
+      title: "Write src/data/songs/<slug>.json in the repo (dev server)",
+      onClick: () => this._handleRepoSave(),
+    });
     this._repoSaveBtn.hidden = !this.repoSaveEnabled;
-    this._repoSaveBtn.addEventListener("click", () => this._handleRepoSave());
-    toolbar.appendChild(this._repoSaveBtn);
+    // Without the dev-only repo button, Save to browser spans the whole row.
+    if (!this.repoSaveEnabled) this._saveBtn.dataset.span = "2";
+    saveRow.append(this._saveBtn, this._repoSaveBtn);
 
-    const copyBtn = mkBtn("Copy JSON", "#a4f");
-    copyBtn.addEventListener("click", () => this._handleCopyJSON());
-    toolbar.appendChild(copyBtn);
-
-    const pasteBtn = mkBtn("Paste JSON", "#fa4");
-    pasteBtn.addEventListener("click", () => this._handlePasteJSON());
-    toolbar.appendChild(pasteBtn);
-
-    const exportBtn = mkBtn("Export .json", "#48f");
-    exportBtn.addEventListener("click", () => this._handleExport());
-    toolbar.appendChild(exportBtn);
-
-    const importBtn = mkBtn("Import .json", "#f84");
-    importBtn.addEventListener("click", () => this._fileInput.click());
-    toolbar.appendChild(importBtn);
+    // JSON in/out: a 2 × 2 grid (clipboard row, file row).
+    const ioRow = document.createElement("div");
+    ioRow.className = "wam-grid-2";
+    ioRow.append(
+      mkBtn("Copy JSON", { title: "Copy the current song as JSON", onClick: () => this._handleCopyJSON() }),
+      mkBtn("Paste JSON", { title: "Load a song from JSON on the clipboard", onClick: () => this._handlePasteJSON() }),
+      mkBtn("Export .json", { title: "Download the current song as a .json file", onClick: () => this._handleExport() }),
+      mkBtn("Import .json", { title: "Load a song from a .json file", onClick: () => this._fileInput.click() }),
+    );
 
     this._fileInput = document.createElement("input");
     this._fileInput.type = "file";
     this._fileInput.accept = ".json";
-    this._fileInput.style.display = "none";
+    this._fileInput.hidden = true;
     this._fileInput.addEventListener("change", (e) => this._handleImport(e));
-    this.appendChild(this._fileInput);
 
     this._statusEl = document.createElement("div");
-    this._statusEl.className = "wam-song-repo-status";
-    this._statusEl.style.cssText = "font-size: 0.78rem; color: #4f8; margin-bottom: 0.6rem;";
+    this._statusEl.className = "wam-song-repo-status wam-kit-status";
     this._statusEl.hidden = true;
-    this.appendChild(this._statusEl);
 
-    this._sampleSongsContainer = document.createElement("div");
-    this._sampleSongsContainer.style.cssText = "margin-bottom: 1rem;";
-    this.appendChild(this._sampleSongsContainer);
+    this._filterInput = document.createElement("input");
+    this._filterInput.type = "search";
+    this._filterInput.className = "wam-input";
+    this._filterInput.placeholder = "Filter songs…";
+    this._filterInput.setAttribute("aria-label", "Filter songs");
+    this._filterInput.addEventListener("input", () => {
+      this._filter = this._filterInput.value.trim().toLowerCase();
+      this._renderSampleSongs();
+      this._renderSaved();
+    });
+
+    this._sort = readPref(SORT_KEY, "az", SORTS.map((o) => o[0]));
+
+    const mkSection = (kind, title, sortable) => {
+      const sec = document.createElement("section");
+      sec.className = "wam-al-section";
+      sec.dataset.songList = kind;
+      const head = document.createElement("div");
+      head.className = "wam-kit-head";
+      const h = document.createElement("h4");
+      h.className = "wam-kit-title";
+      h.textContent = title;
+      const count = document.createElement("span");
+      count.className = "wam-kit-count";
+      head.append(h, count);
+      sec.appendChild(head);
+      let seg = null;
+      if (sortable) {
+        const sortRow = document.createElement("div");
+        sortRow.className = "wam-row wam-al-sort";
+        seg = document.createElement("div");
+        seg.className = "wam-seg";
+        seg.setAttribute("role", "group");
+        seg.setAttribute("aria-label", `Sort ${title.toLowerCase()}`);
+        for (const [id, label, tip] of SORTS) {
+          const b = mkBtn(label, { title: `Sort: ${tip}` });
+          b.dataset.sort = id;
+          b.addEventListener("click", () => this.setSort(id));
+          seg.appendChild(b);
+        }
+        const sortLabel = document.createElement("span");
+        sortLabel.className = "wam-kit-hint";
+        sortLabel.textContent = "Sort";
+        sortRow.append(sortLabel, seg);
+        sec.appendChild(sortRow);
+      }
+      const list = document.createElement("div");
+      list.className = "wam-list";
+      sec.appendChild(list);
+      return { sec, count, seg, list };
+    };
+    this._bundled = mkSection("bundled", "Bundled songs", true);
+    this._saved = mkSection("saved", "Saved in this browser (newest first)", false);
+    this._syncSegs();
+
+    this.append(titleField, saveRow, ioRow, this._fileInput, this._statusEl, this._filterInput, this._bundled.sec, this._saved.sec);
     this._renderSampleSongs();
+    this._renderSaved();
+  }
 
-    this._listContainer = document.createElement("div");
-    this._listContainer.style.cssText = "display: flex; flex-direction: column; gap: 0.5rem;";
-    this.appendChild(this._listContainer);
+  /** Bundled-song sort: "recent" | "az"; remembered per browser. */
+  setSort(id) {
+    if (!SORTS.some((o) => o[0] === id)) return;
+    this._sort = id;
+    writePref(SORT_KEY, id);
+    this._syncSegs();
+    this._renderSampleSongs();
+  }
+
+  _syncSegs() {
+    this._bundled?.seg?.querySelectorAll("[data-sort]").forEach((b) => b.toggleAttribute("data-active", b.dataset.sort === this._sort));
   }
 
   setSampleSongs(songs) {
@@ -135,73 +264,118 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       (s) => (s.slug || songSlug(s.name)) === slug || (s.slug || "").replace(/-/g, "") === slug.replace(/-/g, ""),
     );
     this._activeSampleSlug = match ? match.slug || slug : "";
-    if (this._built) this._renderSampleSongs();
+    const saved = this._savedItems.find((i) => i.id === this._activeSavedId);
+    if (match || (saved && (saved.name || "").toLowerCase() !== String(name).toLowerCase())) this._activeSavedId = "";
+    if (this._built) {
+      this._renderSampleSongs();
+      this._renderSaved();
+    }
+  }
+
+  _matchesFilter(...texts) {
+    if (!this._filter) return true;
+    return texts.some((t) => String(t ?? "").toLowerCase().includes(this._filter));
   }
 
   _renderSampleSongs() {
-    if (!this._sampleSongsContainer) return;
-    this._sampleSongsContainer.innerHTML = "";
+    if (!this._bundled) return;
+    const { sec, count, list } = this._bundled;
+    sec.hidden = !this._sampleSongs.length;
     if (!this._sampleSongs.length) return;
 
-    const row = document.createElement("div");
-    row.style.cssText = "display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;";
-
-    const label = document.createElement("label");
-    label.textContent = "Bundled Songs:";
-    label.style.cssText = "font-size: 0.8rem; color: #778; white-space: nowrap; margin: 0;";
-    row.appendChild(label);
-
-    const select = document.createElement("select");
-    this._sampleSelect = select;
-    select.style.cssText =
-      "flex: 1 1 160px; background: #1a1a1a; color: #ccc; border: 1px solid #333; padding: 0 6px; font-family: monospace; font-size: 0.8em; height: 24px; border-radius: 3px; cursor: pointer; margin: 0;";
-
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "-- select a song --";
-    select.appendChild(placeholder);
-
-    for (const song of this._sampleSongs) {
-      const slug = song.slug || songSlug(song.name);
-      const opt = document.createElement("option");
-      opt.value = slug;
-      opt.textContent = `${song.name} (${slug}.json)`;
-      if (slug === this._activeSampleSlug) opt.selected = true;
-      select.appendChild(opt);
+    const songs = this._sampleSongs
+      .map((song) => ({ song, slug: song.slug || songSlug(song.name) }))
+      .filter(({ song, slug }) => this._matchesFilter(song.name, slug));
+    const byName = (a, b) => a.song.name.localeCompare(b.song.name, undefined, { sensitivity: "base", numeric: true });
+    if (this._sort === "recent") {
+      songs.sort((a, b) => (b.song.meta?.modified ?? 0) - (a.song.meta?.modified ?? 0) || byName(a, b));
+    } else {
+      songs.sort(byName);
     }
+    count.textContent = this._filter ? `${songs.length}/${this._sampleSongs.length}` : String(this._sampleSongs.length);
 
-    const overwriteBtn = document.createElement("button");
-    overwriteBtn.type = "button";
-    overwriteBtn.className = "wam-repo-overwrite-btn";
-    overwriteBtn.textContent = "💾 Overwrite .json";
-    overwriteBtn.title = "Save current playground state directly over the selected bundled song file";
-    overwriteBtn.style.cssText =
-      "background: #3df2; border: 1px solid #3df8; color: #5ef; padding: 0.18rem 0.55rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem; white-space: nowrap; margin: 0;";
-    overwriteBtn.hidden = !this.repoSaveEnabled || !this._activeSampleSlug;
-    overwriteBtn.addEventListener("click", () => {
-      if (select.value) this._handleRepoSave(select.value);
-    });
-
-    select.addEventListener("change", async () => {
-      const slug = select.value;
-      this._activeSampleSlug = slug;
-      overwriteBtn.hidden = !this.repoSaveEnabled || !slug;
-      const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
-      if (!song) return;
-      const state = song.state ?? (await song.load?.());
-      if (state) {
-        this._fireLoad(state, state.songName || song.name, slug);
+    list.replaceChildren();
+    if (!songs.length) {
+      list.appendChild(this._empty("No bundled songs match."));
+      return;
+    }
+    for (const { song, slug } of songs) {
+      const active = slug === this._activeSampleSlug;
+      const facts = songFacts(song.meta ?? factsFromState(song.state));
+      const modified = song.meta?.modified;
+      const row = this._row({
+        name: song.name,
+        sub: facts ? `${facts} · ${slug}.json` : `${slug}.json`,
+        meta: formatAge(modified),
+        metaTitle: modified ? `Modified ${new Date(modified).toLocaleString()}` : "",
+        active,
+      });
+      row.dataset.slug = slug;
+      row.title = `Load "${song.name}"`;
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        this._loadSample(slug);
+      });
+      if (active && this.repoSaveEnabled) {
+        const overwriteBtn = document.createElement("button");
+        overwriteBtn.type = "button";
+        overwriteBtn.className = "wam-btn wam-repo-overwrite-btn";
+        overwriteBtn.textContent = "💾 Overwrite";
+        overwriteBtn.title = `Save the current playground state over src/data/songs/${slug}.json`;
+        overwriteBtn.addEventListener("click", () => this._handleRepoSave(slug));
+        row.querySelector(".wam-list-actions").appendChild(overwriteBtn);
       }
-    });
+      list.appendChild(row);
+    }
+  }
 
-    row.appendChild(select);
-    row.appendChild(overwriteBtn);
-    this._sampleSongsContainer.appendChild(row);
+  async _loadSample(slug) {
+    const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
+    if (!song) return;
+    const state = song.state ?? (await song.load?.());
+    if (!state) return;
+    this._activeSavedId = "";
+    this._fireLoad(state, state.songName || song.name, slug);
+    this._renderSampleSongs();
+    this._renderSaved();
+  }
+
+  /** A list row: name, sub line, right-aligned meta, and an actions slot. */
+  _row({ name, sub = "", meta = "", metaTitle = "", active = false }) {
+    const row = document.createElement("div");
+    row.className = "wam-list-row";
+    row.dataset.clickable = "";
+    if (active) row.dataset.active = "";
+    const main = document.createElement("div");
+    main.className = "wam-list-main";
+    const n = document.createElement("span");
+    n.className = "wam-list-name";
+    n.textContent = name || "Untitled";
+    main.appendChild(n);
+    if (sub) {
+      const s = document.createElement("span");
+      s.className = "wam-list-sub";
+      s.textContent = sub;
+      main.appendChild(s);
+    }
+    const m = document.createElement("span");
+    m.className = "wam-list-meta";
+    m.textContent = meta;
+    if (metaTitle) m.title = metaTitle;
+    const actions = document.createElement("span");
+    actions.className = "wam-list-actions";
+    row.append(main, m, actions);
+    return row;
+  }
+
+  _empty(text) {
+    const d = document.createElement("div");
+    d.className = "wam-kit-empty";
+    d.textContent = text;
+    return d;
   }
 
   async _refreshList() {
-    this._listContainer.innerHTML = "";
-
     let items = [];
     try {
       const db = await openDB();
@@ -214,144 +388,56 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       });
     } catch (e) {
       console.warn("Failed to load library items", e);
-      return;
+      items = [];
     }
-
-    if (items.length === 0) {
-      const emptyMsg = document.createElement("div");
-      emptyMsg.textContent = "No saved arrangements yet.";
-      emptyMsg.style.cssText = "opacity: 0.4; font-style: italic; font-size: 0.85rem;";
-      this._listContainer.appendChild(emptyMsg);
-      return;
-    }
-
-    items.sort((a, b) => {
-      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
-      return b.timestamp - a.timestamp;
-    });
-
-    for (const item of items) {
-      const row = document.createElement("div");
-      row.draggable = true;
-      row.dataset.id = item.id;
-      row.style.cssText =
-        "display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; background: #ffffff0a; border-radius: 4px; transition: border 0.2s;";
-
-      row.addEventListener("dragstart", (e) => {
-        e.dataTransfer.setData("text/plain", item.id);
-        row.style.opacity = "0.5";
-      });
-      row.addEventListener("dragend", () => {
-        row.style.opacity = "1";
-        this._listContainer.querySelectorAll("div").forEach((d) => {
-          d.style.borderTop = "";
-          d.style.borderBottom = "";
-        });
-      });
-      row.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        const bounding = row.getBoundingClientRect();
-        const offset = bounding.y + bounding.height / 2;
-        if (e.clientY > offset) {
-          row.style.borderBottom = "2px solid #4f8";
-          row.style.borderTop = "";
-        } else {
-          row.style.borderTop = "2px solid #4f8";
-          row.style.borderBottom = "";
-        }
-      });
-      row.addEventListener("dragleave", (e) => {
-        row.style.borderTop = "";
-        row.style.borderBottom = "";
-      });
-      row.addEventListener("drop", async (e) => {
-        e.preventDefault();
-        row.style.borderTop = "";
-        row.style.borderBottom = "";
-        const draggedId = e.dataTransfer.getData("text/plain");
-        if (!draggedId || draggedId === item.id) return;
-
-        const bounding = row.getBoundingClientRect();
-        const offset = bounding.y + bounding.height / 2;
-        const insertAfter = e.clientY > offset;
-
-        await this._reorderItems(draggedId, item.id, insertAfter);
-      });
-
-      const leftSection = document.createElement("div");
-      leftSection.style.cssText = "display: flex; align-items: center; gap: 0.75rem;";
-
-      const dragHandle = document.createElement("div");
-      dragHandle.textContent = "☰";
-      dragHandle.style.cssText = "cursor: grab; opacity: 0.3; user-select: none; font-size: 1.2rem;";
-      leftSection.appendChild(dragHandle);
-
-      const info = document.createElement("div");
-      const title = document.createElement("strong");
-      title.textContent = item.name || "Untitled";
-      title.style.cssText = "display: block; margin-bottom: 0.1rem; color: #bbc;";
-      const date = document.createElement("small");
-      date.textContent = new Date(item.timestamp).toLocaleString();
-      date.style.cssText = "color: #778;";
-      info.appendChild(title);
-      info.appendChild(date);
-      leftSection.appendChild(info);
-      row.appendChild(leftSection);
-
-      const actions = document.createElement("div");
-      actions.style.cssText = "display: flex; gap: 0.5rem;";
-
-      const loadBtn = document.createElement("button");
-      loadBtn.textContent = "Load";
-      loadBtn.style.cssText =
-        "background: transparent; border: 1px solid #4f8; color: #4f8; padding: 0.2rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;";
-      loadBtn.addEventListener("click", () => this._fireLoad(item.state, item.name));
-      actions.appendChild(loadBtn);
-
-      const delBtn = document.createElement("button");
-      delBtn.textContent = "Delete";
-      delBtn.style.cssText =
-        "background: transparent; border: 1px solid #f44; color: #f44; padding: 0.2rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;";
-      delBtn.addEventListener("click", () => this._handleDelete(item.id));
-      actions.appendChild(delBtn);
-
-      row.appendChild(actions);
-      this._listContainer.appendChild(row);
-    }
+    this._savedItems = items;
+    this._renderSaved();
   }
 
-  async _reorderItems(draggedId, targetId, insertAfter) {
-    try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
+  _renderSaved() {
+    if (!this._saved) return;
+    const { count, list } = this._saved;
+    const all = this._savedItems;
+    const items = all.filter((i) => this._matchesFilter(i.name));
+    items.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
+    count.textContent = this._filter ? `${items.length}/${all.length}` : String(all.length);
 
-      const items = await new Promise((resolve) => {
-        const req = store.getAll();
-        req.onsuccess = () => resolve(req.result);
+    list.replaceChildren();
+    if (!all.length) {
+      list.appendChild(this._empty("Nothing saved yet. Name the song and press Save."));
+      return;
+    }
+    if (!items.length) {
+      list.appendChild(this._empty("No saved songs match."));
+      return;
+    }
+    for (const item of items) {
+      const row = this._row({
+        name: item.name,
+        sub: songFacts(factsFromState(item.state)),
+        meta: formatAge(item.timestamp),
+        metaTitle: item.timestamp ? `Saved ${new Date(item.timestamp).toLocaleString()}` : "",
+        active: item.id === this._activeSavedId,
       });
-
-      items.sort((a, b) => {
-        if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
-        return b.timestamp - a.timestamp;
+      row.dataset.id = item.id;
+      row.title = `Load "${item.name || "Untitled"}"`;
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        this._activeSavedId = item.id;
+        this._fireLoad(item.state, item.name);
+        this._renderSampleSongs();
+        this._renderSaved();
       });
-
-      const draggedIdx = items.findIndex((i) => i.id === draggedId);
-      const targetIdx = items.findIndex((i) => i.id === targetId);
-      if (draggedIdx === -1 || targetIdx === -1) return;
-
-      const [draggedItem] = items.splice(draggedIdx, 1);
-      const newTargetIdx = items.findIndex((i) => i.id === targetId);
-      items.splice(insertAfter ? newTargetIdx + 1 : newTargetIdx, 0, draggedItem);
-
-      items.forEach((it, idx) => {
-        it.order = idx;
-        store.put(it);
-      });
-
-      tx.oncomplete = () => this._refreshList();
-    } catch (e) {
-      console.error("Reorder failed", e);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "wam-btn";
+      del.dataset.tone = "danger";
+      del.textContent = "✕";
+      del.title = `Delete "${item.name || "Untitled"}" from this browser`;
+      del.setAttribute("aria-label", del.title);
+      del.addEventListener("click", () => this._handleDelete(item.id));
+      row.querySelector(".wam-list-actions").appendChild(del);
+      list.appendChild(row);
     }
   }
 
@@ -376,24 +462,23 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
 
               const existing = items.find((i) => i.name.toLowerCase() === name.toLowerCase());
               let id = generateId();
-              let order = undefined;
-
               if (existing) {
                 if (!confirm(`An arrangement named "${existing.name}" already exists. Do you want to update it?`)) {
                   return; // Cancel save
                 }
                 id = existing.id; // Overwrite the existing entry
-                order = existing.order;
-              } else {
-                const orders = items.map((i) => (i.order !== undefined ? i.order : 0));
-                order = items.length > 0 ? Math.min(...orders) - 1 : 0;
               }
 
               const tx = db.transaction(STORE_NAME, "readwrite");
               const store = tx.objectStore(STORE_NAME);
-              store.put({ id, order, name: existing ? existing.name : name, state, timestamp: Date.now() });
+              const savedName = existing ? existing.name : name;
+              store.put({ id, name: savedName, state, timestamp: Date.now() });
               tx.oncomplete = () => {
+                this._activeSavedId = id;
+                this._activeSampleSlug = "";
+                this._showStatus(`✓ Saved "${savedName}" in this browser`);
                 this._refreshList();
+                this._renderSampleSongs();
               };
             } catch (e) {
               console.error("Failed to save", e);
@@ -420,8 +505,11 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   _showStatus(msg, isError = false) {
     if (!this._statusEl) return;
     this._statusEl.textContent = msg;
-    this._statusEl.style.color = isError ? "#f66" : "#4f8";
+    if (isError) this._statusEl.dataset.level = "error";
+    else delete this._statusEl.dataset.level;
     this._statusEl.hidden = false;
+    clearTimeout(this._statusTimer);
+    if (!isError) this._statusTimer = setTimeout(() => (this._statusEl.hidden = true), 4000);
   }
 
   _handleRepoSave(explicitSlug = null) {
@@ -450,11 +538,13 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
             try {
               const payload = { ...state, songName: displayName };
               await saveSongToRepo(slug, payload);
+              const meta = { ...(match?.meta ?? {}), modified: Date.now(), ...factsFromState(payload), name: displayName };
               if (match) {
                 match.name = displayName;
                 match.state = payload;
+                match.meta = meta;
               } else {
-                this._sampleSongs.push({ slug, name: displayName, state: payload });
+                this._sampleSongs.push({ slug, name: displayName, state: payload, meta });
               }
               this._activeSampleSlug = slug;
               this._nameInput.value = displayName;

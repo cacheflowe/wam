@@ -202,6 +202,37 @@ export class PlaygroundAutosave {
     }
   }
 
+  /**
+   * Delete one tab's autosave. This tab's own save is refused: it's the live
+   * session and would be written again on the next edit.
+   * @returns {boolean} true when something was removed
+   */
+  remove(tabId) {
+    if (!tabId || tabId === this.tabId) return false;
+    const rec = this._all().find((r) => r.tabId === tabId);
+    if (!rec) return false;
+    try {
+      this._ls.removeItem(rec.key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Delete every other tab's autosave (keeps this tab's). @returns {number} how many were removed */
+  removeOthers() {
+    let n = 0;
+    for (const r of this._all()) if (r.tabId !== this.tabId && this.remove(r.tabId)) n++;
+    return n;
+  }
+
+  /** Delete the pre-load backup. */
+  clearBackup() {
+    try {
+      this._ls.removeItem(`${this._prefix}:backup`);
+    } catch {}
+  }
+
   /** Housekeeping after a successful startup load. */
   afterStartup() {
     this._prune();

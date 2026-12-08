@@ -6,7 +6,7 @@ Created: 2026-12-01
 
 ## Goal
 
-1. **Normalize the three MIDI hardware panels** in `.wam-hw-column` (`<wam-hardware-map>`, `<wam-sequencer-overview>`, `<wam-launchkey-map>`) so headers, mode tabs, action chips, sub-headers, device frames, mini-dials, and buttons share one visual language in [`src/web-audio/ui/midi-head.js`](../../../src/web-audio/ui/midi-head.js) (extending what commit `009b8dc` started).
+1. **Normalize the three MIDI hardware panels** in `.wam-side-column` (`<wam-hardware-map>`, `<wam-sequencer-overview>`, `<wam-launchkey-map>`) so headers, mode tabs, action chips, sub-headers, device frames, mini-dials, and buttons share one visual language in [`src/web-audio/ui/midi-head.js`](../../../src/web-audio/ui/midi-head.js) (extending what commit `009b8dc` started).
 2. **Simplify and fix the Novation Launchkey Mini [MK3] driver & mirror** ([`src/web-audio/midi/launchkey-mini-mk3.js`](../../../src/web-audio/midi/launchkey-mini-mk3.js), [`src/web-audio/midi/launchkey-controller.js`](../../../src/web-audio/midi/launchkey-controller.js), [`src/web-audio/ui/launchkey-map.js`](../../../src/web-audio/ui/launchkey-map.js)):
    - **Two pad modes only (`JAM` and `STEPS`)** — remove `GLOBAL` mode.
    - **Fix hardware Ch 10 Drum-mode pad mapping** (2×4 MPC banks, not linear `36..51`).

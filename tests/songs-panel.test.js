@@ -1,0 +1,141 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import path from "node:path";
+import { formatAge } from "../src/web-audio/ui/arrangement-library.js";
+import { readSongMeta } from "../vite-plugins/wam-song-meta.js";
+import SONG_META from "virtual:wam-song-meta";
+
+const DAY = 86400000;
+
+function mkLib(songs) {
+  const lib = document.createElement("wam-arrangement-library");
+  lib.repoSaveEnabled = false;
+  lib.setSampleSongs(songs);
+  document.body.appendChild(lib);
+  return lib;
+}
+
+const names = (lib, kind) =>
+  [...lib.querySelectorAll(`[data-song-list="${kind}"] .wam-list-row .wam-list-name`)].map((n) => n.textContent);
+
+describe("Songs panel (<wam-arrangement-library>)", () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+    try {
+      localStorage.removeItem("wam_songs_sort_bundled");
+      localStorage.removeItem("wam_songs_sort_saved");
+    } catch {}
+  });
+
+  const now = Date.now();
+  const SONGS = [
+    { slug: "bravo", name: "Bravo", meta: { modified: now - 3 * DAY, bpm: 120, instruments: 4 } },
+    { slug: "alpha", name: "Alpha", meta: { modified: now - 10 * DAY, bpm: 128, instruments: 7 } },
+    { slug: "charlie", name: "Charlie", meta: { modified: now - 2 * 3600000, bpm: 140, instruments: 1 } },
+  ];
+
+  it("lists bundled songs A–Z by default, Recent sorts by modified, and remembers the choice", () => {
+    const lib = mkLib(SONGS.map((s) => ({ ...s })));
+    expect(names(lib, "bundled")).toEqual(["Alpha", "Bravo", "Charlie"]);
+    lib.querySelector('[data-song-list="bundled"] [data-sort="recent"]').click();
+    expect(names(lib, "bundled")).toEqual(["Charlie", "Bravo", "Alpha"]);
+    expect(localStorage.getItem("wam_songs_sort_bundled")).toBe("recent");
+
+    const lib2 = mkLib(SONGS.map((s) => ({ ...s })));
+    expect(names(lib2, "bundled")).toEqual(["Charlie", "Bravo", "Alpha"]);
+    expect(lib2.querySelector('[data-song-list="bundled"] [data-sort="recent"]').hasAttribute("data-active")).toBe(true);
+  });
+
+  it("shows bpm, track count and age per row, and filters both lists", () => {
+    const lib = mkLib(SONGS.map((s) => ({ ...s })));
+    const charlie = lib.querySelector('[data-slug="charlie"]');
+    expect(charlie.querySelector(".wam-list-sub").textContent).toBe("140 bpm · 1 track · charlie.json");
+    expect(charlie.querySelector(".wam-list-meta").textContent).toBe("2h ago");
+
+    lib._savedItems = [{ id: "x", name: "Brave New Jam", timestamp: now, state: { transport: { bpm: 100 }, instruments: [{}, {}] } }];
+    lib._renderSaved();
+    const filter = lib.querySelector('input[type="search"]');
+    filter.value = "brav";
+    filter.dispatchEvent(new Event("input"));
+    expect(names(lib, "bundled")).toEqual(["Bravo"]);
+    expect(names(lib, "saved")).toEqual(["Brave New Jam"]);
+    expect(lib.querySelector('[data-song-list="bundled"] .wam-kit-count').textContent).toBe("1/3");
+    expect(lib.querySelector('[data-song-list="saved"] .wam-list-sub').textContent).toBe("100 bpm · 2 tracks");
+  });
+
+  it("clicking a bundled row loads it and marks it active", async () => {
+    const lib = mkLib(SONGS.map((s) => ({ ...s, state: { songName: s.name, instruments: [] } })));
+    const loads = [];
+    lib.addEventListener("arrangement-load", (e) => loads.push(e.detail));
+    lib.querySelector('[data-slug="bravo"] .wam-list-name').click();
+    await Promise.resolve();
+    expect(loads).toHaveLength(1);
+    expect(loads[0]).toMatchObject({ name: "Bravo", slug: "bravo" });
+    expect(lib.querySelector('[data-slug="bravo"]').hasAttribute("data-active")).toBe(true);
+    expect(lib.querySelectorAll(".wam-list-row[data-active]")).toHaveLength(1);
+  });
+
+  it("saved list is always newest first, with no sort control or drag reordering", () => {
+    const lib = mkLib([]);
+    expect(lib.querySelector('[data-song-list="bundled"]').hidden).toBe(true);
+    lib._savedItems = [
+      { id: "a", name: "Zed", order: 0, timestamp: now - DAY, state: {} },
+      { id: "b", name: "Amp", order: 1, timestamp: now, state: {} },
+      { id: "c", name: "Mid", timestamp: now - 3600000, state: {} },
+    ];
+    lib._renderSaved();
+    expect(names(lib, "saved")).toEqual(["Amp", "Mid", "Zed"]);
+    const saved = lib.querySelector('[data-song-list="saved"]');
+    expect(saved.querySelector("[data-sort]")).toBeNull();
+    expect(saved.querySelector("[draggable='true']")).toBeNull();
+  });
+
+  it("puts the title label and field on one row, above the save buttons", () => {
+    const lib = mkLib([]);
+    const field = lib.querySelector("label.wam-al-field");
+    expect(field.textContent).toContain("Song title");
+    expect(field.querySelector("input.wam-input")).toBe(lib._nameInput);
+    const saveRow = field.nextElementSibling;
+    expect(saveRow.classList.contains("wam-grid-2")).toBe(true);
+    const save = saveRow.querySelector(".wam-btn[data-tone='accent']");
+    expect(save.textContent).toBe("Save to browser");
+    expect(save.dataset.span).toBe("2"); // repo save off → full width
+    const io = saveRow.nextElementSibling;
+    expect(io.classList.contains("wam-grid-2")).toBe(true);
+    expect([...io.children].map((b) => b.textContent)).toEqual(["Copy JSON", "Paste JSON", "Export .json", "Import .json"]);
+  });
+
+  it("drawer fit panels flag the drawer so the inline panel doesn't scroll as well", async () => {
+    await import("../src/web-audio/ui/drawer.js");
+    const drawer = document.createElement("wam-drawer");
+    document.body.appendChild(drawer);
+    drawer.addPanel("songs", document.createElement("div"), "Songs", { fit: true });
+    drawer.addPanel("midi", document.createElement("div"), "MIDI");
+    drawer.open("songs");
+    expect(drawer.hasAttribute("data-fit")).toBe(true);
+    drawer.open("midi");
+    expect(drawer.hasAttribute("data-fit")).toBe(false);
+  });
+
+  it("formatAge: relative for a week, then a short date", () => {
+    const t = Date.UTC(2026, 11, 8, 12);
+    expect(formatAge(t - 20000, t)).toBe("just now");
+    expect(formatAge(t - 5 * 60000, t)).toBe("5m ago");
+    expect(formatAge(t - 3 * 3600000, t)).toBe("3h ago");
+    expect(formatAge(t - 4 * DAY, t)).toBe("4d ago");
+    expect(formatAge(t - 30 * DAY, t)).toMatch(/Nov/);
+    expect(formatAge(0, t)).toBe("");
+  });
+});
+
+describe("wam-song-meta plugin", () => {
+  it("summarizes every bundled song with a modified time, bpm and track count", () => {
+    const meta = readSongMeta(path.resolve("src/data/songs"), path.resolve("."));
+    const slugs = Object.keys(meta);
+    expect(slugs.length).toBeGreaterThan(3);
+    for (const slug of slugs) {
+      expect(meta[slug].modified).toBeGreaterThan(Date.UTC(2020, 0, 1));
+      expect(meta[slug].instruments).toBeGreaterThan(0);
+    }
+    expect(SONG_META["electro-break"]?.bpm).toBe(meta["electro-break"].bpm);
+  });
+});

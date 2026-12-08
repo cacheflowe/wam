@@ -118,6 +118,23 @@ static _injectCSS() {
 
 `injectControlsCSS()` (exported from `controls-factory.js`) injects shared `.wam-*` class styles used by all controls components.
 
+### Panel UI kit (`ui-kit-css.js`)
+
+Drawer panels and other app chrome (not instrument controls) share one compact look from [`ui/ui-kit-css.js`](../src/web-audio/ui/ui-kit-css.js). Call `injectUiKitCSS()` (idempotent) and use these classes instead of inline styles or one-off button CSS:
+
+| Class | What |
+|---|---|
+| `.wam-btn` | 24px button. `data-tone="accent"` (primary action), `"danger"`, `"ghost"`; `data-active` = pressed |
+| `input.wam-input` | 24px text/search field (element + class so it beats PicoCSS, see below) |
+| `.wam-row` | wrapping flex row of controls; a `.wam-grow` child fills the space |
+| `.wam-grid-2` | full-width 2-column grid of equal (50%) buttons; `data-span="2"` makes one span the row |
+| `.wam-seg > .wam-btn` | segmented toggle (sort modes, views); one `data-active` |
+| `.wam-kit-head` | section header: `.wam-kit-title` (small caps) + `.wam-kit-count`, then a `.wam-seg` or `.wam-kit-end` pushed right |
+| `.wam-list > .wam-list-row` | data list, used instead of a `<select>` when rows need extra info: `.wam-list-main` (`.wam-list-name` + `.wam-list-sub`), `.wam-list-meta` (right-aligned), `.wam-list-actions`; `data-active`, `data-clickable`. Rows are `flex: none` so a long list scrolls rather than squashing rows (squashed rows made the two text lines overlap) |
+| `.wam-kit-empty`, `.wam-kit-hint`, `.wam-kit-status[data-level="error"]` | empty state, help text, status line |
+
+It reads only theme tokens, so every theme restyles it, and touch screens get 32px controls. Current users: the Songs panel (`<wam-arrangement-library>`) and *Recover an autosave*. Candidates to move onto it: the other drawer panels (MIDI, Sync, Evolve, Record) and the near-identical `.wam-view-chip` / `.wam-col-chip` / `.wam-footer-btn` styles.
+
 
 ### Theming & Control Height Tokens (`theme-css.js`)
 
@@ -338,7 +355,7 @@ Device drivers live in [src/web-audio/midi/](../src/web-audio/midi/) — see [do
 
 **Solo API.** Controls expose `soloed`, `setSoloed(on)` and `toggleSolo()`. They go through the same path as the strip's Solo button (`solo-change` → `_applySolo()`, then `controls-change`).
 
-**Right column.** On screens wider than 1100px the playground always shows a fixed `.wam-hw-column` (styles in `hardware-map.js`). From top to bottom: the top bar (`<wam-transport compact>`, drawer launchers in a 4-column grid, song name, save status), `<wam-hardware-map layout="column">` when the map placement puts it there ("Auto" with an LCXL connected, or "Right column"), and `<wam-sequencer-overview>`, which shows whether or not any MIDI device is connected. The placement setting now only moves the LCXL map. On narrow screens the top bar goes back to the top of `<main>` (full strip layout, no `compact`), and the overview goes to the MIDI drawer. `compact` is a CSS-only variant (in `transport.js`): two short rows (Play, meter/waveform, BPM; then key/scale, volume, Limit, FX), with the strip name and the control labels' tooltips hidden. Elements moved between these spots must survive disconnect/reconnect: `wam-transport` re-attaches input learn in `connectedCallback`, and `wam-waveform` reuses its canvas and restarts drawing. The overview (`el.driver = launchpadSequencer`) lists every step-sequenced instrument's 16 steps, outlines the 4 shown on the Launchpad, and repaints through `launchpadSequencer.subscribe()` (once per frame at most). The LCXL map uses instrument colors too: `performanceSurface.state` carries `focusedColor` (sets `--wam-hw-accent`, which tints the knob dials and the Steps-mode buttons) and a `color` per fader (its fill and focused label). Choice knobs stay blue, and Mixer/Perform button states keep their semantic green/red/amber. Controls expose `color`, `trackTitle` and `focused` getters for surfaces like this (`trackTitle`, not `title`, which would shadow `HTMLElement.title`). The on-screen `<wam-midi-input-picker>` owns the single `MIDIAccess` for the page; everything else reuses its `.midiAccess` (see [docs/RELIABILITY.md](RELIABILITY.md) for why one access object is mandatory). Manual hardware test checklist: [docs/testing/midi-input-and-led-testing.md](testing/midi-input-and-led-testing.md).
+**Side column.** On screens wider than 1100px the playground always shows a fixed right-hand `.wam-side-column` (formerly `.wam-hw-column`; it holds more than hardware). `<main>` and the side column share one inset, `--wam-pane-pad` on the top and sides and `--wam-pane-pad-end` at the bottom (12px / 24px; 8px sides on phones), set in the playground's "App panes" CSS. From top to bottom: the top bar (`<wam-transport compact>`, drawer launchers in a 4-column grid, song name, save status), `<wam-hardware-map layout="column">` when the map placement puts it there ("Auto" with an LCXL connected, or "Right column"), and `<wam-sequencer-overview>`, which shows whether or not any MIDI device is connected. The placement setting now only moves the LCXL map. On narrow screens the top bar goes back to the top of `<main>` (full strip layout, no `compact`), and the overview goes to the MIDI drawer. `compact` is a CSS-only variant (in `transport.js`): two short rows (Play, meter/waveform, BPM; then key/scale, volume, Limit, FX), with the strip name and the control labels' tooltips hidden. Elements moved between these spots must survive disconnect/reconnect: `wam-transport` re-attaches input learn in `connectedCallback`, and `wam-waveform` reuses its canvas and restarts drawing. The overview (`el.driver = launchpadSequencer`) lists every step-sequenced instrument's 16 steps, outlines the 4 shown on the Launchpad, and repaints through `launchpadSequencer.subscribe()` (once per frame at most). The LCXL map uses instrument colors too: `performanceSurface.state` carries `focusedColor` (sets `--wam-hw-accent`, which tints the knob dials and the Steps-mode buttons) and a `color` per fader (its fill and focused label). Choice knobs stay blue, and Mixer/Perform button states keep their semantic green/red/amber. Controls expose `color`, `trackTitle` and `focused` getters for surfaces like this (`trackTitle`, not `title`, which would shadow `HTMLElement.title`). The on-screen `<wam-midi-input-picker>` owns the single `MIDIAccess` for the page; everything else reuses its `.midiAccess` (see [docs/RELIABILITY.md](RELIABILITY.md) for why one access object is mandatory). Manual hardware test checklist: [docs/testing/midi-input-and-led-testing.md](testing/midi-input-and-led-testing.md).
 
 ## State Persistence
 
@@ -360,7 +377,16 @@ The app collects all controls' JSON into one state object. The playground autosa
 - **Debounced 400 ms, flushed on `pagehide` / `visibilitychange` / `beforeunload`**, so a refresh right after an edit keeps it.
 - **Never silent:** serialization/storage errors log to the console and show a "⚠ Not saving" badge next to the song name; a full store prunes old tab saves and retries.
 - **Robust restore:** each instrument restores in its own try/catch (one bad instrument doesn't abort the load or leave saving disabled). The state about to be loaded is backed up first (`wam_playground:backup`). Startup restore doesn't re-save (an unchanged refresh isn't "newer work").
-- **Recovery:** Songs drawer → *Recover an autosave* lists recent sessions from any tab plus the pre-load backup.
+- **Recovery:** Songs drawer → *Recover an autosave* lists recent sessions from any tab plus the pre-load backup. ✕ deletes one (`autosave.remove(tabId)` / `clearBackup()`), and *Delete all but this tab* clears the rest (`removeOthers()`). This tab's own autosave can't be deleted, since it's the live session.
+
+### Songs panel (playground)
+
+`<wam-arrangement-library>` ([ui/arrangement-library.js](../src/web-audio/ui/arrangement-library.js)) is the ♪ Songs drawer. From the top: a **Song title** label and field on one row; **Save to browser** (IndexedDB; full width unless the dev-only **💾 Save to repo** sits beside it); a 2 × 2 grid of Copy / Paste JSON and Export / Import .json; a filter box; and two lists. Each list has its title and count on one row, with controls on the row below:
+
+- **Bundled songs:** click a row to load it. In dev, the active row gets **💾 Overwrite**. A *Sort* row switches A–Z / Recent, persisted in `localStorage` (`wam_songs_sort_bundled`).
+- **Saved in this browser:** always newest first, with no reordering.
+
+The lists scroll inside fixed heights (bundled `min(40vh, 360px)`, saved `min(30vh, 260px)`). The panel is registered with `drawer.addPanel(..., { fit: true })`, so inline in the side column the drawer drops its 55vh scroll box and you never get a scrollbar inside a scrollbar; the side column itself scrolls. Use `fit` for any drawer panel that scrolls its own lists. Rows show bpm, track count and age, with the full date on hover. Bundled songs load lazily, so their date, bpm and track count come from the `virtual:wam-song-meta` module ([vite-plugins/wam-song-meta.js](../vite-plugins/wam-song-meta.js)). The date is the file's last git commit time, or its mtime when it has uncommitted changes or git isn't available. The plugin is registered in both `vite.config.js` and `vitest.config.js`.
 - **Share links** load once, then the URL is reset to `#playground-app` so a refresh restores your edits rather than the shared song. Legacy `#s=` links still open the playground.
 
 ### Share links (playground)

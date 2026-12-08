@@ -61,6 +61,24 @@ describe("PlaygroundAutosave", () => {
     expect(tab({ current: null }).load()).toMatchObject({ source: "newest", state: { songName: "new" } });
   });
 
+  it("deletes other tabs' autosaves and the backup, but never this tab's own", () => {
+    const a = tab({ current: song(1, "mine") });
+    a.save();
+    const b = tab({ current: song(2, "b") });
+    b.save();
+    const c = tab({ current: song(3, "c") });
+    c.save();
+    a.backup(song(4, "bk"));
+
+    expect(a.remove(a.tabId)).toBe(false);
+    expect(a.remove(b.tabId)).toBe(true);
+    expect(a.recent().map((r) => r.songName).sort()).toEqual(["c", "mine"]);
+    expect(a.removeOthers()).toBe(1);
+    expect(a.recent().map((r) => r.songName)).toEqual(["mine"]);
+    a.clearBackup();
+    expect(a.loadBackup()).toBeNull();
+  });
+
   it("migrates the legacy single-key save", () => {
     ls.setItem("wam_playground_settings", JSON.stringify(song(4, "legacy")));
     expect(tab({ current: null }).load()).toMatchObject({ source: "legacy", state: { songName: "legacy" } });

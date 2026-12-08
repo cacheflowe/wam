@@ -16,7 +16,7 @@
  *
  * Placement attributes (the drawing is the same in all of them):
  *   docked          — fixed to the bottom of the viewport.
- *   layout="column" — inside the right-hand column (`.wam-hw-column`).
+ *   layout="column" — inside the right-hand column (`.wam-side-column`).
  *
  * Usage: el.surface = performanceSurface;  (required for interaction)
  */
@@ -41,17 +41,9 @@ const CSS = /* css */ `
   }
   wam-hardware-map[docked] .wam-hw-wrap { max-width: 820px; margin: 0 auto; }
   /* Docked under the main area, not under the right column. */
-  playground-app.wam-hw-column-open wam-hardware-map[docked] { right: var(--wam-hw-column-width, 440px); }
-  /* Right-hand column (.wam-hw-column, created by the app): transport, LCXL,
-     Launchpad overview, and Launchkey stack inside it with visual separation. */
-  .wam-hw-column {
-    position: relative; z-index: 1; flex: 0 0 auto; height: 100%; box-sizing: border-box;
-    width: var(--wam-hw-column-width, 440px);
-    background: var(--wam-bg-dock, rgba(13, 13, 20, 0.98)); border-left: 1px solid var(--wam-border-app, #2a2a3a);
-    /* overflow-x hidden: invisible Pico tooltip boxes near the right edge
-       (centered on their label) would otherwise add a horizontal scrollbar. */
-    padding: 10px 10px 18px; overflow-y: auto; overflow-x: hidden;
-  }
+  playground-app.wam-side-column-open wam-hardware-map[docked] { right: var(--wam-side-column-width, 440px); }
+  /* The right-hand .wam-side-column itself (size, padding) is laid out by the
+     playground next to <main>; see "App panes" in src/app/playground.js. */
 
   /* Fader: vertical track filled from the bottom, slot name under it. */
   .wam-hw-fader { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; margin-top: 4px; user-select: none; }

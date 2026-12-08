@@ -1,6 +1,6 @@
 /**
  * Shared layout & visual chrome for the three MIDI hardware panels in
- * `.wam-hw-column` / `.wam-dock-sheet`:
+ * `.wam-side-column` / `.wam-dock-sheet`:
  *   - Launch Control XL (`<wam-hardware-map>`)
  *   - Launchpad Mini MK3 (`<wam-sequencer-overview>`)
  *   - Launchkey Mini MK3 (`<wam-launchkey-map>`)
@@ -31,9 +31,9 @@ export const MIDI_HEAD_CSS = /* css */ `
     padding: 8px 9px 10px;
     box-shadow: var(--wam-shadow-panel, 0 3px 12px rgba(0, 0, 0, 0.28));
   }
-  .wam-hw-column > wam-hardware-map:not([docked]),
-  .wam-hw-column > wam-sequencer-overview,
-  .wam-hw-column > wam-launchkey-map {
+  .wam-side-column > wam-hardware-map:not([docked]),
+  .wam-side-column > wam-sequencer-overview,
+  .wam-side-column > wam-launchkey-map {
     margin-top: 12px;
   }
   .wam-dock-sheet wam-hardware-map:not([docked]) + wam-sequencer-overview,

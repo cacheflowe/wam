@@ -16,7 +16,7 @@ import {
 } from "../web-audio/global/sample-utils.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
-import "../web-audio/ui/arrangement-library.js";
+import { formatAge } from "../web-audio/ui/arrangement-library.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
 import { sequencerHardware } from "../web-audio/midi/sequencer-hardware.js";
 import { ledFeedback } from "../web-audio/midi/led-feedback.js";
@@ -50,6 +50,7 @@ import { ensureKeyboardInputSource } from "../web-audio/input/keyboard-source.js
 import { StoreKeys } from "../web-audio/global/store-keys.js";
 import { Events } from "../web-audio/global/events.js";
 import "../web-audio/ui/drawer.js";
+import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
@@ -60,6 +61,7 @@ import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/the
 import electroBreakState from "../data/songs/electro-break.json" with { type: "json" };
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
 import client04State from "../data/songs/client-04.json" with { type: "json" };
+import SONG_META from "virtual:wam-song-meta";
 const SAMPLE_SONGS = resolveSongs(
   tryGlobModules(() => import.meta.glob("../data/songs/*.json")),
   [
@@ -68,6 +70,13 @@ const SAMPLE_SONGS = resolveSongs(
     { name: "Client 04", state: client04State },
   ],
 );
+// Modified date / bpm / track count per bundled song (vite-plugins/wam-song-meta.js), for the Songs panel.
+for (const song of SAMPLE_SONGS) {
+  const meta = SONG_META?.[song.slug];
+  if (!meta) continue;
+  song.meta = meta;
+  if (meta.name && !song.state) song.name = meta.name;
+}
 /** Bundled song by share id ("electro-break"). */
 const sampleSongById = (id) =>
   SAMPLE_SONGS.find(
@@ -307,7 +316,7 @@ export default class PlaygroundApp extends HTMLElement {
     if (ledFeedback.connected) return true;
     const map = this._hardwareMap;
     if (!map?.isConnected || map.hidden) return false;
-    if (map.parentNode === this._hwColumn) return true;
+    if (map.parentNode === this._sideColumn) return true;
     if (!this._dockSheet?.hidden && map.closest(".wam-dock-sheet")) return true;
     if (this._drawer?.openId === "midi") return true;
     return false;
@@ -543,24 +552,36 @@ export default class PlaygroundApp extends HTMLElement {
         font-size: 0.9rem;
         line-height: 1.4rem;
       }
-      playground-app main {
-        position: relative; z-index: 1;
-        flex: 1 1 auto; min-width: 0; overflow-y: auto;
-        margin: 0; padding: 1.25rem 1.5rem 2rem;
+      /* ---- App panes: <main> and the right-hand side column (wide screens) share
+         one inset: --wam-pane-pad on the top and sides, --wam-pane-pad-end at the bottom. ---- */
+      playground-app {
+        --wam-pane-pad: 12px;
+        --wam-pane-pad-end: 24px;
+      }
+      playground-app main,
+      playground-app .wam-side-column {
+        position: relative; z-index: 1; box-sizing: border-box; margin: 0; overflow-y: auto;
+        padding: var(--wam-pane-pad) var(--wam-pane-pad) var(--wam-pane-pad-end);
+      }
+      playground-app main { flex: 1 1 auto; min-width: 0; }
+      /* Side column: transport + launchers, LCXL map, Launchpad overview, Launchkey.
+         overflow-x hidden: invisible Pico tooltip boxes near the right edge
+         (centered on their label) would otherwise add a horizontal scrollbar. */
+      playground-app .wam-side-column {
+        flex: 0 0 auto; height: 100%; width: var(--wam-side-column-width, 440px); overflow-x: hidden;
+        background: var(--wam-bg-dock, rgba(13, 13, 20, 0.98)); border-left: 1px solid var(--wam-border-app, #2a2a3a);
       }
       playground-app.wam-footer-open {
         --wam-footer-offset: 34px;
       }
       playground-app.wam-footer-open main {
-        padding-bottom: 3.25rem;
+        padding-bottom: calc(var(--wam-pane-pad-end) + var(--wam-footer-offset));
       }
       playground-app.wam-dock-open main {
-        padding-bottom: calc(var(--wam-dock-height, 260px) + var(--wam-footer-offset, 0px) + 1rem);
+        padding-bottom: calc(var(--wam-dock-height, 260px) + var(--wam-footer-offset, 0px) + var(--wam-pane-pad-end));
       }
       @media (max-width: 600px) {
-        playground-app main {
-          padding: 0.5rem 0.5rem 3.25rem;
-        }
+        playground-app { --wam-pane-pad: 8px; }
       }
       /* Drawer launchers (top bar). */
       .wam-topbar {
@@ -676,9 +697,9 @@ export default class PlaygroundApp extends HTMLElement {
         background: var(--wam-bg-dock, rgba(13, 13, 22, 0.97)); border-top: 1px solid var(--wam-border-app, #282840);
         backdrop-filter: blur(6px);
       }
-      playground-app.wam-hw-column-open .wam-footer-bar,
-      playground-app.wam-hw-column-open .wam-dock-sheet {
-        right: var(--wam-hw-column-width, 440px);
+      playground-app.wam-side-column-open .wam-footer-bar,
+      playground-app.wam-side-column-open .wam-dock-sheet {
+        right: var(--wam-side-column-width, 440px);
       }
       .wam-footer-btn {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
@@ -742,11 +763,10 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-evolve-panel .ev-log-title { font-size: .72rem; opacity: .7; margin-bottom: .25rem; }
       .wam-evolve-panel .ev-log { margin: 0; padding-left: 1.2rem; font-size: .75rem; opacity: .85; }
       .wam-evolve-panel .ev-empty { list-style: none; opacity: .6; }
-      .wam-recover summary { cursor: pointer; font-size: .85rem; opacity: .85; }
-      .wam-recover-hint { font-size: .75rem; opacity: .7; margin: .4rem 0; }
-      .wam-recover-list { display: flex; flex-direction: column; gap: .35rem; }
-      .wam-recover-row { display: flex; gap: .5rem; align-items: center; font-size: .78rem; }
-      .wam-recover-load { margin: 0; padding: .15rem .6rem; font-size: .75rem; width: auto; }
+      .wam-recover { margin: 0; }
+      .wam-recover > summary { cursor: pointer; margin: 0; padding: 2px 0; list-style-position: inside; }
+      .wam-recover > .wam-kit-hint { margin: 4px 0 6px; }
+      .wam-recover > .wam-recover-tools { margin-top: 6px; }
       .wam-drop-overlay {
         position: fixed; inset: 0; z-index: 1500; pointer-events: none;
         display: flex; align-items: center; justify-content: center;
@@ -907,7 +927,8 @@ export default class PlaygroundApp extends HTMLElement {
     songsPanel.className = "wam-drawer-stack";
     songsPanel.appendChild(this._libraryEl);
     songsPanel.appendChild(this._buildRecoverPanel());
-    this._drawer.addPanel("songs", songsPanel, "Songs & Saves", { tabLabel: "♪ Songs" });
+    // fit: the song lists scroll themselves, so the panel shouldn't scroll too.
+    this._drawer.addPanel("songs", songsPanel, "Songs & Saves", { tabLabel: "♪ Songs", fit: true });
 
     // ---- MIDI panel (drawer): input picker + debug monitor ----
     this._midiPanelEl = document.createElement("div");
@@ -1001,8 +1022,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._launchkeyMap = document.createElement("wam-launchkey-map");
     this._launchkeyMap.controller = launchkeyController;
     // Right-hand column on wide screens (styles in hardware-map.js).
-    this._hwColumn = document.createElement("div");
-    this._hwColumn.className = "wam-hw-column";
+    this._sideColumn = document.createElement("div");
+    this._sideColumn.className = "wam-side-column";
 
     // Column toggle bar so desktop users can collapse hardware maps to give the sequencer grid full height.
     const colToggleBar = document.createElement("div");
@@ -1147,7 +1168,7 @@ export default class PlaygroundApp extends HTMLElement {
       const map = this._hardwareMap;
       const overview = this._seqOverview;
       const lkMap = this._launchkeyMap;
-      const column = this._hwColumn;
+      const column = this._sideColumn;
       const topBar = this._topBar;
       const showFooter = !wide || mapWhere === "bottom";
 
@@ -1234,7 +1255,7 @@ export default class PlaygroundApp extends HTMLElement {
         const lkAfter = overview.parentNode === this._midiPanelEl ? overview : map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (lkAfter.nextSibling !== lkMap) this._midiPanelEl.insertBefore(lkMap, lkAfter.nextSibling);
       }
-      this.classList.toggle("wam-hw-column-open", wide);
+      this.classList.toggle("wam-side-column-open", wide);
       this._syncFooterState();
     };
     this._applyPlace = applyPlace;
@@ -1294,11 +1315,11 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap = () => {
       document.removeEventListener("wam-lcxl-connection", applyPlace);
       narrow?.removeEventListener?.("change", applyPlace);
-      this.classList.remove("wam-hw-column-open", "wam-footer-open", "wam-dock-open");
+      this.classList.remove("wam-side-column-open", "wam-footer-open", "wam-dock-open");
       if (this._hardwareMap.parentNode === this) this._hardwareMap.remove();
       this._footerBar?.remove();
       this._dockSheet?.remove();
-      this._hwColumn.remove();
+      this._sideColumn.remove();
     };
 
     this._midiMonitor = document.createElement("wam-midi-monitor");
@@ -2779,38 +2800,84 @@ export default class PlaygroundApp extends HTMLElement {
 
   /** "Recover" list: recent autosaves from any tab + the pre-load backup. */
   _buildRecoverPanel() {
+    injectUiKitCSS();
     const wrap = document.createElement("details");
     wrap.className = "wam-recover";
-    wrap.innerHTML = `<summary>Recover an autosave</summary>
-      <p class="wam-recover-hint">Each tab autosaves separately. Recent sessions (newest first) — loading one replaces the current song (it's backed up first).</p>
-      <div class="wam-recover-list"></div>`;
+    wrap.innerHTML = `<summary class="wam-kit-title">Recover an autosave</summary>
+      <p class="wam-kit-hint">Each tab autosaves separately. Newest first. Loading one replaces the current song (backed up first). ✕ deletes one you no longer need; this tab's own autosave can't be deleted.</p>
+      <div class="wam-list wam-recover-list"></div>
+      <div class="wam-row wam-recover-tools"><button type="button" class="wam-btn" data-tone="danger" data-act="clear-others">Delete all but this tab</button></div>`;
     const list = wrap.querySelector(".wam-recover-list");
+    const clearOthers = wrap.querySelector('[data-act="clear-others"]');
+    clearOthers.title = "Delete every other tab's autosave and the pre-load backup";
+    clearOthers.addEventListener("click", () => {
+      if (!confirm("Delete every other tab's autosave and the pre-load backup? This tab's autosave is kept.")) return;
+      this._autosave.removeOthers();
+      this._autosave.clearBackup();
+      render();
+    });
     const render = () => {
       list.replaceChildren();
       const items = this._autosave.recent();
       const backup = this._autosave.loadBackup();
       if (backup?.state) items.push({ backup: true, savedAt: backup.savedAt, instruments: backup.state.instruments?.length ?? 0, songName: backup.state.songName, state: backup.state });
-      if (!items.length) list.textContent = "No autosaves yet.";
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "wam-kit-empty";
+        empty.textContent = "No autosaves yet.";
+        list.appendChild(empty);
+      }
       for (const it of items) {
-        const row = document.createElement("div");
-        row.className = "wam-recover-row";
         const when = new Date(it.savedAt).toLocaleString();
-        const what = `${it.songName ?? "Untitled"} · ${it.instruments} instrument${it.instruments === 1 ? "" : "s"}`;
         const tag = it.backup ? "backup (before last load)" : it.thisTab ? "this tab" : "other tab";
+        const row = document.createElement("div");
+        row.className = "wam-list-row wam-recover-row";
+        const main = document.createElement("div");
+        main.className = "wam-list-main";
+        const name = document.createElement("span");
+        name.className = "wam-list-name";
+        name.textContent = it.songName ?? "Untitled";
+        const sub = document.createElement("span");
+        sub.className = "wam-list-sub";
+        sub.textContent = `${it.instruments} track${it.instruments === 1 ? "" : "s"} · ${tag}`;
+        main.append(name, sub);
+        const meta = document.createElement("span");
+        meta.className = "wam-list-meta";
+        meta.textContent = formatAge(it.savedAt);
+        meta.title = when;
+        const actions = document.createElement("span");
+        actions.className = "wam-list-actions";
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.textContent = "Load";
-        btn.className = "secondary outline wam-recover-load";
+        btn.className = "wam-btn wam-recover-load";
         btn.addEventListener("click", async () => {
           if (!confirm(`Replace the current song with the autosave from ${when}?`)) return;
           this._autosave.backup(this._getState(), "before-recover");
           await this._applyState(it.state);
           render();
         });
-        const label = document.createElement("span");
-        label.textContent = `${when} — ${what} (${tag})`;
-        row.append(btn, label);
+        actions.appendChild(btn);
+        if (!it.thisTab) {
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "✕";
+          del.className = "wam-btn wam-recover-delete";
+          del.dataset.tone = "danger";
+          del.title = it.backup ? "Delete the pre-load backup" : `Delete this autosave (${when})`;
+          del.setAttribute("aria-label", del.title);
+          del.addEventListener("click", () => {
+            if (!confirm(`Delete the ${it.backup ? "backup" : "autosave"} from ${when}?`)) return;
+            if (it.backup) this._autosave.clearBackup();
+            else this._autosave.remove(it.tabId);
+            render();
+          });
+          actions.appendChild(del);
+        }
+        row.append(main, meta, actions);
         list.appendChild(row);
       }
+      clearOthers.hidden = !items.some((it) => !it.thisTab);
     };
     wrap.addEventListener("toggle", () => wrap.open && render());
     return wrap;

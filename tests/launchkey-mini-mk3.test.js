@@ -275,7 +275,7 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
 
-    const col = document.body.querySelector(".wam-hw-column");
+    const col = document.body.querySelector(".wam-side-column");
     expect(col).toBeTruthy();
 
     const overview = col.querySelector("wam-sequencer-overview");

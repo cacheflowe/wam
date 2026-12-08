@@ -88,7 +88,8 @@ src/web-audio/
     controls-factory.js        createSection / createCtrl / channel strip (reorder + toggles)
     knob.js, slider.js, step-seq.js, transport.js, waveform.js
     hardware-map.js, sequencer-overview.js, launchkey-map.js, mixer-panel.js, tracker-view.js, value-hud.js
-    recorder.js, drawer.js, arrangement-library.js
+    recorder.js, drawer.js, arrangement-library.js (Songs panel)
+    ui-kit-css.js              Shared compact panel UI (.wam-btn / input.wam-input / .wam-seg / .wam-list)
     input-learn.js, focus-manager.js, midi-input-picker.js, midi-monitor.js
 
   input/                       Source-agnostic input (keyboard, MIDI) → wam-control-input / wam-command
@@ -109,7 +110,8 @@ src/site/                      app.js (hash router, SW registration), pico-theme
                                sync-manager.js / sync-bridge.js / sync-panel.js (Oversite sync)
 src/data/songs/                Bundled songs (JSON)
 src/css/                       pico.css + styles.css
-vite-plugins/                  Dev/build plugins: wam-preset-store.js, wam-song-store.js, wam-song-samples.js
+vite-plugins/                  Dev/build plugins: wam-preset-store.js, wam-song-store.js, wam-song-samples.js,
+                               wam-song-meta.js (virtual:wam-song-meta: modified date / bpm / tracks per song)
 public/                        audio/samples/*, images, manifest.json, sw.js, _headers
 tests/                         Vitest suites; tests/setup.js mocks Web Audio
 ```

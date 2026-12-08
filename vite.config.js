@@ -4,6 +4,7 @@ import { wgslVitePlugin } from "@vgpu/wgsl/loader-vite";
 import wamPresetStore from "./vite-plugins/wam-preset-store.js";
 import wamSampleLibrary from "./vite-plugins/wam-sample-library.js";
 import wamSongStore from "./vite-plugins/wam-song-store.js";
+import wamSongMeta from "./vite-plugins/wam-song-meta.js";
 import wamSongSamples from "./vite-plugins/wam-song-samples.js";
 
 // Shared by `npm run dev` and `npm run preview`.
@@ -31,6 +32,7 @@ export default {
     wgslVitePlugin(),
     wamPresetStore(),
     wamSongStore(),
+    wamSongMeta(),
     wamSampleLibrary(),
     wamSongSamples(),
   ],

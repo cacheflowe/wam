@@ -86,6 +86,8 @@ function injectDrawerCSS() {
       transform: none; border: 1px solid var(--wam-border-panel, #30304d); border-radius: 8px;
       box-shadow: var(--wam-shadow-panel, 0 4px 16px rgba(0, 0, 0, 0.35));
     }
+    wam-drawer[inline][data-fit] .wam-drawer-panel { max-height: none; }
+    wam-drawer[inline][data-fit] .wam-drawer-body { overflow: visible; }
     wam-drawer[inline] .wam-drawer-header { padding: 0.45rem 0.7rem; }
     wam-drawer[inline] .wam-drawer-body { padding: 0.7rem; }
     @media (prefers-reduced-motion: reduce) {
@@ -132,9 +134,16 @@ export default class WamDrawer extends HTMLElement {
     if (this._onKey) document.removeEventListener("keydown", this._onKey);
   }
 
-  /** Register a tool panel. Kept mounted; shown/hidden on open/close. */
-  addPanel(id, element, title, { tabLabel = null } = {}) {
+  /**
+   * Register a tool panel. Kept mounted; shown/hidden on open/close.
+   * `fit: true` — when inline (side column), the panel takes its natural height
+   * instead of a 55vh scroll box; use it for panels that scroll their own lists,
+   * so there's never a scrollbar inside a scrollbar.
+   */
+  addPanel(id, element, title, { tabLabel = null, fit = false } = {}) {
     this._titles.set(id, title ?? id);
+    this._fit ??= new Set();
+    if (fit) this._fit.add(id);
     element.dataset.drawerPanel = id;
     element.hidden = true;
     this._body.appendChild(element);
@@ -165,6 +174,7 @@ export default class WamDrawer extends HTMLElement {
       btn.toggleAttribute("data-active", tabId === id);
     }
     this._titleEl.textContent = this._titles.get(id);
+    this.toggleAttribute("data-fit", !!this._fit?.has(id));
     this.setAttribute("data-open", "");
     this._emit(id, true);
   }

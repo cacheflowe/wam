@@ -34,4 +34,4 @@ Pure byte builders, port selectors, and message parsers live in [src/web-audio/m
 
 ## On-Screen Mirror (`<wam-launchkey-map>`)
 
-[`<wam-launchkey-map>`](../../src/web-audio/ui/launchkey-map.js) mounts in the right-hand `.wam-hw-column` below LCXL (`<wam-hardware-map>`) and Launchpad (`<wam-sequencer-overview>`), toggleable via the `🎹 Launchkey` column chip (`wam_col_lk_open`), and falls back into the MIDI drawer on narrow screens. Works with no physical Launchkey attached: drag any of the 8 knobs, tap/hold/right-click the 16 pads, and click the 25 mini-keys (with `Oct −/+`).
+[`<wam-launchkey-map>`](../../src/web-audio/ui/launchkey-map.js) mounts in the right-hand `.wam-side-column` below LCXL (`<wam-hardware-map>`) and Launchpad (`<wam-sequencer-overview>`), toggleable via the `🎹 Launchkey` column chip (`wam_col_lk_open`), and falls back into the MIDI drawer on narrow screens. Works with no physical Launchkey attached: drag any of the 8 knobs, tap/hold/right-click the 16 pads, and click the 25 mini-keys (with `Oct −/+`).

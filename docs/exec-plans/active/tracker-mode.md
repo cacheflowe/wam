@@ -75,7 +75,7 @@ Design constraints to resolve:
 ## Phases
 
 ### Step 0 — Sequence overview + Launchpad (2026-11-23)
-- [x] `<wam-sequencer-overview>` ([ui/sequencer-overview.js](../../../src/web-audio/ui/sequencer-overview.js)): every step-sequenced instrument's 16 steps, one row each, playhead, click to toggle / focus / mute. Always in the right column (`.wam-hw-column`, under the transport and LCXL map) on wide screens; MIDI drawer on narrow ones.
+- [x] `<wam-sequencer-overview>` ([ui/sequencer-overview.js](../../../src/web-audio/ui/sequencer-overview.js)): every step-sequenced instrument's 16 steps, one row each, playhead, click to toggle / focus / mute. Always in the right column (`.wam-side-column`, under the transport and LCXL map) on wide screens; MIDI drawer on narrow ones.
 - [x] Launchpad Mini MK3 ([midi/launchpad-sequencer.js](../../../src/web-audio/midi/launchpad-sequencer.js), [reference](../../references/launchpad-mini-mk3.md)): 4 instruments × 2 rows, ▲▼ scroll one / ◀▶ a page, side buttons focus + mute, Session = play/stop, track-colored RGB LEDs, window follows focus. 15 tests.
 - [x] Public Controls getters `color`, `trackTitle`, `focused`.
 - [x] Launchpad mute button: tap = mute, hold = momentary solo (Controls `soloed` / `setSoloed` / `toggleSolo`).

@@ -197,7 +197,7 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
 
-    const col = document.body.querySelector(".wam-hw-column");
+    const col = document.body.querySelector(".wam-side-column");
     const lcxl = app._hardwareMap;
     const lp = col.querySelector("wam-sequencer-overview");
     const lk = col.querySelector("wam-launchkey-map");
@@ -256,16 +256,16 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     const lpBtn = colBar.querySelector('[data-col-toggle="launchpad"]');
     expect(lpBtn).toBeTruthy();
     expect(lpBtn.hasAttribute("data-active")).toBe(true);
-    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeTruthy();
+    expect(app.querySelector(".wam-side-column > wam-sequencer-overview")).toBeTruthy();
 
     // Toggling Launchpad hides overview from column (moving it into the MIDI panel) and restores it on second click
     lpBtn.click();
     expect(lpBtn.hasAttribute("data-active")).toBe(false);
-    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeNull();
+    expect(app.querySelector(".wam-side-column > wam-sequencer-overview")).toBeNull();
     expect(app._midiPanelEl.contains(app._seqOverview)).toBe(true);
     lpBtn.click();
     expect(lpBtn.hasAttribute("data-active")).toBe(true);
-    expect(app.querySelector(".wam-hw-column > wam-sequencer-overview")).toBeTruthy();
+    expect(app.querySelector(".wam-side-column > wam-sequencer-overview")).toBeTruthy();
 
     // Wide mode mounts <wam-drawer inline> inside .wam-topbar right below .wam-topbar-tools
     const topBar = app.querySelector(".wam-topbar");
