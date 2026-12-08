@@ -17,6 +17,7 @@ Last reviewed: 2026-12-05
 | 12 | Switching LCXL templates mid-session doesn't repaint LEDs for the newly shown template [UNVERIFIED] | Stale LEDs | Low |
 | 13 | Confirm on hardware that the LCXL Device/arrow buttons transmit on factory template 5; otherwise fall back to the side buttons | Commands may not fire | Low |
 | 14 | The LCXL tester demo (`src/app/launch-control-xl.js`) doesn't exercise the performance-surface flows | Harder manual testing | Low |
+| 15 | Reverb is a convolver per channel: bundled songs run 4–6 at once, with 2.5 s IRs (8 s in glissline). This is the heaviest audio-thread load, and Health reports showed underrun bursts in busy sections. Fix: shared reverb returns keyed by IR settings (decay/damping/width). preDelay/HP/LP are linear and time-invariant, so they move to the per-channel send. Trade-off: the channel fader/pan/mute/width no longer shape the tail (mute lets it ring out). It changes how existing songs sound, so it is deferred until we decide on that | Audio underruns / glitches with many reverbed tracks | Medium |
 
 ## Resolved
 

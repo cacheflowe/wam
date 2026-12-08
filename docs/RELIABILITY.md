@@ -38,6 +38,20 @@ The stall lives in the OS/driver layer, so a reload can't clear it.
 Details: [references/launch-control-xl.md](references/launch-control-xl.md).
 **Recovery:** replug the device or restart the browser.
 
+## Health monitor (diagnosing dropouts, glitches, dead audio)
+The playground shows a collapsible **Health** line under the transport (`<wam-perf-monitor>`, [ui/perf-monitor.js](../src/web-audio/ui/perf-monitor.js)), driven by the headless `perfMonitor` ([global/perf-monitor.js](../src/web-audio/global/perf-monitor.js)), which samples once a second. Expand it for stats, sparklines over about 2 minutes, and an incident log. **Copy report** puts a JSON bundle on the clipboard for issues or agent chats.
+
+| Symptom | Stat to check |
+|---|---|
+| Glitch / dropped notes | Scheduler **late steps** > 0, low **headroom**, large **timer gap** (main thread stalled), **long frames** with the worst script |
+| Audio slowly degrades ("tired") | **Live voices** climbing and never falling (sources started without `stop()`), heap / DOM growth, **clock rate** off 100% |
+| Audio dead, context running | **NaN/Infinity on master bus** (a filter blew up), or **silent while playing** |
+| Audio dead, context not running | `AudioContext` state change in the incident log; **media device list changed** |
+| Fine after a Chrome restart, bad after hours | **Tabs**: other wam tabs running audio (all tabs share Chrome's audio output); more than 1 AudioContext in this page. For non-wam tabs, check `chrome://media-internals` → Audio and Chrome's Task Manager (Shift+Esc) |
+| MIDI wedge / crash | **Worst burst** per 50 ms, sysex per second, **send errors**, port connect/disconnect |
+
+How it measures: it wraps the playground context's `createOscillator` / `createBufferSource` / `createConstantSource` to count started vs. ended sources. It wraps `MIDIOutput.prototype.send` once to count output from every module. It adds input listeners only to ports that another module already opened (adding a listener opens a port). `installPageAudioTracker()` (called first thing in `src/site/app.js`) wraps the global `AudioContext` constructor to count this page's contexts and announces them to other wam tabs over a `BroadcastChannel`. It reads `WebAudioSequencer.stats`, which the monitor resets each sample. Underrun counts come from `AudioContext.playbackStats` and show "n/a" where the browser doesn't expose it. The clock-rate check is a heuristic.
+
 ## Resilience patterns
 - **Idempotent CSS injection:** each component injects its CSS once per page, behind a static flag.
 - **Forward-compatible state:** `fromJSON()` defaults missing keys, and playground restore runs per instrument in its own try/catch, so one bad instrument doesn't abort the load.

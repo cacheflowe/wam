@@ -1,3 +1,7 @@
+// Must run before any app creates an AudioContext: counts this page's contexts
+// and announces them to other wam tabs (health monitor, global/perf-monitor.js).
+import { installPageAudioTracker } from "../web-audio/global/perf-monitor.js";
+installPageAudioTracker();
 import PicoTheme from "./pico-theme.js";
 import { syncManager } from "./sync-manager.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";

@@ -3,6 +3,8 @@ import { Conductor } from "../web-audio/global/evolver.js";
 
 // Import all instrument modules (registers custom elements as a side-effect)
 import "../web-audio/ui/transport.js";
+import "../web-audio/ui/perf-monitor.js";
+import { perfMonitor } from "../web-audio/global/perf-monitor.js";
 
 import {
   tryGlobModules,
@@ -780,6 +782,9 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._transportEl = document.createElement("wam-transport");
     topBar.appendChild(this._transportEl);
+    // App health (audio / scheduler / main thread / MIDI) — collapsed status line under the transport.
+    this._perfEl = document.createElement("wam-perf-monitor");
+    topBar.appendChild(this._perfEl);
 
     const toolbar = document.createElement("div");
     toolbar.className = "wam-topbar-tools";
@@ -910,6 +915,7 @@ export default class PlaygroundApp extends HTMLElement {
       ledFeedback.adoptAccess(e.detail.access);
       launchpadSequencer.adoptAccess(e.detail.access);
       launchkeyController.adoptAccess(e.detail.access);
+      perfMonitor.attachMidiAccess(e.detail.access);
     });
     // Publish device selection to the shared store (device follows the app, not
     // a song — not part of arrangement state).
@@ -1412,6 +1418,11 @@ export default class PlaygroundApp extends HTMLElement {
 
     viewBar.append(viewLeft);
     this._viewBar = viewBar;
+    // Expanded Health panel renders here (above the instruments), not inside the
+    // transport's top bar / right column — it's too big for that space.
+    this._perfBodySlot = document.createElement("div");
+    main.appendChild(this._perfBodySlot);
+    this._perfEl.bodyHost = this._perfBodySlot;
     main.appendChild(viewBar);
 
     this._mainVisualsSlot = document.createElement("div");
@@ -1782,6 +1793,21 @@ export default class PlaygroundApp extends HTMLElement {
       showRecorder: false,
     });
     this._transportEl.connect(this._ctx.destination);
+
+    // Health monitor: wraps this context's source factories to count live voices,
+    // reads the scheduler's stats and the post-FX master analyser once a second.
+    perfMonitor
+      .attach({
+        ctx: this._ctx,
+        sequencer: this._clock.sequencer,
+        getMasterAnalyser: () => this._transportEl?.masterAnalyser ?? null,
+        isOutputExpected: () =>
+          !!this._transportEl?.playing &&
+          !this._transportEl._muteHandle?.isMuted?.() &&
+          (this._transportEl.masterVolume ?? 1) > 0,
+        getInstrumentCount: () => this._instruments.length,
+      })
+      .start();
 
     // Move recorder controls into the shared side drawer instead of the transport strip area.
     if (this._recordRecorderSlot && this._transportEl.recorder) {

@@ -38,6 +38,22 @@ export default class WebAudioSequencer {
     this._lookaheadMs = 25; // setInterval period
     this._scheduleAheadSec = 0.1; // how far ahead to schedule
     this._timerId = null;
+    this._lastTickWall = 0;
+    this.resetStats();
+  }
+
+  /**
+   * Scheduler health counters, read (and windowed via resetStats) by the perf
+   * monitor (global/perf-monitor.js). Cheap: a few compares per timer tick.
+   *   ticks      timer callbacks       steps     steps scheduled
+   *   late       steps scheduled with `time` already in the past (audible glitch)
+   *   minLeadMs  smallest (time − ctx.currentTime) when a step was scheduled
+   *   maxGapMs   longest wall-clock gap between timer callbacks (main-thread stall)
+   *   maxWorkMs  longest time spent inside the step callbacks for one step
+   *   workMs     total time spent in step callbacks
+   */
+  resetStats() {
+    this.stats = { ticks: 0, steps: 0, late: 0, minLeadMs: Infinity, maxGapMs: 0, maxWorkMs: 0, workMs: 0 };
   }
 
   /** Duration of one step in seconds (reads live bpm/subdivision). */
@@ -46,10 +62,23 @@ export default class WebAudioSequencer {
   }
 
   _tick() {
+    const s = this.stats;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (this._lastTickWall) s.maxGapMs = Math.max(s.maxGapMs, now - this._lastTickWall);
+    this._lastTickWall = now;
+    s.ticks++;
     while (this._nextNoteTime < this.ctx.currentTime + this._scheduleAheadSec) {
       const step = this._currentStep;
       const time = this._nextNoteTime;
+      const leadMs = (time - this.ctx.currentTime) * 1000;
+      if (leadMs < s.minLeadMs) s.minLeadMs = leadMs;
+      if (leadMs < 0) s.late++;
+      const t0 = typeof performance !== "undefined" ? performance.now() : 0;
       this._callbacks.forEach((cb) => cb(step, time));
+      const work = (typeof performance !== "undefined" ? performance.now() : 0) - t0;
+      s.workMs += work;
+      if (work > s.maxWorkMs) s.maxWorkMs = work;
+      s.steps++;
       this._nextNoteTime += this.stepDurationSec();
       this._currentStep = (this._currentStep + 1) % this.steps;
     }
@@ -72,6 +101,7 @@ export default class WebAudioSequencer {
   stop() {
     clearInterval(this._timerId);
     this._timerId = null;
+    this._lastTickWall = 0;
     return this;
   }
 

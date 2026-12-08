@@ -1,8 +1,12 @@
+import StageBypass, { IdleWatcher } from "./stage-bypass.js";
+
 /**
  * WebAudioFxEq — zero-latency 3-band parametric equalizer (lowshelf -> peaking -> highshelf).
  *
  * Designed to sit first in FxChain for additive/subtractive tone shaping.
- * Transparent passthrough by default (all band gains at 0 dB).
+ * Transparent passthrough by default (all band gains at 0 dB). While every band
+ * is at 0 dB (and no step lock is running) the filters are bypassed and fed no
+ * signal, so an idle EQ costs no audio-thread time (stage-bypass.js).
  */
 export default class WebAudioFxEq {
   constructor(ctx, options = {}) {
@@ -19,10 +23,8 @@ export default class WebAudioFxEq {
     this._high = ctx.createBiquadFilter();
     this._high.type = "highshelf";
 
-    this._in.connect(this._low);
     this._low.connect(this._mid);
     this._mid.connect(this._high);
-    this._high.connect(this._out);
 
     this._lowGain = clamp(options.lowGain ?? 0, -15, 15);
     this._lowFreq = clamp(options.lowFreq ?? 120, 40, 500);
@@ -39,6 +41,32 @@ export default class WebAudioFxEq {
     this._mid.Q.value = this._midQ;
     this._high.gain.value = this._highGain;
     this._high.frequency.value = this._highFreq;
+
+    this._locked = new Set(); // bands a step lock holds away from their baseline
+    // in -> [bypass | low -> mid -> high] -> out
+    this._bypass = new StageBypass(ctx, {
+      input: this._in,
+      output: this._out,
+      pathIn: this._low,
+      pathOut: this._high,
+      engaged: !this._isNeutral(),
+    });
+    this._idle = new IdleWatcher(ctx, { isNeutral: () => this._isNeutral(), release: () => this._bypass.release() });
+  }
+
+  /** Neutral = every band at 0 dB and no step lock currently holding a band away from its baseline. */
+  _isNeutral() {
+    return (
+      Math.abs(this._lowGain) < 1e-3 &&
+      Math.abs(this._midGain) < 1e-3 &&
+      Math.abs(this._highGain) < 1e-3 &&
+      !this._locked?.size
+    );
+  }
+
+  /** True while the filters are in the signal path. */
+  get engaged() {
+    return this._bypass.engaged;
   }
 
   _smooth(param, val) {
@@ -48,7 +76,10 @@ export default class WebAudioFxEq {
   get lowGain() { return this._lowGain; }
   set lowGain(v) {
     this._lowGain = clamp(v, -15, 15);
+    this._locked.delete("low"); // the new baseline overrides any lock
+    if (!this._isNeutral()) this._bypass.engage();
     this._smooth(this._low.gain, this._lowGain);
+    this._idle.busy();
   }
 
   get lowFreq() { return this._lowFreq; }
@@ -60,7 +91,10 @@ export default class WebAudioFxEq {
   get midGain() { return this._midGain; }
   set midGain(v) {
     this._midGain = clamp(v, -15, 15);
+    this._locked.delete("mid"); // the new baseline overrides any lock
+    if (!this._isNeutral()) this._bypass.engage();
     this._smooth(this._mid.gain, this._midGain);
+    this._idle.busy();
   }
 
   get midFreq() { return this._midFreq; }
@@ -78,7 +112,10 @@ export default class WebAudioFxEq {
   get highGain() { return this._highGain; }
   set highGain(v) {
     this._highGain = clamp(v, -15, 15);
+    this._locked.delete("high"); // the new baseline overrides any lock
+    if (!this._isNeutral()) this._bypass.engage();
     this._smooth(this._high.gain, this._highGain);
+    this._idle.busy();
   }
 
   get highFreq() { return this._highFreq; }
@@ -92,7 +129,12 @@ export default class WebAudioFxEq {
     const gainDb = clamp(v, -15, 15);
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     const node = band === "low" ? this._low : band === "mid" ? this._mid : band === "high" ? this._high : null;
-    if (node) node.gain.setTargetAtTime(gainDb, t, tc);
+    if (!node) return;
+    if (Math.abs(gainDb - this[`_${band}Gain`]) >= 1e-3) this._locked.add(band);
+    else this._locked.delete(band);
+    if (Math.abs(gainDb) >= 1e-3) this._bypass.engage();
+    node.gain.setTargetAtTime(gainDb, t, tc);
+    this._idle.busy(t + tc * 5);
   }
 
   get input() { return this._in; }
@@ -116,6 +158,8 @@ export default class WebAudioFxEq {
   }
 
   destroy() {
+    this._idle.destroy();
+    this._bypass.destroy();
     for (const n of [this._in, this._low, this._mid, this._high, this._out]) {
       try { n.disconnect(); } catch {}
     }
