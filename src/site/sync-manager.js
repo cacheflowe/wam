@@ -17,6 +17,7 @@
 import AppStore from "oversite/src/app-store/app-store-.mjs";
 import AppStoreDistributed from "oversite/src/app-store/app-store-distributed.mjs";
 import { AppStoreBroadcast } from "./app-store-broadcast.js";
+import { defaultSyncUrl, resolveSyncUrl } from "./sync-url.js";
 
 const STORAGE_KEY = "wam_sync_settings";
 
@@ -35,7 +36,7 @@ export const ROLES = Object.freeze({
 export const DEFAULT_SETTINGS = Object.freeze({
   enabled: false,
   transport: "distributed",
-  url: "ws://localhost:3003/ws",
+  url: defaultSyncUrl(), // wss://<page host>/ws via the dev-server proxy
   channel: "wam",
   role: "host",
   name: "wam",
@@ -69,6 +70,7 @@ export class SyncManager extends EventTarget {
     try {
       Object.assign(this.settings, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
     } catch {}
+    this.settings.url = resolveSyncUrl(this.settings.url);
     this.settings.transport = normalizeTransport(this.settings.transport);
 
     const params = new URLSearchParams(search || "");
@@ -188,7 +190,7 @@ export class SyncManager extends EventTarget {
     try {
       u = new URL(settings.url);
     } catch {
-      return ["Server URL isn't a valid URL (e.g. ws://localhost:3003/ws)."];
+      return [`Server URL isn't a valid URL (e.g. ${defaultSyncUrl()}).`];
     }
     if (!/^wss?:$/.test(u.protocol)) out.push("Server URL should start with ws:// or wss://.");
     const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);

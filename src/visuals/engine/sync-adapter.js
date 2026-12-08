@@ -7,6 +7,7 @@
  */
 import AppStoreDistributed from "oversite/src/app-store/app-store-distributed.mjs";
 import { AppStoreBroadcast } from "../../site/app-store-broadcast.js";
+import { resolveSyncUrl } from "../../site/sync-url.js";
 import { BroadcastBridge, DEFAULT_BROADCAST_CHANNEL } from "../../web-audio/global/broadcast-bridge.js";
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
 
@@ -35,7 +36,7 @@ export function loadVisualSyncDefaults(search = typeof location !== "undefined" 
   const settings = {
     enabled: Boolean(vis.enabled ?? pg.enabled ?? false),
     transport: normalizeTransport(vis.transport || pg.transport),
-    url: vis.url || pg.url || "ws://localhost:3003/ws",
+    url: resolveSyncUrl(vis.url || pg.url),
     channel: vis.channel || pg.channel || "wam",
     authKey: vis.authKey ?? pg.authKey ?? "",
     name: vis.name || "wam_visuals",

@@ -7,6 +7,7 @@
  * (Oversite WebSocket), and renders filterable incoming stream telemetry.
  */
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
+import { defaultSyncUrl } from "../../site/sync-url.js";
 
 const CSS = /* css */ `
   wam-visual-sync-panel {
@@ -246,7 +247,7 @@ export class WamVisualSyncPanel extends HTMLElement {
           <input class="wvsp-input" style="flex:1" data-sync-channel placeholder="wam" aria-label="Sync Channel" spellcheck="false" />
         </div>
         <div class="wvsp-row" data-sync-url-row>
-          <input class="wvsp-input" style="flex:1" data-sync-url placeholder="ws://localhost:3003/ws" aria-label="Oversite WebSocket URL" spellcheck="false" />
+          <input class="wvsp-input" style="flex:1" data-sync-url placeholder="${defaultSyncUrl()}" aria-label="Oversite WebSocket URL" spellcheck="false" />
         </div>
         <div class="wvsp-row">
           <button type="button" class="wvsp-btn" style="flex:1" data-sync-connect>Connect Observer</button>
@@ -300,7 +301,7 @@ export class WamVisualSyncPanel extends HTMLElement {
       if (!this._sync) return;
       const transport = this._transportEl.value === "broadcast" ? "broadcast" : "distributed";
       const channel = this._channelEl.value.trim() || "wam";
-      const url = this._urlEl.value.trim() || "ws://localhost:3003/ws";
+      const url = this._urlEl.value.trim() || defaultSyncUrl();
       this._sync.connect({ transport, url, channel }, { save: true });
       this.refresh();
     });
@@ -342,7 +343,7 @@ export class WamVisualSyncPanel extends HTMLElement {
     const transport = s.transport === "broadcast" ? "broadcast" : "distributed";
     this._transportEl.value = transport;
     this._channelEl.value = s.channel || "wam";
-    this._urlEl.value = s.url || "ws://localhost:3003/ws";
+    this._urlEl.value = s.url || defaultSyncUrl();
     this._urlRowEl.hidden = transport === "broadcast";
     this._pgLinkEl.hidden = !this._showPlaygroundLink;
   }

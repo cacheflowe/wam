@@ -6,6 +6,24 @@ import wamSampleLibrary from "./vite-plugins/wam-sample-library.js";
 import wamSongStore from "./vite-plugins/wam-song-store.js";
 import wamSongSamples from "./vite-plugins/wam-song-samples.js";
 
+// Shared by `npm run dev` and `npm run preview`.
+const lanServer = {
+  host: true,
+  port: "8005",
+  https: true,
+  // Vite blocks unknown Host headers; LAN IPs are always allowed, mDNS names (e.g. cachefloweasus.local) need listing.
+  allowedHosts: [".local"],
+  // forward same-origin wss://<host>:8005/ws to the plain-ws Oversite relay (avoids mixed-content blocking over https).
+  // The sync UI defaults to this URL (src/site/sync-url.js).
+  proxy: {
+    "/ws": { target: "ws://localhost:3003", ws: true },
+  },
+  headers: {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  },
+};
+
 export default {
   plugins: [
     basicSsl(),
@@ -16,17 +34,6 @@ export default {
     wamSampleLibrary(),
     wamSongSamples(),
   ],
-  server: {
-    host: true,
-    port: "8005",
-    https: true,
-    // forward same-origin wss://<host>:8005/ws to the plain-ws Oversite relay (avoids mixed-content blocking over https)
-    proxy: {
-      "/ws": { target: "ws://localhost:3003", ws: true },
-    },
-    headers: {
-      "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "require-corp",
-    },
-  },
+  server: lanServer,
+  preview: lanServer,
 };

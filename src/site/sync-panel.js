@@ -5,6 +5,7 @@
  * stream switches take effect immediately via sync-bridge.js.
  */
 import { syncManager, ROLES, TRANSPORTS } from "./sync-manager.js";
+import { defaultSyncUrl } from "./sync-url.js";
 
 const CSS = /* css */ `
   wam-sync-panel {
@@ -74,7 +75,7 @@ export class WamSyncPanel extends HTMLElement {
         <div class="wam-sync-grid">
           <label class="wam-sync-wide">Transport <select name="transport">${transportOptions}</select></label>
           <p class="wam-sync-muted wam-sync-wide wam-sync-transport-hint" style="margin:0"></p>
-          <label class="wam-sync-wide" data-ws-only>Server URL <input name="url" type="text" spellcheck="false" placeholder="ws://localhost:3003/ws"></label>
+          <label class="wam-sync-wide" data-ws-only>Server URL <input name="url" type="text" spellcheck="false" placeholder="${defaultSyncUrl()}"></label>
           <label>Channel <input name="channel" type="text" spellcheck="false" placeholder="wam"></label>
           <label>This client's name <input name="name" type="text" spellcheck="false" placeholder="wam"></label>
           <label class="wam-sync-wide">Role <select name="role">${roleOptions}</select></label>
