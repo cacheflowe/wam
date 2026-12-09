@@ -21,8 +21,13 @@
  * reproducible (seededRng for tests).
  */
 import { STEP_WEIGHTS, scaleNotesInRange } from "./scales.js";
+import { resizeSteps } from "./pattern-track.js";
 
+/** Steps per generated bar. Longer patterns (32/64) repeat it; ops use the array's real length. */
 export const STEPS = 16;
+
+/** Metric weight of a step in any bar (STEP_WEIGHTS covers one 16-step bar). */
+const weightAt = (i) => STEP_WEIGHTS[i % STEPS];
 
 // ───────────────────────────── utilities ─────────────────────────────
 
@@ -408,16 +413,16 @@ export const NOTE_SCHEMES = {
 export function decorate(steps, d = {}, rng = Math.random) {
   steps.forEach((s, i) => {
     if (!s.active) return;
-    const weak = STEP_WEIGHTS[i] < 0.5;
+    const weak = weightAt(i) < 0.5;
     if (d.accents === "downbeat") s.accent = i % 4 === 0 && rng() < 0.7;
     else if (d.accents === "random") s.accent = rng() < 0.25;
     if (d.ghosts && weak && rng() < d.ghosts) s.probability = pick(rng, [0.5, 0.6, 0.7, 0.8]);
     if (d.ratchets && rng() < d.ratchets) s.ratchet = pick(rng, [2, 2, 3, 4]);
     if (d.conditions && i !== 0 && rng() < d.conditions) s.conditions = pick(rng, ["1:2", "2:2", "1:4", "3:4"]);
-    if (d.open && (i % 4 === 2 || i === 14 || i === 15) && rng() < d.open) s.open = true;
+    if (d.open && (i % 4 === 2 || i % STEPS >= 14) && rng() < d.open) s.open = true;
   });
   if (d.ghostAdd && rng() < d.ghostAdd) {
-    const weakEmpty = steps.map((s, i) => (!s.active && i > 0 && STEP_WEIGHTS[i] < 0.5 ? i : -1)).filter((i) => i >= 0);
+    const weakEmpty = steps.map((s, i) => (!s.active && i > 0 && weightAt(i) < 0.5 ? i : -1)).filter((i) => i >= 0);
     if (weakEmpty.length) {
       const count = Math.min(weakEmpty.length, randInt(rng, 1, 2));
       for (let n = 0; n < count; n++) {
@@ -428,7 +433,7 @@ export function decorate(steps, d = {}, rng = Math.random) {
     }
   }
   if (d.turnaround && rng() < d.turnaround) {
-    const idx = pick(rng, [14, 15]);
+    const idx = pick(rng, [steps.length - 2, steps.length - 1]);
     steps[idx].active = true;
     steps[idx].conditions = pick(rng, ["2:2", "4:4"]);
   }
@@ -552,7 +557,8 @@ export function generateNotesForSteps(role, steps, { root = 36, scale = "Minor",
 }
 
 /**
- * Make a full 16-step pattern for a role.
+ * Make a pattern for a role: one generated 16-step bar, repeated to `steps`
+ * (32/64) so a longer track gets a full-length pattern to vary from.
  * @param {string} role  RECIPES key
  * @param {object} [o]
  * @param {number} [o.root]       root MIDI (melodic roles)
@@ -561,10 +567,11 @@ export function generateNotesForSteps(role, steps, { root = 36, scale = "Minor",
  * @param {boolean} [o.accent]    instrument supports accents (acid)
  * @param {string} [o.rhythm]     force a rhythm generator (else recipe-weighted)
  * @param {string} [o.scheme]     force a note scheme
+ * @param {number} [o.steps=16]  pattern length (16/32/64)
  * @param {() => number} [o.rng]
  * @returns {{ steps: object[], meta: { role, rhythm, scheme?, ... } }}
  */
-export function generatePattern(role, { root = 36, scale = "Minor", range = [24, 60], accent = false, rhythm, scheme, rng = Math.random } = {}) {
+export function generatePattern(role, { root = 36, scale = "Minor", range = [24, 60], accent = false, rhythm, scheme, steps: length = STEPS, rng = Math.random } = {}) {
   const recipe = RECIPES[role] ?? RECIPES.keys;
   const [rName, rOpts] = rhythm ? [rhythm, {}] : pickWeighted(rng, recipe.rhythms);
   const { hits, meta } = generateRhythm(rName, rOpts, rng);
@@ -586,7 +593,7 @@ export function generatePattern(role, { root = 36, scale = "Minor", range = [24,
   });
   decorate(steps, { ...recipe.decorators, accents: accent ? "downbeat" : undefined }, rng);
   meta.role = role;
-  return { steps, meta };
+  return { steps: length > steps.length ? resizeSteps(steps, length) : steps, meta };
 }
 
 /** Short human description of a pattern's meta, e.g. "euclid 5/16 · walk". */
@@ -608,7 +615,10 @@ export function describePattern(meta) {
  */
 export const OPS = {
   /** Rotate by n (positive = later). Interphase nudgePatternForward = rotate(1). */
-  rotate: (steps, n = 1) => steps.map((_, i) => ({ ...steps[(i - n + STEPS * 4) % STEPS] })),
+  rotate: (steps, n = 1) => {
+    const len = steps.length;
+    return steps.map((_, i) => ({ ...steps[(((i - n) % len) + len) % len] }));
+  },
   nudge: (steps) => OPS.rotate(steps, 1),
 
   /** Interphase morphPattern: move one hit to an empty step. */
@@ -628,7 +638,7 @@ export const OPS = {
   flip(steps, k = 1, rng = Math.random, { keepFirst = false } = {}) {
     const out = steps.map((s) => ({ ...s }));
     for (let n = 0; n < k; n++) {
-      const i = randInt(rng, keepFirst ? 1 : 0, STEPS - 1);
+      const i = randInt(rng, keepFirst ? 1 : 0, steps.length - 1);
       out[i].active = !out[i].active;
     }
     return out;
@@ -638,7 +648,7 @@ export const OPS = {
   thin(steps, k = 1, { keepFirst = false } = {}) {
     const out = steps.map((s) => ({ ...s }));
     const on = out.map((s, i) => (s.active && !(keepFirst && i === 0) ? i : -1)).filter((i) => i >= 0);
-    on.sort((a, b) => STEP_WEIGHTS[a] - STEP_WEIGHTS[b]);
+    on.sort((a, b) => weightAt(a) - weightAt(b));
     for (const i of on.slice(0, Math.max(0, Math.min(k, on.length - 1)))) out[i].active = false;
     return out;
   },
@@ -647,22 +657,23 @@ export const OPS = {
   thicken(steps, k = 1) {
     const out = steps.map((s) => ({ ...s }));
     const off = out.map((s, i) => (!s.active ? i : -1)).filter((i) => i >= 0);
-    off.sort((a, b) => STEP_WEIGHTS[b] - STEP_WEIGHTS[a]);
+    off.sort((a, b) => weightAt(b) - weightAt(a));
     for (const i of off.slice(0, k)) out[i].active = true;
     return out;
   },
 
-  /** Drum-fill flavor: busier last beat with a ratchet. */
+  /** Drum-fill flavor: busier last beat (of the whole pattern) with a ratchet. */
   fill(steps, rng = Math.random) {
     const out = steps.map((s) => ({ ...s }));
-    for (let i = 12; i < STEPS; i++) if (rng() < 0.6) out[i].active = true;
-    const last = pick(rng, [13, 14, 15]);
+    const len = out.length;
+    for (let i = len - 4; i < len; i++) if (rng() < 0.6) out[i].active = true;
+    const last = pick(rng, [len - 3, len - 2, len - 1]);
     out[last] = { ...out[last], active: true, ratchet: pick(rng, [2, 3]) };
     return out;
   },
 
   /** Play the bar backwards. */
-  reverse: (steps) => steps.map((_, i) => ({ ...steps[STEPS - 1 - i] })),
+  reverse: (steps) => steps.map((_, i) => ({ ...steps[steps.length - 1 - i] })),
 
   /** Hits ↔ rests (keeps notes/options per position). */
   invert: (steps) => steps.map((s) => ({ ...s, active: !s.active })),

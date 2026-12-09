@@ -384,11 +384,13 @@ export class WamSequencerOverview extends HTMLElement {
       r.mute.textContent = r.ctrl.soloed ? "S" : "M";
       if (r.seqIdx >= 0) {
         const steps = r.ctrl.sequencer?.steps ?? [];
+        const page = r.ctrl.sequencer?.pageOffset ?? 0; // the bar shown in the step grid
         const head = d?.playheadOf(r.ctrl) ?? -1;
         r.cells.forEach((c, s) => {
-          c.toggleAttribute("data-on", !!steps[s]?.active);
-          c.toggleAttribute("data-head", s === head);
-          c.style.visibility = s < steps.length ? "" : "hidden";
+          const i = page + s;
+          c.toggleAttribute("data-on", !!steps[i]?.active);
+          c.toggleAttribute("data-head", i === head);
+          c.style.visibility = i < steps.length ? "" : "hidden";
         });
       }
     }

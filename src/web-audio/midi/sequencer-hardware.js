@@ -41,6 +41,10 @@ export class SequencerHardware {
     this._onStepActive = (e) => {
       if (e.target === this._seq) this._setPlayhead(e.detail?.index ?? -1);
     };
+    // 32/64-step patterns: the buttons edit the bar shown in the step grid.
+    this._onPageChange = (e) => {
+      if (e.target === this._seq) this._paint();
+    };
   }
 
   start() {
@@ -50,6 +54,7 @@ export class SequencerHardware {
     this._target.addEventListener("wam-instrument-focus-change", this._onFocusChange);
     this._target.addEventListener("step-change", this._onStepChange);
     this._target.addEventListener("step-active", this._onStepActive);
+    this._target.addEventListener("step-page-change", this._onPageChange);
   }
 
   stop() {
@@ -57,6 +62,7 @@ export class SequencerHardware {
     this._target.removeEventListener("wam-instrument-focus-change", this._onFocusChange);
     this._target.removeEventListener("step-change", this._onStepChange);
     this._target.removeEventListener("step-active", this._onStepActive);
+    this._target.removeEventListener("step-page-change", this._onPageChange);
     this._started = false;
   }
 
@@ -76,7 +82,12 @@ export class SequencerHardware {
     return this._enabled;
   }
 
-  /** Current playhead step of the focused sequencer (-1 when stopped). */
+  /** First step on the focused sequencer's shown bar (0 for 16-step patterns). */
+  get pageOffset() {
+    return this._seq?.pageOffset ?? 0;
+  }
+
+  /** Current playhead step of the focused sequencer (-1 when stopped; absolute step index). */
   get playhead() {
     return this._playhead;
   }
@@ -94,7 +105,7 @@ export class SequencerHardware {
     if (detail?.raw?.inputName && !isLaunchControlPort(detail.raw.inputName)) return;
     if (!this._enabled || !this._seq || detail?.kind !== "trigger" || detail.pressed === false) return;
     const step = this._stepForBinding(detail.binding);
-    if (step != null) this._seq.toggleStep(step); // → step-change → repaint
+    if (step != null) this._seq.toggleStep(this.pageOffset + step); // → step-change → repaint
   }
 
   _stepForBinding(binding) {
@@ -108,10 +119,11 @@ export class SequencerHardware {
     if (!this._enabled) return;
     if (!this._seq) return this._clear();
     const steps = this._seq.steps;
+    const off = this.pageOffset;
     for (let i = 0; i < STEP_COUNT; i++) {
-      this._out.queueControlLed(STEP_BUTTON_IDS[i], steps[i]?.active ? ACTIVE_COLOR : LED.OFF);
+      this._out.queueControlLed(STEP_BUTTON_IDS[i], steps[off + i]?.active ? ACTIVE_COLOR : LED.OFF);
     }
-    if (this._playhead >= 0) this._lightPlayhead(this._playhead);
+    this._lightPlayhead(this._playhead);
   }
 
   _clear() {
@@ -124,18 +136,23 @@ export class SequencerHardware {
       this._playhead = i;
       return;
     }
-    // Restore the previous playhead cell to its base color.
-    if (this._playhead >= 0 && this._playhead !== i && this._playhead < STEP_COUNT) {
+    // Restore the previous playhead cell to its base color (when it's on the shown bar).
+    const off = this.pageOffset;
+    const prev = this._playhead - off;
+    if (this._playhead >= 0 && this._playhead !== i && prev >= 0 && prev < STEP_COUNT) {
       const wasActive = this._seq?.steps[this._playhead]?.active;
-      this._out.queueControlLed(STEP_BUTTON_IDS[this._playhead], wasActive ? ACTIVE_COLOR : LED.OFF);
+      this._out.queueControlLed(STEP_BUTTON_IDS[prev], wasActive ? ACTIVE_COLOR : LED.OFF);
     }
     this._playhead = i;
-    if (i >= 0 && i < STEP_COUNT) this._lightPlayhead(i);
+    this._lightPlayhead(i);
   }
 
+  /** Light absolute step i as the playhead if it's on the shown bar. */
   _lightPlayhead(i) {
+    const local = i - this.pageOffset;
+    if (i < 0 || local < 0 || local >= STEP_COUNT) return;
     const active = this._seq?.steps[i]?.active;
-    this._out.queueControlLed(STEP_BUTTON_IDS[i], active ? PLAYHEAD_ACTIVE : PLAYHEAD_EMPTY);
+    this._out.queueControlLed(STEP_BUTTON_IDS[local], active ? PLAYHEAD_ACTIVE : PLAYHEAD_EMPTY);
   }
 }
 

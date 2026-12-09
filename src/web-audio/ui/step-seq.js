@@ -1,5 +1,6 @@
 /**
- * <wam-step-seq> — configurable 16-step sequencer UI component.
+ * <wam-step-seq> — configurable step sequencer UI component (16/32/64 steps;
+ * longer patterns show one bar of 16 at a time with bar tabs + Follow).
  *
  * Features:
  *   • On/off toggle per step
@@ -35,6 +36,9 @@
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
 import { NOTE_NAMES } from "../global/scales.js";
 import { injectStepSeqCSS } from "./step-seq-css.js";
+
+/** Steps per bar / editing page. */
+const BAR_STEPS = 16;
 import { attachRangeFineDrag } from "./drag-control.js";
 
 function formatCustomNoteLabel(midi, noteOptions) {
@@ -100,6 +104,10 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._notesVisible = false;
     this._stepClass = "wass-step";
     this._initialized = false;
+    // 32/64-step patterns show one bar of 16 at a time (see setBar / pageOffset).
+    this._bar = 0;
+    this._follow = false;
+    this._playBar = -1;
 
     // Pattern-level parameters
     this._patternParams = {
@@ -311,6 +319,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       this.appendChild(el);
       this._stepEls.push(el);
     });
+    this._renderBars();
 
     // Pattern-level controls (optional)
     if (this._patternControls) {
@@ -376,7 +385,96 @@ export default class WebAudioStepSeq extends HTMLElement {
     }
   }
 
+  // ---- Bars (32/64-step patterns) ----
+
+  /** Number of 16-step bars in the pattern. */
+  get barCount() {
+    return Math.max(1, Math.ceil(this._steps.length / BAR_STEPS));
+  }
+
+  /** The bar being shown/edited (0-based). */
+  get bar() {
+    return this._bar;
+  }
+
+  /** Index of the first step on the shown bar. Hardware maps its 16 buttons/pads from here. */
+  get pageOffset() {
+    return this._bar * BAR_STEPS;
+  }
+
+  /** When on, the shown bar follows the playhead. */
+  get follow() {
+    return this._follow;
+  }
+  set follow(v) {
+    this._follow = !!v;
+    this._followBtn?.toggleAttribute("data-active", this._follow);
+    if (this._follow && this._playBar >= 0) this.setBar(this._playBar);
+  }
+
+  /** Show bar `b`; emits `step-page-change` { bar, offset } so hardware repaints. */
+  setBar(b) {
+    const next = Math.max(0, Math.min(this.barCount - 1, b | 0));
+    if (next === this._bar) return;
+    this._bar = next;
+    this._applyBar();
+    this.dispatchEvent(new CustomEvent("step-page-change", { bubbles: true, detail: { bar: next, offset: this.pageOffset } }));
+  }
+
+  _renderBars() {
+    this._barsEl?.remove();
+    this._barsEl = null;
+    this._barBtns = [];
+    this._followBtn = null;
+    if (this._bar >= this.barCount) this._bar = this.barCount - 1;
+    if (this.barCount > 1) {
+      const bars = document.createElement("div");
+      bars.className = "wass-bars";
+      for (let b = 0; b < this.barCount; b++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "wass-bar";
+        btn.textContent = String(b + 1);
+        btn.title = `Bar ${b + 1}: steps ${b * BAR_STEPS + 1}–${(b + 1) * BAR_STEPS}`;
+        btn.addEventListener("click", () => this.setBar(b));
+        bars.appendChild(btn);
+        this._barBtns.push(btn);
+      }
+      const follow = document.createElement("button");
+      follow.type = "button";
+      follow.className = "wass-follow";
+      follow.textContent = "Follow";
+      follow.title = "Show the bar that's playing";
+      follow.toggleAttribute("data-active", this._follow);
+      follow.addEventListener("click", () => (this.follow = !this._follow));
+      bars.appendChild(follow);
+      this._followBtn = follow;
+      this.prepend(bars);
+      this._barsEl = bars;
+    }
+    this._applyBar();
+  }
+
+  _applyBar() {
+    const multi = this.barCount > 1;
+    this._stepEls.forEach((el, i) => {
+      el.hidden = multi && Math.floor(i / BAR_STEPS) !== this._bar;
+    });
+    this._paintBars();
+  }
+
+  _paintBars() {
+    if (!this._barBtns?.length) return;
+    this._barBtns.forEach((btn, b) => {
+      btn.toggleAttribute("data-active", b === this._bar);
+      btn.toggleAttribute("data-playing", b === this._playBar);
+      const from = b * BAR_STEPS;
+      btn.toggleAttribute("data-has", this._steps.slice(from, from + BAR_STEPS).some((s) => s?.active));
+    });
+  }
+
   _dispatch(stepIndex) {
+    this._paintBars();
     // `before` = the step as of the previous edit/load, so undo can restore it.
     const clone = (s) => (s ? (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }) : null);
     const before = clone(this._lastSnapshot?.[stepIndex]);
@@ -427,6 +525,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       this._render(this._noteOptions);
     } else {
       this._steps.forEach((_step, i) => this._syncStepCell(i));
+      this._paintBars();
     }
     this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
   }
@@ -602,6 +701,12 @@ export default class WebAudioStepSeq extends HTMLElement {
   setActiveStep(i) {
     this.activeStep = i;
     this._stepEls.forEach((el, idx) => el.classList.toggle("wass-active", idx === i));
+    const playBar = i >= 0 ? Math.floor(i / BAR_STEPS) : -1;
+    if (playBar !== this._playBar) {
+      this._playBar = playBar;
+      if (this._follow && playBar >= 0) this.setBar(playBar);
+      this._paintBars();
+    }
     // Let external listeners (e.g. hardware LED playhead) follow the position.
     this.dispatchEvent(new CustomEvent("step-active", { bubbles: true, detail: { index: i } }));
   }

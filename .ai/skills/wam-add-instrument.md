@@ -33,7 +33,7 @@ instruments/registry.js  INSTRUMENTS entry    ← makes it appear in the playgro
    - `PARAMS`, `PRESET_DATA`, `PRESETS = presetMap(presetData)`, and optionally `constrain(v)`: see `wam-controls-and-params`.
 3. **Presets**: create `src/web-audio/presets/<file-name>.json` as `{ "instrument": "<file-name>", "presets": [{ "name": "Default", "tags": [], "params": { … every sound param + volume … } }] }`. Import it with `import presetData from "../presets/<file-name>.json" with { type: "json" };`. A `"Default"` preset is expected (constructors default to it).
 4. **Controls companion** (`extends WebAudioControlsBase`):
-   - `static SLIDER_DEFS = sliderDefs(X.PARAMS)` and `static DEFAULT_PATTERN()` (16 steps: `{ active, note?, probability, ratchet, conditions }`).
+   - `static SLIDER_DEFS = sliderDefs(X.PARAMS)` and `static DEFAULT_PATTERN()` (16 steps; users can resize a track to 32/64 with the Length select: `{ active, note?, probability, ratchet, conditions }`).
    - `_defaultColor()`, `_defaultTitle()`, `_fxTitle()`.
    - `_buildControls(controls, expanded, mkSlider, ctx, options)`: `createSection(...)` blocks of `mkSlider("param")`, then `this._buildSequencerSection({ onRandomize: () => this.randomize() })` and `this._createSequencer(expanded, color)`.
    - `_seqInitOptions(color)`: `{ steps, noteOptions?, accent?, probability: true, ratchet: true, conditions: true, color }`. Pitched synths pass `noteOptions: scaleNoteOptions(root, scale, lo, hi)` and override `setScale()` to refresh them.

@@ -10,8 +10,10 @@
  *
  * Units:
  *   tick    — global 16th-note clock tick since Play (16 per bar).
- *   cycle   — one pass through the 16-step pattern. Its length in ticks
- *             depends on speed: 16 at 1×, 8 at 2×, 32 at 0.5×.
+ *   steps   — pattern length: 16, 32 or 64 steps, the same for every pattern
+ *             on a track (derived from the step arrays; see patternLength()).
+ *   cycle   — one pass through the pattern. Its length in ticks is
+ *             steps / speed: a 16-step pattern is 16 at 1×, 8 at 2×, 32 at 0.5×.
  *   played  — cycles that actually play (density `playEvery`: every Nth cycle).
  * Chain position, rotation and trig conditions all count PLAYED cycles.
  * Rotation is an index offset applied at read time — stored patterns never move.
@@ -20,8 +22,38 @@
  */
 import { meetsBarCondition } from "./sequencer-conditions.js";
 
+/** Steps per bar, the default pattern length, and the size of one editing page. */
 export const STEPS = 16;
-export const PATTERN_NAMES = Object.freeze(["A", "B", "C", "D"]);
+/** Allowed pattern lengths (one per track, never mixed within a chain). */
+export const PATTERN_LENGTHS = Object.freeze([16, 32, 64]);
+
+/** Snap a step count to an allowed pattern length (legacy/odd arrays → 16). */
+export function normalizeLength(n) {
+  const v = Number(n) || 0;
+  return v >= 64 ? 64 : v >= 32 ? 32 : 16;
+}
+
+/** A track's pattern length: the longest pattern's step count, snapped to 16/32/64. */
+export function patternLength(patterns) {
+  let max = 0;
+  for (const pat of Object.values(patterns ?? {})) max = Math.max(max, pat?.steps?.length ?? 0);
+  return normalizeLength(max);
+}
+
+/**
+ * Resize steps to `length`: growing repeats the existing bars (so the pattern
+ * sounds the same until you change it), shrinking drops the end.
+ * @param {object[]} steps
+ * @param {number} length
+ * @param {(i:number) => object} [blank]  step for padding when there's nothing to repeat
+ */
+export function resizeSteps(steps, length, blank = () => ({ active: false })) {
+  const src = steps ?? [];
+  const clone = (s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s });
+  if (src.length >= length) return src.slice(0, length).map(clone);
+  const period = src.length;
+  return Array.from({ length }, (_, i) => (period ? clone(src[i % period]) : blank(i)));
+}
 
 /**
  * Strip default properties from a step object for compact JSON serialization.
@@ -102,23 +134,23 @@ export function sortPatternNames(names) {
   });
 }
 
-/** Ticks per pattern cycle for a speed multiplier. */
-export function cycleLength(speed = 1) {
-  return speed === 2 ? 8 : speed === 0.5 ? 32 : 16;
+/** Ticks per pattern cycle: `steps / speed` (16 steps → 16 at 1×, 8 at 2×, 32 at 0.5×). */
+export function cycleLength(speed = 1, steps = STEPS) {
+  return speed === 2 ? steps / 2 : speed === 0.5 ? steps * 2 : steps;
 }
 
 /**
  * Where a track is at `tick`. Pure.
  * @param {number} tick
- * @param {{speed?:number, playEvery?:number, rotationOffset?:number, rotationIntervalBars?:number, chainLength?:number}} p
+ * @param {{speed?:number, steps?:number, playEvery?:number, rotationOffset?:number, rotationIntervalBars?:number, chainLength?:number}} p
  * @returns {{
  *   cycle:number, cycleTick:number, cycleStart:boolean, played:boolean, playedCount:number,
  *   chainIndex:number, rotation:number,
  *   slots: Array<{index:number, sub:number, of:number}>   // pattern positions that sound on this tick
  * }}
  */
-export function trackPosition(tick, { speed = 1, playEvery = 1, rotationOffset = 0, rotationIntervalBars = 1, chainLength = 1 } = {}) {
-  const len = cycleLength(speed);
+export function trackPosition(tick, { speed = 1, steps = STEPS, playEvery = 1, rotationOffset = 0, rotationIntervalBars = 1, chainLength = 1 } = {}) {
+  const len = cycleLength(speed, steps);
   const cycle = Math.floor(tick / len);
   const cycleTick = tick - cycle * len;
   const every = Math.max(1, playEvery | 0);
@@ -126,9 +158,9 @@ export function trackPosition(tick, { speed = 1, playEvery = 1, rotationOffset =
   const playedCount = Math.floor(cycle / every); // played cycles before (and incl.) this one
   const chainIndex = chainLength > 0 ? playedCount % chainLength : 0;
   const interval = Math.max(1, rotationIntervalBars | 0);
-  const rotation = (((Math.floor(playedCount / interval) * (rotationOffset | 0)) % STEPS) + STEPS) % STEPS;
+  const rotation = (((Math.floor(playedCount / interval) * (rotationOffset | 0)) % steps) + steps) % steps;
 
-  // Which pattern positions (0–15) sound on this tick.
+  // Which pattern positions (0 … steps-1) sound on this tick.
   let slots = [];
   if (played) {
     if (speed === 2) slots = [{ index: cycleTick * 2, sub: 0, of: 2 }, { index: cycleTick * 2 + 1, sub: 1, of: 2 }];
@@ -139,8 +171,8 @@ export function trackPosition(tick, { speed = 1, playEvery = 1, rotationOffset =
 }
 
 /** Source step for a playback position under rotation (rotation shifts the pattern LEFT). */
-export function rotatedIndex(position, rotation) {
-  return (position + rotation) % STEPS;
+export function rotatedIndex(position, rotation, steps = STEPS) {
+  return (position + rotation) % steps;
 }
 
 /**
@@ -186,8 +218,13 @@ export class PatternTrack {
     return this.chain.length ? this.chain : [0];
   }
 
+  /** Steps per pattern (16/32/64), derived from the step arrays. */
+  get steps() {
+    return patternLength(this.patterns);
+  }
+
   position(tick) {
-    return trackPosition(tick, { ...this.params, speed: this.speed, chainLength: this.activeChain.length });
+    return trackPosition(tick, { ...this.params, speed: this.speed, steps: this.steps, chainLength: this.activeChain.length });
   }
 
   /** Sorted pattern names currently stored on this track. */
@@ -209,7 +246,7 @@ export class PatternTrack {
 
   /** True when the next tick starts a new cycle (or playback hasn't advanced yet). */
   get atCycleBoundary() {
-    return this._nextTick % cycleLength(this.speed) === 0;
+    return this._nextTick % cycleLength(this.speed, this.steps) === 0;
   }
 
   /** Queue a pattern to loop alone (chain = [it]) from the next cycle start — immediately if on a boundary. */
@@ -247,21 +284,22 @@ export class PatternTrack {
    */
   tick(tick, time, stepDur) {
     let launched = null;
-    const len = cycleLength(this.speed);
+    const steps = this.steps;
+    const len = cycleLength(this.speed, steps);
     if (this._queued != null && tick % len === 0) {
       launched = this._resolvePatternName(this._queued);
       this._applyQueued();
     }
-    const pos = this.position(tick);
+    const pos = trackPosition(tick, { ...this.params, speed: this.speed, steps, chainLength: this.activeChain.length });
     const chain = this.activeChain;
     const patternName = this._resolvePatternName(chain[pos.chainIndex]);
-    const steps = this.patterns[patternName]?.steps ?? [];
+    const patSteps = this.patterns[patternName]?.steps ?? [];
     const swing = Math.max(0, Math.min(75, Number(this.params?.swing) || 0)) / 100;
     const jitterSec = Math.max(0, Math.min(20, Number(this.params?.jitter) || 0)) / 1000;
     const velVar = Math.max(0, Math.min(20, Number(this.params?.velVar) || 0)) / 100;
     const slots = pos.slots.map(({ index: position, sub, of }) => {
-      const index = rotatedIndex(position, pos.rotation);
-      const rawStep = steps[index];
+      const index = rotatedIndex(position, pos.rotation, steps);
+      const rawStep = patSteps[index];
       const dur = stepDur / of;
       const fires = stepFires(rawStep, pos.playedCount, this.rng);
       let slotTime = time + sub * dur + (position % 2 === 1 ? swing * dur : 0);

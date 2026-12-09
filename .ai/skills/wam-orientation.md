@@ -28,7 +28,7 @@ Clock (global/clock.js) — wraps the 25 ms lookahead WebAudioSequencer; one tic
                                        └─ loop players:    ctrl.step(tick, bpm, time)
 ctrl.step()  (ui/controls/playback.js)
   └─ PatternTrack.tick(tick, …)  (global/pattern-track.js) — pure function of (tick, pattern data):
-       chain A–D, speed, density, rotation, trig conditions, probability
+       chain of patterns (A, B, … AA), 16/32/64-step length, speed, density, rotation, trig conditions, probability
   └─ instrument.triggerSequenceStep(index, step, time, dur)
        └─ this._triggerRatcheted(...) → this.trigger(...)
             └─ builds fresh nodes per note, schedules AudioParams at `time`, osc.stop() — fire-and-forget

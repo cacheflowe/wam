@@ -120,6 +120,7 @@ export class PerformanceSurface {
     }
     this._target.addEventListener(Events.STEP_CHANGE, this._onStep);
     this._target.addEventListener(Events.STEP_ACTIVE, this._onStep);
+    this._target.addEventListener("step-page-change", this._onStep);
     this._seqHw?.setEnabled?.(this._mode === MODES.STEPS);
     this.refresh();
   }
@@ -129,6 +130,7 @@ export class PerformanceSurface {
     this._target.removeEventListener(Events.COMMAND, this._onCommand);
     this._target.removeEventListener(Events.STEP_CHANGE, this._onStep);
     this._target.removeEventListener(Events.STEP_ACTIVE, this._onStep);
+    this._target.removeEventListener("step-page-change", this._onStep);
     for (const ev of [Events.INSTRUMENT_FOCUS_CHANGE, Events.AUTOMAP_CHANGE, Events.CONTROLS_CHANGE, Events.PATTERN_LAUNCHED, Events.PATTERN_QUEUED]) {
       this._target.removeEventListener(ev, this._onChange);
     }
@@ -217,7 +219,7 @@ export class PerformanceSurface {
     else if (this._mode === MODES.PERFORM) this._performPress(top, bottom);
     else {
       const seq = this._focused?.sequencer;
-      seq?.toggleStep?.(top >= 0 ? top : 8 + bottom);
+      seq?.toggleStep?.((seq.pageOffset ?? 0) + (top >= 0 ? top : 8 + bottom)); // the bar shown in the step grid
     }
     this.requestRefresh();
   }
@@ -393,12 +395,14 @@ export class PerformanceSurface {
     };
   }
 
-  /** The focused pattern's first 16 steps as { active, playing } (what the step buttons show). */
+  /** The focused pattern's shown bar (16 steps) as { active, playing } (what the step buttons show). */
   _stepsState(focused) {
     const seq = focused?.sequencer;
     if (!seq?.steps) return [];
     const playhead = seq.activeStep ?? -1;
-    return Array.from({ length: 16 }, (_, i) => ({ active: !!seq.steps[i]?.active, playing: i === playhead }));
+    const off = seq.pageOffset ?? 0;
+    const steps = seq.steps;
+    return Array.from({ length: 16 }, (_, i) => ({ active: !!steps[off + i]?.active, playing: off + i === playhead }));
   }
 
   _emitState() {

@@ -93,6 +93,9 @@ export function injectTrackerCSS() {
       align-items: center; justify-content: space-between; gap: 4px; cursor: pointer; border: 1px solid transparent;
     }
     .wam-trk-cell[data-beat] { background: var(--wam-bg-panel, #141828); }
+    /* 32/64-step tracks: bar divider; rows past a shorter track's end are inert. */
+    .wam-trk-rownum[data-bar], .wam-trk-cell[data-bar] { border-top: 2px solid var(--wam-ui-accent-border, #6d5dfc); }
+    .wam-trk-cell[data-beyond] { opacity: .25; pointer-events: none; }
     .wam-trk-cell[data-active] { background: color-mix(in srgb, var(--c, var(--wam-ui-accent, #6366f1)) 16%, var(--wam-bg-panel, #121626)); }
     .wam-trk-cell[data-playing] { background: color-mix(in srgb, var(--c, var(--wam-ui-accent, #6366f1)) 36%, var(--wam-bg-elevated, #1e243d)); }
     .wam-trk-cell[data-selected] {

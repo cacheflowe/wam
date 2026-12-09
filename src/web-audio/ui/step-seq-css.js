@@ -27,6 +27,33 @@ export function injectStepSeqCSS() {
     wam-step-seq .wass-step.wass-active {
       background: color-mix(in srgb, var(--seq-color, #0f0) 25%, transparent);
     }
+    wam-step-seq .wass-step[hidden] { display: none; }
+    /* Bar tabs for 32/64-step patterns: one bar of 16 is shown at a time. */
+    wam-step-seq .wass-bars {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    }
+    wam-step-seq .wass-bar, wam-step-seq .wass-follow {
+      position: relative; margin: 0; width: auto; min-width: 30px; height: 20px; padding: 0 8px;
+      font-size: 0.66rem; line-height: 1; cursor: pointer;
+      background: var(--wam-bg-elevated, #1a1a2e); color: var(--wam-text-secondary, #9a9ac0);
+      border: 1px solid var(--wam-border-ctrl, #3a3a5a); border-radius: var(--wam-radius-ctrl, 4px);
+    }
+    wam-step-seq .wass-bar[data-active] {
+      color: var(--wam-accent-contrast, #111); font-weight: 600;
+      background: var(--seq-color, var(--wam-accent-default, #0f0)); border-color: var(--seq-color, var(--wam-accent-default, #0f0));
+    }
+    /* Bar has active steps (dot), bar holds the playhead (underline). */
+    wam-step-seq .wass-bar[data-has]::after {
+      content: ""; position: absolute; top: 2px; right: 3px; width: 4px; height: 4px; border-radius: 50%;
+      background: currentColor; opacity: .7;
+    }
+    wam-step-seq .wass-bar[data-playing] { box-shadow: inset 0 -2px 0 var(--seq-color, var(--wam-accent-default, #0f0)); }
+    wam-step-seq .wass-follow { margin-left: auto; }
+    wam-step-seq .wass-follow[data-active] { color: #fff; border-color: var(--seq-color, var(--wam-accent-default, #0f0)); }
+    @media (pointer: coarse) {
+      wam-step-seq .wass-bar, wam-step-seq .wass-follow { height: 30px; min-width: 40px; }
+    }
     wam-step-seq .wass-num {
       font-size: 0.6rem;
       opacity: 0.5;

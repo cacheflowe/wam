@@ -43,7 +43,13 @@ export class EvolveControls {
       },
       notes: () => notePool(this._rootMidi ?? 36, this._scaleName ?? "Minor", getRange()),
       regenerate: () =>
-        generatePattern(getRole(), { root: this._rootMidi ?? 36, scale: this._scaleName ?? "Minor", range: getRange(), accent: !!Cls.PATTERN_ACCENTS }).steps,
+        generatePattern(getRole(), {
+          root: this._rootMidi ?? 36,
+          scale: this._scaleName ?? "Minor",
+          range: getRange(),
+          accent: !!Cls.PATTERN_ACCENTS,
+          steps: this._seqPanel?.patternLength ?? 16,
+        }).steps,
       onChange: (kind, info) => {
         if (kind === "home") this._emitChange(); // permanent changes autosave; temporary ones don't need to
         this.dispatchEvent(new CustomEvent(Events.EVOLVE_CHANGE, { bubbles: true, detail: { kind, ...info } }));

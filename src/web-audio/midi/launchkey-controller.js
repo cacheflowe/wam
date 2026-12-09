@@ -72,6 +72,7 @@ const CONTROLLER_EVENTS = [
   Events.LAUNCHPAD_STATE,
   Events.STEP_CHANGE,
   Events.STEP_ACTIVE,
+  Events.STEP_PAGE_CHANGE,
   Events.PATTERN_CHANGE,
   Events.PATTERN_LAUNCHED,
   Events.EVOLVE_CHANGE,
@@ -376,9 +377,9 @@ export class LaunchkeyController {
       const seq = focused?.sequencer ?? null;
       const steps = seq?.steps ?? [];
       const caps = seq?.capabilities ?? {};
-      const playhead = seq?.activeStep ?? -1;
+      const playhead = (seq?.activeStep ?? -1) - (seq?.pageOffset ?? 0); // pads show the grid's bar
       for (let i = 0; i < 16; i++) {
-        const step = steps[i] ?? null;
+        const step = steps[(seq?.pageOffset ?? 0) + i] ?? null;
         const row = i < 8 ? 0 : 1;
         const col = i % 8;
         const active = !!step?.active;
@@ -392,7 +393,7 @@ export class LaunchkeyController {
           row,
           col,
           kind: "step",
-          label: String(i + 1),
+          label: String((seq?.pageOffset ?? 0) + i + 1),
           sublabel: noteLbl,
           color: focused?.color ?? "#6366f1",
           active,
@@ -563,7 +564,8 @@ export class LaunchkeyController {
       }
       this._latchedStep = null;
       this._heldSteps.add(idx);
-      this._focusedCtrl()?.sequencer?.toggleStep?.(idx);
+      const seq = this._focusedCtrl()?.sequencer;
+      seq?.toggleStep?.((seq.pageOffset ?? 0) + idx);
       this._emitState();
       this.requestRefresh();
       return;
@@ -681,14 +683,17 @@ export class LaunchkeyController {
     }
   }
 
+  /** stepIndices are pad positions (0–15) on the bar shown in the step grid. */
   _writeNoteSteps(focused, stepIndices, note, velocity) {
+    const off = focused.sequencer?.pageOffset ?? 0;
     const hasAccent = !!focused.sequencer?.capabilities?.accent;
     const patch = {
       active: true,
       note,
       ...(hasAccent ? { accent: velocity >= 0.9 } : {}),
     };
-    for (const stepIdx of stepIndices) {
+    for (const pad of stepIndices) {
+      const stepIdx = off + pad;
       if (typeof focused.updateStep === "function") focused.updateStep(stepIdx, patch);
       else focused.sequencer?.updateStep?.(stepIdx, patch);
     }
@@ -910,11 +915,12 @@ export class LaunchkeyController {
 
     const seq = focused?.sequencer ?? null;
     const steps = seq?.steps ?? [];
-    const playhead = seq?.activeStep ?? -1;
+    const off = seq?.pageOffset ?? 0;
+    const playhead = (seq?.activeStep ?? -1) - off;
     return Array.from({ length: 16 }, (_, i) => {
       if (this._heldSteps.has(i) || this._latchedStep === i) return PALETTE.WHITE;
-      if (playhead === i) return steps[i]?.active ? PALETTE.YELLOW : PALETTE.ORANGE;
-      if (steps[i]?.active) return PALETTE.CYAN;
+      if (playhead === i) return steps[off + i]?.active ? PALETTE.YELLOW : PALETTE.ORANGE;
+      if (steps[off + i]?.active) return PALETTE.CYAN;
       return seq ? PALETTE.BLUE : PALETTE.OFF;
     });
   }

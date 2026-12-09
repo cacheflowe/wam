@@ -73,6 +73,7 @@ export class Playback {
       scale: this._scaleName ?? "Minor",
       range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
       accent: !!Cls?.PATTERN_ACCENTS,
+      steps: this._seqPanel?.patternLength ?? 16, // fill the whole 16/32/64-step pattern
       ...opts,
     });
     return this._applyGeneratedPattern(steps, meta, {

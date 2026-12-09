@@ -27,7 +27,7 @@ Input / MIDI (src/web-audio/input/, src/web-audio/midi/)  ← keyboard + MIDI bi
      sequenced  → ctrl.step(step, time, dur)
      loop types → ctrl.step(tick, bpm, time)
 3. ctrl.step() (ui/controls/playback.js) → PatternTrack.tick() (global/pattern-track.js):
-   a pure function of (tick, pattern data). Applies chain A–D, speed, density, rotation,
+   a pure function of (tick, pattern data). Applies the pattern chain (A, B, … AA), 16/32/64-step length, speed, density, rotation,
    trig conditions and probability.
 4. instrument.triggerSequenceStep(index, step, time, dur) → _triggerRatcheted() → trigger()
 5. trigger() builds fresh nodes, schedules AudioParams at `time`, stop()s them (fire-and-forget).
@@ -124,7 +124,7 @@ tests/                         Vitest suites; tests/setup.js mocks Web Audio
 | Musical position (tick) | `Clock` | Start → stop |
 | Voice nodes | Instrument `trigger()` | One note |
 | Sound params | Instrument instance (declared in `static PARAMS`) | Instrument |
-| Patterns A–D, chain | Controls (`_patterns`); playback state in its `PatternTrack` | Controls |
+| Patterns (A, B, … AA), chain, length | Controls (`_patterns`); playback state in its `PatternTrack` | Controls |
 | Volume / pan / mute / solo | `Channel` (rendered by the channel strip) | Controls |
 | FX settings | `FxChain` via `<wam-fx-unit>` | Controls |
 | Song state | Controls `toJSON()`, collected by the app | Autosaved per tab (`playground-autosave.js`), bundled songs, share links |

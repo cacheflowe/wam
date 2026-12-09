@@ -15,6 +15,8 @@ export const Events = Object.freeze({
   STEP_CHANGE: "step-change",
   STEPS_CHANGED: "steps-changed",
   STEP_ACTIVE: "step-active",
+  /** <wam-step-seq> shows another bar of a 32/64-step pattern ({ bar, offset }); hardware repaints. */
+  STEP_PAGE_CHANGE: "step-page-change",
   PATTERN_CHANGE: "pattern-change",
   PATTERN_LAUNCHED: "pattern-launched",
   PATTERN_QUEUED: "pattern-queued",

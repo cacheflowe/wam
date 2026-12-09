@@ -104,9 +104,10 @@ Patterns can change while they play, in two layers that coexist:
 
 ### Pattern playback (`global/pattern-track.js`)
 
-Pattern playback is headless. `PatternTrack` holds a track's patterns (A–D), chain and params, and `tick(tick, time, stepDur)` returns what sounds on that tick. Everything is **derived from the tick count since Play** (Interphase-style: one clock, tracks compute their position) rather than accumulated in counters:
+Pattern playback is headless. `PatternTrack` holds a track's patterns (A, B, … AA), chain and params, and `tick(tick, time, stepDur)` returns what sounds on that tick. Everything is **derived from the tick count since Play** (Interphase-style: one clock, tracks compute their position) rather than accumulated in counters:
 
-- **Cycle** = one pass through the 16 steps: 16 ticks at 1×, 8 at 2× (two sub-steps per tick), 32 at 0.5× (a step every other tick).
+- **Length** = 16, 32 or 64 steps, one per track (never mixed within a chain). It's derived from the step arrays (`patternLength(patterns)`), so song JSON has no length field and old songs are 16. `resizeSteps(steps, n)` grows by repeating bars and shrinks by cutting.
+- **Cycle** = one pass through the pattern: `steps / speed` ticks. A 16-step pattern is 16 ticks at 1×, 8 at 2× (two sub-steps per tick), 32 at 0.5× (a step every other tick); a 64-step pattern at 1× is 64 ticks (4 bars), so density, rotation and trig conditions count 4-bar passes.
 - **Density** (`playEvery`) plays every Nth cycle. **Chain position, rotation and trig conditions count *played* cycles**, so with density 2 a chain A→B plays A, –, B, –, and `1:2` fires on every other played cycle.
 - **Rotation** is an index offset applied at read time — the stored pattern (and saved song) never moves; the grid playhead shows the rotated position.
 - **Play** (tick 0) always starts at the top of the chain. **Launching** a pattern replaces the chain with it at the next cycle start (immediately when on a boundary).

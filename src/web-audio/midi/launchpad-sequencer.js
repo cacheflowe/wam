@@ -141,7 +141,7 @@ export class LaunchpadSequencer {
     t.addEventListener("step-active", this._onStepActive);
     t.addEventListener("wam-instrument-focus-change", this._onFocusChange);
     t.addEventListener("wam-trigger", this._onTrigger);
-    for (const ev of ["controls-change", "pattern-launched", "pattern-change", "solo-change"]) t.addEventListener(ev, this._onChange);
+    for (const ev of ["controls-change", "pattern-launched", "pattern-change", "solo-change", "step-page-change"]) t.addEventListener(ev, this._onChange);
     globalThis.addEventListener?.("pagehide", this._onPageHide);
     this.requestRefresh();
   }
@@ -152,7 +152,7 @@ export class LaunchpadSequencer {
     t.removeEventListener("step-active", this._onStepActive);
     t.removeEventListener("wam-instrument-focus-change", this._onFocusChange);
     t.removeEventListener("wam-trigger", this._onTrigger);
-    for (const ev of ["controls-change", "pattern-launched", "pattern-change", "solo-change"]) t.removeEventListener(ev, this._onChange);
+    for (const ev of ["controls-change", "pattern-launched", "pattern-change", "solo-change", "step-page-change"]) t.removeEventListener(ev, this._onChange);
     globalThis.removeEventListener?.("pagehide", this._onPageHide);
     for (const h of this._muteHolds.values()) clearTimeout(h.timer);
     this._muteHolds.clear();
@@ -349,8 +349,10 @@ export class LaunchpadSequencer {
 
   // ---- Actions (shared by hardware + on-screen panel) ----
 
+  /** step is a pad position (0–15) on the bar the instrument's step grid shows (32/64-step patterns). */
   toggleStep(instrumentIndex, step) {
-    this.instruments[instrumentIndex]?.sequencer?.toggleStep(step); // → step-change → repaint
+    const seq = this.instruments[instrumentIndex]?.sequencer;
+    seq?.toggleStep((seq.pageOffset ?? 0) + step); // → step-change → repaint
   }
 
   focus(instrumentIndex) {
@@ -649,11 +651,12 @@ export class LaunchpadSequencer {
     for (let row = 0; row < DUAL_WINDOW_SIZE; row++) {
       const ctrl = list[off + row];
       const steps = ctrl?.sequencer?.steps ?? [];
+      const page = ctrl?.sequencer?.pageOffset ?? 0;
       const color = ctrl?.color ?? "#0f0";
       const silenced = this.isSilenced(ctrl, anySoloed);
       const head = this.playheadOf(ctrl);
       for (let col = 0; col < STEPS_PER_ROW; col++) {
-        const i = stepBase + col;
+        const i = page + stepBase + col;
         let rgb = OFF;
         if (ctrl && i < steps.length) {
           const active = !!steps[i]?.active;
@@ -675,13 +678,14 @@ export class LaunchpadSequencer {
     for (let slot = 0; slot < WINDOW_SIZE; slot++) {
       const ctrl = list[off + slot];
       const steps = ctrl?.sequencer?.steps ?? [];
+      const page = ctrl?.sequencer?.pageOffset ?? 0;
       const color = ctrl?.color ?? "#0f0";
       const silenced = this.isSilenced(ctrl, anySoloed);
       const head = this.playheadOf(ctrl);
       for (let r = 0; r < 2; r++) {
         const row = slot * 2 + r;
         for (let col = 0; col < STEPS_PER_ROW; col++) {
-          const i = r * STEPS_PER_ROW + col;
+          const i = page + r * STEPS_PER_ROW + col;
           let rgb = OFF;
           if (ctrl && i < steps.length) {
             const active = !!steps[i]?.active;

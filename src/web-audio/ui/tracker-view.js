@@ -2,7 +2,8 @@
  * `<wam-tracker>` — Interactive vertical Tracker pattern editor (Renoise / M8 style).
  *
  * Columns = sequenced tracks (with custom `trackName` + instrument type, M/S, A–D pattern tabs).
- * Rows = steps `00..15`, beat-grouped every 4 rows, with live playhead tracking.
+ * Rows = steps `00..15` (up to `63` for 32/64-step tracks), beat-grouped every 4 rows,
+ * a divider per bar, with live playhead tracking.
  * Edits flow exclusively through Controls / WebAudioStepSeq public APIs (`updateStep`,
  * `selectPattern`, `toggleMute`, `toggleSolo`) so the step grid, Launchpad overview,
  * hardware map, Evolve, and song autosave stay 100% in sync.
@@ -150,7 +151,8 @@ export class WamTracker extends HTMLElement {
     const tracks = this.tracks();
     const hadFocus = this.contains(document.activeElement);
     if (this.cursorCol >= tracks.length) this.cursorCol = Math.max(0, tracks.length - 1);
-    if (this.cursorRow >= STEPS) this.cursorRow = STEPS - 1;
+    const rows = this._rowCount(tracks);
+    if (this.cursorRow >= rows) this.cursorRow = rows - 1;
 
     this.replaceChildren();
     this._cellMap.clear();
@@ -275,21 +277,26 @@ export class WamTracker extends HTMLElement {
       grid.appendChild(this._buildColumnHeader(ctrl, col));
     });
 
-    // 16 step rows
+    // One row per step (16/32/64: the longest track); a divider marks each bar.
     const trackSteps = tracks.map((c) => c.sequencer?.steps ?? []);
     const trackCaps = tracks.map((c) => c.sequencer?.capabilities ?? {});
 
-    for (let row = 0; row < STEPS; row++) {
+    for (let row = 0; row < rows; row++) {
       const beat = row % 4 === 0;
+      const barStart = row > 0 && row % STEPS === 0;
       const rn = document.createElement("div");
       rn.className = "wam-trk-rownum";
       rn.textContent = String(row).padStart(2, "0");
       rn.toggleAttribute("data-beat", beat);
+      rn.toggleAttribute("data-bar", barStart);
       grid.appendChild(rn);
       this._rowHeadEls.push(rn);
 
       tracks.forEach((ctrl, col) => {
         const cell = this._buildCell(ctrl, col, row, trackSteps[col][row], trackCaps[col], beat);
+        cell.toggleAttribute("data-bar", barStart);
+        // Past a shorter track's pattern end: nothing to edit there.
+        cell.toggleAttribute("data-beyond", row >= trackSteps[col].length);
         grid.appendChild(cell);
         this._cellMap.set(`${col}:${row}`, cell);
       });
@@ -528,7 +535,7 @@ export class WamTracker extends HTMLElement {
   pasteClipboard() {
     if (!this._clipboard?.length) return false;
     this._withUndo("Tracker paste", () => {
-      pasteClipboardRows(this.tracks(), this._clipboard, this.cursorCol, this.cursorRow, STEPS);
+      pasteClipboardRows(this.tracks(), this._clipboard, this.cursorCol, this.cursorRow, this._rowCount());
     });
     return true;
   }
@@ -582,10 +589,18 @@ export class WamTracker extends HTMLElement {
     prev?.removeAttribute("data-cursor");
     if (!keepSelection) this._selAnchor = null;
     this.cursorCol = ((col % tracks.length) + tracks.length) % tracks.length;
-    this.cursorRow = ((row % STEPS) + STEPS) % STEPS;
+    const rows = this._rowCount(tracks);
+    this.cursorRow = ((row % rows) + rows) % rows;
     const next = this._cellMap.get(`${this.cursorCol}:${this.cursorRow}`);
     next?.setAttribute("data-cursor", "");
     this._paintSelection();
+  }
+
+  /** Rows shown: the longest track's pattern length (16/32/64). */
+  _rowCount(tracks = this.tracks()) {
+    let max = STEPS;
+    for (const t of tracks) max = Math.max(max, t.sequencer?.steps?.length ?? 0);
+    return max;
   }
 
   _paintPlayheads() {
@@ -594,7 +609,7 @@ export class WamTracker extends HTMLElement {
     tracks.forEach((ctrl, col) => {
       const activeIdx = ctrl.sequencer?.activeStep ?? -1;
       if (activeIdx >= 0 && globalHead < 0) globalHead = activeIdx;
-      for (let row = 0; row < STEPS; row++) {
+      for (let row = 0; row < this._rowHeadEls.length; row++) {
         const cell = this._cellMap.get(`${col}:${row}`);
         cell?.toggleAttribute("data-playing", row === activeIdx);
       }

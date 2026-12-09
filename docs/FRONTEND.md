@@ -10,7 +10,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 |---|---|---|---|
 | `WebAudioKnob` | `<wam-knob>` | `knob.js` | Rotary param control (the default for instrument params); fires `knob-input` |
 | `WebAudioSlider` | `<wam-slider>` | `slider.js` | Range input with linear/log scale, accent color; fires `slider-input` |
-| `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16-step pattern grid with note select and accent toggles |
+| `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16/32/64-step pattern grid (one bar of 16 shown at a time, with bar tabs + Follow) with note select and accent toggles |
 | `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
 | `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` with collapsible FX stage pills + `All` toggle, per-stage undoable `Reset` buttons, a `Limit` normalization stage (`Limit` toggle + `Thresh dB` + `Gain dB`), and an optional `stages` allowlist (used by Transport Master FX to show only `eq`, `filter`, `delay`, `reverb`, `limiter`) |
 | `WamDrawer` | `<wam-drawer>` | `drawer.js` | Shared slide-out tool panel; one panel open at a time, dismissed via close/backdrop/Escape |
@@ -30,7 +30,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | File | Feature |
 |---|---|
 | `controls/param-controls.js` | schema-driven knob/select/toggle builders + public hardware/inspection API |
-| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, pattern tabs A–D, mini strips, chain bar, Humanize section (Swing/Jitter/Vel± knobs), Generate section (⚄ Rand / Evolve / v Keep / ⌂ Return / ↶ Undo), sequencer section) |
+| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, Length select, pattern tabs A, B, … with add/remove, mini strips, chain bar, Humanize section (Swing/Jitter/Vel± knobs), Generate section (⚄ Rand / Evolve / v Keep / ⌂ Return / ↶ Undo), sequencer section) |
 | `controls/sequencer-ui.js` | thin prototype facade delegating to `this._seqPanel` |
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
@@ -309,7 +309,7 @@ Do not use `.wam-controls` as a section container — use `createSection()` inst
 
 ## Step Sequencer UI
 
-`<wam-step-seq>` renders a 16-step grid. Each step has:
+`<wam-step-seq>` renders a 16-, 32- or 64-step grid. Each step has:
 - **Active toggle** (click): enables/disables the step
 - **Note select** (dropdown): MIDI note from the current scale
 - **Accent toggle** (shift-click or secondary button): boosts velocity
@@ -322,6 +322,14 @@ Opt-in per-step controls (enabled via the `init` options `accent` / `probability
 The component fires `step-change` events. Controls serialize/restore step state via `toJSON()`/`fromJSON()`. `<wam-piano-roll>` renders an alternate note/slice piano roll over the same steps with a selected-step inspector (`+ Ctrl Lock…` for per-step instrument params and `+ FX Lock…` for `FX_LOCK_PARAMS`, shown as `CTRL` / `FX` badged chips with Shift-drag sliders and `Clear`).
 
 The piano roll stays mounted (hidden) once opened and **remembers its view per pattern** for the session: `restoreView(patternName)` runs on open and on pattern switch, returning to where you left that pattern, or centering on its notes the first time (`scrollToActiveNotes()`). The view is saved on scroll as the top visible note plus a pixel offset and the horizontal scroll, so it also survives grid rebuilds that add or remove rows (scale change, an out-of-scale note, song load). It isn't saved in the song.
+
+### Pattern length (16 / 32 / 64)
+
+Each track has **one** pattern length, set with the **Length** select in the Steps header (`SequencerPanel.setPatternLength(n)`, undoable). It resizes every pattern and the Evolve homes. Growing repeats the existing bars, so the track sounds the same until you edit it; shrinking cuts the end. Length is never stored separately: it comes from the step arrays (`patternLength()` in `global/pattern-track.js`), and a song with mixed lengths loads padded to the longest.
+
+- **Grid paging:** `<wam-step-seq>` shows one bar of 16 at a time. Bar tabs (`.wass-bars`) mark the shown bar, bars that have active steps (dot) and the playing bar (underline); **Follow** makes the shown bar track the playhead (off by default, so editing while playing doesn't jump). API: `barCount`, `bar`, `setBar(b)`, `pageOffset`, `follow`; it emits `Events.STEP_PAGE_CHANGE` `{ bar, offset }`.
+- **Hardware & mirrors:** the LCXL step buttons, Launchpad rows, Launchkey step pads and the on-screen maps all edit the shown bar (`pageOffset + pad`) and repaint on `STEP_PAGE_CHANGE`.
+- **Elsewhere:** mini pattern strips stay 16 dots (each dot covers 2 or 4 steps); Rotate's max follows the length; Randomize / Evolve regenerate fill the whole length (the generated bar repeats); the piano roll shows every step (scrolls horizontally); the tracker shows as many rows as the longest track, with a divider per bar, and dims rows past a shorter track's end.
 
 ## Waveform Visualizer
 

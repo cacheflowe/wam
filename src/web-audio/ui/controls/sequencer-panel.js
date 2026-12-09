@@ -1,6 +1,6 @@
 /**
  * SequencerPanel — self-contained UI + pattern state component (step grid,
- * A–D pattern tabs, mini step-strips, chain bar, speed / density / rotate /
+ * pattern tabs (A, B, … AA), Length (16/32/64), mini step-strips, chain bar, speed / density / rotate /
  * compact / rand controls).
  *
  * Composed by WebAudioControlsBase (as `this._seqPanel`) so the panel owns
@@ -11,7 +11,17 @@ import { createCtrl, createSection } from "../controls-factory.js";
 import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
-import { compactStep, patternIndexForName, patternNameForIndex, sortPatternNames } from "../../global/pattern-track.js";
+import {
+  compactStep,
+  normalizeLength,
+  patternIndexForName,
+  patternLength,
+  patternNameForIndex,
+  PATTERN_LENGTHS,
+  resizeSteps,
+  sortPatternNames,
+  STEPS,
+} from "../../global/pattern-track.js";
 import { undoHistory } from "../../global/undo-history.js";
 import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 
@@ -119,9 +129,27 @@ export class SequencerPanel {
     pianoRollBtn.hidden = true;
     pianoRollBtn.addEventListener("click", () => this.setPianoRollOpen(!this._pianoRollActive));
 
+    // Pattern length: one length for every pattern on this track.
+    const lengthSelect = document.createElement("select");
+    lengthSelect.className = "wam-select wam-seq-length";
+    lengthSelect.setAttribute("data-seq-length", "");
+    lengthSelect.setAttribute("data-no-undo", ""); // setPatternLength records its own undo step
+    lengthSelect.title = "Pattern length (all patterns on this track). Longer: repeats the existing bars. Shorter: drops the end. Undoable.";
+    for (const n of PATTERN_LENGTHS) {
+      const opt = document.createElement("option");
+      opt.value = String(n);
+      opt.textContent = `${n} steps`;
+      lengthSelect.appendChild(opt);
+    }
+    lengthSelect.addEventListener("change", () => {
+      this.setPatternLength(parseInt(lengthSelect.value, 10));
+      this._syncLengthUI();
+    });
+    this.lengthSelect = lengthSelect;
+
     const toggleGroup = document.createElement("div");
     toggleGroup.className = "wam-evolve-row";
-    toggleGroup.append(compactBtn, pianoRollBtn);
+    toggleGroup.append(lengthSelect, compactBtn, pianoRollBtn);
     stepsTitleRow.append(stepsTitleText, toggleGroup);
     this.compactBtn = compactBtn;
     this.pianoRollBtn = pianoRollBtn;
@@ -337,7 +365,7 @@ export class SequencerPanel {
     }
   }
 
-  /** Create and wire `<wam-step-seq>`, pattern tabs A–D, mini-strips, and chain bar. */
+  /** Create and wire `<wam-step-seq>`, pattern tabs, mini-strips, and chain bar. */
   mount(expanded, color, baseOpts = {}, onRandomize = null) {
     const instrument = this._host._instrument;
     this.seq = document.createElement("wam-step-seq");
@@ -364,6 +392,7 @@ export class SequencerPanel {
     this._syncPianoRollAvailability();
     this._buildPatternSelector(expanded, color);
     this.refreshAllMiniStrips();
+    this._syncLengthUI();
 
     this.seq.addEventListener(Events.STEP_CHANGE, () => {
       this.syncPatternEdit();
@@ -606,11 +635,17 @@ export class SequencerPanel {
     tab.toggleAttribute("data-playing", !!isPlaying);
   }
 
+  /** Steps per mini-strip dot: the strip is always 16 dots, so 32/64-step patterns group 2/4 steps per dot. */
+  get _miniGroup() {
+    return Math.max(1, this.patternLength / STEPS);
+  }
+
   refreshMiniStrip(name) {
     const dots = this.miniStripDots?.[name];
     const steps = this.patterns?.[name]?.steps;
     if (!dots || !steps) return;
-    dots.forEach((dot, i) => dot.toggleAttribute("data-on", !!steps[i]?.active));
+    const g = this._miniGroup;
+    dots.forEach((dot, i) => dot.toggleAttribute("data-on", steps.slice(i * g, i * g + g).some((s) => s?.active)));
   }
 
   refreshAllMiniStrips() {
@@ -623,7 +658,8 @@ export class SequencerPanel {
     }
     const dots = this.miniStripDots?.[name];
     if (!dots) return;
-    dots.forEach((d, i) => d.toggleAttribute("data-current", i === index));
+    const dot = index >= 0 ? Math.floor(index / this._miniGroup) : -1;
+    dots.forEach((d, i) => d.toggleAttribute("data-current", i === dot));
     this._miniPlayheadPattern = name;
   }
 
@@ -909,7 +945,52 @@ export class SequencerPanel {
     this.refreshAllMiniStrips();
     this.pianoRoll?.sync();
     this._refreshEvolveButtons();
+    this._syncLengthUI();
     this._host?._emitChange?.();
+  }
+
+  /** This track's pattern length (16/32/64): every pattern shares it. */
+  get patternLength() {
+    return patternLength(this.patterns ?? { A: { steps: this.seq?.steps ?? [] } });
+  }
+
+  /**
+   * Resize every pattern (and Evolve homes) to `length` (16/32/64). Growing
+   * repeats the existing bars so it sounds the same; shrinking drops the end.
+   * Undoable.
+   */
+  setPatternLength(length, { recordUndo = true } = {}) {
+    if (!this.patterns) return false;
+    const len = normalizeLength(length);
+    const uniform = Object.values(this.patterns).every((p) => (p?.steps?.length ?? 0) === len);
+    if (uniform) return false;
+    const epoch = this._restoreEpoch;
+    const before = this._snapshotAllPatterns();
+    const next = this._snapshotAllPatterns();
+    for (const pat of Object.values(next.patterns)) pat.steps = resizeSteps(pat.steps, len);
+    for (const name of Object.keys(next.homes)) next.homes[name] = resizeSteps(next.homes[name], len);
+    this._restoreAllPatterns(next);
+    if (recordUndo) {
+      const after = this._snapshotAllPatterns();
+      const oldLen = before.patterns[before.edited]?.steps?.length ?? STEPS;
+      recordAction({
+        scope: this,
+        label: `${this._trackPrefix()}Length ${len}`,
+        display: `${len} steps`,
+        beforeDisplay: `${oldLen} steps`,
+        undo: () => this._restoreAllPatterns(before),
+        redo: () => this._restoreAllPatterns(after),
+        valid: () => !!(this.seq?.isConnected && this._restoreEpoch === epoch),
+      });
+    }
+    return true;
+  }
+
+  /** Reflect the pattern length in the Length select and Rotate's range. */
+  _syncLengthUI() {
+    const len = this.patternLength;
+    if (this.lengthSelect) this.lengthSelect.value = String(len);
+    if (this.rotateInput) this.rotateInput.max = String(len - 1);
   }
 
   addPattern({ select = true, steps = null, recordUndo = true } = {}) {
@@ -1219,6 +1300,11 @@ export class SequencerPanel {
       if (Object.keys(nextPatterns).length === 0) {
         nextPatterns.A = { steps: this._cloneSteps(this.seq.steps) };
       }
+      // One length per track: pad any shorter pattern to the longest (repeating its bars).
+      const len = patternLength(nextPatterns);
+      for (const pat of Object.values(nextPatterns)) {
+        if (pat?.steps && pat.steps.length !== len) pat.steps = resizeSteps(pat.steps, len);
+      }
       this.patterns = nextPatterns;
       const validNames = this.patternNames;
       const fallbackIdx = Math.max(0, patternIndexForName(validNames[0] ?? "A"));
@@ -1259,5 +1345,6 @@ export class SequencerPanel {
         this.pianoRoll?.sync();
       }
     }
+    this._syncLengthUI();
   }
 }
