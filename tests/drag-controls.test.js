@@ -194,7 +194,7 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
     window.dispatchEvent(pointerEvt("pointerup", { clientY: 45 }));
   });
 
-  it("<wam-mixer> supports 5× fine Shift-drag on fader tracks and horizontal pan bars", () => {
+  it("<wam-mixer> faders / pan bars drag relative and slower than the pointer (no jump on grab); Shift is 5× finer", () => {
     const ctx = new AudioContext();
     const ctrl = document.createElement("wam-synth-acid-controls");
     document.body.appendChild(ctrl);
@@ -208,19 +208,21 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
 
     const faderTrack = mixer.querySelector(".wam-mix-fader-track");
     faderTrack.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 26 });
-    faderTrack.dispatchEvent(pointerEvt("pointerdown", { clientY: 90, shiftKey: true }));
-    expect(ctrl.volume).toBeCloseTo(0.5, 2); // no jump
-    window.dispatchEvent(pointerEvt("pointermove", { clientY: 40, shiftKey: true })); // +50px / 500 = +0.1
+    faderTrack.dispatchEvent(pointerEvt("pointerdown", { clientY: 90 }));
+    expect(ctrl.volume).toBeCloseTo(0.5, 2); // grabbing near the bottom doesn't snap
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 60 })); // +30px / 300 = +0.1
     expect(ctrl.volume).toBeCloseTo(0.6, 2);
-    window.dispatchEvent(pointerEvt("pointerup", { clientY: 40 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientY: 0, shiftKey: true })); // +60px / 1500 = +0.04
+    expect(ctrl.volume).toBeCloseTo(0.64, 2);
+    window.dispatchEvent(pointerEvt("pointerup", { clientY: 0 }));
 
     const panTrack = mixer.querySelector(".wam-mix-pan-track");
     panTrack.getBoundingClientRect = () => ({ top: 0, height: 14, left: 0, width: 100 });
-    panTrack.dispatchEvent(pointerEvt("pointerdown", { clientX: 10, shiftKey: true }));
+    panTrack.dispatchEvent(pointerEvt("pointerdown", { clientX: 10 }));
     expect(ctrl.pan).toBeCloseTo(0, 2); // no jump
-    window.dispatchEvent(pointerEvt("pointermove", { clientX: 60, shiftKey: true })); // +50px / 500 = +0.1 norm -> +0.2 pan
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 40 })); // +30px / 300 = +0.1 norm -> +0.2 pan
     expect(ctrl.pan).toBeCloseTo(0.2, 2);
-    window.dispatchEvent(pointerEvt("pointerup", { clientX: 60 }));
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 40 }));
   });
 
   it("<wam-knob> with min=0 and scale=log starts at 0, puts ~0.25 at 50% travel, and reaches max at 100%", () => {

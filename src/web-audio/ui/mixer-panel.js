@@ -7,7 +7,14 @@ import { Events } from "../global/events.js";
 import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
 import { VisibilityGate } from "./visibility-gate.js";
-import { attachRangeFineDrag, startTrackDrag } from "./drag-control.js";
+import { attachRangeFineDrag, startRelativeDrag } from "./drag-control.js";
+
+/**
+ * Pixels of pointer travel for the full 0..1 range of a mixer fader or pan bar.
+ * The tracks are small (~96 px / 60 px), so drags are relative and slower than
+ * the pointer: grabbing never jumps the value to the pointer, and Shift is 5× finer still.
+ */
+export const MIX_DRAG_PIXELS = 300;
 import "./level-meter.js";
 
 /** Scale an array of Controls channel volumes proportionally (`0..1` clamped). */
@@ -434,14 +441,12 @@ export class WamMixer extends HTMLElement {
   _wireVerticalDrag(el, onVal, getVal = () => 0.5) {
     el.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
-      const rect = el.getBoundingClientRect();
       const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
-      if (!isTouch) {
-        e.preventDefault();
+      const begin = (fromEv) => {
         this._dragging = true;
-        startTrackDrag(e, {
-          rect,
+        startRelativeDrag(fromEv, {
           axis: "y",
+          pixels: MIX_DRAG_PIXELS,
           startValue: getVal(),
           onValue: onVal,
           onEnd: () => {
@@ -449,54 +454,35 @@ export class WamMixer extends HTMLElement {
             this.render();
           },
         });
+      };
+      if (!isTouch) {
+        e.preventDefault();
+        begin(e);
         return;
       }
 
-      const apply = (clientY) => {
-        const h = Math.max(1, rect.height);
-        onVal(Math.max(0, Math.min(1, 1 - (clientY - rect.top) / h)));
-      };
-
-      let mode = "pending"; // touch waits for directional intent so horizontal swipe scrolls smoothly
+      // Touch waits for directional intent so a horizontal swipe still scrolls the mixer.
       const startX = e.clientX;
       const startY = e.clientY;
-
       const cleanup = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("pointermove", onIntent);
+        window.removeEventListener("pointerup", cleanup);
+        window.removeEventListener("pointercancel", cleanup);
       };
-
-      const onMove = (ev) => {
-        if (mode === "pending") {
-          const dx = ev.clientX - startX;
-          const dy = ev.clientY - startY;
-          if (Math.hypot(dx, dy) < 6) return;
-          if (Math.abs(dx) > Math.abs(dy)) {
-            mode = "abort";
-            cleanup();
-            return;
-          }
-          mode = "drag";
-          this._dragging = true;
-        }
-        if (mode === "drag") {
-          ev.preventDefault?.();
-          apply(ev.clientY);
-        }
-      };
-
-      const onUp = () => {
+      const onIntent = (ev) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (Math.hypot(dx, dy) < 6) return;
         cleanup();
-        if (mode === "drag") {
-          this._dragging = false;
-          this.render();
-        }
+        if (Math.abs(dx) > Math.abs(dy)) return;
+        ev.preventDefault?.();
+        // Count the travel since touch-down, then drag relative from here.
+        onVal(Math.max(0, Math.min(1, getVal() + (startY - ev.clientY) / MIX_DRAG_PIXELS)));
+        begin(ev);
       };
-
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointermove", onIntent);
+      window.addEventListener("pointerup", cleanup);
+      window.addEventListener("pointercancel", cleanup);
     });
   }
 
@@ -505,10 +491,9 @@ export class WamMixer extends HTMLElement {
       if (e.button > 0) return;
       e.preventDefault();
       this._dragging = true;
-      const rect = el.getBoundingClientRect();
-      startTrackDrag(e, {
-        rect,
+      startRelativeDrag(e, {
         axis: "x",
+        pixels: MIX_DRAG_PIXELS,
         startValue: (getPan() + 1) / 2,
         onValue: (norm) => onPan(norm * 2 - 1),
         onEnd: () => {

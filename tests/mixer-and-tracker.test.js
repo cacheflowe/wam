@@ -98,11 +98,12 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     window.dispatchEvent(Object.assign(new MouseEvent("pointerup", { bubbles: true }), { pointerType: "touch" }));
     expect(c1.volume).toBeCloseTo(volBefore, 2);
 
-    // Vertical touch drag beyond threshold adjusts volume smoothly
+    // Vertical touch drag beyond threshold adjusts volume relatively (40px / 300 = +0.13), no jump to the finger
+    const volStart = c1.volume;
     faderTrack.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 50, clientY: 50 }), { pointerType: "touch" }));
     window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { bubbles: true, clientX: 51, clientY: 10 }), { pointerType: "touch" }));
     window.dispatchEvent(Object.assign(new MouseEvent("pointerup", { bubbles: true }), { pointerType: "touch" }));
-    expect(c1.volume).toBeCloseTo(0.9, 2);
+    expect(c1.volume).toBeCloseTo(volStart + 40 / 300, 2);
   });
 
   it("edits steps, notes, accents, ratchets, and patterns in <wam-tracker> synced with step-seq", () => {
