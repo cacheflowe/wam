@@ -61,7 +61,7 @@ describe("Playground single-instrument Copy / Paste UI", () => {
       expect(srcEntry.ctrl.hasAttribute("data-collapsed")).toBe(false);
       expect(getComputedStyle(copyBtn).display).not.toBe("none");
       srcEntry.ctrl.setAttribute("data-collapsed", "");
-      expect(getComputedStyle(copyBtn).display).toBe("none");
+      expect(getComputedStyle(copyBtn.closest(".wam-strip-extra-group")).display).toBe("none");
       srcEntry.ctrl.removeAttribute("data-collapsed");
 
       await app1.copyInstrumentJSON(srcEntry);

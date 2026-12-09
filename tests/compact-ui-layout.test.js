@@ -284,7 +284,7 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     app.remove();
   });
 
-  it("hides remove, rename, and vol/pan knobs when collapsed while keeping Mute/Solo visible", () => {
+  it("puts vol/pan, move, copy and remove in a second row that hides when collapsed; Mute/Solo stay in the header", () => {
     const ctx = new AudioContext();
     const kick = new Kick808(ctx);
     const ctrl = document.createElement("wam-perc-kick-controls");
@@ -293,17 +293,20 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     const removeBtn = ctrl.querySelector(".wam-strip-remove-btn");
     const renameBtn = ctrl.querySelector(".wam-strip-rename-btn");
-    const volKnob = ctrl.querySelector('.wam-strip-mix-group wam-knob[param="volume"]');
-    const panKnob = ctrl.querySelector('.wam-strip-mix-group wam-knob[param="pan"]');
+    const volKnob = ctrl.querySelector('.wam-strip-extra-group wam-knob[param="volume"]');
+    const panKnob = ctrl.querySelector('.wam-strip-extra-group wam-knob[param="pan"]');
     const muteSoloGroup = ctrl.querySelector(".wam-strip-mute-solo-group");
+    const extraRow = ctrl.querySelector(".wam-strip-extra-group");
+    // Vol / pan / ✕ live in the extra row under the header; the header row itself is the same collapsed or open.
+    for (const el of [removeBtn, volKnob, panKnob]) expect(el.closest(".wam-strip-extra-group")).toBe(extraRow);
+    expect(muteSoloGroup.closest(".wam-strip-extra-group")).toBeNull();
     expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
-    expect(getComputedStyle(removeBtn).display).toBe("none");
+    expect(getComputedStyle(extraRow).display).toBe("none");
     expect(getComputedStyle(renameBtn).display).toBe("none");
-    expect(getComputedStyle(volKnob).display).toBe("none");
-    expect(getComputedStyle(panKnob).display).toBe("none");
     expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
 
     ctrl.removeAttribute("data-collapsed");
+    expect(getComputedStyle(extraRow).display).not.toBe("none");
     expect(getComputedStyle(removeBtn).display).not.toBe("none");
     expect(getComputedStyle(renameBtn).display).not.toBe("none");
     expect(getComputedStyle(volKnob).display).not.toBe("none");

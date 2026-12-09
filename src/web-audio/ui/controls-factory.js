@@ -242,6 +242,17 @@ export function createChannelStrip(
   // Group 4: Mix — volume, pan, mute
   const mixGroup = document.createElement("div");
   mixGroup.className = "wam-strip-mix-group";
+  // Instrument strips: the header row is identical collapsed and open (name, viz,
+  // jam, mute/solo, nav). Everything extra (vol/pan knobs, ▲▼, copy, ✕) sits in a
+  // second row that only shows when the panel is open. The transport (noCollapse)
+  // keeps its knobs inline.
+  const extraGroup = noCollapse ? null : document.createElement("div");
+  if (extraGroup) extraGroup.className = "wam-strip-extra-group";
+  const levelGroup = noCollapse ? mixGroup : document.createElement("div");
+  if (extraGroup) {
+    levelGroup.className = "wam-strip-level-group";
+    extraGroup.appendChild(levelGroup);
+  }
 
   const volSlider = document.createElement("wam-knob");
   volSlider.setAttribute("param", "volume");
@@ -251,7 +262,7 @@ export function createChannelStrip(
   volSlider.setAttribute("step", "0.01");
   volSlider.setAttribute("default", String(initialVol ?? 1)); // double-click → the track's starting level
   volSlider.value = initialVol;
-  mixGroup.appendChild(volSlider);
+  levelGroup.appendChild(volSlider);
 
   let panSlider = null;
   if (pan) {
@@ -263,7 +274,7 @@ export function createChannelStrip(
     panSlider.setAttribute("step", "0.01");
     panSlider.setAttribute("default", "0");
     panSlider.value = initialPan;
-    mixGroup.appendChild(panSlider);
+    levelGroup.appendChild(panSlider);
   }
 
   // Mute + Solo share a horizontal sub-group inside the mix cluster.
@@ -318,7 +329,7 @@ export function createChannelStrip(
     moveUpBtn = mkMoveBtn("▲", -1, "Move track up");
     moveDownBtn = mkMoveBtn("▼", 1, "Move track down");
     moveGroup.append(moveUpBtn, moveDownBtn);
-    strip.appendChild(moveGroup);
+    (extraGroup ?? strip).appendChild(moveGroup);
   }
 
   if (typeof onCopyJson === "function") {
@@ -332,7 +343,7 @@ export function createChannelStrip(
       e.stopPropagation();
       onCopyJson();
     });
-    strip.appendChild(copyBtn);
+    (extraGroup ?? strip).appendChild(copyBtn);
   }
 
   if (typeof onRemove === "function") {
@@ -345,8 +356,9 @@ export function createChannelStrip(
       e.stopPropagation();
       onRemove();
     });
-    strip.appendChild(removeBtn);
+    (extraGroup ?? strip).appendChild(removeBtn);
   }
+  if (extraGroup) strip.appendChild(extraGroup);
 
   parentEl.appendChild(strip);
 

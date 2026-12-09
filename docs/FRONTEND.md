@@ -90,8 +90,12 @@ Every Controls component includes a permanent channel strip (always visible, not
 
 The strip is created by `createChannelStrip()` (exported from `controls-factory.js`). The strip never mutates its host panel: clicking it dispatches a bubbling `strip-collapse-toggle` event, and the owning panel (`WebAudioControlsBase`) decides whether to toggle `data-collapsed` on itself. Collapse policy (`CHANNEL_STRIP_COLLAPSED_DEFAULT`) lives with the panel, not the strip.
 
-Instrument strips carry `[data-instrument-strip]` and keep the **same single-line ~28 px height and fixed column widths** (`⋮⋮` + `Name`, `54 px` `Waveform`, uniform `Jam` slot across synths/looper/slicer/vocoder, inline `Vol + Pan + Mute + Solo`, `128 px` `Ctrl / Seq / FX` toggles, `▲`/`▼`, and `20 px` `✕`) whether collapsed or expanded, so expanding a track never shifts column alignment across the rack.
+Instrument strips carry `[data-instrument-strip]` and have two rows:
 
+- **Header row**: `⋮⋮` + `Name`, the `54 px` `Waveform`, a uniform `Jam` slot across synths/looper/slicer/vocoder, `Mute + Solo`, and the `128 px` `Ctrl / Seq / FX` toggles. It looks the same collapsed and expanded, so tracks line up in columns down the rack whatever their state. Only the ✎ rename button inside the name hides when collapsed.
+- **Extra row** (`.wam-strip-extra-group`, open panels only): `Vol` / `Pan` (`.wam-strip-level-group`) on the left, then `▲`/`▼`, copy `⧉` and `✕` on the right. Collapsing hides the whole row.
+
+The transport strip (`noCollapse`) has no extra row and keeps its volume knob inline.
 
 ### Knob reset (double-click / double-tap)
 

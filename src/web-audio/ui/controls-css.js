@@ -573,16 +573,24 @@ export function injectControlsCSS() {
     .wam-strip-move-btn:disabled { opacity: 0.25; cursor: default; }
     /* ---- Unified slim instrument channel strip (collapsed & expanded share height + column widths) ---- */
     .wam-channel-strip[data-instrument-strip] {
-      flex-wrap: nowrap; padding: 2px 8px; gap: 6px; min-height: 28px;
+      flex-wrap: wrap; padding: 2px 8px; gap: 2px 6px; min-height: 28px;
       border-left: 3px solid var(--slider-accent, #0f0);
     }
+    /* Header row = name · viz · jam · mute/solo · nav, the same collapsed and open.
+       The extra row (vol/pan, ▲▼, copy, ✕) wraps below and only shows when open. */
+    .wam-channel-strip[data-instrument-strip] > :not(.wam-strip-extra-group) { flex-shrink: 0; }
+    .wam-channel-strip[data-instrument-strip] > .wam-strip-name-group { flex-shrink: 1; }
+    .wam-strip-extra-group {
+      display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0;
+      padding: 2px 0 1px; border-top: 1px solid var(--wam-border-divider, #1d1d1d);
+    }
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-extra-group { display: none; }
+    .wam-strip-level-group { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .wam-strip-extra-group .wam-strip-move-group { margin-left: auto; }
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] {
       border-bottom-color: transparent; border-radius: var(--wam-radius-section, 5px); position: relative;
     }
-    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn,
-    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-copy-btn,
-    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn,
-    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob { display: none; }
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }
@@ -614,15 +622,15 @@ export function injectControlsCSS() {
       padding: 0; font-size: 0.6rem; letter-spacing: 0;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { flex: 0 0 auto; min-width: max-content; gap: 6px; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob {
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob {
       flex-direction: row; align-items: center; min-width: 0; gap: 2px; position: relative;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-label {
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-label {
       font-size: 0.58rem; letter-spacing: 0; color: #777; margin: 0;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-value { display: none; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob .wam-knob-svg { width: 20px; height: 20px; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group wam-knob.wam-knob-active .wam-knob-value {
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-value { display: none; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-svg { width: 20px; height: 20px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob.wam-knob-active .wam-knob-value {
       display: block; position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
       background: #111; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
       padding: 1px 4px; font-size: 0.62rem; white-space: nowrap; z-index: 30; pointer-events: none;
