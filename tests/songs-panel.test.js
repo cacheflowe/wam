@@ -30,12 +30,13 @@ describe("Songs panel (<wam-arrangement-library>)", () => {
 
   const now = Date.now();
   const SONGS = [
-    { slug: "bravo", name: "Bravo", meta: { modified: now - 3 * DAY, bpm: 120, instruments: 4 } },
-    { slug: "alpha", name: "Alpha", meta: { modified: now - 10 * DAY, bpm: 128, instruments: 7 } },
-    { slug: "charlie", name: "Charlie", meta: { modified: now - 2 * 3600000, bpm: 140, instruments: 1 } },
+    // Alpha was edited most recently but created first: Newest sorts by created.
+    { slug: "bravo", name: "Bravo", meta: { created: now - 3 * DAY, modified: now - 3 * DAY, bpm: 120, instruments: 4 } },
+    { slug: "alpha", name: "Alpha", meta: { created: now - 10 * DAY, modified: now - 60000, bpm: 128, instruments: 7 } },
+    { slug: "charlie", name: "Charlie", meta: { created: now - 2 * 3600000, modified: now - 2 * 3600000, bpm: 140, instruments: 1 } },
   ];
 
-  it("lists bundled songs A–Z by default, Recent sorts by modified, and remembers the choice", () => {
+  it("lists bundled songs A–Z by default, Newest sorts by created date, and remembers the choice", () => {
     const lib = mkLib(SONGS.map((s) => ({ ...s })));
     expect(names(lib, "bundled")).toEqual(["Alpha", "Bravo", "Charlie"]);
     lib.querySelector('[data-song-list="bundled"] [data-sort="recent"]').click();
@@ -47,7 +48,7 @@ describe("Songs panel (<wam-arrangement-library>)", () => {
     expect(lib2.querySelector('[data-song-list="bundled"] [data-sort="recent"]').hasAttribute("data-active")).toBe(true);
   });
 
-  it("shows bpm, track count and age per row, and filters both lists", () => {
+  it("shows bpm, track count and created age per row, and filters both lists", () => {
     const lib = mkLib(SONGS.map((s) => ({ ...s })));
     const charlie = lib.querySelector('[data-slug="charlie"]');
     expect(charlie.querySelector(".wam-list-sub").textContent).toBe("140 bpm · 1 track · charlie.json");

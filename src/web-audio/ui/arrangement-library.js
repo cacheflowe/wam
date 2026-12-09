@@ -26,7 +26,7 @@ function generateId() {
 const SORT_KEY = "wam_songs_sort_bundled";
 /** Bundled-song sort modes: [id, label, tooltip]. Saved songs are always newest first. */
 const SORTS = [
-  ["recent", "Recent", "Most recently modified first"],
+  ["recent", "Newest", "Newest first, by the date the song was created"],
   ["az", "A–Z", "Alphabetical"],
 ];
 
@@ -45,6 +45,12 @@ function writePref(key, value) {
 }
 
 /** "just now" / "5m ago" / "3h ago" / "4d ago" / "Nov 3" / "Nov 3, 2025". */
+/** A bundled song's created time (ms): meta.created, the loaded state's `created`, else its modified time. */
+function songCreated(song) {
+  const fromState = Date.parse(song?.state?.created);
+  return song?.meta?.created ?? (Number.isFinite(fromState) ? fromState : null) ?? song?.meta?.modified ?? 0;
+}
+
 export function formatAge(ms, now = Date.now()) {
   if (!Number.isFinite(ms) || ms <= 0) return "";
   const s = Math.max(0, (now - ms) / 1000);
@@ -288,7 +294,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       .filter(({ song, slug }) => this._matchesFilter(song.name, slug));
     const byName = (a, b) => a.song.name.localeCompare(b.song.name, undefined, { sensitivity: "base", numeric: true });
     if (this._sort === "recent") {
-      songs.sort((a, b) => (b.song.meta?.modified ?? 0) - (a.song.meta?.modified ?? 0) || byName(a, b));
+      songs.sort((a, b) => songCreated(b.song) - songCreated(a.song) || byName(a, b));
     } else {
       songs.sort(byName);
     }
@@ -302,14 +308,15 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     for (const { song, slug } of songs) {
       const active = slug === this._activeSampleSlug;
       const facts = songFacts(song.meta ?? factsFromState(song.state));
+      const created = songCreated(song);
       const modified = song.meta?.modified;
       const row = this._row({
         name: song.name,
         sub: facts ? `${facts} · ${slug}.json` : `${slug}.json`,
-        meta: formatAge(modified),
+        meta: formatAge(created),
         metaTitle: [
+          created ? `Created ${new Date(created).toLocaleString()}` : "",
           modified ? `Modified ${new Date(modified).toLocaleString()}` : "",
-          song.meta?.created ? `Created ${new Date(song.meta.created).toLocaleString()}` : "",
         ].filter(Boolean).join(" · "),
         active,
       });
