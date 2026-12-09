@@ -331,6 +331,10 @@ Each track has **one** pattern length, set with the **Length** select in the Ste
 - **Hardware & mirrors:** the LCXL step buttons, Launchpad rows, Launchkey step pads and the on-screen maps all edit the shown bar (`pageOffset + pad`) and repaint on `STEP_PAGE_CHANGE`.
 - **Elsewhere:** mini pattern strips stay 16 dots (each dot covers 2 or 4 steps); Rotate's max follows the length; Randomize / Evolve regenerate fill the whole length (the generated bar repeats); the piano roll shows every step (scrolls horizontally); the tracker shows as many rows as the longest track, with a divider per bar, and dims rows past a shorter track's end.
 
+### Sample folder picker
+
+`SampleFolderPicker` ([ui/sample-folder-picker.js](../src/web-audio/ui/sample-folder-picker.js)) is the **Folder** + **Sample/Loop** dropdowns (with ◀ ▶) shared by the Sampler, Break Slicer and Loop Player. The host places `picker.folderWrap` / `picker.fileWrap` (the Folder row hides when there's only one folder) and passes a backend for how a selection reaches audio: `catalogBackend(() => instrument)` for catalog instruments, a small custom one in the Loop Player. The picker owns `setFolders(folders, preferredId)` (re-callable when the dev library arrives late; keeps the current or restored selection), `step(dir)` (also the hardware Preset ◀ ▶), `pickRandom()`, `loadEmbedded(name, dataUri)` (dropped files), `toJSON()` → `{ folder, file, fileData? }` and `restore(obj)` (reads legacy `category` / `pool`). A user folder switch selects that folder's first file; the Loop Player starts on "— None —". Model and legacy handling: [BACKEND.md](BACKEND.md#sample-folders-globalsample-foldersjs).
+
 ## Waveform Visualizer
 
 `<wam-waveform>` connects to an `AnalyserNode` and renders via `<canvas>`. Click to cycle modes:

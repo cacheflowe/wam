@@ -145,7 +145,7 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     sampler.stepSample(1);
     ctrl._fileSelect.value = sampler.activeSampleKey;
     const saved = ctrl.toJSON();
-    expect(saved.category).toBe("06-bass");
+    expect(saved.folder).toBe("06-bass");
     expect(saved.file).toBe("/__wam/samples/06-bass/Bass_2.wav");
     expect(saved.melodicMode).toBe(true);
 
@@ -182,9 +182,9 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(instrumentDef("sampler-snares").hidden).toBe(true);
     expect(instrumentDef("sampler-hits").hidden).toBe(true);
 
-    const optsWithCats = controlsOptions(samplerDef, { bpm: 120, files: [], categories: CATEGORIES });
-    expect(optsWithCats.categories).toBe(CATEGORIES);
-    expect(optsWithCats.initialCategory).toBe("01-kick");
+    const opts = controlsOptions(samplerDef, { bpm: 120, folders: CATEGORIES });
+    expect(opts.folders).toBe(CATEGORIES);
+    expect(opts.initialFolder).toBe("01-kick");
   });
 
   it("plays default C4 step at 1.0x natural pitch (even in scales without C) and pitch-shifts other notes", async () => {

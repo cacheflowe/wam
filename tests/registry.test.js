@@ -26,9 +26,17 @@ describe("instrument registry", () => {
       color: "#8f0",
       fx: { bpm: 120 },
     });
-    expect(controlsOptions(instrumentDef("sampler-kicks"), { bpm: 90, files: ["a.wav"] })).toEqual({
-      color: "#f8a", fx: { bpm: 90 }, files: ["a.wav"], basePath: "",
+    const folders = [
+      { id: "01-kick", label: "Kick", files: [] },
+      { id: "09-breaks", label: "Breaks", files: [] },
+    ];
+    // Legacy sampler-kicks: every folder, starting in its own folder
+    expect(controlsOptions(instrumentDef("sampler-kicks"), { bpm: 90, folders })).toEqual({
+      color: "#f8a", fx: { bpm: 90 }, folders, initialFolder: "01-kick",
     });
+    // Loop types only offer loop folders
+    expect(controlsOptions(instrumentDef("loop"), { bpm: 90, folders }).folders.map((f) => f.id)).toEqual(["09-breaks"]);
+    expect(controlsOptions(instrumentDef("loop-perc"), { folders }).initialFolder).toBe("10-perc-loops");
     expect(controlsOptions(instrumentDef("vocoder"), { bpm: 90 })).toEqual({ color: "#4fd" });
   });
 

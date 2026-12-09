@@ -220,7 +220,7 @@ describe("wam-song-samples base64 embedding & external sample restore", () => {
     spCtrl._categorySelect.dispatchEvent(new Event("change"));
     expect(spCtrl.toJSON().fileData).toBeUndefined();
 
-    // SampleLooper restores file + fileData, parses _loop_8_ BPM detection without fetching file URL, and survives setSampleFiles
+    // SampleLooper restores file + fileData, parses _loop_8_ BPM detection without fetching file URL, and survives the folder library arriving
     const fetchCallsBeforeLoop = fetchSpy.mock.calls.length;
     const loopData = `data:audio/wav;base64,${Buffer.from("RIFF-break-8").toString("base64")}`;
     const loopFile = "_assets/samples/09-breaks/0032-break-FUNKYDRUM_loop_8_.wav";
@@ -236,8 +236,10 @@ describe("wam-song-samples base64 embedding & external sample restore", () => {
     expect(lp.loaded).toBe(true);
     expect(fetchSpy.mock.calls.length).toBe(fetchCallsBeforeLoop);
 
-    lpCtrl.setSampleFiles([
-      { label: "0032 break FUNKYDRUM loop 8", file: "/__wam/samples/09-breaks/0032-break-FUNKYDRUM_loop_8_.wav" },
+    lpCtrl.setSampleFolders([
+      { id: "09-breaks", label: "Breaks", files: [
+        { label: "0032 break FUNKYDRUM loop 8", file: "/__wam/samples/09-breaks/0032-break-FUNKYDRUM_loop_8_.wav" },
+      ] },
     ]);
     const lpSaved = lpCtrl.toJSON();
     expect(lpSaved.file).toBe("/__wam/samples/09-breaks/0032-break-FUNKYDRUM_loop_8_.wav");

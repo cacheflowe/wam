@@ -213,7 +213,8 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const loopSec = [...looperCtrl.querySelectorAll(".wam-section")].find(
       (s) => s.querySelector(".wam-title")?.textContent === "Loop",
     );
-    expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
+    // Folder (hidden with a single folder) + Loop + Speed + Subdivision
+    expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(4);
 
     const samplerCtrl = document.createElement("wam-sample-player-controls");
     document.body.appendChild(samplerCtrl);

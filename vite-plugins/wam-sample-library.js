@@ -2,8 +2,12 @@
  * Dev-only Vite plugin: serves curated sample folders (e.g. Interphase samples2)
  * without copying ~190 MB of WAVs into the repository.
  *
- *   GET /__wam/samples                     -> { available, categories: [{ id, label, melodic, files }] }
+ *   GET /__wam/samples                     -> { available, folders: [{ id, label, melodic, files }], categories (= folders, older name) }
  *   GET /__wam/samples/<category>/<file>   -> audio stream
+ *
+ * The manifest is the sample folder library for every sample instrument
+ * (Sampler, Break Slicer, Loop Player): each subfolder of the samples2 dir,
+ * merged with the same-named subfolders of `<project>/_assets/samples/`.
  *
  * Only active under `vite dev` (apply: "serve"). When the configured directory
  * is absent (or in static production builds), callers fall back to committed
@@ -74,7 +78,7 @@ export function sampleLabelFromFilename(filename) {
  * Returns `{ available: false, categories: [] }` if rootDir does not exist.
  * @param {string} rootDir
  */
-export async function scanSampleCategories(rootDir) {
+export async function scanSampleCategories(rootDir, { urlFor = (dirName, name) => `${ROUTE}/${encodeURIComponent(dirName)}/${encodeURIComponent(name)}` } = {}) {
   let entries;
   try {
     entries = await fsp.readdir(rootDir, { withFileTypes: true });
@@ -109,7 +113,7 @@ export async function scanSampleCategories(rootDir) {
       melodic: MELODIC_DIR_RE.test(dirName),
       files: audioFiles.map((name) => ({
         label: sampleLabelFromFilename(name),
-        file: `${ROUTE}/${encodeURIComponent(dirName)}/${encodeURIComponent(name)}`,
+        file: urlFor(dirName, name),
       })),
     });
   }
@@ -118,6 +122,37 @@ export async function scanSampleCategories(rootDir) {
 }
 
 /**
+ * The full folder library: samples2 subfolders merged with `<projectRoot>/_assets/samples/`
+ * subfolders of the same name (files deduped by filename, samples2 first).
+ * @returns {Promise<{ available: boolean, folders: object[], categories: object[] }>}
+ */
+export async function scanSampleLibrary(rootDir, projectRoot) {
+  const primary = await scanSampleCategories(rootDir);
+  const local = await scanSampleCategories(path.resolve(projectRoot, "_assets", "samples"), {
+    urlFor: (dirName, name) => `_assets/samples/${dirName}/${name}`,
+  });
+  const byId = new Map(primary.categories.map((c) => [c.id, { ...c, files: [...c.files] }]));
+  for (const folder of local.categories) {
+    const existing = byId.get(folder.id);
+    if (!existing) {
+      byId.set(folder.id, folder);
+      continue;
+    }
+    const seen = new Set(existing.files.map((f) => decodeURIComponent(f.file.split("/").pop()).toLowerCase()));
+    for (const f of folder.files) {
+      const name = decodeURIComponent(f.file.split("/").pop()).toLowerCase();
+      if (!seen.has(name)) {
+        seen.add(name);
+        existing.files.push(f);
+      }
+    }
+  }
+  const folders = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  return { available: folders.length > 0, folders, categories: folders };
+}
+
+/**
+ * (Older per-set manifest, `/__wam/local-samples`; the playground now uses `scanSampleLibrary`.)
  * Scan `<samples2Dir>` AND `<projectRoot>/_assets/samples/` subfolders into `{ available, sets }`
  * so Loop Players (`breaks`, `percloops`, `vocals`) and legacy sample sets include `samples2/`
  * alongside `_assets/samples/`, deduplicating identical filenames per set.
@@ -211,7 +246,7 @@ export default function wamSampleLibrary({
 
         // Manifest request: GET /__wam/samples
         if (cleanUrl === ROUTE || cleanUrl === `${ROUTE}/`) {
-          const manifest = await scanSampleCategories(rootDir);
+          const manifest = await scanSampleLibrary(rootDir, projectRoot);
           return sendJson(res, 200, manifest);
         }
 

@@ -4,10 +4,11 @@ import "../ui/waveform.js";
 import "../fx/pitch-shift.js";
 import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer, sampleLabelFromFile } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import { sliderDefs } from "../global/param-schema.js";
+import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
 
 const LOOPER_MIN_TRIM_SPAN = 0.02;
 
@@ -596,7 +597,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 
   constructor() {
     super();
-    this._fileSelect = null;
+    this._picker = null; // SampleFolderPicker (Folder + Loop dropdowns)
     this._speedSelect = null;
     this._tsControls = null;
     this._basePath = "";
@@ -632,11 +633,17 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     this._instrument.removeEventListener("buffer-loaded", this._onBufferLoaded);
     this._instrument.addEventListener("buffer-loaded", this._onBufferLoaded);
 
+    // Folders: the folder library, or a flat file list (bind option / instrument catalog) as one folder.
     const catalog = this._instrument.fileCatalog;
     const files = options.files?.length ? options.files : catalog.files;
     this._basePath = options.basePath ?? catalog.basePath;
-
-    if (files?.length) this._instrument.setFileCatalog(files, this._basePath);
+    const folders = options.folders?.length
+      ? options.folders
+      : files?.length
+        ? [{ id: "files", label: "Loops", files: files.map((f) => ({ ...f, file: this._basePath + f.file })) }]
+        : [];
+    // Files carry their full path now, so the engine resolves them with no base path.
+    this._instrument.setFileCatalog(folders.flatMap((f) => f.files), "");
 
     const mkSelect = (labelText, appendTo, { tooltip = null } = {}) => {
       const wrap = createCtrl(labelText, tooltip ? { tooltip } : {});
@@ -651,26 +658,17 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     const { el: loopEl, controls: loopCtrl } = createSection("Loop");
     const loopSelects = [];
 
-    if (files?.length) {
-      const fileWrap = createCtrl("Sample");
-      this._fileSelect = document.createElement("select");
-      this._fileSelect.className = "wam-select";
-      const noneOpt = document.createElement("option");
-      noneOpt.value = "";
-      noneOpt.textContent = "— None —";
-      this._fileSelect.appendChild(noneOpt);
-      for (const { label, file } of files) {
-        const opt = document.createElement("option");
-        opt.value = file;
-        opt.textContent = label;
-        this._fileSelect.appendChild(opt);
-      }
-      this._fileSelect.addEventListener("change", () => {
-        this._loadFile({ resetSpeed: true });
-        this._emitChange();
-      });
-      fileWrap.appendChild(this._fileSelect);
-      loopSelects.push(fileWrap);
+    this._picker = new SampleFolderPicker({
+      backend: this._pickerBackend(),
+      fileLabel: "Loop",
+      noun: "loop",
+      allowNone: true,
+      onSelect: (_key, { user }) => {
+        if (user) this._emitChange();
+      },
+    });
+    if (folders.length) {
+      loopSelects.push(this._picker.folderWrap, this._picker.fileWrap);
     }
 
     const speedWrap = createCtrl("Speed", {
@@ -702,6 +700,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 
     loopSelects.push(speedWrap, mkSlider("subdivision"));
     loopCtrl.appendChild(enumStack(...loopSelects));
+    if (folders.length) this._picker.setFolders(folders, options.initialFolder ?? null);
 
     controls.appendChild(loopEl);
 
@@ -857,9 +856,35 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 
   // ---- File loading ----
 
-  _loadFile({ resetSpeed = false } = {}) {
-    if (!this._instrument || !this._fileSelect) return;
-    const file = this._fileSelect.value;
+  /** Active loop key ("" = none). */
+  get _fileSelect() {
+    return this._picker?.fileSelect ?? null;
+  }
+
+  /** How the shared folder picker reaches this instrument (see ui/sample-folder-picker.js). */
+  _pickerBackend() {
+    return {
+      selectFolder: (folder, selectKey, { user }) => {
+        const current = this._picker?.value ?? "";
+        const inFolder = (k) => k && folder.files.some((f) => f.file === k);
+        const key = selectKey ?? (inFolder(current) ? current : user ? (folder.files[0]?.file ?? "") : "");
+        if (key !== this._loadedFile || user) this._loadFile(key, { resetSpeed: user });
+        return key;
+      },
+      selectSample: (key) => this._loadFile(key, { resetSpeed: true }),
+      registerExternal: (key, _label, dataUri) => {
+        if (dataUri) this._embeddedFiles.set(key, dataUri);
+        this._loadFile(key, { resetSpeed: false });
+        return Promise.resolve(key);
+      },
+      setDataUri: (key, dataUri) => this._embeddedFiles.set(key, dataUri),
+      getDataUri: (key) => this._embeddedFiles.get(key) ?? null,
+    };
+  }
+
+  _loadFile(file, { resetSpeed = false } = {}) {
+    if (!this._instrument) return;
+    this._loadedFile = file || "";
     if (!file) {
       this._instrument.clearLoadedSample();
       if (resetSpeed || this._speedMode === AUTO_SPEED_VALUE) this._applyAutoSpeed("");
@@ -882,53 +907,16 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     });
   }
 
-  /** Programmatically select a loop file by filename. */
+  /** Programmatically select a loop file by key. */
   selectFile(filename) {
-    if (this._fileSelect) {
-      this._ensureFileOption(filename);
-      this._fileSelect.value = filename;
-      this._loadFile({ resetSpeed: true });
-    }
+    this._picker?.select(filename, { user: false });
   }
 
-  /** Replace available loop file dropdown options (e.g. when `/__wam/local-samples` loads). */
-  setSampleFiles(files) {
-    if (!this._fileSelect || !Array.isArray(files)) return;
-    const prev = this._fileSelect.value;
-    this._fileSelect.innerHTML = "";
-    const noneOpt = document.createElement("option");
-    noneOpt.value = "";
-    noneOpt.textContent = "— None —";
-    this._fileSelect.appendChild(noneOpt);
-    for (const { label, file } of files) {
-      const opt = document.createElement("option");
-      opt.value = file;
-      opt.textContent = label;
-      this._fileSelect.appendChild(opt);
-    }
-    if (prev) {
-      const prevBase = decodeURIComponent(prev.split("/").pop() || "");
-      const exact = files.find((f) => f.file === prev);
-      const byBase = !exact && prevBase ? files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === prevBase) : null;
-      const target = exact?.file ?? byBase?.file ?? prev;
-      if (target !== prev && this._embeddedFiles.has(prev)) {
-        this._embeddedFiles.set(target, this._embeddedFiles.get(prev));
-      }
-      this._ensureFileOption(target);
-      this._fileSelect.value = target;
-    }
-  }
-
-  _ensureFileOption(file) {
-    if (!this._fileSelect || !file) return;
-    if (![...this._fileSelect.options].some((o) => o.value === file)) {
-      const opt = document.createElement("option");
-      opt.value = file;
-      opt.textContent = file.startsWith("data:")
-        ? "Embedded loop"
-        : sampleLabelFromFile(decodeURIComponent(file.split("/").pop() || file));
-      this._fileSelect.appendChild(opt);
-    }
+  /** Set the loop folders (initially, or when the library manifest resolves); keeps the current / restored loop. */
+  setSampleFolders(folders, preferredFolderId = null) {
+    if (!Array.isArray(folders) || folders.length === 0) return;
+    this._instrument?.setFileCatalog(folders.flatMap((f) => f.files), "");
+    this._picker?.setFolders(folders, preferredFolderId);
   }
 
   // ---- Sequencer integration ----
@@ -965,11 +953,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   // ---- Serialization ----
 
   _extendJSON(obj) {
-    obj.file = this._fileSelect?.value || "";
-    const fileData = this._embeddedFiles.get(obj.file);
-    if (fileData && obj.file !== fileData) {
-      obj.fileData = fileData;
-    }
+    Object.assign(obj, this._picker?.toJSON() ?? { file: "" });
     obj.speedMode = this._speedMode;
     obj.speedMultiplier = this._instrument.speedMultiplier;
     obj.ts = this._tsControls?.toJSON();
@@ -999,19 +983,10 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       this._restoreParam("returnSteps", obj.returnSteps);
     }
     const fileData = typeof obj.fileData === "string" && obj.fileData.startsWith("data:") ? obj.fileData : null;
-    const fileKey = obj.file || (fileData ? "embedded-loop" : "");
-    if (fileKey && fileData) {
-      this._embeddedFiles.set(fileKey, fileData);
-    }
-    if (fileKey && this._fileSelect) {
-      this._ensureFileOption(fileKey);
-      this._fileSelect.value = fileKey;
-      this._loadFile({ resetSpeed: false });
-    } else if (this._speedMode === AUTO_SPEED_VALUE) {
-      this._applyAutoSpeed("");
-    }
+    const fileKey = obj.file || (fileData ? "embedded-sample" : "");
+    this._picker?.restore(obj);
     if (this._speedMode === AUTO_SPEED_VALUE) {
-      this._applyAutoSpeed(fileKey || this._fileSelect?.value || "");
+      this._applyAutoSpeed(fileKey || this._picker?.value || "");
     } else if (obj.speedMultiplier != null) {
       this._instrument.speedMultiplier = obj.speedMultiplier;
       if (this._speedSelect) this._speedSelect.value = `${obj.speedMultiplier}`;

@@ -39,9 +39,9 @@ The catalog of playable types (id, label, color, Controls tag, default FX, `sequ
 | `WebAudioPercKick` | `perc-kick.js` | `(velocity = 1, atTime = 0)` | 2-stage punch pitch sweep, body hold + harmonic warmth, bandpass click, oversampled drive + tone LPF |
 | `WebAudioPercSnare` | `perc-snare.js` | `(velocity = 1, atTime = 0)` | Dual-mode shell body, equal-power tone/noise mix, stick snap, 4-tap formant clap, wire buzz, drive |
 | `WebAudioPercHihat` | `perc-hihat.js` | `(velocity = 1, atTime = 0, open)` | 6-osc metallic cymbal formant + air noise, variable attack (ticks to shakers), click-free choke, crisp drive |
-| `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode, lazy multi-folder category catalog (`/__wam/samples` via `vite-plugins/wam-sample-library.js`). Has `reset()`. |
-| `WebAudioSampleSlicer` | `sample-slicer.js` | `(midi, duration = null, velocity = 0.85, atTime = 0, { reverse, sliceIndex })`; also `triggerSlice(sliceIdx, …)` | Step-sequenced breakbeat chopper (`sequenced: true`, id `slicer`): maps sequential MIDI notes (`48+`) to bounded loop slices (`4/8/16/32`), BPM-synced repitch, choke, micro-fades, interactive waveform + slice pads. Has `stop()` and `reset()`. |
-| `WebAudioLoopPlayer` | `sample-looper.js` | `(globalStep, bpm, atTime)`, driven every tick (not sequenced) | Loop playback, BPM sync, time-stretch, reverse, random jumps. Has `stop()` and `reset()`. |
+| `WebAudioSamplePlayer` | `sample-player.js` | `(midi, duration, velocity = 0.8, atTime = 0, { reverse, sampleKey })`; also `triggerDrum(velocity, duration, atTime, {…})` | One-shot sampler, melodic or drum mode; picks from every sample folder (see [Sample folders](#sample-folders-globalsample-foldersjs)). Has `reset()`. |
+| `WebAudioSampleSlicer` | `sample-slicer.js` | `(midi, duration = null, velocity = 0.85, atTime = 0, { reverse, sliceIndex })`; also `triggerSlice(sliceIdx, …)` | Step-sequenced breakbeat chopper (`sequenced: true`, id `slicer`): maps sequential MIDI notes (`48+`) to bounded loop slices (`4/8/16/32`), BPM-synced repitch, choke, micro-fades, interactive waveform + slice pads; picks from the loop folders. Has `stop()` and `reset()`. |
+| `WebAudioLoopPlayer` | `sample-looper.js` | `(globalStep, bpm, atTime)`, driven every tick (not sequenced) | Loop playback, BPM sync, time-stretch, reverse, random jumps. One `loop` type picks from the loop folders (the old `loop-breaks` / `loop-perc` / `loop-vocals` ids load as `loop`). Has `stop()` and `reset()`. |
 | `WebAudioVocoderFx` | `../fx/fx-vocoder.js` | n/a (bus FX, see below) | Registered as the `vocoder` instrument type |
 
 `reset()` is optional. Only the classes marked above define it, so call it as `instrument.reset?.()`.
@@ -81,6 +81,16 @@ Everything that makes sound is plain classes; Web Components are UI over them.
 | `SongPlayer` | `global/song-player.js` | Loads a song JSON → registry instruments + Channels + PatternTracks on one `WebAudioSequencer` clock; master = gain → FxChain (same order as `<wam-transport>`). Verified step-for-step against the UI panels (`tests/song-player.test.js`). |
 
 **Instrument musical context (public API, `instrument-base.js`):** `setScale(root, scaleName)`, `scaleName`, `scaleRoot`, `chordSize`, `bpm`, and `onTick(step)` (per-tick hook; acid's filter LFO uses it). Sampler adds `melodicMode`. Controls and the song player both use these — no more writing `instrument._scaleName` / `_chordSize` / `_bpm` from outside.
+
+### Sample folders (`global/sample-folders.js`)
+
+Every sample-loading instrument (Sampler, Break Slicer, Loop Player) uses one model: a list of **folders** (`{ id, label, melodic?, files: [{ label, file }] }`) and one sample selected inside the active folder.
+
+- **The library.** In dev, `GET /__wam/samples` (`vite-plugins/wam-sample-library.js` `scanSampleLibrary`) lists every subfolder of the samples2 dir merged with same-named subfolders of `_assets/samples/`. Static builds use the committed fallback folders (`FALLBACK_FOLDERS` in `src/app/playground.js`, files under `public/audio/samples/`). Folder ids are the directory names (`01-kick`, `09-breaks`, `10-perc-loops`, `11-vocals`) in both, so a saved folder resolves either way.
+- **Which folders a type offers.** Registry `samples: { folders: "all" | "loops", folder }`: the Sampler gets every folder, the Loop Player and Break Slicer only loop folders (`isLoopFolder`: id matches `loop|break|vocal`). `folder` is where a new track starts. `controlsOptions(def, { folders })` applies both.
+- **Engine half.** `installSampleCatalog(proto)` gives the Sampler and Break Slicer the same lazy catalog: `setFolders` / `selectFolder` / `activeFolder`, `registerSamples`, `ensureSampleLoaded` (decodes only the selected key, dedupes concurrent loads), `selectSample`, `registerExternalSample`, `setSampleDataUri`, `stepSample`, `getRandomSample`. Each class keeps its own `loadSample(url, label, key)` (the slicer adds bars + waveform peaks). The older names (`setCategories` / `activeCategory`, `setPools` / `activePool`) are aliases. The Loop Player keeps its own `loadByFile`.
+- **Saved state** is `{ folder, file, fileData? }`. Older saves used `category` (Sampler), `pool` (Break Slicer, with names like `breaks`) or no folder at all (the per-folder `loop-*` / `sampler-*` ids); `resolveFolder` (exact id, then `LEGACY_FOLDER_IDS`) and `migrateInstrument` (registry) handle them. A saved file that isn't in the library is matched by filename across folders (`findSampleInFolders`), else loaded as an external sample (from `fileData` when embedded).
+- UI half: `SampleFolderPicker` (see [FRONTEND.md](FRONTEND.md#sample-folder-picker)).
 
 ### Pattern generation (`global/pattern-gen.js`)
 

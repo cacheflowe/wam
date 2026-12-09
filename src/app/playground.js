@@ -14,7 +14,7 @@ import {
   readFileAsDataUri,
   sampleLabelFromFile,
 } from "../web-audio/global/sample-utils.js";
-import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
+import { INSTRUMENTS, createInstrument, controlsOptions, migrateInstrument } from "../web-audio/instruments/registry.js";
 import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
 import { formatAge } from "../web-audio/ui/arrangement-library.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
@@ -98,68 +98,25 @@ const sampleSongById = (id) =>
     (s) => s.slug === id || songId(s.name) === id || (s.slug || "").replace(/-/g, "") === String(id ?? "").replace(/-/g, ""),
   ) ?? null;
 
-const samplesConfig = {
-  breaks: {
-    fallbackDir: "audio/samples/breaks/",
-    fallbackFiles: [
-      "funky-drummer-loop-8.wav",
-      "shack-up-loop-16.wav",
-      "think-bad-sister-loop-4.wav",
-      "hot-pants-loop-4.wav",
-    ],
-  },
-  percloops: {
-    fallbackDir: "audio/samples/perc-loops/",
-    fallbackFiles: ["FX_Loops_058_loop_4_.wav", "FX_Loops_068_loop_4_.wav"],
-  },
-  kicks: {
-    fallbackDir: "audio/samples/kicks/",
-    fallbackFiles: ["B.DRUM_14.wav", "B.DRUM_17.wav", "B.DRUM_23.wav", "B.DRUM_27.wav"],
-  },
-  snares: {
-    fallbackDir: "audio/samples/snares/",
-    fallbackFiles: ["CLAP_5.wav", "SNARE_5.wav", "SNARE_7.wav", "SNARE_14.wav"],
-  },
-  hits: {
-    fallbackDir: "audio/samples/hits/",
-    fallbackFiles: [
-      "AMINDDR11.wav",
-      "BATA_HI.wav",
-      "BLOCK_1.wav",
-      "BONGO_1.wav",
-      "BOTTLE_1.wav",
-      "COWBELL_1.wav",
-      "ZAP_4.wav",
-    ],
-  },
-  vocals: {
-    fallbackDir: "audio/samples/vocals/",
-    fallbackFiles: ["eek-a-mouse-loop-8.wav"],
-  },
-};
+/**
+ * Committed fallback sample folders (static builds / no dev library). Folder ids
+ * match the dev library's directory names so saved `folder`s resolve in both.
+ */
+const FALLBACK_FOLDERS = [
+  ["01-kick", "Kick", "audio/samples/kicks/", ["B.DRUM_14.wav", "B.DRUM_17.wav", "B.DRUM_23.wav", "B.DRUM_27.wav"]],
+  ["02-snare", "Snare", "audio/samples/snares/", ["CLAP_5.wav", "SNARE_5.wav", "SNARE_7.wav", "SNARE_14.wav"]],
+  ["04-perc", "Perc", "audio/samples/hits/", [
+    "AMINDDR11.wav", "BATA_HI.wav", "BLOCK_1.wav", "BONGO_1.wav", "BOTTLE_1.wav", "COWBELL_1.wav", "ZAP_4.wav",
+  ]],
+  ["09-breaks", "Breaks", "audio/samples/breaks/", [
+    "funky-drummer-loop-8.wav", "shack-up-loop-16.wav", "think-bad-sister-loop-4.wav", "hot-pants-loop-4.wav",
+  ]],
+  ["10-perc-loops", "Perc Loops", "audio/samples/perc-loops/", ["FX_Loops_058_loop_4_.wav", "FX_Loops_068_loop_4_.wav"]],
+  ["11-vocals", "Vocals", "audio/samples/vocals/", ["eek-a-mouse-loop-8.wav"]],
+].map(([id, label, dir, files]) => ({ id, label, melodic: false, files: buildFallbackSamples(dir, files) }));
 
-const SAMPLE_SETS = {
-  breaks: buildFallbackSamples(samplesConfig.breaks.fallbackDir, samplesConfig.breaks.fallbackFiles),
-  percloops: buildFallbackSamples(samplesConfig.percloops.fallbackDir, samplesConfig.percloops.fallbackFiles),
-  kicks: buildFallbackSamples(samplesConfig.kicks.fallbackDir, samplesConfig.kicks.fallbackFiles),
-  snares: buildFallbackSamples(samplesConfig.snares.fallbackDir, samplesConfig.snares.fallbackFiles),
-  hits: buildFallbackSamples(samplesConfig.hits.fallbackDir, samplesConfig.hits.fallbackFiles),
-  vocals: buildFallbackSamples(samplesConfig.vocals.fallbackDir, samplesConfig.vocals.fallbackFiles),
-};
-const FALLBACK_SAMPLER_CATEGORIES = [
-  { id: "01-kick", label: "Kick", melodic: false, files: SAMPLE_SETS.kicks },
-  { id: "02-snare", label: "Snare", melodic: false, files: SAMPLE_SETS.snares },
-  { id: "04-perc", label: "Perc", melodic: false, files: SAMPLE_SETS.hits },
-];
-let activeSamplerCategories = FALLBACK_SAMPLER_CATEGORIES;
-
-function buildLoopPools() {
-  return [
-    { id: "breaks", label: "Breaks", files: SAMPLE_SETS.breaks },
-    { id: "percloops", label: "Perc", files: SAMPLE_SETS.percloops },
-    { id: "vocals", label: "Vocals", files: SAMPLE_SETS.vocals },
-  ];
-}
+/** The sample folder library every sample instrument picks from; replaced by the dev manifest when available. */
+let sampleFolders = FALLBACK_FOLDERS;
 
 const stepSequenced = (ctrl, step, time, dur) => ctrl.step(step, time, dur);
 const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
@@ -167,16 +124,11 @@ const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
   label: def.label,
   color: def.color,
   hidden: !!def.hidden,
-  sampleCategory: def.sampleCategory ?? null,
+  samples: def.samples ?? null,
   make: (ctx) => createInstrument(def, ctx),
   tag: def.controlsTag,
   bindOpts: (bpm) =>
-    controlsOptions(def, {
-      bpm,
-      files: SAMPLE_SETS[def.samples],
-      categories: def.sampleCategory ? activeSamplerCategories : undefined,
-      pools: def.samplePools ? buildLoopPools() : undefined,
-    }),
+    controlsOptions(def, { bpm, folders: sampleFolders }),
   // Step-less types (loop players) own their timing: step(globalStep, bpm, time).
   step: def.sequenced ? stepSequenced : null,
 }));
@@ -2078,7 +2030,8 @@ export default class PlaygroundApp extends HTMLElement {
     return entry;
   }
 
-  _restoreTrackAt(snapshot, index) {
+  _restoreTrackAt(savedSnapshot, index) {
+    const snapshot = migrateInstrument(savedSnapshot);
     const def = INSTRUMENT_TYPES.find((t) => t.id === snapshot?.id);
     if (!def) return null;
     const prevSuspended = undoHistory.suspended;
@@ -2156,7 +2109,7 @@ export default class PlaygroundApp extends HTMLElement {
 
   /** Instantiate and restore a single instrument track from pasted JSON. */
   pasteInstrumentJSON(rawInput) {
-    const clip = parseInstrumentClip(rawInput);
+    const clip = migrateInstrument(parseInstrumentClip(rawInput));
     const def = INSTRUMENT_TYPES.find((t) => t.id === clip.id);
     if (!def) throw new Error(`Unknown instrument type "${clip.id}".`);
     const prevSuspended = undoHistory.suspended;
@@ -2510,7 +2463,7 @@ export default class PlaygroundApp extends HTMLElement {
           cleanupStaged();
           return failures;
         }
-        const instDef = instDefs[i];
+        const instDef = migrateInstrument(instDefs[i]);
         const typeDef = INSTRUMENT_TYPES.find((t) => t.id === instDef.id);
         if (!typeDef) {
           failures.push(`${instDef.id}: unknown instrument type`);
@@ -2606,7 +2559,8 @@ export default class PlaygroundApp extends HTMLElement {
         if (state.instruments && Array.isArray(state.instruments)) {
           const frag = document.createDocumentFragment();
           this._bulkFragment = frag;
-          for (const instDef of state.instruments) {
+          for (const savedDef of state.instruments) {
+            const instDef = migrateInstrument(savedDef);
             const typeDef = INSTRUMENT_TYPES.find((t) => t.id === instDef.id);
             if (!typeDef) {
               failures.push(`${instDef.id}: unknown instrument type`);
@@ -2714,48 +2668,28 @@ export default class PlaygroundApp extends HTMLElement {
     this._autosave?.schedule();
   }
 
-  /** Fetch dev sample manifests (`/__wam/samples` & `/__wam/local-samples`) and upgrade active samplers/loopers. */
+  /**
+   * Fetch the dev sample library (`/__wam/samples`: every folder under samples2/
+   * and _assets/samples/) and hand it to every sample instrument; each keeps its
+   * current / restored selection. Static builds keep the committed fallback folders.
+   */
   async _loadSamplerLibrary() {
     if (typeof fetch !== "function") return;
     try {
       const res = await fetch("/__wam/samples", { headers: { Accept: "application/json" } });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.available && Array.isArray(data.categories) && data.categories.length > 0) {
-          activeSamplerCategories = data.categories;
-          for (const entry of [...this._instruments, ...this._pendingInstruments]) {
-            if (typeof entry.ctrl.setSampleCategories === "function") {
-              entry.ctrl.setSampleCategories(activeSamplerCategories, entry.def.sampleCategory ?? null);
-            }
-          }
-        }
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.available || !Array.isArray(data.folders ?? data.categories)) return;
+      const folders = data.folders ?? data.categories;
+      if (folders.length === 0) return;
+      sampleFolders = folders;
+      for (const entry of [...this._instruments, ...this._pendingInstruments]) {
+        if (!entry.def.samples || typeof entry.ctrl.setSampleFolders !== "function") continue;
+        const opts = controlsOptions(INSTRUMENTS.find((d) => d.id === entry.def.id), { folders });
+        entry.ctrl.setSampleFolders(opts.folders, opts.initialFolder);
       }
     } catch {
-      // Static build or test environment without dev server — keep fallback categories.
-    }
-
-    try {
-      const localRes = await fetch("/__wam/local-samples", { headers: { Accept: "application/json" } });
-      if (localRes.ok) {
-        const localData = await localRes.json();
-        if (localData?.available && localData.sets) {
-          for (const [key, files] of Object.entries(localData.sets)) {
-            if (Array.isArray(files) && files.length > 0) SAMPLE_SETS[key] = files;
-          }
-          for (const entry of [...this._instruments, ...this._pendingInstruments]) {
-            if (typeof entry.ctrl.setSamplePools === "function") {
-              entry.ctrl.setSamplePools(buildLoopPools(), entry.def.samples ?? null);
-              continue;
-            }
-            const setKey = entry.def.samples;
-            if (setKey && localData.sets[setKey]?.length && typeof entry.ctrl.setSampleFiles === "function") {
-              entry.ctrl.setSampleFiles(SAMPLE_SETS[setKey]);
-            }
-          }
-        }
-      }
-    } catch {
-      // Static build or test environment — keep committed fallback sets.
+      // Static build or test environment without dev server — keep fallback folders.
     }
   }
 

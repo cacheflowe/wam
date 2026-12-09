@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-09
 
 ## Vision
 

@@ -1,5 +1,5 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer, sampleLabelFromFile, readFileAsDataUri } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, readFileAsDataUri } from "../global/sample-utils.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import "../ui/step-seq.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
@@ -7,6 +7,8 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/sample-player.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
+import { installSampleCatalog } from "../global/sample-folders.js";
+import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
 
 /** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
 function samplerNoteOptions(rootMidi, scaleName) {
@@ -48,7 +50,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 
   /** Dynamic pattern role for shared Playback.randomize() / Evolve: melodic roles when pitched, folder-matched drum roles otherwise. */
   get patternRole() {
-    const cat = this._activeCategory ?? "";
+    const cat = this.activeFolder ?? "";
     if (this._melodicMode) {
       if (/bass/i.test(cat)) return "bass";
       if (/pad/i.test(cat)) return "pad";
@@ -114,13 +116,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
-    this._samples = new Map(); // key → { buffer, reverseBuffer, label }
-    this._catalog = new Map(); // key → { url, label } (lazy, decoded on demand)
-    this._loadingPromises = new Map(); // key → Promise<string|null>
-    this._categories = []; // [{ id, label, melodic?, files: [{ label, file }] }]
-    this._activeCategory = null;
-    this._sampleKeys = []; // ordered list of keys in active category/set
-    this._activeSampleKey = null;
+    this._initSampleCatalog(); // folders + lazy per-key decode (global/sample-folders.js)
 
     // Sample gain boost (1 = unity; 1.6 default gives samples +4 dB headroom alongside synths)
     this.boost = 1.6;
@@ -169,172 +165,6 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     for (const { label, file } of files) {
       await this.loadSample(basePath + file, label);
     }
-  }
-
-  /**
-   * Register sample descriptors without eagerly decoding every file.
-   * Only the active sample is decoded upfront; others decode on selection.
-   */
-  registerSamples(basePath, files, { selectFirst = true, selectKey = null } = {}) {
-    this._sampleKeys = [];
-    for (const { label, file } of files || []) {
-      const key = (basePath ?? "") + file;
-      const existingDataUri = this._catalog.get(key)?.dataUri ?? null;
-      this._catalog.set(key, {
-        url: existingDataUri || key,
-        label: label || key,
-        ...(existingDataUri ? { dataUri: existingDataUri } : {}),
-      });
-      if (!this._sampleKeys.includes(key)) this._sampleKeys.push(key);
-    }
-    const target = selectKey && this._sampleKeys.includes(selectKey)
-      ? selectKey
-      : selectFirst
-        ? (this._sampleKeys[0] ?? null)
-        : null;
-    this._activeSampleKey = null;
-    if (target) this.selectSample(target);
-  }
-
-  /** Return embedded `data:` URI associated with `key`, if any. */
-  getSampleDataUri(key) {
-    return this._catalog.get(key)?.dataUri ?? null;
-  }
-
-  /** Attach an embedded `data:` URI to `key` so decoding uses it instead of fetching over the network. */
-  setSampleDataUri(key, dataUri) {
-    if (!key || typeof dataUri !== "string" || !dataUri.startsWith("data:")) return;
-    const prev = this._catalog.get(key);
-    const label = prev?.label || sampleLabelFromFile(decodeURIComponent(key.split("/").pop() || key));
-    this._catalog.set(key, { url: dataUri, label, dataUri });
-    if (prev && prev.url !== dataUri) {
-      this._samples.delete(key);
-    }
-  }
-
-  /**
-   * Ensure a registered sample key is fetched and decoded into AudioBuffers.
-   * Deduplicates concurrent requests for the same key.
-   */
-  ensureSampleLoaded(key) {
-    if (!key) return Promise.resolve(null);
-    if (this._samples.has(key)) return Promise.resolve(key);
-    if (this._loadingPromises.has(key)) return this._loadingPromises.get(key);
-    const entry = this._catalog.get(key);
-    if (!entry) return Promise.resolve(null);
-
-    const p = this.loadSample(entry.url, entry.label, key)
-      .catch((err) => {
-        console.warn(`[SamplePlayer] Failed to load "${key}":`, err);
-        return null;
-      })
-      .finally(() => {
-        this._loadingPromises.delete(key);
-      });
-    this._loadingPromises.set(key, p);
-    return p;
-  }
-
-  /**
-   * Provide categorized sample folders: [{ id, label, melodic?, files: [{ label, file }] }].
-   */
-  setCategories(categories, initialCategoryId = null) {
-    this._categories = Array.isArray(categories) ? categories : [];
-    if (this._categories.length === 0) return false;
-    const targetId = this._categories.some((c) => c.id === initialCategoryId)
-      ? initialCategoryId
-      : this._categories[0].id;
-    return this.selectCategory(targetId);
-  }
-
-  /**
-   * Switch active sample category and lazily decode its selected sample.
-   */
-  selectCategory(categoryId, { selectKey = null } = {}) {
-    const cat = this._categories.find((c) => c.id === categoryId);
-    if (!cat) return false;
-    this._activeCategory = cat.id;
-    this.registerSamples("", cat.files, { selectFirst: true, selectKey });
-    return true;
-  }
-
-  selectSample(key) {
-    if (this._samples.has(key)) {
-      this._activeSampleKey = key;
-      return Promise.resolve(key);
-    }
-    if (this._catalog.has(key)) {
-      this._activeSampleKey = key;
-      return this.ensureSampleLoaded(key);
-    }
-    return Promise.resolve(null);
-  }
-
-  /** Register an external/bundled sample URL or embedded `data:` URI and select it for lazy decode. */
-  registerExternalSample(key, label = null, dataUri = null) {
-    if (!key) return Promise.resolve(null);
-    const resolvedDataUri =
-      typeof dataUri === "string" && dataUri.startsWith("data:")
-        ? dataUri
-        : key.startsWith("data:")
-          ? key
-          : null;
-    const sourceUrl = resolvedDataUri || key;
-    const cleanLabel = label || sampleLabelFromFile(decodeURIComponent(key.split("/").pop() || key));
-    const prev = this._catalog.get(key);
-    if (!prev || (resolvedDataUri && prev.dataUri !== resolvedDataUri)) {
-      this._catalog.set(key, {
-        url: sourceUrl,
-        label: prev?.label || cleanLabel,
-        ...(resolvedDataUri ? { dataUri: resolvedDataUri } : {}),
-      });
-      if (resolvedDataUri && prev?.url !== resolvedDataUri) {
-        this._samples.delete(key);
-      }
-    }
-    if (!this._sampleKeys.includes(key)) {
-      this._sampleKeys.push(key);
-    }
-    return this.selectSample(key);
-  }
-
-  /** Step backward (-1) or forward (+1) through the current sample list. */
-  stepSample(dir = 1) {
-    const n = this._sampleKeys.length;
-    if (!n) return null;
-    const cur = Math.max(0, this._sampleKeys.indexOf(this._activeSampleKey));
-    const next = this._sampleKeys[(cur + dir + n) % n];
-    this.selectSample(next);
-    return next;
-  }
-
-  getSample(key) {
-    return this._samples.get(key) || null;
-  }
-
-  getRandomSample() {
-    if (this._sampleKeys.length === 0) return null;
-    const key = this._sampleKeys[Math.floor(Math.random() * this._sampleKeys.length)];
-    if (!this._samples.has(key)) this.ensureSampleLoaded(key);
-    const decoded = this._samples.get(key);
-    const label = decoded?.label ?? this._catalog.get(key)?.label ?? key;
-    return { ...(decoded || {}), label, key };
-  }
-
-  get loaded() {
-    return this._samples.size > 0 || this._catalog.size > 0;
-  }
-  get categories() {
-    return this._categories;
-  }
-  get activeCategory() {
-    return this._activeCategory;
-  }
-  get sampleKeys() {
-    return this._sampleKeys;
-  }
-  get activeSampleKey() {
-    return this._activeSampleKey;
   }
 
   // ---- Playback ----
@@ -483,6 +313,7 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
     this._triggerRatcheted(s, subTime, subStepDur, (t, dur) => this.trigger(midi, dur, 0.8, t));
   }
 }
+installSampleCatalog(WebAudioSamplePlayer.prototype);
 
 // ---- Controls companion component ----
 
@@ -501,10 +332,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
 
   constructor() {
     super();
-    this._categoryWrap = null;
-    this._categorySelect = null;
-    this._fileSelect = null;
-    this._pendingRestore = null;
+    this._picker = null; // SampleFolderPicker (Folder + Sample dropdowns)
     this._melodicMode = true;
     this._chordSize = 1;
     this._rootMidi = 29;
@@ -532,12 +360,18 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
   }
 
   stepPreset(dir = 1) {
-    const next = this._instrument?.stepSample(dir);
-    if (next && this._fileSelect) {
-      this._fileSelect.value = next;
-      this._auditionIfRunning(next);
-      this._emitChange();
-    }
+    this._picker?.step(dir);
+  }
+
+  /** Folder dropdown (kept for tests / callers that poke the DOM). */
+  get _categorySelect() {
+    return this._picker?.folderSelect ?? null;
+  }
+  get _categoryWrap() {
+    return this._picker?.folderWrap ?? null;
+  }
+  get _fileSelect() {
+    return this._picker?.fileSelect ?? null;
   }
 
   _buildControls(controls, expanded, mkSlider, ctx, options) {
@@ -546,51 +380,20 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     // ---- Sample selection ----
     const { el: sampleEl, controls: sampleCtrl } = createSection("Sample");
 
-    // Category dropdown (shown when multiple categories are available)
-    this._categoryWrap = createCtrl("Folder", { tooltip: "Choose sample category folder." });
-    this._categorySelect = document.createElement("select");
-    this._categorySelect.className = "wam-select";
-    this._categorySelect.addEventListener("change", () => {
-      this._applyCategorySelection(this._categorySelect.value, { userInitiated: true });
-      this._emitChange();
+    // Folder + Sample dropdowns (shared with Break Slicer / Loop Player)
+    this._picker = new SampleFolderPicker({
+      backend: catalogBackend(() => this._instrument),
+      fileLabel: "Sample",
+      noun: "sample",
+      onSelect: (key, { user }) => {
+        if (!user) return;
+        this._auditionIfRunning(key);
+        this._emitChange();
+      },
+      onFolder: (folder, { user }) => {
+        if (user && folder.melodic === true && !this._melodicMode) this._setMelodicState(true);
+      },
     });
-    this._categoryWrap.appendChild(this._categorySelect);
-    this._categoryWrap.hidden = true;
-
-    // File dropdown + ◀ ▶ stepper
-    const fileWrap = createCtrl("Sample", { tooltip: "Select sample file. ◀ ▶ step through the folder." });
-    this._fileSelect = document.createElement("select");
-    this._fileSelect.className = "wam-select";
-    this._fileSelect.style.cssText = "flex:1 1 auto;min-width:0;";
-
-    const fileRow = document.createElement("div");
-    fileRow.className = "wam-preset-row";
-    fileRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
-    const mkStepBtn = (label, dir, title) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.className = "wam-action-btn wam-preset-step";
-      b.title = title;
-      b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
-      b.addEventListener("click", () => {
-        const next = this._instrument?.stepSample(dir);
-        if (next && this._fileSelect) {
-          this._fileSelect.value = next;
-          this._auditionIfRunning(next);
-          this._emitChange();
-        }
-      });
-      return b;
-    };
-    fileRow.append(mkStepBtn("◀", -1, "Previous sample"), this._fileSelect, mkStepBtn("▶", 1, "Next sample"));
-
-    this._fileSelect.addEventListener("change", () => {
-      const val = this._fileSelect.value;
-      this._instrument.selectSample(val);
-      this._auditionIfRunning(val);
-      this._emitChange();
-    });
-    fileWrap.appendChild(fileRow);
 
     // Chord size (only effective in melodic mode)
     const chordWrap = createCtrl("Chord", { tooltip: "Number of notes per step trigger (melodic mode)." });
@@ -610,7 +413,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     });
     chordWrap.appendChild(this._chordSizeSelect);
 
-    sampleCtrl.appendChild(enumStack(this._categoryWrap, fileWrap, chordWrap));
+    sampleCtrl.appendChild(enumStack(this._picker.folderWrap, this._picker.fileWrap, chordWrap));
 
     // Random sample picker + preview trigger
     const randWrap = createCtrl("Actions", { tooltip: "Pick a random sample in this folder or audition the active sample." });
@@ -621,14 +424,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     randBtn.textContent = "PICK";
     randBtn.title = "Pick a random sample from the current folder";
     randBtn.addEventListener("click", () => {
-      if (!this._instrument?.loaded) return;
-      const sample = this._instrument.getRandomSample();
-      if (sample) {
-        this._instrument.selectSample(sample.key);
-        this._fileSelect.value = sample.key;
-        this._auditionIfRunning(sample.key);
-        this._emitChange();
-      }
+      this._picker.pickRandom();
     });
     const playBtn = document.createElement("button");
     playBtn.className = "wam-wave-btn";
@@ -716,13 +512,13 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     this._instrument.chordSize = this._chordSize;
     this._createSequencer(expanded, color);
 
-    // Load samples: categorized library (lazy) or flat file list
-    this._basePath = options.basePath ?? "";
-    if (Array.isArray(options.categories) && options.categories.length > 0) {
-      this.setSampleCategories(options.categories, options.initialCategory ?? null);
-    } else if (options.files) {
-      this._populateFileOptions(options.files, this._basePath);
-      this._instrument.registerSamples(this._basePath, options.files);
+    // Load samples: folder library (lazy decode), or a flat file list as one folder
+    const folders = options.folders ?? options.categories;
+    if (Array.isArray(folders) && folders.length > 0) {
+      this.setSampleFolders(folders, options.initialFolder ?? options.initialCategory ?? null);
+    } else if (options.files?.length) {
+      const base = options.basePath ?? "";
+      this.setSampleFolders([{ id: "files", label: "Samples", files: options.files.map((f) => ({ ...f, file: base + f.file })) }]);
     }
   }
 
@@ -737,36 +533,14 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     });
   }
 
-  _populateFileOptions(files, basePath = "") {
-    if (!this._fileSelect) return;
-    this._fileSelect.innerHTML = "";
-    for (const { label, file } of files || []) {
-      const opt = document.createElement("option");
-      opt.value = basePath + file;
-      opt.textContent = label;
-      this._fileSelect.appendChild(opt);
-    }
-  }
-
   /**
-   * Load an embedded `data:audio/...;base64,...` sample (e.g. from drag-and-drop),
-   * register it as the active sample, and survive async manifest population.
-   * @param {string} fileName
-   * @param {string} dataUri
+   * Load an embedded `data:audio/...;base64,...` sample (e.g. from drag-and-drop)
+   * and select it; it is saved with the song as `fileData`.
    * @returns {Promise<boolean>}
    */
   async loadEmbeddedSample(fileName, dataUri) {
-    if (typeof dataUri !== "string" || !dataUri.startsWith("data:")) return false;
-    const fileKey = String(fileName || "dropped-sample.wav").trim() || "dropped-sample.wav";
-    const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-    this._pendingRestore = {
-      category: this._instrument?.activeCategory ?? null,
-      file: fileKey,
-      fileData: dataUri,
-    };
-    this._ensureSelectOption(this._fileSelect, fileKey, label);
-    const loadedKey = await this._instrument?.registerExternalSample(fileKey, label, dataUri);
-    if (!loadedKey) return false;
+    const key = await this._picker?.loadEmbedded(fileName, dataUri);
+    if (!key) return false;
     this._emitChange();
     return true;
   }
@@ -783,85 +557,17 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     }
   }
 
-  _applyCategorySelection(categoryId, { userInitiated = false, selectKey = null } = {}) {
-    const cats = this._instrument?.categories ?? [];
-    const cat = cats.find((c) => c.id === categoryId) ?? cats[0];
-    if (!cat) return false;
-    this._instrument.selectCategory(cat.id, { selectKey });
-    if (this._categorySelect) this._categorySelect.value = cat.id;
-    this._populateFileOptions(cat.files, "");
-    if (this._fileSelect && this._instrument.activeSampleKey) {
-      this._fileSelect.value = this._instrument.activeSampleKey;
-    }
-    if (userInitiated && cat.melodic === true && !this._melodicMode) {
-      this._setMelodicState(true);
-    }
-    return true;
-  }
-
   /**
-   * Update available sample categories (e.g. when `/__wam/samples` resolves).
-   * Preserves or re-applies any saved `{ category, file, fileData }` state from `fromJSON`.
+   * Set the sample folders (initially, or when `/__wam/samples` resolves).
+   * Keeps the current or restored `{ folder, file, fileData }` selection.
    */
-  setSampleCategories(categories, preferredCategoryId = null) {
-    if (!this._instrument || !Array.isArray(categories) || categories.length === 0) return;
-    const savedCat = this._pendingRestore?.category || this._instrument.activeCategory || preferredCategoryId;
-    const savedFile = this._pendingRestore?.file || this._fileSelect?.value || "";
-    const savedFileData = this._pendingRestore?.fileData ?? this._instrument.getSampleDataUri(savedFile) ?? null;
-
-    this._instrument.setCategories(categories, savedCat);
-    if (this._categorySelect) {
-      this._categorySelect.innerHTML = "";
-      for (const cat of categories) {
-        const opt = document.createElement("option");
-        opt.value = cat.id;
-        opt.textContent = `${cat.label} (${cat.files.length})`;
-        this._categorySelect.appendChild(opt);
-      }
-    }
-    if (this._categoryWrap) {
-      this._categoryWrap.hidden = categories.length <= 1;
-    }
-
-    const resolvedMatch = this._findMatchingSample(categories, savedCat, savedFile);
-    const targetCat = resolvedMatch?.categoryId
-      ?? (categories.some((c) => c.id === savedCat) ? savedCat : (preferredCategoryId ?? categories[0].id));
-    if (resolvedMatch?.file && savedFileData) {
-      this._instrument.setSampleDataUri(resolvedMatch.file, savedFileData);
-    }
-    this._applyCategorySelection(targetCat, {
-      userInitiated: false,
-      selectKey: resolvedMatch?.file ?? null,
-    });
-    if (!resolvedMatch && savedFile) {
-      const label = sampleLabelFromFile(decodeURIComponent(savedFile.split("/").pop() || savedFile));
-      this._ensureSelectOption(this._fileSelect, savedFile, label);
-      this._instrument.registerExternalSample(savedFile, label, savedFileData);
-    }
+  setSampleFolders(folders, preferredFolderId = null) {
+    this._picker?.setFolders(folders, preferredFolderId);
   }
 
-  /** Match exact sample URL or fallback to matching filename across categories. */
-  _findMatchingSample(categories, categoryHint, fileUrl) {
-    if (!fileUrl) return null;
-    const basename = decodeURIComponent(fileUrl.split("/").pop() || "");
-    const ordered = categoryHint
-      ? [
-          ...categories.filter((c) => c.id === categoryHint),
-          ...categories.filter((c) => c.id !== categoryHint),
-        ]
-      : categories;
-
-    for (const cat of ordered) {
-      const exact = cat.files.find((f) => f.file === fileUrl);
-      if (exact) return { categoryId: cat.id, file: exact.file };
-    }
-    if (basename) {
-      for (const cat of ordered) {
-        const byName = cat.files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === basename);
-        if (byName) return { categoryId: cat.id, file: byName.file };
-      }
-    }
-    return null;
+  /** Older name for `setSampleFolders`. */
+  setSampleCategories(categories, preferredCategoryId = null) {
+    this.setSampleFolders(categories, preferredCategoryId);
   }
 
   // ---- Subclass hooks ----
@@ -906,55 +612,13 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
   // ---- Serialization ----
 
   _extendJSON(obj) {
-    if (this._instrument?.activeCategory) {
-      obj.category = this._instrument.activeCategory;
-    }
-    obj.file = this._fileSelect?.value || this._instrument?.activeSampleKey || "";
-    const fileData = this._instrument?.getSampleDataUri?.(obj.file);
-    if (fileData && obj.file !== fileData) {
-      obj.fileData = fileData;
-    }
+    Object.assign(obj, this._picker?.toJSON() ?? {});
     obj.melodicMode = this._melodicMode;
     obj.chordSize = this._chordSize;
   }
 
-  _ensureSelectOption(select, value, label) {
-    if (!select || !value) return;
-    if (![...select.options].some((o) => o.value === value)) {
-      const opt = document.createElement("option");
-      opt.value = value;
-      opt.textContent = label || sampleLabelFromFile(decodeURIComponent(value.split("/").pop() || value));
-      select.appendChild(opt);
-    }
-    select.value = value;
-  }
-
   _restoreExtra(obj) {
-    const fileData = typeof obj.fileData === "string" && obj.fileData.startsWith("data:") ? obj.fileData : null;
-    const fileKey = obj.file || (fileData ? "embedded-sample" : "");
-    if (obj.category || fileKey) {
-      this._pendingRestore = { category: obj.category ?? null, file: fileKey || null, fileData };
-    }
-    const cats = this._instrument?.categories ?? [];
-    if (cats.length > 0 && (obj.category || fileKey)) {
-      const match = this._findMatchingSample(cats, obj.category, fileKey);
-      const targetCat = match?.categoryId ?? (cats.some((c) => c.id === obj.category) ? obj.category : null);
-      if (targetCat && match?.file) {
-        if (fileData) this._instrument?.setSampleDataUri(match.file, fileData);
-        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: match.file });
-      } else if (fileKey) {
-        if (targetCat) this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: null });
-        const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-        this._ensureSelectOption(this._fileSelect, fileKey, label);
-        this._instrument?.registerExternalSample(fileKey, label, fileData);
-      } else if (targetCat) {
-        this._applyCategorySelection(targetCat, { userInitiated: false, selectKey: null });
-      }
-    } else if (fileKey) {
-      const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-      this._ensureSelectOption(this._fileSelect, fileKey, label);
-      this._instrument?.registerExternalSample(fileKey, label, fileData);
-    }
+    this._picker?.restore(obj);
     if (obj.melodicMode != null) {
       this._setMelodicState(obj.melodicMode);
     }

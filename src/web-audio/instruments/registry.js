@@ -10,7 +10,10 @@
  *   options       constructor options (2nd arg) — omit for the class default
  *   fx            default FX settings for the controls' FX unit (bpm is added at bind)
  *   sequenced     true → driven by Controls.step() (pattern tracks); false → owns its timing
- *   samples       name of an app-provided sample set (sample-based types only)
+ *   samples       sample-based types: { folders: "all" | "loops", folder } — which library folders
+ *                 the Folder dropdown offers, and the folder a new track starts in
+ *   hidden        kept so old songs load, not shown in "+ Add Instrument"
+ *   replacedBy    hidden legacy id → the type it loads as (`migrateInstrument`)
  *
  * Importing this module registers every instrument's Controls element.
  */
@@ -28,6 +31,7 @@ import WebAudioLoopPlayer from "./sample-looper.js";
 import WebAudioSamplePlayer from "./sample-player.js";
 import WebAudioSampleSlicer from "./sample-slicer.js";
 import WebAudioVocoderFx from "../fx/fx-vocoder.js";
+import { filterFolders } from "../global/sample-folders.js";
 
 const LOOP_OPTIONS = Object.freeze({
   speedMultiplier: 1,
@@ -37,6 +41,15 @@ const LOOP_OPTIONS = Object.freeze({
   reverseChance: 0.04,
   volume: 0.8,
   useTimeStretch: true,
+});
+
+const LOOP_DEF = Object.freeze({
+  id: "loop", label: "Loop Player", color: "#8fa", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
+  sequenced: false, options: LOOP_OPTIONS, samples: { folders: "loops", folder: "09-breaks" },
+});
+const SAMPLER_DEF = Object.freeze({
+  id: "sampler", label: "Sampler", color: "#f8a", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
+  sequenced: true, samples: { folders: "all", folder: "01-kick" },
 });
 
 /** @type {ReadonlyArray<object>} in palette order */
@@ -64,42 +77,28 @@ export const INSTRUMENTS = Object.freeze([
     id: "blipfx", label: "BlipFX", color: "#fa8", Instrument: WebAudioSynthBlipFX, controlsTag: "wam-synth-blipfx-controls", sequenced: true,
     options: { volume: 0.5 },
   },
-  {
-    id: "loop-breaks", label: "Loop Player (Breaks)", color: "#8fa", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
-    sequenced: false, options: LOOP_OPTIONS, samples: "breaks",
-  },
+  LOOP_DEF,
   {
     id: "slicer", label: "Break Slicer", color: "#4f8", Instrument: WebAudioSampleSlicer, controlsTag: "wam-sample-slicer-controls",
-    sequenced: true, samples: "breaks", samplePools: ["breaks", "percloops", "vocals"],
+    sequenced: true, samples: { folders: "loops", folder: "09-breaks" },
   },
-  {
-    id: "loop-perc", label: "Loop Player (Perc)", color: "#8df", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
-    sequenced: false, options: LOOP_OPTIONS, samples: "percloops",
-  },
-  {
-    id: "sampler", label: "Sampler", color: "#f8a", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "kicks", sampleCategory: "01-kick",
-  },
-  // Legacy sampler IDs kept for saved songs/sessions (hidden from "+ Add Instrument" palette)
-  {
-    id: "sampler-kicks", label: "Sampler (Kicks)", color: "#f8a", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "kicks", sampleCategory: "01-kick", hidden: true,
-  },
-  {
-    id: "sampler-snares", label: "Sampler (Snares)", color: "#fa8", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "snares", sampleCategory: "02-snare", hidden: true,
-  },
-  {
-    id: "sampler-hits", label: "Sampler (Hits)", color: "#8af", Instrument: WebAudioSamplePlayer, controlsTag: "wam-sample-player-controls",
-    sequenced: true, samples: "hits", sampleCategory: "04-perc", hidden: true,
-  },
+  SAMPLER_DEF,
+  // Legacy per-folder ids, kept so saved songs / sessions load (hidden from "+ Add Instrument").
+  // `migrateInstrument` turns them into the unified type with the matching folder.
+  ...[
+    ["loop-breaks", "Loop Player (Breaks)", "#8fa", "loop", "09-breaks"],
+    ["loop-perc", "Loop Player (Perc)", "#8df", "loop", "10-perc-loops"],
+    ["loop-vocals", "Loop Player (Vocals)", "rgb(192, 157, 68)", "loop", "11-vocals"],
+    ["sampler-kicks", "Sampler (Kicks)", "#f8a", "sampler", "01-kick"],
+    ["sampler-snares", "Sampler (Snares)", "#fa8", "sampler", "02-snare"],
+    ["sampler-hits", "Sampler (Hits)", "#8af", "sampler", "04-perc"],
+  ].map(([id, label, color, replacedBy, folder]) => {
+    const base = replacedBy === "loop" ? LOOP_DEF : SAMPLER_DEF;
+    return { ...base, id, label, color, hidden: true, replacedBy, samples: { ...base.samples, folder } };
+  }),
   {
     id: "vocoder", label: "Vocoder", color: "#4fd", Instrument: WebAudioVocoderFx, controlsTag: "wam-vocoder-fx-controls",
     sequenced: false, noFx: true,
-  },
-  {
-    id: "loop-vocals", label: "Loop Player (Vocals)", color: "rgb(192, 157, 68)", Instrument: WebAudioLoopPlayer, controlsTag: "wam-sample-looper-controls",
-    sequenced: false, options: LOOP_OPTIONS, samples: "vocals",
   },
 ]);
 
@@ -121,22 +120,32 @@ export function createInstrument(idOrDef, ctx) {
 /**
  * Options for `controls.bind(instrument, ctx, options)`.
  * @param {object} def
- * @param {{ bpm?: number, files?: string[], categories?: object[] }} [o]  files/categories: app-provided sample catalog
+ * @param {{ bpm?: number, folders?: object[] }} [o]  folders: the app's sample folder library
+ *   ([{ id, label, melodic?, files }]); filtered to what this type offers (`def.samples.folders`)
  */
-export function controlsOptions(def, { bpm, files, categories, pools } = {}) {
+export function controlsOptions(def, { bpm, folders } = {}) {
   const opts = { color: def.color };
   if (!def.noFx) opts.fx = { bpm, ...(def.fx ?? {}) };
   if (def.samples) {
-    opts.files = files ?? [];
-    opts.basePath = "";
-    if (Array.isArray(categories) && categories.length > 0 && def.sampleCategory) {
-      opts.categories = categories;
-      opts.initialCategory = def.sampleCategory;
-    }
-    if (Array.isArray(pools) && pools.length > 0 && def.samplePools) {
-      opts.pools = pools;
-      opts.initialPool = def.samples;
-    }
+    opts.folders = filterFolders(folders, def.samples.folders);
+    opts.initialFolder = def.samples.folder ?? null;
   }
   return opts;
+}
+
+/**
+ * Bring a saved instrument entry (`{ id, state, … }`) up to date: hidden legacy
+ * ids load as the type that replaced them, with their folder filled in when the
+ * save didn't name one. Returns a new object; the input is untouched.
+ */
+export function migrateInstrument(entry) {
+  const def = instrumentDef(entry?.id);
+  if (!def?.replacedBy) return entry;
+  const state = entry.state ?? {};
+  const hasFolder = state.folder != null || state.category != null || state.pool != null;
+  return {
+    ...entry,
+    id: def.replacedBy,
+    state: hasFolder ? state : { ...state, folder: def.samples?.folder ?? null },
+  };
 }

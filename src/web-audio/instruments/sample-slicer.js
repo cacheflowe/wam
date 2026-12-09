@@ -1,10 +1,12 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer, sampleLabelFromFile, isAudioFile, readFileAsDataUri } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, isAudioFile, readFileAsDataUri } from "../global/sample-utils.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { Events } from "../global/events.js";
+import { installSampleCatalog } from "../global/sample-folders.js";
+import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
 import "../ui/step-seq.js";
 import "../ui/waveform.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
@@ -209,13 +211,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   constructor(ctx, preset = "Default") {
     super(ctx, null);
 
-    this._samples = new Map(); // key → { buffer, reverseBuffer, label, detectedBars, peaks }
-    this._catalog = new Map(); // key → { url, label, dataUri? }
-    this._loadingPromises = new Map();
-    this._pools = []; // [{ id, label, files: [{ label, file }] }]
-    this._activePool = null;
-    this._sampleKeys = [];
-    this._activeSampleKey = null;
+    this._initSampleCatalog(); // folders + lazy per-key decode (global/sample-folders.js); entries add detectedBars, peaks
     this._activeVoices = [];
     this.lastTriggeredSlice = -1;
 
@@ -285,146 +281,6 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     return sampleKey;
   }
 
-  registerSamples(basePath, files, { selectFirst = true, selectKey = null } = {}) {
-    this._sampleKeys = [];
-    for (const { label, file } of files || []) {
-      const key = (basePath ?? "") + file;
-      const existingDataUri = this._catalog.get(key)?.dataUri ?? null;
-      this._catalog.set(key, {
-        url: existingDataUri || key,
-        label: label || key,
-        ...(existingDataUri ? { dataUri: existingDataUri } : {}),
-      });
-      if (!this._sampleKeys.includes(key)) this._sampleKeys.push(key);
-    }
-    const target = selectKey && this._sampleKeys.includes(selectKey)
-      ? selectKey
-      : selectFirst
-        ? (this._sampleKeys[0] ?? null)
-        : null;
-    this._activeSampleKey = null;
-    if (target) this.selectSample(target);
-  }
-
-  getSampleDataUri(key) {
-    return this._catalog.get(key)?.dataUri ?? null;
-  }
-
-  setSampleDataUri(key, dataUri) {
-    if (!key || typeof dataUri !== "string" || !dataUri.startsWith("data:")) return;
-    const prev = this._catalog.get(key);
-    const label = prev?.label || sampleLabelFromFile(decodeURIComponent(key.split("/").pop() || key));
-    this._catalog.set(key, { url: dataUri, label, dataUri });
-    if (prev && prev.url !== dataUri) this._samples.delete(key);
-  }
-
-  ensureSampleLoaded(key) {
-    if (!key) return Promise.resolve(null);
-    if (this._samples.has(key)) return Promise.resolve(key);
-    if (this._loadingPromises.has(key)) return this._loadingPromises.get(key);
-    const entry = this._catalog.get(key);
-    if (!entry) return Promise.resolve(null);
-
-    const p = this.loadSample(entry.url, entry.label, key)
-      .catch((err) => {
-        console.warn(`[BreakSlicer] Failed to load "${key}":`, err);
-        return null;
-      })
-      .finally(() => {
-        this._loadingPromises.delete(key);
-      });
-    this._loadingPromises.set(key, p);
-    return p;
-  }
-
-  setPools(pools, initialPoolId = null) {
-    this._pools = Array.isArray(pools) ? pools : [];
-    if (this._pools.length === 0) return false;
-    const targetId = this._pools.some((p) => p.id === initialPoolId) ? initialPoolId : this._pools[0].id;
-    return this.selectPool(targetId);
-  }
-
-  selectPool(poolId, { selectKey = null } = {}) {
-    const pool = this._pools.find((p) => p.id === poolId);
-    if (!pool) return false;
-    this._activePool = pool.id;
-    this.registerSamples("", pool.files, { selectFirst: true, selectKey });
-    return true;
-  }
-
-  selectSample(key) {
-    if (this._samples.has(key)) {
-      this._activeSampleKey = key;
-      this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key } }));
-      return Promise.resolve(key);
-    }
-    if (this._catalog.has(key)) {
-      this._activeSampleKey = key;
-      return this.ensureSampleLoaded(key);
-    }
-    return Promise.resolve(null);
-  }
-
-  registerExternalSample(key, label = null, dataUri = null) {
-    if (!key) return Promise.resolve(null);
-    const resolvedDataUri =
-      typeof dataUri === "string" && dataUri.startsWith("data:")
-        ? dataUri
-        : key.startsWith("data:")
-          ? key
-          : null;
-    const sourceUrl = resolvedDataUri || key;
-    const cleanLabel = label || sampleLabelFromFile(decodeURIComponent(key.split("/").pop() || key));
-    const prev = this._catalog.get(key);
-    if (!prev || (resolvedDataUri && prev.dataUri !== resolvedDataUri)) {
-      this._catalog.set(key, {
-        url: sourceUrl,
-        label: prev?.label || cleanLabel,
-        ...(resolvedDataUri ? { dataUri: resolvedDataUri } : {}),
-      });
-      if (resolvedDataUri && prev?.url !== resolvedDataUri) {
-        this._samples.delete(key);
-      }
-    }
-    if (!this._sampleKeys.includes(key)) {
-      this._sampleKeys.push(key);
-    }
-    return this.selectSample(key);
-  }
-
-  stepSample(dir = 1) {
-    const n = this._sampleKeys.length;
-    if (!n) return null;
-    const cur = Math.max(0, this._sampleKeys.indexOf(this._activeSampleKey));
-    const next = this._sampleKeys[(cur + dir + n) % n];
-    this.selectSample(next);
-    return next;
-  }
-
-  getRandomSample() {
-    if (this._sampleKeys.length === 0) return null;
-    const key = this._sampleKeys[Math.floor(Math.random() * this._sampleKeys.length)];
-    if (!this._samples.has(key)) this.ensureSampleLoaded(key);
-    const decoded = this._samples.get(key);
-    const label = decoded?.label ?? this._catalog.get(key)?.label ?? key;
-    return { ...(decoded || {}), label, key };
-  }
-
-  get loaded() {
-    return this._samples.size > 0 || this._catalog.size > 0;
-  }
-  get pools() {
-    return this._pools;
-  }
-  get activePool() {
-    return this._activePool;
-  }
-  get sampleKeys() {
-    return this._sampleKeys;
-  }
-  get activeSampleKey() {
-    return this._activeSampleKey;
-  }
   get activeEntry() {
     return this._activeSampleKey ? (this._samples.get(this._activeSampleKey) ?? null) : null;
   }
@@ -749,6 +605,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this.stop();
   }
 }
+installSampleCatalog(WebAudioSampleSlicer.prototype);
 
 // ---- Controls companion component ----
 
@@ -769,9 +626,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
   constructor() {
     super();
-    this._poolWrap = null;
-    this._poolSelect = null;
-    this._fileSelect = null;
+    this._picker = null; // SampleFolderPicker (Folder + Loop dropdowns)
     this._waveCanvas = null;
     this._waveWrap = null;
     this._waveEmpty = null;
@@ -781,7 +636,6 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._padEls = [];
     this._stripJamBtns = [];
     this._pendingJamSlice = null;
-    this._pendingRestore = null;
     this._activeSlice = -1;
     this._sliceFlashTimers = [];
     this._onSampleLoaded = () => this._drawWaveform();
@@ -842,12 +696,18 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   }
 
   stepPreset(dir = 1) {
-    const next = this._instrument?.stepSample(dir);
-    if (next && this._fileSelect) {
-      this._fileSelect.value = next;
-      this._auditionIfRunning(next);
-      this._emitChange();
-    }
+    this._picker?.step(dir);
+  }
+
+  /** Folder / file dropdowns (kept for tests / callers that poke the DOM). */
+  get _poolSelect() {
+    return this._picker?.folderSelect ?? null;
+  }
+  get _poolWrap() {
+    return this._picker?.folderWrap ?? null;
+  }
+  get _fileSelect() {
+    return this._picker?.fileSelect ?? null;
   }
 
   jamSlot(subIndex) {
@@ -920,45 +780,21 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     // ---- Sample section ----
     const { el: sampleEl, controls: sampleCtrl } = createSection("Sample");
 
-    this._poolWrap = createCtrl("Pool", { tooltip: "Loop pool (Breaks / Perc / Vocals)." });
-    this._poolSelect = document.createElement("select");
-    this._poolSelect.className = "wam-select";
-    this._poolSelect.addEventListener("change", () => {
-      this._applyPoolSelection(this._poolSelect.value);
-      this._emitChange();
+    // Folder + Loop dropdowns (shared with Sampler / Loop Player)
+    this._picker = new SampleFolderPicker({
+      backend: catalogBackend(() => this._instrument),
+      fileLabel: "Loop",
+      fileTooltip: "Select a breakbeat or loop. ◀ ▶ step through the folder. Drop any audio file onto the waveform.",
+      noun: "loop",
+      onSelect: (key, { user }) => {
+        this._drawWaveform();
+        if (!user) return;
+        this._auditionIfRunning(key);
+        this._emitChange();
+      },
     });
-    this._poolWrap.appendChild(this._poolSelect);
-    this._poolWrap.hidden = true;
 
-    const fileWrap = createCtrl("Loop", { tooltip: "Select breakbeat or loop. Drop any audio file onto the waveform." });
-    this._fileSelect = document.createElement("select");
-    this._fileSelect.className = "wam-select";
-    this._fileSelect.style.cssText = "flex:1 1 auto;min-width:0;";
-
-    const fileRow = document.createElement("div");
-    fileRow.className = "wam-preset-row";
-    fileRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
-    const mkStepBtn = (label, dir, title) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = label;
-      b.className = "wam-action-btn wam-preset-step";
-      b.title = title;
-      b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
-      b.addEventListener("click", () => this.stepPreset(dir));
-      return b;
-    };
-    fileRow.append(mkStepBtn("◀", -1, "Previous loop"), this._fileSelect, mkStepBtn("▶", 1, "Next loop"));
-
-    this._fileSelect.addEventListener("change", () => {
-      const val = this._fileSelect.value;
-      this._instrument.selectSample(val);
-      this._auditionIfRunning(val);
-      this._emitChange();
-    });
-    fileWrap.appendChild(fileRow);
-
-    sampleCtrl.appendChild(enumStack(this._poolWrap, fileWrap));
+    sampleCtrl.appendChild(enumStack(this._picker.folderWrap, this._picker.fileWrap));
 
     const actionWrap = createCtrl("Actions", { tooltip: "Pick a random loop or reset to a straight 1→N slice sequence." });
     const actionRow = document.createElement("div");
@@ -967,17 +803,8 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     pickBtn.type = "button";
     pickBtn.className = "wam-wave-btn";
     pickBtn.textContent = "PICK";
-    pickBtn.title = "Pick a random loop from the active pool";
-    pickBtn.addEventListener("click", () => {
-      if (!this._instrument?.loaded) return;
-      const sample = this._instrument.getRandomSample();
-      if (sample) {
-        this._instrument.selectSample(sample.key);
-        this._fileSelect.value = sample.key;
-        this._auditionIfRunning(sample.key);
-        this._emitChange();
-      }
-    });
+    pickBtn.title = "Pick a random loop from the active folder";
+    pickBtn.addEventListener("click", () => this._picker.pickRandom());
     const straightBtn = document.createElement("button");
     straightBtn.type = "button";
     straightBtn.className = "wam-wave-btn";
@@ -1096,12 +923,13 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     });
     this._createSequencer(expanded, color);
 
-    // Populate pools / files
-    if (Array.isArray(options.pools) && options.pools.length > 0) {
-      this.setSamplePools(options.pools, options.initialPool ?? null);
-    } else if (options.files) {
-      this._populateFileOptions(options.files);
-      this._instrument.registerSamples(options.basePath ?? "", options.files);
+    // Populate folders: the folder library, or a flat file list as one folder
+    const folders = options.folders ?? options.pools;
+    if (Array.isArray(folders) && folders.length > 0) {
+      this.setSampleFolders(folders, options.initialFolder ?? options.initialPool ?? null);
+    } else if (options.files?.length) {
+      const base = options.basePath ?? "";
+      this.setSampleFolders([{ id: "files", label: "Loops", files: options.files.map((f) => ({ ...f, file: base + f.file })) }]);
     }
 
     this._rebuildSlicePads();
@@ -1274,119 +1102,23 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     });
   }
 
-  _populateFileOptions(files) {
-    if (!this._fileSelect) return;
-    this._fileSelect.innerHTML = "";
-    for (const { label, file } of files || []) {
-      const opt = document.createElement("option");
-      opt.value = file;
-      opt.textContent = label;
-      this._fileSelect.appendChild(opt);
-    }
+  /** Set the loop folders (initially, or when the library manifest resolves); keeps the current / restored loop. */
+  setSampleFolders(folders, preferredFolderId = null) {
+    this._picker?.setFolders(folders, preferredFolderId);
   }
 
-  _applyPoolSelection(poolId, { selectKey = null } = {}) {
-    const pools = this._instrument?.pools ?? [];
-    const pool = pools.find((p) => p.id === poolId) ?? pools[0];
-    if (!pool) return false;
-    this._instrument.selectPool(pool.id, { selectKey });
-    if (this._poolSelect) this._poolSelect.value = pool.id;
-    this._populateFileOptions(pool.files);
-    if (this._fileSelect && this._instrument.activeSampleKey) {
-      this._fileSelect.value = this._instrument.activeSampleKey;
-    }
-    return true;
-  }
-
+  /** Older name for `setSampleFolders`. */
   setSamplePools(pools, preferredPoolId = null) {
-    if (!this._instrument || !Array.isArray(pools) || pools.length === 0) return;
-    const savedPool = this._pendingRestore?.pool || this._instrument.activePool || preferredPoolId;
-    const savedFile = this._pendingRestore?.file || this._fileSelect?.value || "";
-    const savedFileData = this._pendingRestore?.fileData ?? this._instrument.getSampleDataUri(savedFile) ?? null;
-
-    this._instrument.setPools(pools, savedPool);
-    if (this._poolSelect) {
-      this._poolSelect.innerHTML = "";
-      for (const p of pools) {
-        const opt = document.createElement("option");
-        opt.value = p.id;
-        opt.textContent = `${p.label} (${p.files.length})`;
-        this._poolSelect.appendChild(opt);
-      }
-    }
-    if (this._poolWrap) this._poolWrap.hidden = pools.length <= 1;
-
-    const match = this._findMatchingSample(pools, savedPool, savedFile);
-    const targetPool = match?.poolId ?? (pools.some((p) => p.id === savedPool) ? savedPool : (preferredPoolId ?? pools[0].id));
-    if (match?.file && savedFileData) {
-      this._instrument.setSampleDataUri(match.file, savedFileData);
-    }
-    this._applyPoolSelection(targetPool, { selectKey: match?.file ?? null });
-    if (!match && savedFile) {
-      const label = sampleLabelFromFile(decodeURIComponent(savedFile.split("/").pop() || savedFile));
-      this._ensureSelectOption(this._fileSelect, savedFile, label);
-      this._instrument.registerExternalSample(savedFile, label, savedFileData);
-    }
+    this.setSampleFolders(pools, preferredPoolId);
   }
 
-  setSampleFiles(files) {
-    if (!Array.isArray(files) || !this._instrument) return;
-    const pools = this._instrument.pools;
-    if (pools.length > 0) {
-      const activeId = this._instrument.activePool || pools[0].id;
-      const updated = pools.map((p) => (p.id === activeId ? { ...p, files } : p));
-      this.setSamplePools(updated, activeId);
-    } else {
-      this._populateFileOptions(files);
-      this._instrument.registerSamples("", files, { selectFirst: true });
-    }
-  }
-
-  _findMatchingSample(pools, poolHint, fileUrl) {
-    if (!fileUrl) return null;
-    const basename = decodeURIComponent(fileUrl.split("/").pop() || "");
-    const ordered = poolHint
-      ? [...pools.filter((p) => p.id === poolHint), ...pools.filter((p) => p.id !== poolHint)]
-      : pools;
-    for (const pool of ordered) {
-      const exact = pool.files.find((f) => f.file === fileUrl);
-      if (exact) return { poolId: pool.id, file: exact.file };
-    }
-    if (basename) {
-      for (const pool of ordered) {
-        const byName = pool.files.find((f) => decodeURIComponent(f.file.split("/").pop() || "") === basename);
-        if (byName) return { poolId: pool.id, file: byName.file };
-      }
-    }
-    return null;
-  }
-
+  /** Load a dropped audio file as the active loop (saved with the song as `fileData`). */
   async loadEmbeddedSample(fileName, dataUri) {
-    if (typeof dataUri !== "string" || !dataUri.startsWith("data:")) return false;
-    const fileKey = String(fileName || "dropped-loop.wav").trim() || "dropped-loop.wav";
-    const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-    this._pendingRestore = {
-      pool: this._instrument?.activePool ?? null,
-      file: fileKey,
-      fileData: dataUri,
-    };
-    this._ensureSelectOption(this._fileSelect, fileKey, label);
-    const loadedKey = await this._instrument?.registerExternalSample(fileKey, label, dataUri);
-    if (!loadedKey) return false;
+    const key = await this._picker?.loadEmbedded(fileName, dataUri);
+    if (!key) return false;
     this._drawWaveform();
     this._emitChange();
     return true;
-  }
-
-  _ensureSelectOption(select, value, label) {
-    if (!select || !value) return;
-    if (![...select.options].some((o) => o.value === value)) {
-      const opt = document.createElement("option");
-      opt.value = value;
-      opt.textContent = label || sampleLabelFromFile(decodeURIComponent(value.split("/").pop() || value));
-      select.appendChild(opt);
-    }
-    select.value = value;
   }
 
   // ---- Sequencer & Scale hooks ----
@@ -1412,14 +1144,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   // ---- Serialization ----
 
   _extendJSON(obj) {
-    if (this._instrument?.activePool) {
-      obj.pool = this._instrument.activePool;
-    }
-    obj.file = this._fileSelect?.value || this._instrument?.activeSampleKey || "";
-    const fileData = this._instrument?.getSampleDataUri?.(obj.file);
-    if (fileData && obj.file !== fileData) {
-      obj.fileData = fileData;
-    }
+    Object.assign(obj, this._picker?.toJSON() ?? {});
     if (this._instrument) {
       if (this._instrument.loopStart > 0) obj.loopStart = this._instrument.loopStart;
       if (this._instrument.loopEnd < 1) obj.loopEnd = this._instrument.loopEnd;
@@ -1443,31 +1168,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       }
     }
     this._onSlicesChanged({ normalizeSteps: false });
-    const fileData = typeof obj.fileData === "string" && obj.fileData.startsWith("data:") ? obj.fileData : null;
-    const fileKey = obj.file || (fileData ? "embedded-loop" : "");
-    if (obj.pool || fileKey) {
-      this._pendingRestore = { pool: obj.pool ?? null, file: fileKey || null, fileData };
-    }
-    const pools = this._instrument?.pools ?? [];
-    if (pools.length > 0 && (obj.pool || fileKey)) {
-      const match = this._findMatchingSample(pools, obj.pool, fileKey);
-      const targetPool = match?.poolId ?? (pools.some((p) => p.id === obj.pool) ? obj.pool : null);
-      if (targetPool && match?.file) {
-        if (fileData) this._instrument?.setSampleDataUri(match.file, fileData);
-        this._applyPoolSelection(targetPool, { selectKey: match.file });
-      } else if (fileKey) {
-        if (targetPool) this._applyPoolSelection(targetPool, { selectKey: null });
-        const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-        this._ensureSelectOption(this._fileSelect, fileKey, label);
-        this._instrument?.registerExternalSample(fileKey, label, fileData);
-      } else if (targetPool) {
-        this._applyPoolSelection(targetPool, { selectKey: null });
-      }
-    } else if (fileKey) {
-      const label = sampleLabelFromFile(decodeURIComponent(fileKey.split("/").pop() || fileKey));
-      this._ensureSelectOption(this._fileSelect, fileKey, label);
-      this._instrument?.registerExternalSample(fileKey, label, fileData);
-    }
+    this._picker?.restore(obj);
   }
 }
 

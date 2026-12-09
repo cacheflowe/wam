@@ -29,15 +29,17 @@ It is not a one-shot sampler:
 | `useTimeStretch` | boolean | `false` | Enables the pitch-shift compensation path (the registry's loop types turn it on) |
 | `loopStart` / `loopEnd` | number (`0..1`) | `0` / `1` | Normalized trim window (serialized cleanly; `MIN_TRIM_SPAN = 0.02`; updates live forward loop points & scales `effectiveOriginalBpm`) |
 
-## File Catalog Contract
+## Folders
 
-The loop player supports folder-discovered loop catalogs via controls/app wiring:
+There is one Loop Player type (`loop`). Its **Folder** dropdown lists the loop folders of the shared sample library (Breaks, Perc Loops, Vocals, …) and **Loop** picks a file inside it; see "Sample folders" in [docs/BACKEND.md](../BACKEND.md#sample-folders-globalsample-foldersjs). Bind with:
 
 ```js
-{ files: [{ label: "Think (4 bars)", file: "think-bad-sister-loop-4.wav" }], basePath: "audio/samples/breaks/" }
+controls.bind(loopPlayer, ctx, { folders: [{ id: "09-breaks", label: "Breaks", files: [{ label: "Think", file: "audio/samples/breaks/think-bad-sister-loop-4.wav" }] }], initialFolder: "09-breaks" });
+// or a flat list, shown as one folder:
+controls.bind(loopPlayer, ctx, { files: [{ label: "Think", file: "think-bad-sister-loop-4.wav" }], basePath: "audio/samples/breaks/" });
 ```
 
-The playground (`samplesConfig` in `src/app/playground.js`) discovers loops with `import.meta.glob("/_assets/samples/09-breaks/*.wav")` (and `10-perc-loops`, vocals, …). When that private asset folder is absent, it falls back to a short built-in list under `public/audio/samples/{breaks,perc-loops,vocals}/`. Registry types `loop-breaks`, `loop-perc` and `loop-vocals` pick the set (`samples` in `instruments/registry.js`). A file can also be loaded directly with `looper.loadByFile(file, bars)`.
+Saved state stores `{ folder, file, fileData? }`. The old `loop-breaks` / `loop-perc` / `loop-vocals` types are hidden and load as `loop` in the matching folder (`migrateInstrument`). A file can also be loaded directly with `looper.loadByFile(file, bars)`.
 
 ## Controls Component
 
