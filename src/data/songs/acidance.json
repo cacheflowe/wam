@@ -1,6 +1,10 @@
 {
   "v": 1,
   "songName": "Acidance",
+
+  "created": "2026-11-25T16:28:09.000Z",
+
+  "modified": "2026-12-05T02:10:16.000Z",
   "transport": {
     "bpm": 127,
     "masterVolume": 1,
@@ -3160,7 +3164,7 @@
           }
         },
         "chain": [0],
-        "pool": "breaks",
+        "folder": "09-breaks",
         "file": "_assets/samples/09-breaks/0037_SamplepackHotpants_loop_4_.wav"
       }
     },
@@ -4356,9 +4360,10 @@
       }
     },
     {
-      "id": "loop-perc",
+      "id": "loop",
       "instanceId": 30,
       "state": {
+        "folder": "10-perc-loops",
         "params": {
           "volume": 0.26,
           "randomChance": 0,

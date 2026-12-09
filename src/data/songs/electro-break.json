@@ -1,6 +1,10 @@
 {
   "v": 1,
   "songName": "Electro Break",
+
+  "created": "2026-05-09T13:38:02.000Z",
+
+  "modified": "2026-08-19T18:35:57.000Z",
   "transport": {
     "bpm": 128,
     "masterVolume": 1,
@@ -658,9 +662,10 @@
       }
     },
     {
-      "id": "loop-perc",
+      "id": "loop",
       "instanceId": 20,
       "state": {
+        "folder": "10-perc-loops",
         "params": {
           "volume": 0.41999998688697815,
           "gainBoost": 1,
