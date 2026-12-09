@@ -8,6 +8,8 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-808.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
+import { Events } from "../global/events.js";
+import "../ui/instrument-source-picker.js";
 
 /**
  * WebAudioSynth808 — Modern pitched 808 sub-bass synthesizer with portamento glide,
@@ -374,6 +376,25 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     shapeCtrl.appendChild(modeWrap);
     this._registerSelect("mode", modeSel);
 
+    // Follow: play a sub under another instrument's notes instead of our own pattern.
+    const followWrap = createCtrl("Follow", {
+      tooltip:
+        "Layer a sub under another track: plays its lowest note, dropped into the 808 range (C1–B2, then Octave), with its note length. Your own pattern is muted while following. Drums (no notes) trigger the scale root.",
+    });
+    const picker = document.createElement("wam-instrument-source-picker");
+    picker.setAttribute("none-label", "Off");
+    picker.className = "wam-808-follow";
+    followWrap.appendChild(picker);
+    shapeCtrl.appendChild(followWrap);
+    this._followPicker = picker;
+    if (this._hostId != null) picker.excludeId = this._hostId;
+    picker.addEventListener("source-change", (e) => {
+      e.stopPropagation();
+      if (picker.value != null) this._pendingFollowId = null;
+      this._setFollowSource(picker.sourceCtrl);
+      this._emitChange();
+    });
+
     shapeCtrl.appendChild(mkSlider("decay"));
     shapeCtrl.appendChild(mkSlider("punch"));
     shapeCtrl.appendChild(mkSlider("pitchSweepSemitones"));
@@ -414,9 +435,111 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     this._seq?.setNoteOptions(scaleNoteOptions(rootMidi, scaleName, 24, 60));
   }
 
-  _extendJSON(obj) {}
+  // ---- Follow (sub layer under another track) ----
 
-  _restoreExtra(obj) {}
+  /** Map a followed note into the 808's sub range: C1–B2, before the Octave param. */
+  static followNote(midi) {
+    let m = midi;
+    while (m > 47) m -= 12;
+    while (m < 24) m += 12;
+    return m;
+  }
+
+  /** Playground hook: our own instance id, hidden from the Follow list (and the sidechain picker). */
+  setSidechainHostId(id) {
+    super.setSidechainHostId?.(id);
+    this._hostId = id;
+    if (this._followPicker) this._followPicker.excludeId = id;
+  }
+
+  /** The followed track's instance id, or null. */
+  get followId() {
+    return this._followSrc ? (this._followPicker?.value ?? null) : null;
+  }
+
+  _setFollowSource(srcCtrl) {
+    const next = srcCtrl && srcCtrl !== this ? srcCtrl : null;
+    if (next === this._followSrc) return;
+    this._onFollowNote ??= (e) => this._playFollowNote(e.detail);
+    this._followSrc?.removeEventListener(Events.NOTE_OUT, this._onFollowNote);
+    this._followSrc = next;
+    this._followSrc?.addEventListener(Events.NOTE_OUT, this._onFollowNote);
+    this.toggleAttribute("data-following", !!next);
+  }
+
+  _playFollowNote(note) {
+    if (!note || note.time == null || !this._instrument) return;
+    // Two 808s following each other would loop forever.
+    if (WebAudioSynth808Controls._followDepth > 0) return;
+    const src = note.notes.length ? Math.min(...note.notes) : this._rootMidi;
+    WebAudioSynth808Controls._followDepth++;
+    try {
+      this._instrument.trigger(WebAudioSynth808Controls.followNote(src), note.duration ?? undefined, note.time);
+    } finally {
+      WebAudioSynth808Controls._followDepth--;
+    }
+  }
+
+  /** While following, our own pattern stays silent (the playhead still runs). */
+  _runStepSlot(slot, result) {
+    if (this._followSrc) return false;
+    return super._runStepSlot(slot, result);
+  }
+
+  /** Playground hook after a song load: links are restored once every track exists, with remapped ids. */
+  restoreLinks({ followId = null } = {}) {
+    this._pendingFollowId = followId;
+    this._applyPendingFollow();
+  }
+
+  _applyPendingFollow() {
+    const picker = this._followPicker;
+    const id = this._pendingFollowId;
+    if (!picker) return;
+    if (id == null) {
+      picker.value = null;
+      this._setFollowSource(null);
+      return;
+    }
+    picker.value = id;
+    if (picker.value === id && picker.sourceCtrl) {
+      this._pendingFollowId = null;
+      this._setFollowSource(picker.sourceCtrl);
+    }
+  }
+
+  _extendJSON(obj) {
+    const id = this.followId;
+    if (id != null) obj.followId = id;
+  }
+
+  _restoreExtra(obj) {
+    // A song load strips followId and calls restoreLinks() later (ids are remapped);
+    // a direct fromJSON (undo, duplicate) restores against the live ids.
+    if ("followId" in obj) this.restoreLinks({ followId: obj.followId });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback?.();
+    // Removed track: stop listening. A drag-reorder reconnects synchronously, so keep the link then.
+    queueMicrotask(() => {
+      if (!this.isConnected) this._setFollowSource(null);
+    });
+  }
+}
+
+WebAudioSynth808Controls._followDepth = 0;
+
+if (typeof document !== "undefined" && !document.querySelector("style[data-wam-808]")) {
+  const style = document.createElement("style");
+  style.dataset.wam808 = "";
+  // Following: the 808's own pattern is muted, so show it that way.
+  style.textContent = `
+    wam-synth-808-controls[data-following] wam-step-seq,
+    wam-synth-808-controls[data-following] wam-piano-roll { opacity: .4; }
+    wam-synth-808-controls .wam-808-follow select { min-width: 9em; }
+  `;
+  document.head.appendChild(style);
 }
 
 customElements.define("wam-synth-808-controls", WebAudioSynth808Controls);

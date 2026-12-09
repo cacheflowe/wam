@@ -249,6 +249,7 @@ export function createChannelStrip(
   volSlider.setAttribute("min", "0");
   volSlider.setAttribute("max", "1");
   volSlider.setAttribute("step", "0.01");
+  volSlider.setAttribute("default", String(initialVol ?? 1)); // double-click → the track's starting level
   volSlider.value = initialVol;
   mixGroup.appendChild(volSlider);
 

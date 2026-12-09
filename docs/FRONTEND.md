@@ -81,7 +81,7 @@ The analysers tap post-fader. Bus sends tap `preFaderOutput` (post-FX, pre-volum
 
 Every Controls component includes a permanent channel strip (always visible, not inside the collapsed panel):
 
-- **Volume**: `controls._channel.volume` (not `instrument.volume`) — compact inline 20 px dial on the strip (shows value badge while dragging)
+- **Volume**: `controls._channel.volume` (not `instrument.volume`) — compact inline 20 px dial on the strip (shows value badge while dragging; double-click resets to the track's starting level)
 - **Pan**: `controls._channel.pan` (`StereoPannerNode`) — compact inline 20 px dial right next to `Vol` on the strip (double-click resets to center `0`)
 - **Mute / Solo**: independent flags on the `Channel`, stacked horizontally (`M` / `S`) in the strip. The fader gain is derived as `volume × !muted × !soloSuppressed`, so nothing has to remember a pre-mute volume
 - **Track VU meter** — `controls.meterAnalyser` taps post-fader and renders inside `<wam-mixer>` on one shared `requestAnimationFrame` loop (individual instrument strips omit inline VU canvases; Transport keeps the Master meter and pauses it while the mixer is open)
@@ -92,6 +92,20 @@ The strip is created by `createChannelStrip()` (exported from `controls-factory.
 
 Instrument strips carry `[data-instrument-strip]` and keep the **same single-line ~28 px height and fixed column widths** (`⋮⋮` + `Name`, `54 px` `Waveform`, uniform `Jam` slot across synths/looper/slicer/vocoder, inline `Vol + Pan + Mute + Solo`, `128 px` `Ctrl / Seq / FX` toggles, `▲`/`▼`, and `20 px` `✕`) whether collapsed or expanded, so expanding a track never shifts column alignment across the rack.
 
+
+### Knob reset (double-click / double-tap)
+
+Every `<wam-knob>` (and `<wam-slider>`) resets on double-click with the mouse, or double-tap on touch (a second press within 320 ms / 24 px; mobile browsers don't fire `dblclick` reliably). `resetToDefault()` emits the normal `knob-input` / `slider-input`, so undo, MIDI learn and FX all see it like a drag. The target is resolved at click time by `knob.defaultValue`: a `resolveDefault()` callback property if set, else the `default` attribute. No default means no reset.
+
+| Knob | Resets to |
+|---|---|
+| Instrument params (`_makeNumericControl`) | `_paramDefault(param)`: the **loaded preset's** value (`PresetPanel.presetValue`, built-in or user preset), else the built-in `Default` preset, else the value when the knob was built (part-level params like octave aren't in presets), else the schema's `legacyDefault` |
+| FX knobs (`fx-unit.js` `_addSlider`) | `FX_DEFAULTS[param]`, the neutral value "Reset FX" uses |
+| Filter sweep, strip Pan, Humanize | `0` (center / off) |
+| Strip Volume | the track's starting level |
+| Time-stretch Pitch | `0` |
+
+The loaded preset is `PresetPanel.loadedName`, set when a preset is chosen and saved in `toJSON()` as `preset` (restored without re-applying it: the saved params win).
 
 ### Volume node vs. instrument volume
 
@@ -306,6 +320,8 @@ Opt-in per-step controls (enabled via the `init` options `accent` / `probability
 - **Trig condition** (dropdown): Elektron-style `X:Y` bar-cycle gate — the step fires only on pass X of every Y bars. Options are built from `CONDITION_GROUPS` in [src/web-audio/global/sequencer-conditions.js](../src/web-audio/global/sequencer-conditions.js) into grouped `<optgroup>`s; that module is the single source of truth shared with the playback evaluator (see [docs/BACKEND.md](BACKEND.md#step-trig-conditions-gate-by-bar-cycle)).
 
 The component fires `step-change` events. Controls serialize/restore step state via `toJSON()`/`fromJSON()`. `<wam-piano-roll>` renders an alternate note/slice piano roll over the same steps with a selected-step inspector (`+ Ctrl Lock…` for per-step instrument params and `+ FX Lock…` for `FX_LOCK_PARAMS`, shown as `CTRL` / `FX` badged chips with Shift-drag sliders and `Clear`).
+
+The piano roll stays mounted (hidden) once opened and **remembers its view per pattern** for the session: `restoreView(patternName)` runs on open and on pattern switch, returning to where you left that pattern, or centering on its notes the first time (`scrollToActiveNotes()`). The view is saved on scroll as the top visible note plus a pixel offset and the horizontal scroll, so it also survives grid rebuilds that add or remove rows (scale change, an out-of-scale note, song load). It isn't saved in the song.
 
 ## Waveform Visualizer
 

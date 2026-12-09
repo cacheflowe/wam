@@ -10,6 +10,7 @@
  * Properties:
  *   value      — instanceId of the selected instrument, or null
  *   tapNode    — GainNode tap for the selected instrument, or null
+ *   sourceCtrl — Controls element of the selected instrument, or null
  *   excludeId  — instanceId to hide from the list (e.g. the host track itself), or null
  *
  * Events:
@@ -86,6 +87,12 @@ export default class InstrumentSourcePicker extends HTMLElement {
   get tapNode() {
     const id = this.value;
     return id != null ? (this._bus?.get(id)?.tapNode ?? null) : null;
+  }
+
+  /** Controls element of the selected instrument (for note followers), or null. */
+  get sourceCtrl() {
+    const id = this.value;
+    return id != null ? (this._bus?.get(id)?.ctrl ?? null) : null;
   }
 
   /** Hide a given instanceId from the list (e.g. the host track, to prevent self-feedback). */

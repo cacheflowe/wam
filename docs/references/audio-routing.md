@@ -50,3 +50,11 @@ The worklet runs an envelope follower (independent **attack** and **release**) o
 - **Gain-reduction meter:** the worklet posts its peak reduction (0..1) through `port.postMessage`. The compressor exposes it as `comp.reduction` and an `onReduction` callback, which the FX UI draws as a "Reduction" bar.
 - **Key source:** chosen in the FX UI with `<wam-instrument-source-picker>`, which lists the playground's instrument bus (each track's pre-fader tap). **With no source selected, audio passes through untouched.** Until the worklet module loads, the compressor routes through a dry bypass, so the chain is valid synchronously.
 - A panel's own tap is hidden from its picker (`controls.setSidechainHostId(id)`), because self-sidechaining creates a feedback path. Pick the kick or another track.
+
+## Cross-track links on song load
+
+The sidechain source (`fx.compSourceId`) and the 808's Follow source (`followId`) are saved as **instance ids**, and loading a song assigns new ones (the counter never resets). So the playground loads each track with `withoutLinks(state)`, then, once every track exists, `_restoreLinks()` maps each saved `instanceId` to its new id and restores the links (`fxUnit.fromJSON({ compSourceId })`, `ctrl.restoreLinks({ followId })`). Songs saved without instance ids keep the raw id.
+
+## 808 Follow (note layering, not audio)
+
+The 808's **Follow** picker (`<wam-instrument-source-picker>`, which also exposes `sourceCtrl`) layers a sub under another track's *notes*. It listens for `wam-note-out` on the source's Controls element. Every wrapped `trigger()` dispatches it (non-bubbling, with the `note-event.js` description) **even while that track is muted or another is soloed**, unlike `wam-trigger`, which is gated by audibility. For each note the 808 plays the lowest pitch dropped into C1–B2 (`WebAudioSynth808Controls.followNote`, then its Octave param) at the note's time and length. Drums (no notes) trigger the 808's scale root. While following, the 808's own pattern is silent (`_runStepSlot` returns false; the grid dims). A static depth guard stops two 808s that follow each other from looping. Follow is a playground feature: the headless `SongPlayer` doesn't play it.

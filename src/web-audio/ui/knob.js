@@ -211,6 +211,8 @@ export default class WebAudioKnob extends HTMLElement {
       if (e.button > 0) return;
       e.preventDefault();
       this._cancelDrag?.();
+      // Touch double-tap = reset (mobile browsers don't fire dblclick reliably).
+      if (e.pointerType && e.pointerType !== "mouse" && this._isDoubleTap(e) && this.resetToDefault()) return;
 
       const curMin = parseFloat(this.getAttribute("min") || "0");
       const curMax = parseFloat(this.getAttribute("max") || "1");
@@ -255,20 +257,8 @@ export default class WebAudioKnob extends HTMLElement {
       });
     });
 
-    // Double-click reset
-    const defaultAttr = this.getAttribute("default");
-    if (defaultAttr !== null) {
-      svg.addEventListener("dblclick", () => {
-        const def = parseFloat(defaultAttr);
-        this.value = def;
-        this.dispatchEvent(
-          new CustomEvent("knob-input", {
-            bubbles: true,
-            detail: { param, label, value: def },
-          }),
-        );
-      });
-    }
+    // Double-click reset (the default is resolved at click time; see defaultValue)
+    svg.addEventListener("dblclick", () => this.resetToDefault());
 
     // Mouse wheel (supports Shift for fine adjustment)
     svg.addEventListener(
@@ -304,6 +294,46 @@ export default class WebAudioKnob extends HTMLElement {
       },
       { passive: false },
     );
+  }
+
+  // ---- Reset to default ----
+
+  /**
+   * Value for double-click / double-tap reset, or null for none: the
+   * `resolveDefault()` callback property if set (instrument knobs use it for the
+   * loaded preset's value), else the `default` attribute.
+   */
+  get defaultValue() {
+    const resolved = typeof this.resolveDefault === "function" ? this.resolveDefault() : undefined;
+    if (Number.isFinite(resolved)) return resolved;
+    const attr = parseFloat(this.getAttribute("default"));
+    return Number.isFinite(attr) ? attr : null;
+  }
+
+  /** Jump to defaultValue and emit knob-input (same path as a drag). Returns false if there's no default. */
+  resetToDefault() {
+    const def = this.defaultValue;
+    if (def == null || this.hasAttribute("data-midi-mirror")) return false;
+    const min = parseFloat(this.getAttribute("min") || "0");
+    const max = parseFloat(this.getAttribute("max") || "1");
+    const value = Math.max(min, Math.min(max, def));
+    this.value = value;
+    this.dispatchEvent(
+      new CustomEvent("knob-input", {
+        bubbles: true,
+        detail: { param: this.getAttribute("param") || "", label: this.getAttribute("label") || "", value },
+      }),
+    );
+    return true;
+  }
+
+  /** Second touch press within 320ms / 24px of the last one. */
+  _isDoubleTap(e) {
+    const last = this._lastTap;
+    this._lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (!last || e.timeStamp - last.t > 320 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > 24) return false;
+    this._lastTap = null;
+    return true;
   }
 
   // ---- Value mapping ----

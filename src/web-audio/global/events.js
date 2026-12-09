@@ -31,6 +31,8 @@ export const Events = Object.freeze({
 
   // Trigger / performance / focus / hardware / MIDI
   TRIGGER: "wam-trigger",
+  /** Every note an instrument plays, even muted/not soloed (non-bubbling; for followers like the 808). */
+  NOTE_OUT: "wam-note-out",
   CONTROL_INPUT: "wam-control-input",
   COMMAND: "wam-command",
   INSTRUMENT_FOCUS: "wam-instrument-focus",

@@ -1,0 +1,131 @@
+import { describe, it, expect, afterEach } from "vitest";
+import "../src/web-audio/instruments/registry.js";
+import WebAudioSynth808, { WebAudioSynth808Controls } from "../src/web-audio/instruments/synth-808.js";
+import WebAudioSynthMono from "../src/web-audio/instruments/synth-mono.js";
+
+function setup() {
+  const ctx = new AudioContext();
+  const lead = new WebAudioSynthMono(ctx);
+  const leadCtrl = document.createElement("wam-synth-mono-controls");
+  document.body.appendChild(leadCtrl);
+  leadCtrl.bind(lead, ctx, {});
+
+  const s808 = new WebAudioSynth808(ctx);
+  const subCtrl = document.createElement("wam-synth-808-controls");
+  document.body.appendChild(subCtrl);
+  subCtrl.bind(s808, ctx, {});
+  subCtrl.setSidechainHostId(2);
+
+  const played = [];
+  const orig = s808.trigger.bind(s808);
+  s808.trigger = (...args) => {
+    played.push(args);
+    return orig(...args);
+  };
+
+  const bus = new Map([
+    [1, { label: "Lead", tapNode: null, ctrl: leadCtrl }],
+    [2, { label: "808", tapNode: null, ctrl: subCtrl }],
+  ]);
+  document.dispatchEvent(new CustomEvent("instrument-bus-update", { detail: { bus } }));
+  return { ctx, lead, leadCtrl, s808, subCtrl, played };
+}
+
+const pick = (ctrl, id) => {
+  const sel = ctrl.querySelector(".wam-808-follow select");
+  sel.value = id == null ? "" : String(id);
+  sel.dispatchEvent(new Event("change"));
+};
+
+describe("808 Follow (sub layer under another track)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lists other tracks but not itself", () => {
+    const { subCtrl } = setup();
+    const opts = [...subCtrl.querySelectorAll(".wam-808-follow option")].map((o) => o.textContent);
+    expect(opts).toEqual(["Off", "Lead"]);
+  });
+
+  it("plays the source's lowest note, dropped into C1–B2, with its time and length", () => {
+    const { lead, subCtrl, played } = setup();
+    pick(subCtrl, 1);
+    expect(subCtrl.hasAttribute("data-following")).toBe(true);
+    lead.trigger(64, 0.5, 1, 2); // E4
+    expect(played).toEqual([[40, 0.5, 2]]); // E2
+    expect(WebAudioSynth808Controls.followNote(24)).toBe(24);
+    expect(WebAudioSynth808Controls.followNote(12)).toBe(24);
+    expect(WebAudioSynth808Controls.followNote(48)).toBe(36);
+  });
+
+  it("follows even when the source is muted, and mutes its own pattern", () => {
+    const { lead, leadCtrl, subCtrl, played } = setup();
+    pick(subCtrl, 1);
+    leadCtrl.setMuted?.(true);
+    lead.trigger(60, 0.25, 1, 3);
+    expect(played).toHaveLength(1);
+    const fired = subCtrl._runStepSlot({ fires: true, index: 0, step: { active: true, note: 29 }, time: 4, dur: 0.1 }, {});
+    expect(fired).toBe(false);
+    expect(played).toHaveLength(1);
+  });
+
+  it("stops following when set to Off, and saves/restores the link", () => {
+    const { lead, subCtrl, played } = setup();
+    pick(subCtrl, 1);
+    expect(subCtrl.toJSON().followId).toBe(1);
+    pick(subCtrl, null);
+    lead.trigger(60, 0.25, 1, 3);
+    expect(played).toHaveLength(0);
+    expect("followId" in subCtrl.toJSON()).toBe(false);
+
+    subCtrl.restoreLinks({ followId: 1 });
+    lead.trigger(60, 0.25, 1, 4);
+    expect(played).toHaveLength(1);
+  });
+
+  it("playground: links survive a song load into a session that already has tracks (ids remapped)", async () => {
+    await import("../src/app/playground.js");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const song = {
+      songName: "Linked",
+      transport: { bpm: 120 },
+      instruments: [
+        { id: "poly", instanceId: 50, state: {} },
+        { id: "bass808", instanceId: 51, state: { followId: 50, fx: { compSourceId: 50 } } },
+      ],
+    };
+    await app._applyState(song, { save: false });
+    await app._applyState(song, { save: false }); // second load: new instance ids
+    const [poly, sub] = app._instruments;
+    expect(poly.instanceId).not.toBe(50);
+    expect(sub.ctrl.followId).toBe(poly.instanceId);
+    expect(sub.ctrl._fxUnit?.toJSON().compSourceId).toBe(poly.instanceId);
+    const saved = app._getState().instruments[1];
+    expect(saved.state.followId).toBe(poly.instanceId);
+  });
+
+  it("two 808s following each other don't loop", () => {
+    const { ctx, subCtrl } = setup();
+    const s2 = new WebAudioSynth808(ctx);
+    const sub2 = document.createElement("wam-synth-808-controls");
+    document.body.appendChild(sub2);
+    sub2.bind(s2, ctx, {});
+    const bus = new Map([
+      [2, { label: "808 a", tapNode: null, ctrl: subCtrl }],
+      [3, { label: "808 b", tapNode: null, ctrl: sub2 }],
+    ]);
+    document.dispatchEvent(new CustomEvent("instrument-bus-update", { detail: { bus } }));
+    pick(subCtrl, 3);
+    pick(sub2, 2);
+    let n = 0;
+    const orig = s2.trigger.bind(s2);
+    s2.trigger = (...a) => {
+      n++;
+      return orig(...a);
+    };
+    expect(() => subCtrl._instrument.trigger(36, 0.5, 1)).not.toThrow();
+    expect(n).toBe(1);
+  });
+});

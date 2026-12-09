@@ -67,7 +67,8 @@ instrument._out ─→ Channel.input → FxChain → preFader ─→ fader → p
 | `wam-control-input` | keyboard/MIDI adapters | normalized `{ binding, value 0..1, trigger }` for learn |
 | `wam-command` | input adapters | app action (`play-stop`, `next-instrument`, …) |
 | `wam-instrument-focus(-change)` | panel / focus manager | which instrument the hardware targets |
-| `wam-trigger` | wrapped `trigger()` | note fired (UI blink, performance stream) |
+| `wam-trigger` | wrapped `trigger()` | note fired (UI blink, performance stream); only while the track is audible |
+| `wam-note-out` | wrapped `trigger()` (non-bubbling, on the Controls element) | every note, even muted, for followers (808 Follow) |
 
 ## Where to look
 

@@ -454,14 +454,6 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
     if (param === "filterLfoActive") value ? this._startLfoAnim() : this._stopLfoAnim();
   }
 
-  _extendJSON(obj) {
-    if (this._presetSelect) obj.preset = this._presetSelect.value;
-  }
-
-  _restoreExtra(obj) {
-    if (obj.preset && this._presetSelect) this._presetSelect.value = obj.preset;
-  }
-
   // ---- BPM forwarding ----
 
   set bpm(v) {

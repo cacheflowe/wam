@@ -62,6 +62,21 @@ import electroBreakState from "../data/songs/electro-break.json" with { type: "j
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
 import client04State from "../data/songs/client-04.json" with { type: "json" };
 import SONG_META from "virtual:wam-song-meta";
+
+/**
+ * An instrument's saved state minus cross-instrument links (sidechain source,
+ * 808 Follow). Those hold instance ids, restored by _restoreLinks() after every
+ * loaded instrument exists and the ids are remapped.
+ */
+function withoutLinks(state) {
+  if (!state || typeof state !== "object") return state;
+  const { followId: _follow, ...rest } = state;
+  if (rest.fx && "compSourceId" in rest.fx) {
+    const { compSourceId: _comp, ...fx } = rest.fx;
+    rest.fx = fx;
+  }
+  return rest;
+}
 const SAMPLE_SONGS = resolveSongs(
   tryGlobModules(() => import.meta.glob("../data/songs/*.json")),
   [
@@ -1993,7 +2008,7 @@ export default class PlaygroundApp extends HTMLElement {
       const tapNode = this._ctx.createGain();
       ctrl.preFaderOutput.connect(tapNode); // pre-fader tap: post-FX, bypasses mute/volume
       entry.tapNode = tapNode;
-      this._instrumentBus.set(instanceId, { label: `${def.label} (${instanceId + 1})`, tapNode });
+      this._instrumentBus.set(instanceId, { label: `${def.label} (${instanceId + 1})`, tapNode, ctrl });
       if (!this._isLoadingState) this._dispatchBusUpdate();
     }
 
@@ -2505,11 +2520,11 @@ export default class PlaygroundApp extends HTMLElement {
               root: state.transport?.root ?? null,
               scale: state.transport?.scale ?? null,
             });
-            if (instDef.state) entry.ctrl.fromJSON(instDef.state);
+            if (instDef.state) entry.ctrl.fromJSON(withoutLinks(instDef.state));
             if (instDef.trackName && !instDef.state?.trackName) {
               entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
             }
-            staged.push({ entry, compSourceId: instDef.state?.fx?.compSourceId ?? null });
+            staged.push({ entry, oldId: instDef.instanceId, state: instDef.state });
           } catch (err) {
             console.error(`[playground] Failed to stage "${instDef.id}":`, err);
             failures.push(`${instDef.id}: ${err?.message ?? err}`);
@@ -2549,9 +2564,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._instrumentList.appendChild(frag);
         this._emptyMsg.hidden = this._instruments.length > 0;
         this._dispatchBusUpdate();
-        for (const item of staged) {
-          if (item.compSourceId != null) item.entry.ctrl._fxUnit?.fromJSON({ compSourceId: item.compSourceId });
-        }
+        this._restoreLinks(staged);
         performanceSurface.requestRefresh();
         launchpadSequencer.requestRefresh();
         launchkeyController.requestRefresh();
@@ -2586,6 +2599,7 @@ export default class PlaygroundApp extends HTMLElement {
         if (state.evolve) this._conductor.fromJSON(state.evolve);
 
         // 3. Load instruments — batch DOM & bus/view notifications once across all loaded tracks.
+        const loaded = [];
         if (state.instruments && Array.isArray(state.instruments)) {
           const frag = document.createDocumentFragment();
           this._bulkFragment = frag;
@@ -2597,10 +2611,11 @@ export default class PlaygroundApp extends HTMLElement {
             }
             try {
               const entry = this._addInstrument(typeDef, false, { recordUndo: false });
-              if (entry && instDef.state) entry.ctrl.fromJSON(instDef.state);
+              if (entry && instDef.state) entry.ctrl.fromJSON(withoutLinks(instDef.state));
               if (entry && instDef.trackName && !instDef.state?.trackName) {
                 entry.ctrl.setTrackName?.(instDef.trackName, { silent: true });
               }
+              if (entry) loaded.push({ entry, oldId: instDef.instanceId, state: instDef.state });
             } catch (err) {
               console.error(`[playground] Failed to restore "${instDef.id}":`, err);
               failures.push(`${instDef.id}: ${err?.message ?? err}`);
@@ -2614,6 +2629,7 @@ export default class PlaygroundApp extends HTMLElement {
           this._emptyMsg.hidden = false;
         }
         this._dispatchBusUpdate();
+        this._restoreLinks(loaded);
         performanceSurface.requestRefresh();
         launchpadSequencer.requestRefresh();
         launchkeyController.requestRefresh();
@@ -2646,6 +2662,27 @@ export default class PlaygroundApp extends HTMLElement {
     }
     if (save) this._debouncedSave();
     return failures;
+  }
+
+  /**
+   * Restore cross-instrument links (sidechain source, 808 Follow) once every
+   * loaded instrument exists. Links are saved as instance ids, and loading
+   * assigns new ones, so map each saved `instanceId` to its new id. Songs
+   * saved without instance ids keep the raw id.
+   * @param {{ entry, oldId: number|undefined, state: object }[]} items
+   */
+  _restoreLinks(items) {
+    const idMap = new Map();
+    for (const { entry, oldId } of items) if (oldId != null) idMap.set(Number(oldId), entry.instanceId);
+    const remap = (id) => {
+      if (id == null || id === "") return null;
+      return idMap.size ? (idMap.get(Number(id)) ?? null) : Number(id);
+    };
+    for (const { entry, state } of items) {
+      const comp = remap(state?.fx?.compSourceId);
+      if (comp != null) entry.ctrl._fxUnit?.fromJSON({ compSourceId: comp });
+      entry.ctrl.restoreLinks?.({ followId: remap(state?.followId) });
+    }
   }
 
   _getState() {

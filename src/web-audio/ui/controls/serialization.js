@@ -42,6 +42,8 @@ export class SerializationControls {
       speedMultiplier: this._seqPanel.speedMultiplier,
       ...(this.__evolver && !this.__evolver.enabled ? { evolveEnabled: false } : {}),
       ...(this._presetPanel.soundLocks?.size ? { soundLocks: [...this._presetPanel.soundLocks] } : {}),
+      // Last loaded preset: the dropdown shows it and knob reset (double-click) targets its values.
+      ...(this._presetPanel.loadedName ? { preset: this._presetPanel.loadedName } : {}),
       patternParams: this._seqPanel.seq?.getPatternParams(),
       sections: {
         ctrl: !this._topSection?.hasAttribute("data-hide-ctrl"),
@@ -52,6 +54,13 @@ export class SerializationControls {
     this._serializeSequencer(obj);
     this._extendJSON(obj);
     return obj;
+  }
+  /** Remember the saved preset name (without applying it: the saved params win). */
+  _restorePresetName(name) {
+    const panel = this._presetPanel;
+    panel.loadedName = name || null;
+    const select = panel.select;
+    if (name && select && [...select.options].some((o) => o.value === name)) select.value = name;
   }
   /** Add extra params to the params dict (e.g. oscType, lfoShape). */
   _extraToJSON(params) {}
@@ -81,6 +90,7 @@ export class SerializationControls {
         this._restoreParam(key, val);
       }
     }
+    this._restorePresetName(obj.preset);
     this._restoreExtra(obj);
     this._restoreSequencer(obj);
     this._presetPanel.soundLocks = new Set(obj.soundLocks ?? []);

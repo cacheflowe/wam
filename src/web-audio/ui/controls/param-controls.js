@@ -107,9 +107,28 @@ export class ParamControls {
     const tooltip = def.tooltip ?? (this.constructor.SLIDER_DEFS || []).find((d) => d.param === def.param)?.tooltip;
     if (tooltip) s.setAttribute("data-tooltip", tooltip);
     s.value = instrument[def.param];
+    // Double-click / double-tap reset target, resolved at click time.
+    (this._initialValues ??= {})[def.param] ??= instrument[def.param];
+    s.resolveDefault = () => this._paramDefault(def.param);
     this._sliders[def.param] = s;
     this._wireInputLearn(s, def.param);
     return s;
+  }
+
+  /**
+   * Knob reset value for an instrument param: the loaded preset's value (else
+   * the built-in "Default" preset), else the value when the control was built
+   * (part-level params like octave aren't in presets), else the schema's
+   * legacyDefault. Volume resets to unity.
+   */
+  _paramDefault(param) {
+    if (param === "volume") return 1;
+    const preset = this._presetPanel?.presetValue?.(param);
+    if (Number.isFinite(preset)) return preset;
+    const initial = this._initialValues?.[param];
+    if (Number.isFinite(initial)) return initial;
+    const legacy = this._schemaParam(param)?.legacyDefault;
+    return Number.isFinite(legacy) ? legacy : undefined;
   }
   /** The instrument's schema entry for a param, or null. */
   _schemaParam(name) {

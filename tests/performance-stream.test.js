@@ -215,12 +215,14 @@ describe("Controls trigger wrapper", () => {
     }
     const inst = new Inst();
     const fake = Object.create(WebAudioControlsBase.prototype);
-    fake.dispatchEvent = (e) => events.push(e.detail);
+    const noteOuts = [];
+    fake.dispatchEvent = (e) => (e.type === "wam-trigger" ? events : noteOuts).push(e.detail);
     fake._muteHandle = { isMuted: () => false };
     WebAudioControlsBase.prototype._wrapTrigger.call(fake, inst);
     inst.triggerDrum(0.9, 0.5, 4);
     inst.trigger([60], 0.25, 0.5, 5);
     expect(events).toHaveLength(2);
+    expect(noteOuts).toHaveLength(2); // wam-note-out (followers) fires once per note too
     expect(events[0].note).toMatchObject({ notes: [], velocity: 0.9, time: 4 });
     expect(events[1].note).toMatchObject({ notes: [60], velocity: 0.5, duration: 0.25, time: 5 });
     fake._muteHandle = { isMuted: () => true };

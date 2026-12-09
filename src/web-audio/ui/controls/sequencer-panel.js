@@ -437,7 +437,8 @@ export class SequencerPanel {
       }
       this.pianoRoll.hidden = false;
       this.seq.hidden = true;
-      this.pianoRoll.scrollToActiveNotes();
+      // Back where you left this pattern; centered on its notes the first time.
+      this.pianoRoll.restoreView(this.editedPatternName());
     } else {
       if (this.pianoRoll) this.pianoRoll.hidden = true;
       this.seq.hidden = false;
@@ -732,7 +733,7 @@ export class SequencerPanel {
       this._host._instrument.steps = this._cloneSteps(this.patterns[name].steps);
       if (this.pianoRoll) {
         this.pianoRoll.sync();
-        if (this._pianoRollActive) this.pianoRoll.scrollToActiveNotes();
+        if (this._pianoRollActive) this.pianoRoll.restoreView(name);
       }
     }
     this._refreshEvolveButtons();

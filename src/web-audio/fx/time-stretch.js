@@ -268,6 +268,7 @@ export class WebAudioTimeStretchControls extends HTMLElement {
     pitchKnob.setAttribute("min", -24);
     pitchKnob.setAttribute("max", 24);
     pitchKnob.setAttribute("step", 0.1);
+    pitchKnob.setAttribute("default", "0");
     pitchKnob.value = target.pitchShift ?? 0;
     controls.appendChild(pitchKnob);
     this._pitchKnob = pitchKnob;

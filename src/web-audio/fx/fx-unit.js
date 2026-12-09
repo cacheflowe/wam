@@ -25,7 +25,7 @@ import "../ui/slider.js";
 import "../ui/filter-sweep.js";
 import { injectThemeCSS } from "../ui/theme-css.js";
 import "../ui/instrument-source-picker.js";
-import { FxChain } from "./fx-chain.js";
+import { FxChain, FX_DEFAULTS } from "./fx-chain.js";
 import { undoHistory } from "../global/undo-history.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { injectControlsCSS, createSection, createCtrl, enumStack } from "../ui/controls-factory.js";
@@ -1203,6 +1203,8 @@ export default class WebAudioFxUnit extends HTMLElement {
     slider.setAttribute("step", step);
     if (opts.scale) slider.setAttribute("scale", opts.scale);
     if (opts.tooltip) slider.setAttribute("data-tooltip", opts.tooltip);
+    // Double-click reset → the neutral FX value (same as "Reset FX"), else the starting value.
+    slider.setAttribute("default", opts.default ?? FX_DEFAULTS[param] ?? value);
     slider.value = value;
     return slider;
   }

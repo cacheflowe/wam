@@ -26,6 +26,8 @@ export class PresetPanel {
   constructor(host) {
     this._host = host;
     this.select = null;
+    /** Name of the last preset the user loaded (built-in or user), or null. Knob reset targets its values. */
+    this.loadedName = null;
     this.history = new SoundHistory();
     this.soundLocks = new Set();
     this.lockButtons = [];
@@ -116,6 +118,7 @@ export class PresetPanel {
       this.recordSound();
       const name = this.select.value;
       const userPresets = this.loadUserPresets();
+      this.loadedName = name;
       if (userPresets[name]) {
         for (const [key, val] of Object.entries(userPresets[name])) {
           if (key === "volume") continue;
@@ -363,7 +366,22 @@ export class PresetPanel {
       host._setToggleState(param, !!host._instrument[param]);
     }
     if (this.select) this.select.value = name;
+    this.loadedName = name;
     host._syncExtraControls();
+  }
+
+  /**
+   * A param's value in the loaded preset (built-in or user), falling back to the
+   * built-in "Default" preset; undefined when no preset defines it.
+   */
+  presetValue(param) {
+    const builtIn = this._host._instrument?.constructor?.PRESETS ?? {};
+    const name = this.loadedName;
+    if (name) {
+      const v = builtIn[name]?.[param] ?? this.loadUserPresets()[name]?.[param];
+      if (v !== undefined) return v;
+    }
+    return builtIn.Default?.[param];
   }
 
   syncSliders() {

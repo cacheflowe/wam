@@ -176,6 +176,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
 
     const scroll = document.createElement("div");
     scroll.className = "wam-pr-scroll";
+    scroll.addEventListener("scroll", () => this._saveView(), { passive: true });
     this._scrollEl = scroll;
 
     const grid = document.createElement("div");
@@ -278,6 +279,70 @@ export default class WebAudioPianoRoll extends HTMLElement {
     scroll.appendChild(grid);
     this.appendChild(scroll);
     this.appendChild(this._buildPropsBar(caps));
+    // A rebuild (scale change, out-of-scale row, song load) starts a fresh scroller: keep the view.
+    const view = this._views?.get(this._viewKey ?? "");
+    if (view) this._applyView(view);
+  }
+
+  // ---- Remembered view (per pattern, this session) ----
+
+  /** Show the view last left on pattern `key`, else center on its notes (first visit). */
+  restoreView(key = "") {
+    this._viewKey = key;
+    const view = this._views?.get(key);
+    if (!view || !this._applyView(view)) this.scrollToActiveNotes();
+  }
+
+  _rowTop(i) {
+    const el = this._rowLabelEls[i];
+    return el?.offsetHeight > 0 ? el.offsetTop : (i + 1) * 21;
+  }
+
+  _rowHeight(i) {
+    return this._rowLabelEls[i]?.offsetHeight || 21;
+  }
+
+  /**
+   * Record the view as the top visible note (+ pixel offset into it) and the
+   * horizontal scroll, so it survives rebuilds that add or remove rows.
+   */
+  _saveView() {
+    const sc = this._scrollEl;
+    if (!sc || this.hidden || !this._rows.length || sc.clientHeight === 0) return;
+    const top = sc.scrollTop;
+    let i = 0;
+    while (i < this._rows.length - 1 && this._rowTop(i) + this._rowHeight(i) <= top) i++;
+    (this._views ??= new Map()).set(this._viewKey ?? "", {
+      midi: this._rows[i][1],
+      offset: top - this._rowTop(i),
+      left: sc.scrollLeft,
+    });
+  }
+
+  _applyView(view) {
+    const sc = this._scrollEl;
+    if (!sc || !view || !this._rows.length) return false;
+    let idx = this._rows.findIndex(([, m]) => m === view.midi);
+    if (idx < 0) {
+      let best = Infinity;
+      this._rows.forEach(([, m], r) => {
+        const d = Math.abs(m - view.midi);
+        if (d < best) [best, idx] = [d, r];
+      });
+    }
+    const apply = () => {
+      sc.scrollTop = Math.max(0, Math.round(this._rowTop(idx) + view.offset));
+      sc.scrollLeft = view.left;
+    };
+    apply();
+    if (sc.clientHeight === 0 && typeof requestAnimationFrame === "function") {
+      if (this._scrollRaf != null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this._scrollRaf);
+      this._scrollRaf = requestAnimationFrame(() => {
+        this._scrollRaf = null;
+        if (this.isConnected && !this.hidden && this._scrollEl === sc) apply();
+      });
+    }
+    return true;
   }
 
   /** Center `.wam-pr-scroll` vertically around active notes (or mid-range when empty). */

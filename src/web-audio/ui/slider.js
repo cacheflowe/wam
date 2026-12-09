@@ -186,19 +186,33 @@ export default class WebAudioSlider extends HTMLElement {
       );
     });
 
-    const defaultAttr = this.getAttribute("default");
-    if (defaultAttr !== null) {
-      this._range.addEventListener("dblclick", () => {
-        const def = parseFloat(defaultAttr);
-        this.value = def;
-        this.dispatchEvent(
-          new CustomEvent("slider-input", {
-            bubbles: true,
-            detail: { param, label, value: def },
-          }),
-        );
-      });
-    }
+    // Double-click reset (default resolved at click time; see defaultValue)
+    this._range.addEventListener("dblclick", () => this.resetToDefault());
+  }
+
+  /** Reset value: `resolveDefault()` callback property, else the `default` attribute, else null. */
+  get defaultValue() {
+    const resolved = typeof this.resolveDefault === "function" ? this.resolveDefault() : undefined;
+    if (Number.isFinite(resolved)) return resolved;
+    const attr = parseFloat(this.getAttribute("default"));
+    return Number.isFinite(attr) ? attr : null;
+  }
+
+  /** Jump to defaultValue and emit slider-input. Returns false if there's no default. */
+  resetToDefault() {
+    const def = this.defaultValue;
+    if (def == null) return false;
+    const min = parseFloat(this.getAttribute("min") || "0");
+    const max = parseFloat(this.getAttribute("max") || "1");
+    const value = Math.max(min, Math.min(max, def));
+    this.value = value;
+    this.dispatchEvent(
+      new CustomEvent("slider-input", {
+        bubbles: true,
+        detail: { param: this.getAttribute("param") || "", label: this.getAttribute("label") || "", value },
+      }),
+    );
+    return true;
   }
 
   // ---- Log scale helpers ----
