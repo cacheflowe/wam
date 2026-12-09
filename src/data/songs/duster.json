@@ -2,7 +2,7 @@
   "v": 1,
   "songName": "Duster",
   "created": "2026-12-09T15:20:04.839Z",
-  "modified": "2026-12-09T17:36:34.673Z",
+  "modified": "2026-12-09T18:57:25.752Z",
   "transport": {
     "bpm": 128,
     "masterVolume": 1,
@@ -253,6 +253,10 @@
           "tremoloSync": 1,
           "tremoloDiv": 1,
           "tremoloSpread": 0.63,
+          "reverbWet": 0.72,
+          "reverbDecay": 0.3,
+          "reverbPreDelay": 29.999999329447746,
+          "reverbHpFreq": 181,
           "compAttack": 14,
           "compRelease": 29
         },
@@ -273,9 +277,9 @@
           "velVar": 0
         },
         "sections": {
-          "ctrl": false,
-          "fx": false,
-          "seq": false
+          "ctrl": true,
+          "fx": true,
+          "seq": true
         },
         "patterns": {
           "A": {
@@ -425,9 +429,9 @@
           "velVar": 0
         },
         "sections": {
-          "ctrl": true,
-          "fx": true,
-          "seq": true
+          "ctrl": false,
+          "fx": false,
+          "seq": false
         },
         "patterns": {
           "A": {

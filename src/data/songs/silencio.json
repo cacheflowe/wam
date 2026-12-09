@@ -1,0 +1,3203 @@
+{
+  "v": 1,
+  "songName": "Silencio",
+  "created": "2026-12-09T23:14:20.355Z",
+  "modified": "2026-12-09T23:37:35.134Z",
+  "transport": {
+    "bpm": 115,
+    "masterVolume": 1,
+    "limiter": true,
+    "limiterDrive": 0,
+    "muted": false,
+    "root": 29,
+    "scale": "Minor",
+    "midiParamBindings": {},
+    "fx": {
+      "limiterEnabled": 1
+    },
+    "fxVisible": false
+  },
+  "evolve": {
+    "energy": 0.5,
+    "drift": 0,
+    "auto": false,
+    "phrase": 4
+  },
+  "instruments": [
+    {
+      "id": "kick",
+      "instanceId": 7,
+      "trackName": "Kick",
+      "state": {
+        "params": {
+          "volume": 0.49,
+          "startFreq": 190,
+          "endFreq": 45,
+          "sweepTime": 0.048,
+          "punch": 0.72,
+          "decay": 0.32,
+          "body": 0.42,
+          "click": 0.35,
+          "clickTone": 3600,
+          "drive": 0.28,
+          "scoop": 0.38,
+          "tone": 7800,
+          "bodyMode": "fm"
+        },
+        "trackName": "Kick",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "1"
+        },
+        "speedMultiplier": 1,
+        "preset": "FM Techno",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": true,
+          "fx": true,
+          "seq": true
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "snare",
+      "instanceId": 8,
+      "trackName": "Snare",
+      "state": {
+        "params": {
+          "volume": 0.66,
+          "toneFreq": 228,
+          "toneSweep": 90,
+          "toneDecay": 0.065,
+          "shellRatio": 1.62,
+          "noiseFreq": 1650,
+          "noiseDecay": 0.13,
+          "noiseSweep": 0.25,
+          "noiseMix": 0.52,
+          "snap": 0.52,
+          "buzz": 0.26,
+          "drive": 0.28,
+          "toneWave": "triangle",
+          "clapMode": false,
+          "voiceMode": "snare",
+          "noiseType": "lofi"
+        },
+        "trackName": "Snare",
+        "fx": {
+          "reverbWet": 0.18,
+          "reverbDecay": 1.4
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "2"
+        },
+        "speedMultiplier": 1,
+        "preset": "Crisp Break",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "hihat",
+      "instanceId": 9,
+      "trackName": "Hats",
+      "state": {
+        "params": {
+          "volume": 0.3,
+          "tone": 335,
+          "spread": 0,
+          "metalMix": 0.48,
+          "filterFreq": 8200,
+          "filterQ": 0.8,
+          "attack": 0.001,
+          "decay": 0.055,
+          "openDecay": 0.3,
+          "drive": 0.15,
+          "metalBank": "808"
+        },
+        "trackName": "Hats",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0.15000000596046448,
+        "speedMultiplier": 1,
+        "preset": "Default",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "velocity": 0.75
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "velocity": 0.75
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "velocity": 0.75
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "velocity": 0.75
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.85
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "velocity": 0.95
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "mono",
+      "instanceId": 10,
+      "trackName": "Finger Bass",
+      "state": {
+        "params": {
+          "volume": 0.51,
+          "detune": 0,
+          "unisonVoices": 1,
+          "unisonDetune": 0,
+          "stereoWidth": 0,
+          "subGain": 0.5,
+          "portamento": 0,
+          "attack": 0.006,
+          "decay": 0.28,
+          "sustain": 0.6,
+          "release": 0.25,
+          "gate": 0.9,
+          "filterFreq": 109,
+          "filterQ": 5.5,
+          "drive": 0,
+          "filterEnvAmt": 2.8,
+          "filterAttack": 0.006,
+          "filterDecay": 0.24,
+          "filterSustain": 0.05,
+          "filterRelease": 0.25,
+          "lfoRate": 2,
+          "lfoDepth": 0,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "oscType": "sawtooth",
+          "filterType": "lowpass",
+          "lfoShape": "sine",
+          "lfoDest": "filter"
+        },
+        "trackName": "Finger Bass",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "4"
+        },
+        "speedMultiplier": 1,
+        "preset": "Bass",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "velocity": 0.9
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.9
+              },
+              {
+                "active": false,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.9
+              },
+              {
+                "active": false,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "note": 32
+              },
+              {
+                "active": false,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32
+              },
+              {
+                "active": false,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32
+              },
+              {
+                "active": true,
+                "note": 32,
+                "velocity": 0.9
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "velocity": 0.95
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "velocity": 0.95
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "velocity": 0.9
+              },
+              {
+                "active": true,
+                "note": 36,
+                "velocity": 0.95
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.9
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.85
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.95
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.95
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.9
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.95
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34
+              },
+              {
+                "active": true,
+                "note": 34,
+                "velocity": 0.9
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "steps": [
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pad",
+      "instanceId": 11,
+      "trackName": "Sweep Pad",
+      "state": {
+        "params": {
+          "volume": 0.4,
+          "detune2": 14,
+          "stereoWidth": 0.75,
+          "subLevel": 0.28,
+          "attack": 0.39,
+          "decay": 0.8,
+          "sustain": 0.6,
+          "release": 0.91,
+          "gate": 1,
+          "filterFreq": 3200,
+          "filterQ": 1.100000023841858,
+          "filterEnvAmt": 0.5,
+          "velToFilter": 0.1,
+          "filterAttack": 1.8,
+          "filterDecay": 0.9,
+          "filterSustain": 0.4,
+          "lfoRate": 0.45,
+          "lfoDepth": 0.1,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voiceLimit": 16,
+          "oscType": "triangle",
+          "filterType": "lowpass",
+          "lfoShape": "sine",
+          "lfoDest": "filter"
+        },
+        "trackName": "Sweep Pad",
+        "fx": {
+          "reverbWet": 0.35,
+          "reverbDecay": 3
+        },
+        "muted": true,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "5"
+        },
+        "speedMultiplier": 1,
+        "preset": "Haze",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 53,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 53
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 56,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 56
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 60,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 58,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 58
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "chordSize": 3
+      }
+    },
+    {
+      "id": "fm",
+      "instanceId": 12,
+      "trackName": "Vibes",
+      "state": {
+        "params": {
+          "volume": 0.2,
+          "carrierRatio": 1,
+          "modRatio": 3,
+          "modIndex": 5.5,
+          "feedback": 12,
+          "subLevel": 0.25,
+          "modAttack": 0.001,
+          "modDecay": 0.065,
+          "modSustain": 0.04,
+          "modRelease": 0.15,
+          "unisonSpread": 25,
+          "attack": 0.001,
+          "decay": 0.2,
+          "sustain": 0.08,
+          "release": 0.2,
+          "gate": 1,
+          "filterFreq": 7200,
+          "filterQ": 1.2999999523162842,
+          "drive": 0.09,
+          "detune": -2,
+          "lfoDepth": 1000,
+          "octaveOffset": -2,
+          "octaveJumpProb": 0,
+          "voicing": "modern",
+          "carrierWaveform": "sine",
+          "modWaveform": "sine",
+          "unison": true,
+          "lfoInterval": 0,
+          "lfoShape": "sine"
+        },
+        "trackName": "Vibes",
+        "fx": {
+          "reverbDecay": 2
+        },
+        "muted": true,
+        "soloed": false,
+        "pan": -0.30000001192092896,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "n"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.5
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.55
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.5
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.5
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.55
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.65
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.5
+              },
+              {
+                "active": false,
+                "note": 84
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.55
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.55
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.65
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.55
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.55
+              },
+              {
+                "active": true,
+                "note": 84,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.55
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 84
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.55
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.55
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.6
+              },
+              {
+                "active": true,
+                "note": 82,
+                "velocity": 0.5
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.55
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 75,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              },
+              {
+                "active": true,
+                "note": 72,
+                "velocity": 0.6
+              },
+              {
+                "active": false,
+                "note": 82
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "chordSize": 3
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 13,
+      "trackName": "Steel Gtr",
+      "state": {
+        "params": {
+          "volume": 0.35,
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBSemi": 0,
+          "oscBDetune": 4,
+          "oscBLevel": 0.35,
+          "subLevel": 0.15,
+          "noiseLevel": 0.02,
+          "unisonVoices": 1,
+          "unisonDetune": 9,
+          "stereoWidth": 0.55,
+          "filterFreq": 563,
+          "filterQ": 4.5,
+          "drive": 0,
+          "filterEnvAmt": 3.2,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.001,
+          "filterDecay": 0.12,
+          "filterSustain": 0,
+          "filterRelease": 0.15,
+          "attack": 0.001,
+          "decay": 0.5,
+          "sustain": 0.1,
+          "release": 1.21,
+          "gate": 1,
+          "glide": 0.01,
+          "pitchEnvAmt": 5,
+          "pitchEnvDecay": 0.01,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voiceLimit": 12,
+          "oscAType": "sawtooth",
+          "oscBType": "square",
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "lfo1Sync": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch"
+        },
+        "trackName": "Steel Gtr",
+        "fx": {
+          "delayFeedback": 0.3,
+          "delayMix": 0.18
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0.30000001192092896,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "7"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 72,
+                "length": 4,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 8,
+                "velocity": 0.75
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 74,
+                "length": 7,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 4,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 75,
+                "length": 6,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 6,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 5,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 5,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 4,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 9,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 8,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 5,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 6,
+                "velocity": 0.85
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 6,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 4,
+                "velocity": 0.8
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 63
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "chordSize": 1
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 14,
+      "trackName": "Horn",
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "oscASemi": 0,
+          "oscADetune": -5,
+          "oscALevel": 0.68,
+          "oscBSemi": 0,
+          "oscBDetune": 7,
+          "oscBLevel": 0.64,
+          "subLevel": 0.15,
+          "noiseLevel": 0,
+          "unisonVoices": 1,
+          "unisonDetune": 10,
+          "stereoWidth": 0.6,
+          "filterFreq": 595,
+          "filterQ": 2.6,
+          "drive": 0,
+          "filterEnvAmt": 2.2,
+          "filterKeytrack": 0.4,
+          "filterAttack": 0.045,
+          "filterDecay": 0.28,
+          "filterSustain": 0.42,
+          "filterRelease": 0.35,
+          "attack": 0.03,
+          "decay": 0.25,
+          "sustain": 0.78,
+          "release": 0.38,
+          "gate": 1,
+          "glide": 0.02,
+          "pitchEnvAmt": -2,
+          "pitchEnvDecay": 0.035,
+          "lfo1Rate": 7.37,
+          "lfo1Depth": 0.47,
+          "lfo2Rate": 5.2,
+          "lfo2Depth": 0.02,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voiceLimit": 10,
+          "oscAType": "sawtooth",
+          "oscBType": "sawtooth",
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "lfo1Sync": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch"
+        },
+        "trackName": "Horn",
+        "fx": {
+          "reverbWet": 0.3
+        },
+        "muted": true,
+        "soloed": false,
+        "pan": -0.15000000596046448,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "8"
+        },
+        "speedMultiplier": 1,
+        "preset": "Analog_Brass",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": true,
+                "note": 72,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": true,
+                "note": 74,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": true,
+                "note": 75,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 7
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": true,
+                "note": 70,
+                "length": 6
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 5
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 70
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "chordSize": 1
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 15,
+      "trackName": "Space Voice",
+      "state": {
+        "params": {
+          "volume": 0.2,
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.6,
+          "oscBSemi": 12,
+          "oscBDetune": 4,
+          "oscBLevel": 0.4,
+          "subLevel": 0.25,
+          "noiseLevel": 0,
+          "unisonVoices": 2,
+          "unisonDetune": 12,
+          "stereoWidth": 0.75,
+          "filterFreq": 437,
+          "filterQ": 1,
+          "drive": 0.06,
+          "filterEnvAmt": 0.5,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.8,
+          "filterDecay": 0.6,
+          "filterSustain": 0.6,
+          "filterRelease": 1.8,
+          "attack": 0.6,
+          "decay": 0.5,
+          "sustain": 0.8,
+          "release": 2,
+          "gate": 1,
+          "glide": 0,
+          "pitchEnvAmt": 0,
+          "pitchEnvDecay": 0.04,
+          "lfo1Rate": 0.4,
+          "lfo1Depth": 0.15,
+          "lfo2Rate": 4,
+          "lfo2Depth": 0.03,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voiceLimit": 12,
+          "oscAType": "triangle",
+          "oscBType": "sine",
+          "filterType": "lowpass",
+          "filterSlope": 12,
+          "lfo1Sync": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch"
+        },
+        "trackName": "Space Voice",
+        "fx": {
+          "reverbWet": 0.45,
+          "reverbDecay": 4
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0.10000000149011612,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "9"
+        },
+        "speedMultiplier": 1,
+        "preset": "Hollow_Pad",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 75,
+                "length": 12
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": true,
+                "note": 77,
+                "length": 4
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 72,
+                "length": 8
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": true,
+                "note": 72,
+                "length": 4
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": true,
+                "note": 75,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": false,
+                "note": 72
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 79,
+                "length": 12
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": true,
+                "note": 82,
+                "length": 5
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              },
+              {
+                "active": false,
+                "note": 79
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 75,
+                "length": 7
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": true,
+                "note": 75,
+                "length": 4
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": true,
+                "note": 77,
+                "length": 4
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              },
+              {
+                "active": false,
+                "note": 75
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "chordSize": 1
+      }
+    }
+  ]
+}
