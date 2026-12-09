@@ -9,6 +9,7 @@ import { LaunchpadSequencer, MODES as LP_MODES } from "../src/web-audio/midi/lau
 import { padNumber } from "../src/web-audio/midi/launchpad-mini-mk3.js";
 import { LaunchkeyController, LK_MODES } from "../src/web-audio/midi/launchkey-controller.js";
 import { DAW_BUTTONS, PADS_TOP } from "../src/web-audio/midi/launchkey-mini-mk3.js";
+import { Clock } from "../src/web-audio/global/clock.js";
 import "../src/web-audio/ui/sequencer-overview.js";
 import "../src/web-audio/ui/launchkey-map.js";
 import "../src/web-audio/ui/tracker-view.js";
@@ -373,6 +374,31 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       const cellNotes = [...tracker.querySelectorAll(".wam-trk-cell .wam-trk-note")].map((el) => el.textContent);
       expect(cellNotes[0]).toBe("S01");
       expect(cellNotes[15]).toBe("S16");
+    });
+  });
+  describe("jam while the transport is stopped", () => {
+    it("strip jam buttons and the main jam play the slice immediately (no next step to wait for)", async () => {
+      const ctx = makeTwoSecCtx();
+      const slicer = new WebAudioSampleSlicer(ctx);
+      const ctrl = document.createElement("wam-sample-slicer-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(slicer, ctx, {
+        title: "Break Slicer",
+        pools: [{ id: "breaks", label: "Breaks", files: [{ label: "Amen", file: TINY_WAV_URI }] }],
+        initialPool: "breaks",
+      });
+      await slicer.ensureSampleLoaded(TINY_WAV_URI);
+      ctrl.clock = new Clock(ctx); // stopped
+      const spy = vi.spyOn(slicer, "triggerSlice");
+
+      ctrl.jamSlot(2); // quarter slot 3 → slice 8 of 16
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0][0]).toBe(8);
+      expect(ctrl._jamPending).toBe(false);
+
+      ctrl._queueJam(); // main strip jam → slice 0
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.mock.calls[1][0]).toBe(0);
     });
   });
 });
