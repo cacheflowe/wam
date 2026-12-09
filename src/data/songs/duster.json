@@ -1,0 +1,989 @@
+{
+  "v": 1,
+  "songName": "Duster",
+  "created": "2026-12-09T15:20:04.839Z",
+  "modified": "2026-12-09T15:45:04.022Z",
+  "transport": {
+    "bpm": 128,
+    "masterVolume": 1,
+    "limiter": false,
+    "limiterDrive": 0,
+    "muted": false,
+    "root": 29,
+    "scale": "Minor",
+    "midiParamBindings": {},
+    "fx": {},
+    "fxVisible": false
+  },
+  "evolve": {
+    "energy": 0.15748031496062992,
+    "drift": 0,
+    "auto": false,
+    "phrase": 4
+  },
+  "instruments": [
+    {
+      "id": "kick",
+      "instanceId": 0,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "startFreq": 165,
+          "endFreq": 56,
+          "sweepTime": 0.04,
+          "punch": 0.58,
+          "decay": 0.22,
+          "body": 0.48,
+          "click": 0.28,
+          "clickTone": 1900,
+          "drive": 0.28,
+          "scoop": 0.1,
+          "tone": 4800,
+          "bodyMode": "triangle"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "3"
+        },
+        "speedMultiplier": 1,
+        "preset": "Breakbeat Thump",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "snare",
+      "instanceId": 1,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "toneFreq": 155,
+          "toneSweep": 55,
+          "toneDecay": 0.14,
+          "shellRatio": 1.95,
+          "noiseFreq": 900,
+          "noiseDecay": 0.24,
+          "noiseSweep": 0.55,
+          "noiseMix": 0.48,
+          "snap": 0.58,
+          "buzz": 0.35,
+          "drive": 0.68,
+          "toneWave": "square",
+          "clapMode": false,
+          "voiceMode": "fm",
+          "noiseType": "lofi"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "4"
+        },
+        "speedMultiplier": 1,
+        "preset": "Industrial",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "hihat",
+      "instanceId": 2,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "tone": 335,
+          "spread": 0,
+          "metalMix": 0.48,
+          "filterFreq": 8200,
+          "filterQ": 0.8,
+          "attack": 0.001,
+          "decay": 0.055,
+          "openDecay": 0.3,
+          "drive": 0.15,
+          "metalBank": "808"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": -0.20999999344348907,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "5"
+        },
+        "speedMultiplier": 2,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "sampler",
+      "instanceId": 3,
+      "state": {
+        "params": {
+          "volume": 0.33,
+          "boost": 2.25,
+          "attack": 0.002,
+          "decay": 0.1,
+          "sustain": 1,
+          "release": 0.05,
+          "rootMidi": 60,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "reverseChance": 0,
+          "choke": true,
+          "useEnvelope": false
+        },
+        "fx": {
+          "reverbWet": 0.56,
+          "reverbDecay": 1,
+          "reverbPreDelay": 18.99999938905239,
+          "reverbHpFreq": 256
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0.1899999976158142,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "7"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "folder": "03-hats",
+        "file": "/__wam/samples/03-hats/Ingentek_Ana5.wav",
+        "melodicMode": true,
+        "chordSize": 1,
+        "fileData": "data:audio/wav;base64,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+QAPAf8A9gD/AP8A/wDjAOYAqwCxALUAsQC7AMEAqwCoALUAwQCxAKsAvgCuALUArgC+ALEAiQCDADUAOAAxADgAXQBaACsALgBXAFQAOAA1AEcAVAArADEAAAAAADj/Pv9a/1H/ef+D/0r/R/9w/3n/Wv9K/23/bf9g/1f/av9z/1T/Tv87/0f/Nf84/0f/Tv9B/0f/Tv9R/0H/RP9K/0r/Sv9K/3P/Z//B/8r/0f/E/67/qP/U/8f/q/+x/87/vv+x/7j/xP/E/8H/xP/n/93/PgBEAEcAQQAcACUAPgA7ABgAHwBBADsAGAAlAEcAQQBmAF0AFQEGAfkA+QDXANoA/wD2ANQA2gDwAPkA4ADaAPAA8wDjAOAA4wDmAPAA8wD2AO0A6gDtAPAA6gDqAPkA+QDjAO0A8ADmAOMAwQC7AEcASgBaAEoAYwBqAFQATgBgAGYAXQBXAFcAYwBdAGAAVwBUADgAPgDd/9H/2v/g//z/+f/g/+P/8//5/+f/4P/z//b/6v/q/77/yv9K/07/Uf9X/23/cP9R/1f/dv9n/13/Wv9t/2f/YP9n/2P/Z/9n/2r/c/9z/3P/bf9z/3n/ef9q/3P/c/98/3b/ef9z/3b/ef+r/6v/KwArACgAKwAMAPn/KAAxAA8AAwAiACUADAAJACUAGAASAB8AQQAuAH8AiQCMAHkAZgBzAIwAfABzAG0AjACDAG0AdgCJAHwAmACSAPMA8ADqAOYAzQDRAPAA6gDHANQA5gDtAM0A2gDdAOYAygDXANoAygC1ALsAuwCrALsAwQC+ALUAtQDBAMEAuACxALgAtQCxAHkAfwD5//z/AAADAB8AHAD2//b/FQAcAAYAAwAJABgAEgAMAAwADADt/+r/q/+4/6j/qP/R/8H/sf+o/8T/vv+x/7H/xP+4/7X/sf+u/6v/cP92/4D/ef+M/4P/dv9z/4P/g/92/3n/fP+A/4P/gP+J/4P/j/+J/7v/tf+1/7H/qP+o/7j/tf+o/6L/sf+x/6v/pf+7/7j/5//n/3wAdgBmAGMARABEAG0AcABUAEoAagBdAE4AVwBjAFoAUQBdAHYAcACxALgArgCiAJUApQClAKUAnACiAKgAnACcAJ8ApQCiAJ8ApQDBALsAtQCxALgArgCrALgAtQCoALUAtQC1AK4AsQC4ALUAqwCiAKIAdgBqAG0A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1P/O/9H/zv/U/9f/zv/U/+D/3f/d/93/5//R/9f/2v/g/9r/1P/O/93/0f/X/+D/6v/t/+3/HAAiABwAGAAMABUAJQAcAA8AHAAfABgAFQAYABwAGAAiABwAIgAfAE4AQQA7ADsAOAA7AD4ARAA7AD4ANQA7ADUAOwBBADsARABKAF0AWgBaAFcAUQBOAGAAVwBOAFcAYABXAFQAVABUAFEASgBXAFQATgBBAE4AQQA+AEQASgA4AEEAQQBBAD4APgA7AEEARABBACsAKwD5//z/AwAGAAwAGAAAAAAAEgAPAAMAAwADAAkAAAD2/wYACQD5//b/4P/t/+r/4P/w//n/4//n//P/8//d/+D/8P/w/9f/4P/w/+f/1P/a/+P/2v/g/+f/4//d/9f/2v/q/9r/3f/d/+f/3f/a/93/8//t//P//P8AAPz/6v/z/wAAAADq//n/9v/8/+3/8P/5/wAADAAMAEcAQQA4ADgAJQAoADEAPgAxACUANQA4ADgALgA4ADsAOAAoAD4APgBOAEoAUQBRAEQAQQBKAEcARABEAFQASgBOAEQAQQBRAEcARABHAE4ARwBBAEQATgBHAD4ARABEAEEAOABHAEcAPgBHAEEARAA7AEEAIgAiACUAKwA4ACgAKwA1ACsAHwAoADEAKwAlACgAMQAVAAwA5//w/+3/4P/2//b/8P/q//P/9v/w/+r/8P/q//b//P/2//P/8//z/93/4//q/+f/3f/n/+r/5//q/+r/8P/d/+r/4P/n/+D/6v/n//n/+f8AAPn/9v/w//z/+f/8//b//P/5//n/9v/8//z/+f/w/wAABgAVABIADwAcABgADwAYABwACQASABgAFQAYABIAFQASACsAIgBHAEoAQQBOADgAPgBRAEcAQQBBAEoARwBKAEcATgA7AD4AOABOAEQATgBHAE4ATgBUAEoARwBKAFEATgBHAEcATgBXAEQASgBHAEEAKAAxAC4AKwAuAD4ALgAiADgAPgA1AB8AOAA7AC4AJQA1ACgAIgAoAB8AEgASABgAFQAVAA8ADwAVABUAFQAYABgAFQASABUACQAGAOf/3f/w//P/8//t/+f/4//w/+r/5//n//D/6v/q//P/8//w/+r/7f/w//P/7f/t//b/6v/z//D/9v/t//P/6v/z//D/7f/z/wAA+f8VABgAFQASAAwACQAYAAwABgAJAA8AHAAJAAYADAAVAAwAAwAVAB8ALgAfACUANQAiABwAKAAuAC4AHAAfAC4ALgAiACUAIgA1ACsAOwBBAEoARwA4AD4ATgBKAEEAPgBKAEQAOwA7AEoAPgA+AEcARwA4ADsARwA+ADUAOwBKADsAOAA4AEQANQA7AD4AQQA7AEEAPgAuAAkAEgASABIAFQAYAAwAHwAYABUADwAcACIAGAAMAAwAEgAfAAwACQD8/wYAAwD2//z/DAAAAPz/AAAGAAYAAAAAAAYAAwAMAPz/+f/t/+f/7f/w//b/+f/z//P/5//8//D/8P/q//P/8P/t/+3/8P/w/+3/9v/5//b/9v/t//P/+f/5/wAA+f/t//z/+f/5//z//P8GAAMAIgAiACIAKAAiABgAJQArACIAFQAiACUAHwAVACgAJQASABgALgArADEALgA4ADUALgAuADUANQArADEALgAuADEAMQA1ADUAOwA1ADgARAAxADsAOwA1AD4AMQA+ADgAQQA7ADsAOwAxADgAMQA1AD4AKwAoAC4ALgAoACsANQAuACsAKwArACUALgA7ACsAKAAlACUAHAD2/wAABgAGAAkABgAGAAwADwAJAA8ABgAJAAYAAwAJAPz/CQAGAPn/8//5//P/9v8AAPz/+f/8/wMAAAD2//P//P/2//D//P8AAPz/8//8/wMA9v/5//n//P8AAAAA+f/8/wkA/P/2/wAAAAD5//n//P8JAAwADwAJAA8ACQAMAAwADAAJAAkACQAPAAwACQAPAA8AGAAMADgAOwA1AC4AJQArADEANQA1AC4ANQAuACgALgAuAC4AMQArADsANQA4ADsAPgA+ADUAOAA+AD4AMQA4ADsAQQAuADEAQQA+ACgAKwA1AC4AJQA1ADEALgAlADEAMQAoAC4AMQAlACsAMQAuACIALgAuAC4ADwAYACIAKAAVACIAGAAcABgAHAAfABwAHAAfABwAHAAYABgAAAD2/wAA8P8AAAYA/P8AAAAA/P8DAAAA9v/8/wYA/P/2//z/AwAGAPP/8P/8/wAA+f/2//z/AwDz//P/9v/8//D/9v/2//z//P8AAAYADAASAAwABgAJAAwADwAGAAYAAAADAAMABgADAAwAAwAJAAkADAAVABUAHAAiABgAGAAfAB8AEgAYABwAGAAVAB8AGAAiACUAHABBADsAOAA4ADgAMQA4ADUANQA4ACsAOAA4ACgAMQAxADUAKwAuAD4AOAAxADEAMQArADgANQAuADgAOwAoACUALgA+ADEAKwAxAC4AHwAcABwAHAAfAB8AGAAYACIAHwAcABwAIgAcABwAHAAYABwAHAAfAAkAAAAMAA8ABgASAAkACQAGAA8ADwAGAAkADwAVAA8ABgAMAPn/9v/w/wAABgD5//P/AwAGAPP/AAAAAPz//P/z//b/AAD8//P/9v8AAAAA/P8AAAMA+f/8/wAA9v/8//z//P8AAPb/+f8GAAMAAwAfACIAHAASAA8AFQAfABUADwAVABwAEgAPAA8AGAAVAA8AFQAfABIAHwAlACgAIgAcACIAKAArACIAHwAiACsAJQAfACUAJQAfAB8AMQAuAC4AKAArACsALgAuAC4AKwAuACsAKwArACgAKAAxACgAKwAxACsAKAAoACsAHwAfAC4ANQAiACUALgAoAB8AJQAoACgAHwAcAAYACQAGAAYAFQAJAAAABgAPAA8ADAAPAA8ABgAGAAkAEgAAABUAEgD2/wAADAAJAPz/AwAGAPz//P8MAAkA+f/8/wYABgD8//b/AwD8//n/AwD2//n/AwADAPz/9v/8//n/8//8//n/9v/2/wAAAwD8//b/DAAPAPz/AwAMAAAAAAADAAwABgAGAAMABgAMAAYAAwAMABIAHwAcABwAHwAYABgAIgAoABgAHAAoAB8AHAAYACIAHAAYABgAIgAiACUAIgAlACgAIgAcAC4AJQAfABwAKAAoACgAIgArACgAIgAiAB8AKAAlAB8AKAAlACIAGAAiACsAHAAiACUAHwAfABgAIgAfAB8AHAAYABgAFQAVABgAHwAPAA8AHAAcABIAEgAcACUAFQAYABIAHAAAAPP/AwAJAAYAAwD8//n/BgAGAAMACQAMAAYA/P/5/wYAAAADAAMA/P/2/wAAAAD2/wAAAwD8//n/+f8DAAAA9v/8/wAAAAAAAPn/9v8AAPz/CQD5/wMAAwADAAMADAAAAAMABgADAAAABgD8/wMADAAJAAwAFQAPAAwABgAAAA8ADAASABIACQAMAA8AFQAPABIAHAAVACgAKAAiACgAHAAYACUAKAAiAA8AHwAiABUAHAAiAB8AHwAYAB8AJQAfABUAHAAoACIAIgAYACsAJQAVABUAIgAiABgAHAAoACUAIgASABUADwAcABUAEgAVABwAEgAVABUAFQAVABgAEgAfABUAFQAPAA8ADAAJAAMAEgAJAAYADAAJAAwAFQAGAPz/AAAJAAwABgAAAAMABgAAAPn/AAD8/wYA8//8//n//P/2//z/+f/2//n//P/5/wAA/P8DAPz/9v/2/wAA/P/8/wAA9v/2//n/+f/5//n/BgD8//z/CQD8/w8AEgAJAA8ABgAMAAYADAAMAAwAAwAJAAwADwAJAAwADAAMAAkAAwAMACIAHAAPABwAEgASABIADwAVABgAEgAVABIAHAASABIAFQAfABUAHAAiAB8AHwAcABwAHwAiACIAHAAlAB8AHwAcABgAHAAcAB8AGAASABIAHAAYACIAGAAVABUAJQAYABgADwAcABwAGAADABIADwAJAAAACQASABgA/P8GAAwAEgAPAAkABgAPAAwABgAGAAwACQAMAPz//P8DAPz/AwD8//n/BgD8/wMAAAAGAAYAAAADAAYA+f/8//n//P/2//n/9v/8//z/9v/z/wAAAwD5//P//P/8//n/9v8DAPz//P/8//z/+f/5//b/AAD8/wYAAAD8//P/CQD5//z/AAAAAAAABgAVABUACQASAA8AEgAPAA8ADwAPAAwAEgAGAAwABgAMAA8ACQASAAwAEgAYAB8ADAAPABgAIgAGAAwAGAAcABIAEgAVABUADwAPAA8AGAASABUAGAAVABwACQAPABUAHAAVABUAHAASAB8ADAAVABgAEgAPAA8ACQASABgAGAAPAAwADAAVAAwAAwADABIAGAADAAwADAAPAPz/+f8AAPz/+f8DAAMAAAAAAAAA+f8AAPz/+f8AAAMA/P8DAAAABgDz//P/+f8AAPb/8//5//b/+f/8//z/8//8/wYA9v/2//n/AwD8//b//P8AAAAA+f/8//n/AAAGAPn//P/z//n/9v/2/wMA/P8DAAYACQADAPz//P8DAAAA/P8GAAMA9v8AAAYAAwADAAAABgAMAAYADAASAAwAHAASAA8AHAAVABIAFQASAAwADwASAAwAEgAJABUACQAPABUAFQASABgAFQAPABUAFQAcABgAGAAcABgAFQAVABwABgAPAA8AFQAMABUAEgAVAAYADwAMAA8AEgASAA8AEgAMABUADAAPAAwAAAADABUACQADAAMACQAGAAYACQAGAAkACQAJAAYACQAGAAYADwD8//P/+f8DAPb/+f8AAPz/9v/z/wAA/P/w//P/AAAAAPb/8P/5/wAA8P/z//z/+f/2//P//P8DAPn/4//5/wAA9v/5//n/+f/z//b/+f8JAPn/AwD8/wYAAAD8/wYABgD8//b/AwAJAAMAAAD5/wwABgAJAAYACQAPAAwABgAAAAkADwADAAMADAAPAAMACQASAAwABgAVABIADAASAB8ADAAJAA8AHwAPAAMADwAYAA8ACQAMABUADwAPABUABgAPABIADAAPAAkADwAMAAkACQAVAA8ABgAMABUAEgAJAAYADAAGAAAADwAAAPb/CQAGAAMA/P8AAAYA/P8AAAkAAwADAAMABgAGAAAA8//8//b/7f/5//z/+f/5/wAABgDz//b/AAAAAPb/8P/5//n/9v/2//n//P/w//b/+f/2//P//P/z//z/8//w//b/9v/5//z/+f/2//P/9v/5//P/8//8//b/8P8AAPn/9v/2//P/8//z//P/AwAAAAMADAAAAAAABgD8/wYABgAGAAAACQADAPz//P8GAAAA/P8GAAYAAwADAAwACQAJAAwACQAMAAwABgAJAAMAAwAAAAMAAwAMAAkAAwAJAAwADwAGAAkABgAAAAYADAAGAAYACQAGAAYADAADAAYABgADAAkAAAADAAwAAwAAAAkABgAJAAAABgADAAwAAAADAAMACQD8//P/9v/5//b/7f8AAAMA9v/z//z//P/2//b/+f/w//n/8/8DAPb/7f/z/wMA8//w//P/9v/2/+3/+f/2//P/8P/w//P/+f/w//P/+f8AAAMA7f/z//b/+f/5//D/8/8GAPP/6v/z//z/8P/t//P/AADw/+3/8/8AAPP/8//5/wAA+f/n/wAA9v/z//P//P/5//D/+f/5//z/BgAMAAAAAAAJAAMAAAAGAAkAAwD8/wkADAD8//n/CQAGAPP/9v8DAAYAAAD2/wYACQD8//z/AwAJAPn/8P8DAAAABgAAAAAA+f8DAPz/AAD5/wMAAwD5/wAAAAAGAAAABgD5//z/AwAGAPb/AAADAAMA9v8DAPz/+f/5//z//P/8//n/+f8DAPz/9v/z/wAAAAD2//b/9v/2/+3/+f/2//D/8//z//b/7f/t/+3/8//2//P/8//z//n/8P/n/+3/9v/z/+3/6v/t//n/6v/t/+3/9v/2//P/8P/w//D/7f/w//D/8P/z//b/9v/t/+f/AAAAAPP/8P/z//n/8//2//b//P/2//P/8//8//P//P8DAPb/8P/2//z/+f/8/wAA+f/5//n/9v/5//b/9v/2/wAACQD5/wwAAAD8//n/BgAJAPn/AAADAAwA+f8DAPz/AAD8/wMA/P8GAAYAAwAGAAMA/P/2/wMAAAD5//z/AwAGAAYABgD8//n//P/8/+r/+f/5//n/9v/5/+3/+f/2//n/9v/5//b/8//8/wMA9v/5//z/+f/2//n/9v/8//P/AwD8//n/9v/8//n/8//z//n/9v/5//b/9v/z//P/9v/q//n/7f/t/+r/+f/w/+f/6v/z/+r/4//2//b/6v/z/+3/8//t//P//P/q//D/8//w/+P/8/8AAPP/8P/5//b/6v/n//P/9v/w//z/AwD8//P/8P/5//n/9v/2/wAAAAD5//D/8//8//P/8P/5/wAA/P/2//n/AwD8//n/+f8GAAAA9v/5/wMA9v/w//z/BgD5/wAA/P8DAPP//P8AAPb/8//5/wMA+f/8//n/AwD2/wAAAwAAAPn/+f8GAPn/9v8AAAkADADz//D/+f/z//z/+f8DAPP/8P8DAAMA8P/q//z/+f/t//D/AAD2/+3/8P8AAPn/8P/z//P/+f/w//P/+f/2/+3/8P/2//n/8P/t//b/+f/q/+r/9v/2//P/8//8//b/6v/w//n/9v/w//D/8//z//D/8//t//P/6v/w//D/8P/n/+3//P/t/+r/+f/5//D/8//w//n/+f/z/+3/9v/5//b/4//t//n/8//j/+3//P/z/+r/9v/z//P/+f/8//n/+f/8//n/9v/5//n/8//t//b/9v/5//b//P/5//n/AwD5//b/+f/5//z//P/5/wAAAAD8//n/9v8DAAAA8P/w//b//P/w//n/8//2//n/+f/8//D/9v/8//b/8//z//n/9v/2//n/8//5//D/8P/5//b/8P/8//z/8P/t//D//P/2//P/8//2//b/6v/t//b/8//n/+3/7f/2/+r/8P/z//D/6v/w//D/4P/t/+3/6v/n/+3/8//w/+f/7f/z/+f/6v/t//D/5//q/+r/8P/z//P/7f/w/+3/+f/z//D/5//2//n/7f/w//b/7f/w/+f/8P/t/+r/8P/w/+3/5//5//D/7f/z//b/8P/w/+3//P/t//D/8//2/+r/7f/w//b/8P/2//n/9v8AAPD/8P/2/wAA+f/w//D/9v/5/+r/9v/t//z/9v/2//P/AwD5//P/+f8AAPP/8P/8//n/8P/t//b/+f/2//P/9v/w//D/8P/q/+r/9v/5//n/7f/t//z/8P/t//D/8//z/+f/8P/5/+r/5//w//D/7f/h/+3/8P/k/+r/7f/w/+f/8P/z/+3/6v/t/+f/6v/q/+f/5P/n/+T/5//q/+T/5//k/+H/8//n/+T/5//t/+f/5P/h/+3/4f/k/+3/7f/w/+H/5//z//D/4f/h//b/7f/k/+f/7f/t/97/6v/z/+f/5P/w//D/8P/t/+3/7f/w/+3/8//q/+r/7f/t/+f/8P/z/+3/8P/z/+3/7f/2//P/6v/q//n/8//w/+f/6v/t//P/5//t//D//P/2/+3/8//0//H/8f/x//H/8f/0//f/6//x//r/9P/u//T//f/x//T/9//3/+X/9P/6//H/6//3//r/9//3//H/9P/u//T/9P/r/+j/9P/u/+7/7v/x/+7/6//u//T/7v/0//H/7v/u//H/4v/x/+7/6P/r//T/7v/r/+7/7v/o/+7/7v/x/+7/9//o/+j/6//0/+X/5f/x/+7/4v/o//f/8f/i/+v/6//u/+v/6//r/+7/6//x/+L/6P/x/+7/6//r//f/9//0//H/9//r//H/9P/r/+X/7v/r/+j/5f/r//H/+v/u/+v/9P/x/+j/7v/u//f/9P/x/+v/9P/3//T/9//o/+j/8f8AAPH/8f/6//H/7v/0//r/8f/p/+n//f/x//H/9//6//f/5v/r//T/9P/x/+7/+v/3/+7/7v/x//r/7P/u//f/9//3/+7/8f/p//f/9P/u/+z/9P/u//H/7P/s/+7/8f/u/+7/7v/u/+n/9P/3/+7/7v/s//H/8f/p//H/6f/v/+z/9P/s/+n/9//6//H/7//3//H/4f/s//H/7P/h/+//9P/j/+b/8f/s/+z/5v/s/+//4//m/+//7//h/+z/7P/v/+n/7//y/+z/6f/s/+//7P/y/+T/7//0/+z/5P/v//T/8v/p//T/7//v/+z/8v/p/+f/6f/0/+T/5P/v/+n/7P/v//T/7P/v//T/9P/y/+n/8v/9/+//8v/v//L/7P/3//T/9//v//T/9f/y//X/8v/y/wAA9//s//f/+v/6/+//7/8AAPL/5//1//f/AADv/+f/+v/3/+//7P/s//r/9f/y//X/8v/y/+z/7//3/+z/7//y/+z/7P/v/+r/6v/y/+//7f/n//X/6v/y/+3/8v/1//L/7f/y//L/6v/v//L/6v/t/+//5//v/+//7//v/+3/8v/q//L/8v/q/+3/8v/q/+r/7f/y/+r/6v/y//L/5//t/+//5//n/+r/8v/v/+3/7f/1//L/8P/w//X/+P/t/+r/8P/4//D/6v/1//D/8P/w//X/8P/y//L/8P/w//D/9f/w//L/8v/t/+r/8P/9//L/6v/t//3/9f/w/+r/+P/w/+3/7f/y//X/8P/y//j/9f/t//L//f/y/+3/7f/1/+3/9f/1//X/8v/y//j/7f/r//X/+v/r//L/9f/y/+v/7f/y/+3/6//o//P/8P/w//P/7f/z/+3/6//t/+v/7f/w/+v/7f/r/+3/8//z//D/5v/1//D/6//m//X/6//r//P/8P/w/+j/6//u//j/6P/o/+7/9f/u/+j/8//z/+b/4//u//P/6//u/+v/8//m/+n/6//u//D/6//r/+v/8P/w/+v/7v/z/+v/8//z//D/6f/u//D/8//r/+v/7v/z//D/8P/w/+7/8P/u//D/8P/r//X/8//r//D/8P/1//D/8P/z/+7/6f/w//P/6//w/+7/8P/p/+7/9f/w//D/8P/w//b/9v/x//P/9v/x/+z/+P/z/+z/7v/4//H/8//u//P/7v/z//P/7v/x//H/8f/2/+7/7v/z//H/7v/u/+z/9v/x/+z/7P/4//P/8f/2/+7/8f/u//H/7v/u//b/5//p/+7/9v/u/+z/7P/u/+n/7P/u/+z/8f/n/+f/8f/x//H/7v/s/+7/7P/u//H/6v/x/+z/7P/l//H/8f/s/+r/6v/x/+//6v/v//P/6v/s//H/7P/s//P/+P/n/+z/9v/2/+f/7P/x//H/6v/s//b/9v/s//H/8//x/+//7//2/+//5f/s//H/8f/o/+//8f/2//T/6v/x//T/7P/q//b/8f/q/+z/+P/v/+//9v/2/+//7//0/+z/7//v//b/6v/q//T/9v/q/+//7f/t/+3/6v/2//H/8f/x/+3/6v/t//H/8f/v//H/9v/0/+//7f/v/+3/7f/v//T/7f/t//H/+P/t/+3/7//0//H/7f/t/+//9v/v/+v/7//2//T/6P/v/+v/9P/r/+v/9v/y/+//6P/o//L/8v/t/+//7f/t/+//7f/t/+//7f/v//b/8v/v/+v/7f/v//L/6//v//L/7//y//T/6//r/+//8v/m/+n/7f/v/+3/8v/t/+//8v/y//D/7f/t//L/7f/w/+3/7f/r//D/7f/t//L/8P/y//D/9P/w/+3/9P/w//D/6f/5//T/6//w//T/8v/0/+3/8v/w//L/8v/w/+3/9P/3//T/7v/w//L/+f/p/+v/8v/0/+v/8P/3//D/6//y//f/8P/u//f/8P/0//T/8P/u//T/8P/u/+v/9P/0//D/7v/0//L/7v/u//L/9//u//D/9//y/+z/8P/w//D/7P/w//T/8P/w/+7/8P/w/+z/8v/u//L/8P/y/+z/7P/y//D/8P/w//D/8v/y//D/8P/u//L/8P/s//D/7v/y//X/8P/u/+7/8v/1//X/8P/w/+r/8v/y//D/8P/w/+z/7P/w//f/7v/s/+7/9//s/+r/8//3/+7/8P/w//f/8//3//f/9f/w//P/9f/3//D/8//3/+7/7P/x//X/8f/z//P/9//z//X/9//z//f/8f/u//H/8f/1//P/8//x//n/9f/3//f/7//x//X/9//x/+//9//1/+//8//3//X/7//z//H/8//v//P/8//3//H/+f/5//X/8f/3//X/9f/t//X/8f/x//H/9//x//P/7//1//f/8f/x//X/8//x/+//9f/z/+//6f/v/+3/8f/x//X/8//t//H/8//5/+3/8f/z//f/8f/x//H/+f/z/+n/8f/z//H/7//z//n/8//v//P/8//x//X/8//x/+n/9f/1//H/9f/v//H/9//z/+//7f/x//P/7//z//f/8f/z//n/7f/x//P/9//t/+//9//x/+3/9f/1//H/8//z//H/8f/1//P/7f/7//P/8f/x//H/9f/v/+v/7f/z//X/9P/0//b/7v/w//L/+P/2//L/+P/8//j/7P/2//r/8P/2//T/+P/2//T/8v/y//r/+P/w//T/+P/y/+7/+P/y//b/8P/y/+7/9P/0/+7/8v/y//r/9P/0/+7/9P/6/+7/7P/y//T/8v/u//L/+v/0/+7/8v/0//L/7P/w//b/8v/u//b/9P/0//T/8v/w//L/9P/w/+r/9P/2//b/8P/0//D/7P/0//L/9P/y//L/9P/2//D/9v/2//T/9P/u/+z/9v/y/+7/7v/0//D/7v/y/+7/+P/y//T/9v/2//L/9P/0//b/9v/y//j/9v/0//T/+P/w//T/+P/0//T/9v/y//T/9v/2//T/8v/2//T/8v/2//j/9v/y//L/+v/v//T/8f/y/+v/+v/y//L/8f/4//j/8v/y//j/8v/0//L/9v/z//T/8//x//H/7//0//b/8//v//H/8//x//H/7f/2//T/8//2//H/8f/z//T/8//t//j/+P/z//X/8//v//j/8f/z//P/9v/1//H/7//1//b/8f/v//H/+P/1/+z/8f/2//b/7f/1//H/8//z//P/8f/t//H/8//x/+//8//z//H/8f/3//P/8f/3//H/7v/1//P/8f/3/+//8f/z//f/+P/z//H/9//3//H/7v/3//P/8P/u//X/9//1//X/9//1//P/8//x//f/8f/z//H/8f/w//P/+v/1//H/8f/4//P/8P/u//j/9//w//X//v/1//L/8//w//D/+f/5//X/8P/5//n/8//z//f/+f/u//X/8v/3//P/7v/1//D/9//1//f/9//z//L/9//z//D/9//5/+v/8v/1//P/9P/y//f/9P/w//T/9P/5/+7/9P/y//L/9f/0//T/9P/0//L/8v/0//X/9//w//L/8v/3//X/8v/w//n/+f/w//L/9//0//T/7//1//f/8v/1//f/9f/v/+//9//1//T/9f/1//f/9f/1//X/8v/y//T/8v/0//b/9v/0//H/9v/2//H/9//5//H/9P/3//v/9P/x//v/+f/y//H/9v/3//L/9v/2//b/9v/0//n/9P/y//b/9P/y//T/9v/2//b/9P/2//T/8v/0//T/9P/3//b/9P/3//T/9P/0//b/9v/0//T/8//z//f/9//0//b/8//2//f/9v/0//T/9v/3//H/9P/2//b/8f/0//j/9v/4//j/9P/0//D/8f/5//H/8//x//b/+P/z//T/9v/0//H/8//0//b/7v/0//P/8f/2//b/9f/4//b/9f/1//X/+P/x//b/+P/4//P/+P/8//P/8//z//n/9f/z//X/9v/5//X/8P/2//j/8//v//X/8//z//P/+f/w/+//9f/7//L/8//2//n/9v/2//P/9v/z//P/8//z//X/9v/1//X/8v/2//X/8//z//j/8P/4//b/+//y//X/8v/5//n/9f/1//j/8//1/+//9f/2//j/9P/y//X/9//0//f/9f/1//X/+P/1//H/+P/4//T/9P/3//r/9P/0//X/9f/3//T/8v/1//L/9//4/+//8v/3//f/8v/1//X/+P/3//X/9f/0//3/+v/v//H/9//1//L/+P/3//H/8P/1//j/9//0//r/9//4//f/9P/1//f/+v/1//X/9//0//T/9//9//T/8f/4//f/9//0//j/9v/0//b/9v/0//b/+P/0//P/+P/4//j/+v/0//b/8//3//f/+P/z//b/+v/6//b/9//3//b/9v/2//f/+P/0//b/9v/6//b/8//7//r/9v/6//3/+v/0//b/9P/3//r/9v/5//f/+//5//f/9//5//n/9v/2//n/9v/5//f/+v/z//b/+v/5//b/+f/9//r/9v/3//v/+//1//n/9f/2//P/9f/3//X/+f/1//b/9f/3//b/9//2//v/+f/2//b/+v/3//P/+v/3//L/+f/5//P/9v/1//r/+P/0//n/+P/2//j/+v/4//X//P/6//j/9v/8//r/+P/2//n/+P/2//T/+f/6//b/+v/5//T/9f/5//n/9v/5//r/+f/4//b/9v/6//b/9v/5//j//P/8//j/+P/+//b/9f/2//z/9v/3//f//f/5//n/+P/5//f/9f/6//f/9P/4//z/9//0//n/+f/0//j/+P/8//f/+P/8//3/9//4//z/+f/0//X/+f/5//f/+P/4//n/+v/4//T/9P/5//v/+P/4//n/+f/2//f/+P/5//T/9//4//n//P/5//f/+P/4//z/+P/3//f//P/4//f/9//5//v/+P/1//n/+f/5//L/8v/7//j/8//2//v/+f/1//n/+f/5//f/+P/7//f/9v/3//j/+P/0//f//P/4//T/+//9//f/9//8//v/9v/1//j/+v/2//r/+P/2//r//P/4//r/+P/4//f/+P/6//j/+v/4//f/+P/3//f/9v/6//b/9//3//r/+//0//n/+f/5//r//P/5//f/+//9//v/9P/6//n/9//2//v/+//1//n/+//7//X/9v/8//n/9v/5//v/+f/5//n/+P/7//r/+P/6//j/9v/4//v/+f/4//j/+//7//r/+v/7//r/8//3//n/9//3//f/+v/5//r/+P/5//n/+P/7//n/+v/4//r/+v/4//v/+v/6//f/+P/8//n/9//5//r/+P/2//v/+v/2//n/+f/6//f/9//5//z/9//2//r/+f/5//n/+v/6//n/+P/4//j/+f/5//j/+//6//f/+P/5//n/+P/3//j/+P/6//j/+f/6//v/9//3//j/9v/4//n/9//3//f/+//4//b/+v/7//n/9P/3//n/+v/3//z/+P/6//n/+f/6//f/+f/4//f/+f/5//j/+f/7//v/9//5//r/+//4//j/+f/7//r/+P/6//z/+f/3//v/+v/7//j/+P/5//n/+//5//v/+f/2//j//P/+//r/+f/8//r/+f/8//n/+f/6//z/+v/4//r/+//5//v//P/7//7/+//6//r/+//7//r/+f/7//r/+f/6//v/+//6//f/+f/7//v/9//6//7/+//4//z/+//7//b/+v/4//v/9//6//r//P/3//z/+//4//b//P/6//b/+v/8//3/+f/6//r//f/6//v//P/8//j/+f/8//r/9//6//3/+//6//z//f/7//v/+v/9//n/+v/5//v/+v/7//r/+v/6//n/+P/+//n/+f/4//r/+v/5//f/+f/6//r/+v/7//n//P/8//z/+P/5//v/+//5//j//f/6//n/+P/+//r/+f/8//7/+v/6//z//P/4//j/+//8//3/+f/6//z/+//6//v/+f/7//v/+//5//n/+//7//v/+v/7//r//P/7//v//P/7//3//v/7//r//f/7//v/+v/8//r/+//7//r/+f/8//r/+v/6//v//f/7//j/+//7//v/+f/+//v/+//6//3//P/8//v/+//6//v/+f/5//z/+//4//v//f/6//f/+//8//v/+P/8//v/+//8//z/+v/+//3/+v/6//z//P/4//r//P/8//r//P/8//v/+v/8//v//P/7//r//P/7//z/+f/7//r/+v/5//v//P/9//v/+v/7//v//f/8//v//P/8//z/+//7//z//f/8//v//P/7//z/+//8//3//f/7//v/+//9//v/+v/8//3//P/6//r//P/9//v/+P/9//3/+//7//z//f/9//3/+//9//v/+v/7//z//f/9//3//P/8//3//P/7//r//f/9//v/+v/7//3//P/6//r//f/9//3//f/8//v//P/9//3/+//8//v/+//7//z//P/9//z//P/8//3/+//5//3//f/8//3//f/9//v//f/8//v//P/7//3/+//7//v/+//7//r//f/9//3//P/8//7//P/9//v/+v/8//r/+//8//z/+//8//z//P/7//v//P/9//3/+//6//z//f/8//v/+//8//v//P/9//z//P/7//z//P/8//z//P/8//z/+//8//z//P/7//3/+//7//z//f/7//v//P/9//3//f/+//3//P/+//3/+//8//7//P/7//3//f/9//v//f/8//3//f/9//z//P/7//v//f/9//z//f/+//3//f/8//3//f/9//v/+//9////+v/9//7//v/6//v//v/+//z//P/8//7//f/6//3//f/+//z/+//+//3//P/6//3//v/8//3//P/8//z//f/7//v//v/9//3//P/9//z//P/7//v//v/9//z//P////z/+//9//7//P/9//3//v/8//z//P/9//3//P/9//7/+//9//3//f/7//z//v/8//v/+//9//3//P/9//7//P/8//3//f/9//z//v/+//3//f/8//3//v/9//3//P/9//7//v/+//7////9//3//P/+//7//P/8//7//v/+//3//P/9//3//v/9//v//v/9//z//f/+//7//P/+//7//f/8//7//f/9//3//v/+//3//f/+//3//P/9//3//v/8//3//P/+//7//f/9//7//v/8//3//f/+//3//P/8//3//f/9//3//v////3//P////3//P/9//7//v/9//3//v/+/////f/8//3//f/9//3//f/9/////v/9//3//f/9//3//f/9/////f/9//3//f/9//3////9//z//v////3//v/+/////f/8/////v/9//3//v/+//3//f///////v/+//7//v/9///////9//3////9//3//v////7//v/+/////v/+//7//f/8//3////+//3//v/+//7//f/9//z//v/+//7//f////7//f/9/////v/9//7////+//7////+//3//v/9//7//v////7//v////7//v/+//7//v/9//7//f/+//7////+//7//v////7//f/9/////v/////////+//7//v/+//7//v////7//v/+//7////9//7///////7//v///////f///wAA///9//7///////3//v///////v/+/////v/+//7////+//7//v/+//7//v/+//7////+//7////+//7///////7//v////7//v/+//7//v////7//v///////f/+//7//v/+//7//v/+/////v////7//v////7///////7//v/+/////////////v/+///////+//7///////7//v///////v/9//7////+//7//v///////v/+//7////+//7///////7//v////////////////////7////+//7//v/////////+//////////////////////////7////+////////////AAD///////////7//v/////////////////////////////////////////+//7////////////+/////v////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AAP///////////////////////////////////////////////////////////////wAA//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AAP///////wAA////////////////////////////////"
+      }
+    },
+    {
+      "id": "mono",
+      "instanceId": 4,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "detune": 0,
+          "unisonVoices": 5,
+          "unisonDetune": 46,
+          "stereoWidth": 0.85,
+          "subGain": 0.45,
+          "portamento": 0.11,
+          "attack": 0.02,
+          "decay": 0.35,
+          "sustain": 0.41,
+          "release": 0.19,
+          "gate": 1,
+          "filterFreq": 172,
+          "filterQ": 5.1,
+          "drive": 0.35,
+          "filterEnvAmt": 1.6,
+          "filterAttack": 0.04,
+          "filterDecay": 0.35,
+          "filterSustain": 0.4,
+          "filterRelease": 0.4,
+          "lfoRate": 1.4,
+          "lfoDepth": 0.18,
+          "octaveOffset": 1,
+          "octaveJumpProb": 0,
+          "oscType": "sawtooth",
+          "filterType": "lowpass",
+          "lfoShape": "sine",
+          "lfoDest": "filter"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "1"
+        },
+        "speedMultiplier": 1,
+        "preset": "Hoover_Mono",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": true,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": true,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": true,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 27
+              },
+              {
+                "active": true,
+                "note": 27
+              },
+              {
+                "active": false,
+                "note": 27
+              },
+              {
+                "active": true,
+                "note": 27
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 27
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "steps": [
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 25,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 27,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 27,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 27,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 27,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": true,
+            "note": 29,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          },
+          {
+            "active": false,
+            "note": 27,
+            "probability": 1,
+            "ratchet": 1,
+            "conditions": "off"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bass808",
+      "instanceId": 5,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "tone": 1500,
+          "decay": 2,
+          "punch": 0.35,
+          "pitchSweepSemitones": 8,
+          "pitchDecay": 0.25,
+          "glide": 0.005,
+          "distortion": 0.11,
+          "click": 0,
+          "subOscMix": 0.19,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "mode": "bass"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "2"
+        },
+        "speedMultiplier": 1,
+        "preset": "Deep",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "followId": 4
+      }
+    },
+    {
+      "id": "acid",
+      "instanceId": 6,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "cutoff": 300,
+          "resonance": 16,
+          "envMod": 0.7,
+          "decay": 0.35,
+          "attack": 0.008,
+          "distortion": 0.4,
+          "portamento": 0,
+          "unisonVoices": 1,
+          "unisonDetune": 0,
+          "filterLfoLow": 100,
+          "filterLfoHigh": 4000,
+          "filterLfoOffset": 0,
+          "octaveOffset": 1,
+          "octaveJumpProb": 0.21,
+          "oscType": "sawtooth",
+          "filterLfoActive": false,
+          "filterLfoInterval": 4
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "b"
+        },
+        "speedMultiplier": 1,
+        "preset": "Growl",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 24
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 41,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    }
+  ]
+}
