@@ -307,7 +307,10 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
         name: song.name,
         sub: facts ? `${facts} · ${slug}.json` : `${slug}.json`,
         meta: formatAge(modified),
-        metaTitle: modified ? `Modified ${new Date(modified).toLocaleString()}` : "",
+        metaTitle: [
+          modified ? `Modified ${new Date(modified).toLocaleString()}` : "",
+          song.meta?.created ? `Created ${new Date(song.meta.created).toLocaleString()}` : "",
+        ].filter(Boolean).join(" · "),
         active,
       });
       row.dataset.slug = slug;
@@ -539,6 +542,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
               const payload = { ...state, songName: displayName };
               await saveSongToRepo(slug, payload);
               const meta = { ...(match?.meta ?? {}), modified: Date.now(), ...factsFromState(payload), name: displayName };
+              if (!meta.created) meta.created = Date.now();
               if (match) {
                 match.name = displayName;
                 match.state = payload;

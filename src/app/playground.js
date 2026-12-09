@@ -1524,8 +1524,12 @@ export default class PlaygroundApp extends HTMLElement {
         performanceStream.transportState({ bpm: curBpm }, { echoLocal: false });
       }
       if (!this._isLoadingState) {
-        // Clear song association once user makes manual edits
-        if (this._currentSongName) this._setCurrentSongName(null);
+        // Keep the song name through edits (so Save / Overwrite still target the
+        // same song); just mark it edited in the toolbar label.
+        if (this._currentSongName && !this._songEdited) {
+          this._songEdited = true;
+          this._syncSongLabel();
+        }
         this._debouncedSave();
       }
     };
@@ -2382,14 +2386,16 @@ export default class PlaygroundApp extends HTMLElement {
     } else {
       window._store?.set(StoreKeys.SONG_NAME, this._currentSongName);
     }
-    if (this._currentSongLabel) {
-      if (this._currentSongName) {
-        this._currentSongLabel.textContent = `— Playing: ${this._currentSongName}`;
-        this._libraryEl?.syncSongName?.(this._currentSongName);
-      } else {
-        this._currentSongLabel.textContent = "";
-      }
-    }
+    this._songEdited = false;
+    if (this._currentSongName) this._libraryEl?.syncSongName?.(this._currentSongName);
+    this._syncSongLabel();
+  }
+
+  _syncSongLabel() {
+    if (!this._currentSongLabel) return;
+    this._currentSongLabel.textContent = this._currentSongName
+      ? `— Playing: ${this._currentSongName}${this._songEdited ? " (edited)" : ""}`
+      : "";
   }
 
   _clearAllInstruments() {
@@ -2508,6 +2514,7 @@ export default class PlaygroundApp extends HTMLElement {
       undoHistory.suspended = true;
       try {
         if (state.songName !== undefined) this._setCurrentSongName(state.songName);
+        this._songCreated = state.created ?? null;
         this._clearAllInstruments();
         if (state.transport) this._transportEl.fromJSON(state.transport);
         if (state.evolve) this._conductor.fromJSON(state.evolve);
@@ -2544,6 +2551,7 @@ export default class PlaygroundApp extends HTMLElement {
         if (state.songName !== undefined) {
           this._setCurrentSongName(state.songName);
         }
+        this._songCreated = state.created ?? null;
 
         // 1. Clear existing
         this._clearAllInstruments();
@@ -2645,7 +2653,10 @@ export default class PlaygroundApp extends HTMLElement {
   _getState() {
     const state = {
       v: 1,
-      songName: this._currentSongName || null,
+      songName: this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null,
+      // ISO dates; the dev repo save keeps the file's own `created` (vite-plugins/wam-song-store.js).
+      created: (this._songCreated ??= new Date().toISOString()),
+      modified: new Date().toISOString(),
       transport: this._transportEl.toJSON(),
       evolve: this._conductor.toJSON(),
       instruments: [],

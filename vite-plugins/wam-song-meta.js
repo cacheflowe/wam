@@ -4,11 +4,12 @@
  * every (lazy) song JSON.
  *
  *   import SONG_META from "virtual:wam-song-meta";
- *   SONG_META["bounce-ducky"] // { modified: 1796742356000, bpm: 118, instruments: 7, name: "Bounce Ducky" }
+ *   SONG_META["bounce-ducky"] // { modified: 1796742356000, created: 1796700000000, bpm: 118, instruments: 7, name: "Bounce Ducky" }
  *
- * `modified` is the file's last git commit time. Files with uncommitted edits
- * (or untracked ones), and checkouts without git, use the file's mtime instead.
- * A fresh clone resets mtimes, so git time is the meaningful date there.
+ * `modified` / `created` come from the song's own JSON fields (ISO strings,
+ * stamped by the dev repo save), so they survive deploys and fresh clones.
+ * Songs without them fall back to the last git commit time, or the file's
+ * mtime for uncommitted / untracked files.
  * Used by both vite.config.js and vitest.config.js.
  */
 import fs from "node:fs";
@@ -73,6 +74,10 @@ export function readSongMeta(dir, root = process.cwd()) {
       if (Number.isFinite(json?.transport?.bpm)) entry.bpm = json.transport.bpm;
       if (Array.isArray(json?.instruments)) entry.instruments = json.instruments.length;
       if (typeof json?.songName === "string" && json.songName) entry.name = json.songName;
+      const mod = Date.parse(json?.modified);
+      if (Number.isFinite(mod)) entry.modified = mod;
+      const created = Date.parse(json?.created);
+      if (Number.isFinite(created)) entry.created = created;
     } catch {}
     out[slug] = entry;
   }

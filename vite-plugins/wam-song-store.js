@@ -5,6 +5,9 @@
  *   POST   /__wam/songs/<slug>     body: { state } (or raw song state object)
  *   DELETE /__wam/songs/<slug>
  *
+ * Each write stamps `created` (kept from the file being replaced) and
+ * `modified` (now) as ISO strings; see `stampSongDates`.
+ *
  * Writes made by this plugin skip HMR so saving/updating a song mid-jam
  * doesn't reload the page and stop playback.
  */
@@ -15,6 +18,26 @@ import { embedLocalSongSamples } from "./wam-song-samples.js";
 const ROUTE = "/__wam/songs/";
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,79}$/;
 const MAX_BODY = 20 * 1024 * 1024;
+
+/**
+ * Set `created` / `modified` (ISO strings) on a song being written. `created`
+ * comes from the file being replaced (its JSON, else its mtime); a new file is
+ * created now. Keys sit right after `songName` so they're easy to spot.
+ */
+export function stampSongDates(song, { previous = null, existed = false, now = new Date() } = {}) {
+  const valid = (v) => typeof v === "string" && Number.isFinite(Date.parse(v));
+  const created = existed
+    ? valid(previous?.created) ? previous.created : new Date(previous?.mtimeMs ?? now).toISOString()
+    : now.toISOString();
+  const { v, songName, created: _c, modified: _m, ...rest } = song;
+  return {
+    ...(v !== undefined ? { v } : {}),
+    ...(songName !== undefined ? { songName } : {}),
+    created,
+    modified: now.toISOString(),
+    ...rest,
+  };
+}
 
 export default function wamSongStore({
   dir = "src/data/songs",
@@ -79,19 +102,25 @@ export default function wamSongStore({
             }
 
             let existed = false;
+            let previous = null;
             try {
-              await fs.access(file);
+              const stat = await fs.stat(file);
               existed = true;
+              previous = { mtimeMs: stat.mtimeMs };
+              try {
+                previous.created = JSON.parse(await fs.readFile(file, "utf8"))?.created;
+              } catch {}
             } catch {
               await fs.mkdir(songsDir, { recursive: true });
             }
 
-            const { song: stateToWrite } = embedLocalSongSamples(state, {
+            const { song: embedded } = embedLocalSongSamples(state, {
               rootDir,
               samplesDir: resolvedSamplesDir,
               assetsDir,
             });
 
+            const stateToWrite = stampSongDates(embedded, { previous, existed });
             selfWritten.add(path.normalize(file));
             await fs.writeFile(file, JSON.stringify(stateToWrite, null, 2) + "\n", "utf8");
             return send(res, 200, { ok: true, slug, replaced: existed, path: `${dir}/${slug}.json` });

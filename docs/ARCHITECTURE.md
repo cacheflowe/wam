@@ -111,7 +111,7 @@ src/site/                      app.js (hash router, SW registration), pico-theme
 src/data/songs/                Bundled songs (JSON)
 src/css/                       pico.css + styles.css
 vite-plugins/                  Dev/build plugins: wam-preset-store.js, wam-song-store.js, wam-song-samples.js,
-                               wam-song-meta.js (virtual:wam-song-meta: modified date / bpm / tracks per song)
+                               wam-song-meta.js (virtual:wam-song-meta: created/modified / bpm / tracks per song)
 public/                        audio/samples/*, images, manifest.json, sw.js, _headers
 tests/                         Vitest suites; tests/setup.js mocks Web Audio
 ```

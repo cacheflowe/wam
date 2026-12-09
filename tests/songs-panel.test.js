@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import fs from "node:fs";
 import path from "node:path";
 import { formatAge } from "../src/web-audio/ui/arrangement-library.js";
 import { readSongMeta } from "../vite-plugins/wam-song-meta.js";
+import { stampSongDates } from "../vite-plugins/wam-song-store.js";
 import SONG_META from "virtual:wam-song-meta";
 
 const DAY = 86400000;
@@ -137,5 +139,50 @@ describe("wam-song-meta plugin", () => {
       expect(meta[slug].instruments).toBeGreaterThan(0);
     }
     expect(SONG_META["electro-break"]?.bpm).toBe(meta["electro-break"].bpm);
+  });
+});
+
+describe("song created / modified dates", () => {
+  const now = new Date("2026-12-09T12:00:00.000Z");
+
+  it("every bundled song carries ISO created/modified, and song-meta uses them", () => {
+    const dir = path.resolve("src/data/songs");
+    const meta = readSongMeta(dir, path.resolve("."));
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+      const json = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+      expect(Date.parse(json.created), f).toBeGreaterThan(0);
+      expect(Date.parse(json.modified), f).toBeGreaterThanOrEqual(Date.parse(json.created));
+      expect(meta[f.replace(/\.json$/, "")].modified).toBe(Date.parse(json.modified));
+    }
+  });
+
+  it("repo save keeps the replaced file's created date and stamps modified now", () => {
+    const song = { v: 1, songName: "X", created: "2020-01-01T00:00:00.000Z", transport: {}, instruments: [] };
+    const over = stampSongDates(song, { existed: true, previous: { created: "2026-05-01T00:00:00.000Z" }, now });
+    expect(over.created).toBe("2026-05-01T00:00:00.000Z");
+    expect(over.modified).toBe(now.toISOString());
+    expect(Object.keys(over).slice(0, 4)).toEqual(["v", "songName", "created", "modified"]);
+    // Old file without dates → its mtime; brand-new file → now
+    expect(stampSongDates(song, { existed: true, previous: { mtimeMs: Date.UTC(2026, 4, 9) }, now }).created).toBe("2026-05-09T00:00:00.000Z");
+    expect(stampSongDates(song, { existed: false, now }).created).toBe(now.toISOString());
+  });
+});
+
+describe("playground keeps the song name through edits", () => {
+  it("an edit marks the song edited but keeps its name, created date and library title", async () => {
+    await import("../src/app/playground.js");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const song = { songName: "Houz", created: "2026-05-17T01:24:59.000Z", transport: { bpm: 120 }, instruments: [{ id: "poly", instanceId: 1, state: {} }] };
+    await app._applyState(song, { save: false });
+    app._instruments[0].ctrl.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
+    expect(app._currentSongName).toBe("Houz");
+    expect(app._currentSongLabel.textContent).toMatch(/Houz \(edited\)/);
+    expect(app._libraryEl._nameInput.value).toBe("Houz");
+    const state = app._getState();
+    expect(state.songName).toBe("Houz");
+    expect(state.created).toBe(song.created);
+    expect(Date.parse(state.modified)).toBeGreaterThan(Date.parse(song.created));
+    app.remove();
   });
 });
