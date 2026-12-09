@@ -604,9 +604,19 @@ export default class PlaygroundApp extends HTMLElement {
         padding: 0.4rem 0 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--wam-border-app, #24243a);
       }
       .wam-topbar[data-compact] { padding-top: 0; margin-bottom: 0.75rem; }
+      /* Launchers in a balanced 3-column grid at every width. */
       .wam-topbar-tools {
-        display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.5rem; align-items: center;
       }
+      .wam-topbar-tools .wam-launcher {
+        width: 100%; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .wam-topbar-tools select.wam-launcher.wam-theme-select {
+        width: 100%; max-width: none; padding: 0 18px 0 6px;
+      }
+      .wam-topbar-tools .wam-launcher-long { display: none; }
+      .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0; font-size: .72rem; }
+      .wam-topbar-tools > span:empty { display: none; }
       .wam-launcher {
         box-sizing: border-box;
         height: 28px; min-height: 28px;
@@ -622,19 +632,12 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-song-label { opacity: 0.85; margin-left: 0.5rem; font-size: 0.8rem; color: #4f8; }
       .wam-save-status { margin-left: 0.75rem; font-size: 0.78rem; color: #ff7a59; cursor: help; }
-      /* Compact top bar in the right column: launchers in a balanced 3-column grid. */
-      .wam-topbar[data-compact] .wam-topbar-tools {
-        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px;
-      }
+      /* Compact top bar in the right column: tighter, smaller launchers. */
+      .wam-topbar[data-compact] .wam-topbar-tools { gap: 4px; margin-top: 6px; }
       .wam-topbar[data-compact] .wam-launcher {
-        height: 23px; min-height: 23px; padding: 0 4px; font-size: .7rem; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        height: 23px; min-height: 23px; padding: 0 4px; font-size: .7rem;
       }
-      .wam-topbar[data-compact] select.wam-launcher.wam-theme-select {
-        width: 100%; max-width: none; padding: 0 18px 0 4px;
-      }
-      .wam-topbar[data-compact] .wam-launcher-long { display: none; }
-      .wam-topbar[data-compact] .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0; font-size: .72rem; }
-      .wam-topbar[data-compact] .wam-topbar-tools > span:empty { display: none; }
+      .wam-topbar[data-compact] select.wam-launcher.wam-theme-select { padding: 0 18px 0 4px; }
       /* Drawer panels & instrument list */
       .wam-drawer-stack { display: flex; flex-direction: column; gap: 1rem; }
       .wam-drawer-stack-tight { display: flex; flex-direction: column; gap: 0.75rem; }
