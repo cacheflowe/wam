@@ -1,5 +1,28 @@
 # Learnings — Web Audio DSP
 
+## Disconnect finished voices (Chrome underruns)
+
+**Symptom:** A busy song (16th-note bass, hats, vibes) glitched constantly in
+Chrome: ~100 underruns/s, audio clock swinging 60–140%, while the main
+thread was idle. Firefox played it fine.
+
+**Root cause:** Fire-and-forget voices called `osc.stop()` but left their
+filter / waveshaper / gain chain connected to the instrument output. Chrome
+keeps processing every one of those dead chains until GC, so cost grows with
+the number of notes played, not the number sounding. A per-note
+`WaveShaper` with `oversample = "2x"` (mono/poly `drive > 0.2`) made each dead
+chain much heavier.
+
+**Fix:** `disconnectOnEnded(source, ...tailNodes)` (`global/dsp/voice-cleanup.js`)
+after each `stop()`. Measured with an offline render in headless Chrome (8 bars,
+% of real time to render): mono bass 38% → 9%, techdrift 67% → 45%, synth-house
+75% → 41%. Per-note oversampling is still costly: prefer drive ≤ 0.2 on busy
+mono/poly parts, and FM `unison` triples the voices.
+
+**How to measure:** load a song into `SongPlayer` on an `OfflineAudioContext`,
+`rewind()`, call `tick(i, time)` for every 16th, then time `startRendering()`.
+Render each track solo to find the expensive one.
+
 ## Web Audio envelopes: post-release "swell" on short notes
 
 **Symptom:** Long-attack sounds (pads) on short sequenced steps are silent during

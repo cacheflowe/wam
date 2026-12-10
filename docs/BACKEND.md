@@ -48,7 +48,7 @@ The catalog of playable types (id, label, color, Controls tag, default FX, `sequ
 
 ### Fire-and-forget voices
 
-There is no voice pool. Each `trigger()` creates a fresh oscillator/gain/filter chain, schedules it on the Web Audio timeline, and calls `stop()` at the end of the envelope. The browser reclaims stopped nodes. Some instruments also disconnect in `onended` (acid, 808, FM, poly, blipfx, sampler, looper). The percussion, mono and pad instruments rely on `stop()` alone. `WebAudioSynthPoly` is the exception to unbounded polyphony: it steals the oldest voice past its voice limit.
+There is no voice pool. Each `trigger()` creates a fresh oscillator/gain/filter chain, schedules it on the Web Audio timeline, and calls `stop()` at the end of the envelope. **Every voice must also be disconnected when it ends.** A stopped source is reclaimed, but the filter / gain / shaper chain after it stays attached to the instrument output, and Chrome keeps processing every dead chain until garbage collection (see [learnings](learnings/web-audio-dsp.md#disconnect-finished-voices-chrome-underruns)). Use `disconnectOnEnded(source, ...tailNodes)` from [global/dsp/voice-cleanup.js](../src/web-audio/global/dsp/voice-cleanup.js) right after `source.stop(...)` (mono, pad, kick, snare, hi-hat), or an `onended` handler that disconnects the chain (acid, 808, FM, poly, blipfx, sampler, looper). `WebAudioSynthPoly` is the exception to unbounded polyphony: it steals the oldest voice past its voice limit.
 
 ### Presets (JSON data + applyPreset())
 

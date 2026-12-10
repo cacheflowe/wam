@@ -7,6 +7,7 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-pad.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
+import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
 
 export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -213,6 +214,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       lfoGain.connect(this._filter.frequency);
       lfoOsc.start(t);
       lfoOsc.stop(noteStopTime);
+      disconnectOnEnded(lfoOsc, lfoGain);
     }
 
     const panAmt = this.detune2 > 0 ? (this.stereoWidth ?? 0) * 0.85 : 0;
@@ -240,8 +242,9 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
         });
 
         osc.connect(amp);
+        let panner = null;
         if (panPos !== 0 && typeof ctx.createStereoPanner === "function") {
-          const panner = ctx.createStereoPanner();
+          panner = ctx.createStereoPanner();
           panner.pan.value = panPos;
           amp.connect(panner);
           panner.connect(this._filter);
@@ -250,6 +253,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
         }
         osc.start(t);
         osc.stop(noteStopTime);
+        disconnectOnEnded(osc, amp, panner);
 
         if (this.lfoDepth > 0 && this.lfoDest !== "filter") {
           const lfoOsc = ctx.createOscillator();
@@ -295,6 +299,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
         subAmp.connect(this._filter);
         subOsc.start(t);
         subOsc.stop(noteStopTime);
+        disconnectOnEnded(subOsc, subAmp);
       }
     });
 

@@ -4,6 +4,7 @@ import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/perc-kick.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
 
 /**
  * WebAudioPercKick — Modern club/electronic kick drum with 2-stage pitch envelope,
@@ -198,6 +199,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       amp.connect(dest);
       osc.start(t);
       osc.stop(t + this.decay + 0.05);
+      disconnectOnEnded(osc, amp);
 
       if (this.click > 0.01) {
         const clickDur = 0.008;
@@ -214,6 +216,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
         clickAmp.connect(dest);
         noiseSrc.start(t);
         noiseSrc.stop(t + clickDur + 0.01);
+        disconnectOnEnded(noiseSrc, clickAmp);
 
         const clickOsc = ctx.createOscillator();
         clickOsc.type = "triangle";
@@ -225,6 +228,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
         clickOscAmp.connect(dest);
         clickOsc.start(t);
         clickOsc.stop(t + clickDur + 0.01);
+        disconnectOnEnded(clickOsc, clickOscAmp);
       }
       return this;
     }
@@ -260,6 +264,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       fmGain.connect(osc.frequency);
       fmOsc.start(t);
       fmOsc.stop(t + 0.03);
+      disconnectOnEnded(fmOsc, fmGain);
     }
 
     // Tiny 1.5ms anti-click attack, hold stage for chest/sub weight, then exponential decay
@@ -272,8 +277,9 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     amp.gain.exponentialRampToValueAtTime(0.0008, t + this.decay);
 
     osc.connect(amp);
+    let fold = null;
     if (mode === "fold") {
-      const fold = ctx.createWaveShaper();
+      fold = ctx.createWaveShaper();
       fold.curve = this._foldCurve;
       amp.connect(fold);
       fold.connect(dest);
@@ -282,6 +288,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     }
     osc.start(t);
     osc.stop(t + this.decay + 0.04);
+    disconnectOnEnded(osc, amp, fold);
 
     // Subtle 2nd-harmonic warmth layer so sub kicks translate on small speakers
     if (bodyAmt > 0.15) {
@@ -297,6 +304,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       warmAmp.connect(dest);
       warmOsc.start(t);
       warmOsc.stop(t + warmDur + 0.02);
+      disconnectOnEnded(warmOsc, warmAmp);
     }
 
     // ---- 2. Beater Click Transient (focused bandpass noise + woody knock) ----
@@ -319,6 +327,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       clickAmp.connect(dest);
       noiseSrc.start(t);
       noiseSrc.stop(t + clickDur + 0.01);
+      disconnectOnEnded(noiseSrc, clickAmp);
 
       const clickOsc = ctx.createOscillator();
       clickOsc.type = "triangle";
@@ -331,6 +340,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
       clickOscAmp.connect(dest);
       clickOsc.start(t);
       clickOsc.stop(t + clickDur + 0.01);
+      disconnectOnEnded(clickOsc, clickOscAmp);
     }
 
     return this;

@@ -5,6 +5,7 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/perc-hihat.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
+import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
 
 /**
  * WebAudioPercHihat — Modern 808/909-inspired hi-hat, shaker & cymbal voice.
@@ -193,6 +194,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
           osc.connect(metalGain);
           osc.start(t);
           osc.stop(t + legacyDecay + 0.05);
+          disconnectOnEnded(osc, amp);
         }
       }
       const legacyNoiseMix = 1 - this.metalMix;
@@ -210,6 +212,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
         bpf.connect(noiseGain);
         noise.start(t);
         noise.stop(t + legacyDecay + 0.05);
+        disconnectOnEnded(noise, amp);
       }
       return this;
     }
@@ -274,7 +277,9 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
           mod.start(t);
           car.start(t);
           mod.stop(stopAt);
+          disconnectOnEnded(mod, modGain);
           car.stop(stopAt);
+          disconnectOnEnded(car, amp);
         }
       } else if (bank === "lofi") {
         const lofi = ctx.createBufferSource();
@@ -287,6 +292,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
         lofiBpf.connect(metalFormant);
         lofi.start(t);
         lofi.stop(stopAt);
+        disconnectOnEnded(lofi, amp);
       } else {
         const ratios = WebAudioPercHihat.BANKS[bank] ?? WebAudioPercHihat.BANKS["808"];
         for (const ratio of ratios) {
@@ -296,6 +302,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
           osc.connect(metalFormant);
           osc.start(t);
           osc.stop(stopAt);
+          disconnectOnEnded(osc, amp);
         }
       }
     }
@@ -316,6 +323,7 @@ export default class WebAudioPercHihat extends WebAudioInstrumentBase {
       bpf.connect(noiseGain);
       noise.start(t);
       noise.stop(stopAt);
+      disconnectOnEnded(noise, amp);
     }
 
     return this;

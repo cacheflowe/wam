@@ -9,6 +9,7 @@ import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-mono.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
 
 export default class WebAudioSynthMono extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -295,6 +296,9 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
       lfoOsc.start(t);
       lfoOsc.stop(stopTime);
     }
+
+    // Unhook the finished voice so Chrome stops processing its filter / shaper / amp.
+    disconnectOnEnded(allOscs[0], amp);
 
     return this;
   }

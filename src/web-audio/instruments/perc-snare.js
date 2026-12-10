@@ -4,6 +4,7 @@ import { WebAudioControlsBase, createSection, enumStack } from "../ui/controls-b
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/perc-snare.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
 
 /**
  * WebAudioPercSnare — Modern layered snare & clap synth with dual-mode shell body,
@@ -218,6 +219,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
         amp.connect(this._out);
         osc.start(t);
         osc.stop(t + this.toneDecay + 0.05);
+        disconnectOnEnded(osc, amp);
       }
       if (this.noiseMix > 0.01) {
         if (this.clapMode) {
@@ -245,6 +247,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
         buzzAmp.connect(this._out);
         buzzNoise.start(t);
         buzzNoise.stop(t + buzzDecay + 0.05);
+        disconnectOnEnded(buzzNoise, buzzAmp);
       }
       return this;
     }
@@ -274,6 +277,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
         amp.connect(dest);
         osc.start(t);
         osc.stop(t + dur + 0.02);
+        disconnectOnEnded(osc, amp);
       }
       const rimNoise = ctx.createBufferSource();
       rimNoise.buffer = noiseBuf;
@@ -289,6 +293,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       rimAmp.connect(dest);
       rimNoise.start(t);
       rimNoise.stop(t + 0.025);
+      disconnectOnEnded(rimNoise, rimAmp);
       return this;
     }
 
@@ -308,6 +313,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       amp.connect(dest);
       osc.start(t);
       osc.stop(t + this.toneDecay + 0.04);
+      disconnectOnEnded(osc, amp);
 
       if (mode === "fm") {
         const fmMod = ctx.createOscillator();
@@ -321,6 +327,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
         fmGain.connect(osc.frequency);
         fmMod.start(t);
         fmMod.stop(t + fmDur + 0.02);
+        disconnectOnEnded(fmMod, fmGain);
       }
 
       // Second shell mode (~909 dual-bridged-T overtone, tunable via shellRatio)
@@ -336,6 +343,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       amp2.connect(dest);
       osc2.start(t);
       osc2.stop(t + d2 + 0.03);
+      disconnectOnEnded(osc2, amp2);
     }
 
     // ---- 2. Stick / Transient Snap (4ms crisp attack pop) ----
@@ -354,6 +362,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       snapAmp.connect(dest);
       snapNoise.start(t);
       snapNoise.stop(t + 0.012);
+      disconnectOnEnded(snapNoise, snapAmp);
     }
 
     // ---- 3. Noise Snap / 909 Formant Clap ----
@@ -391,6 +400,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
       buzzAmp.connect(dest);
       buzzNoise.start(t);
       buzzNoise.stop(t + buzzDecay + 0.04);
+      disconnectOnEnded(buzzNoise, buzzAmp);
     }
 
     return this;
@@ -418,6 +428,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     amp.connect(this._out);
     noise.start(t);
     noise.stop(t + this.noiseDecay + 0.05);
+    disconnectOnEnded(noise, amp);
   }
 
   _fireClapBurst(gain, t, decaySec, buffer = this._noiseBuffer) {
@@ -441,6 +452,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
     amp.connect(dest);
     noise.start(t);
     noise.stop(t + decaySec + 0.02);
+    disconnectOnEnded(noise, amp);
   }
 
   _fireNoiseBurst(gain, t, dest, buffer = this._noiseBuffer) {
@@ -470,6 +482,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
 
     noise.start(t);
     noise.stop(t + this.noiseDecay + 0.04);
+    disconnectOnEnded(noise, amp);
   }
 
   /** Trigger the sequence step, handling ratchet subdivisions. */
