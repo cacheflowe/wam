@@ -93,6 +93,24 @@ export default function wamSongMeta({ dir = "src/data/songs" } = {}) {
       root = config.root;
       songsDir = path.resolve(config.root, dir);
     },
+    // The meta is built on first load and cached; rebuild it when a song file is
+    // added, changed or removed, or new songs show with no dates (sorted last).
+    configureServer(server) {
+      // Lower-case compare: on Windows the watcher and config.root can differ in drive-letter case.
+      const isSong = (file) => {
+        const f = path.resolve(file).toLowerCase();
+        return f.startsWith(songsDir.toLowerCase() + path.sep) && f.endsWith(".json");
+      };
+      const refresh = (reload) => (file) => {
+        if (!isSong(file)) return;
+        const mod = server.moduleGraph.getModuleById(RESOLVED_ID);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+        if (reload) server.ws.send({ type: "full-reload" });
+      };
+      server.watcher.on("add", refresh(true));
+      server.watcher.on("unlink", refresh(true));
+      server.watcher.on("change", refresh(false));
+    },
     resolveId(id) {
       if (id === VIRTUAL_ID) return RESOLVED_ID;
     },
