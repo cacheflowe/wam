@@ -1,0 +1,2161 @@
+{
+  "v": 1,
+  "songName": "Bounce Ducky",
+  "created": "2026-12-09T05:14:42.720Z",
+  "modified": "2026-12-09T05:14:42.720Z",
+  "transport": {
+    "bpm": 118,
+    "masterVolume": 1,
+    "limiter": true,
+    "limiterDrive": 0,
+    "muted": false,
+    "root": 29,
+    "scale": "Phrygian",
+    "midiParamBindings": {},
+    "fx": {
+      "limiterEnabled": 1
+    },
+    "fxVisible": false
+  },
+  "evolve": {
+    "energy": 0.5,
+    "drift": 0,
+    "auto": false,
+    "phrase": 4
+  },
+  "instruments": [
+    {
+      "id": "kick",
+      "instanceId": 40,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "startFreq": 190,
+          "endFreq": 45,
+          "sweepTime": 0.048,
+          "punch": 0.72,
+          "decay": 0.32,
+          "body": 0.42,
+          "click": 0.35,
+          "clickTone": 3600,
+          "drive": 0.28,
+          "scoop": 0.38,
+          "tone": 7800,
+          "bodyMode": "fm"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "1"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "snare",
+      "instanceId": 41,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "toneFreq": 175,
+          "toneSweep": 40,
+          "toneDecay": 0.04,
+          "shellRatio": 1.58,
+          "noiseFreq": 1150,
+          "noiseDecay": 0.24,
+          "noiseSweep": 0.2,
+          "noiseMix": 0.92,
+          "snap": 0.4,
+          "buzz": 0.12,
+          "drive": 0.34,
+          "toneWave": "triangle",
+          "clapMode": true,
+          "voiceMode": "clap",
+          "noiseType": "white"
+        },
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "2"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "hihat",
+      "instanceId": 42,
+      "state": {
+        "params": {
+          "volume": 0.23,
+          "tone": 290,
+          "spread": 0.2,
+          "metalMix": 0.52,
+          "filterFreq": 5400,
+          "filterQ": 0.699999988079071,
+          "attack": 0.002,
+          "decay": 0.058,
+          "openDecay": 0.28,
+          "drive": 0.34,
+          "metalBank": "lofi"
+        },
+        "fx": {
+          "punchMix": 0.81,
+          "widthAmount": 1.51,
+          "widthHaas": 7,
+          "widthMonoFreq": 150
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "3"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 11,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": true,
+          "fx": true,
+          "seq": true
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "bass808",
+      "instanceId": 43,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "tone": 2084,
+          "decay": 2.45,
+          "punch": 0.6,
+          "pitchSweepSemitones": 0,
+          "pitchDecay": 0.01,
+          "glide": 0.02,
+          "distortion": 0.1,
+          "click": 0.08,
+          "subOscMix": 0,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0.14,
+          "mode": "bass"
+        },
+        "fx": {},
+        "muted": true,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "4"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 30
+              },
+              {
+                "active": false,
+                "note": 30
+              },
+              {
+                "active": false,
+                "note": 30
+              },
+              {
+                "active": false,
+                "note": 27
+              },
+              {
+                "active": false,
+                "note": 27
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 25,
+                "probability": 0.7
+              },
+              {
+                "active": false,
+                "note": 24
+              },
+              {
+                "active": false,
+                "note": 27
+              },
+              {
+                "active": false,
+                "note": 25
+              },
+              {
+                "active": false,
+                "note": 25
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 44,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBSemi": 0,
+          "oscBDetune": 5,
+          "oscBLevel": 0.45,
+          "subLevel": 0.65,
+          "noiseLevel": 0,
+          "unisonVoices": 2,
+          "unisonDetune": 8,
+          "stereoWidth": 0.3,
+          "filterFreq": 265,
+          "filterQ": 0.699999988079071,
+          "drive": 0.28,
+          "filterEnvAmt": 2.6,
+          "filterKeytrack": 0.2,
+          "filterAttack": 0.004,
+          "filterDecay": 0.18,
+          "filterSustain": 0.08,
+          "filterRelease": 0.2,
+          "attack": 0.004,
+          "decay": 0.22,
+          "sustain": 0.65,
+          "release": 0.2,
+          "gate": 1,
+          "glide": 0.04,
+          "pitchEnvAmt": 7,
+          "pitchEnvDecay": 0.015,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voiceLimit": 8,
+          "oscAType": "sawtooth",
+          "oscBType": "square",
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "lfo1Sync": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch"
+        },
+        "fx": {
+          "delayInterval": 0.5,
+          "delayFeedback": 0.24,
+          "punchMix": 0.42,
+          "punchRelease": 75,
+          "punchMakeup": 7.5,
+          "widthAmount": 0.96,
+          "widthHaas": 2,
+          "widthMonoBass": 1,
+          "widthMonoFreq": 275
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "5"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": true,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 48
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 54
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 41
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "chordSize": 1
+      }
+    },
+    {
+      "id": "sampler",
+      "instanceId": 45,
+      "state": {
+        "params": {
+          "volume": 0.25,
+          "boost": 1.6,
+          "attack": 0.002,
+          "decay": 0.1,
+          "sustain": 1,
+          "release": 0.05,
+          "rootMidi": 58,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "reverseChance": 0.18,
+          "choke": true,
+          "useEnvelope": false
+        },
+        "fx": {
+          "reverbWet": 0.66,
+          "reverbDecay": 0.4,
+          "reverbPreDelay": 32.00000151991844,
+          "reverbHpFreq": 173,
+          "reverbWidth": 0.81,
+          "punchMix": 0.46
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "6"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 11,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 61
+              },
+              {
+                "active": true,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 65
+              },
+              {
+                "active": false,
+                "note": 66
+              },
+              {
+                "active": false,
+                "note": 68
+              },
+              {
+                "active": false,
+                "note": 70
+              },
+              {
+                "active": false,
+                "note": 72
+              },
+              {
+                "active": true,
+                "note": 56
+              },
+              {
+                "active": false,
+                "note": 58
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 61
+              },
+              {
+                "active": false,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 65
+              },
+              {
+                "active": true,
+                "note": 66
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "folder": "04-perc",
+        "file": "/__wam/samples/04-perc/Hyroglifics_-_Blocks_Vol.2_Sample_Pack_-_147_Percussion_02.wav",
+        "fileData": "data:audio/wav;base64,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eABr/zAA4v/Y/6IAIACYAcgARgL8AFUCjgDPAQIAFQHM/5gAuf9cAHn/JgA0/9j/Tf+E/7L/P//U/wz/rf///rf/Vf8iACoAtQAcAQIBpgETAcsBVwHVAbwBswGZATwBtQCvANL/WwCZ/yUAp//K/1//aP/2/lH/8f6X/0T/+/91/1oAmP/YAD8AYAFxAZwBYwJqAXMCGAEbAgABGgIlARkCJwF6AboAhwArAP7/5f/d/8b/iP+c/wX/lP8O/8j/3P8OAKkASADeAHUABQG8ALcBKwGAAnEBqgJLAVUCAwEmAg0BKgJaAeABaAE7AQ4ByQClALoAWACpAP7/UwCS/wMAcP8QAN7/TwCPAGIADQFHAE0BdgCSASEB5wHNAf0BJAKxAWACTwGwAjsB2QJTAZwCBwEoAksA2wGt/7MBf/9AAWj/TgBB/1z/hP8R/14AW/9NAc//wAFXALQB+QB9AYcBcAHgAX8BGgJNAXUC9wD8At0AWwPSADkDdAB+AvP/cAHg/2cASwCX/60AH//FAB7/1wBx/wsBuP8dAdX/5ADu/8EAKgAIAZIAdQETAaMBqAGOATACgAFvApIBVAKKAe8BZAFoAWsB6gCSAakAbQGnAOEAlwBJAEwABQAAABgA8P9DAPn/aQDs/50A0P/wAOX/OAFSAE4BxwBrAesAqwEFAdABagGoAb0BSAGIAekAEAGoAOQAgAD9AFUA4wAwAHMAQQAAAHUAzv+bAMj/vgDQ/wAB9P9WAU8AkQG5AKEB3gCQAbcAYgGIACgBgQD6AKAA5gCuAOMAlADdAG0AwgA4AJcA4f9zAI//TQCb/xsAEwD3/5QABwDHAEAAsQBsAJcAYgCMAEEAagBEADwAZgAvAI8AOQDAABoAAAHJ/xwBkP/TAJf/UAC8/w8A1f8wAOP/TwAEACAASwDN/5YAq/+iALr/dQDP/00A+f9LAE0ATQCpACgAxgDx/4EA1f8yANf/OQDM/2UAm/9iAG//PwB0/zcAfv9DAF//KQBc/9v/sf+W/wQAlv/6/8b/vv/L/7H/mf/R/4z/6f+0/woAz/9UANT/lADo/3gABQAWABkAyf8iAMP/IgDj/xMA4f/z/7b/2v+f/9z/rP/a/7f/qP+z/1b/xP8a/+r/Cv/u/wH/wf8A/47/SP99/8j/lf8WAMX/KgD+/0MAKABxAC4AkgAoAJIANgBzAFAATQBvAB8AoADO/9AAeP/IAGX/bwB7/97/bP9e/0H/Lv84/zX/Vf89/3f/Rv+a/1T/y/9a/wkAVP8/AH3/TwAJACEAqgDO/+oAn//BAKb/dQC+/y4A0v/4/+n/zf/6/6L/2/+Q/4P/iv8s/0n/C//f/hv/x/5A/x3/fP94/83/qf8CAM//DwACABsALQAsACoARQACAGsA9P+TABQAmwAsAHMAIgBGABIAOgAEAC8A5f8KALn/yv+T/5D/hf9y/43/Yf+K/2z/c/+q/2T/BABx/0cAmf9CAMz/DgDw//T/BAAJABsAMAA6AD4AQgAxADAAHQAeAP//DADF/+T/b/+2/zP/o/89/6L/W/+I/2f/V/+D/0X/uf9X/97/b//T/5H/xf/W/+H/GAABACIABAAaAAAAGAAUAPz/HgDA//z/hP/O/2j/tP9y/73/kP/n/5f/AQB4//L/Tv/g/z3/7f9U/+v/hv+8/7z/m//1/7D/NQDc/1AA8f8kAOz/3P/9/6z/JgCW/y8Aif8KAIH/4P+F/8z/iP+9/3D/tP9H/7b/L/+8/zL/xP84/7v/Mv+V/0T/eP95/4H/nf+U/57/pP+Z/73/t//g/+3/AQAIAAkA//8IAAMAGgAqADAASQA1AEMANgAyADEAJQAJAPj/wv+Y/4j/Pf9d/xL/L/8Q/xv/OP8x/4P/Uv/Q/23/AQCm/yoADwBjAHYAjQCkAJ0ApgCuAIsAuABTAJwAFgBoAOb/QgC6/xUAh/+6/2H/Sf9T/wD/Qv/9/jn/L/9k/3f/u/+//xMA7P9cABIAjQBEAI4AbABpAIIASACdAEEAwgBRAOEAYQDsAFMA2wApAKwABgBnAPb/GQDg/8b/x/+H/9T/cv///3v/CACK/93/j/+7/5n/0/++//z/BAARAFQALwCYAGwA1QCnABMBwQA9AcMAOgG3AAwBmQDRAF0AlwAeAEIA///W//T/ef/Z/zj/uP8P/7H/Bv/E/yb/2f9u//H/yf8XABwARQBYAGwAkAB8ANIAeAAOAXoAMgGDACwBggACAXsAvwB9AGwAjAAjAIQA5/9IAK3/9P94/7//V/+6/13/yf9//9T/qP/k/9P/+f8RAAsAZgAYAKoANADFAHQAygC/ANEA4ADPANQAtQC1AI8AjABrAFEAPgAVAPj/7v+o/9//e//Z/3r/yP+P/7H/pP+6/7v/5//h/xcAEAA3ADYATwBTAG4AdgCGAJ0AiACiAHsAhwB0AHkAbQB7AFEAZgApADcAEwAMAA0A9P8GANb/8f+w/97/o//r/8D/CgDz/xUAEwAJACAADAAxACIASgApAFMAIgBKACMATAAyAGAAQABfAEAANQA7AAUAOADz/ywA8P8WAOX/CgDg/xQA8f8gAA4AHAAeAA8AGgAFABUAAgAdAAIAKAALACsAIQAlADYAHQA7ABQALwAIACIAAAAkAAIAKgAZACcALwAUACUA+/8JAPH//v/0/xEA+P8rAAAANQAOADcAGwA3ABwAKAATAAkADgD1/xUA+P8mAAUANwAHADkA/v8uAPX/HgD0/wwA9//9//3/+/8OAAkAJwAXADUAGgAtABYAIgAJAB0A9/8UAPH/CwABAAQAFQDu/xkAz/8VAL//FwDC/xgAz/8TAOL/EAD8/xgAEwAcACIAEQArAAQALwD+/zQAAAA8AAQAPgAGAC4ABwAKAAQA5v/6/87/9//G/wAAzP8QANv/HgDu/yUA/v8kAAEAHwD//xkACgAUACQADQA5AAcAOgABACsA+/8YAPr/BAAAAPH/BgDl/wYA7P8GAPr/BwD7/wUA6v8BAOL/AwDp/w0A8f8ZAPf/IwACACEADgAVABQABwATAAMAFwAIACUACgAyAAsANQATAC0AGAAjAA0AGQD4/wsA8f8AAP7/+/8KAPX/DADs/w4A3/8UANr/GQDk/xkA+v8ZABEAGgAcABMAHQAFABoA+v8TAPv/DAAGAAsAEAAMABEACwALAAIABQD3//7/7//1/+v/8f/u//z/+f8JAAQACgAHAAEABAD8/wIA/v8EAP//BQD+/wQAAAAEAAkABQARAAQADwAEAAcABwABAA0AAAAQAP3/DwD2/wsA7v8GAOz/AgDu//7/7v/6//D/9v/2//X////3/wIA+f/+//n/+v/8//3/AgAFAAMABgABAAAA///4////8v/8/+7/+v/s//v/7f/9//H////y////7//+/+r////q/wMA8P8HAPb/CwD4/w0A+f8KAPr/AwD6//v/+f/1//r/8v////L/AgD0/wEA+P/8//r/+P/7//f//f/2/wEA9v8GAPf/CwD6/w0A+/8MAPz/CQD9/wUA/f8AAP7/+/////b////z//3/8f/9//H//f/z////9v8AAPn/AAD8/wIA/v8DAP//AgD//wEAAQAAAAMA//8FAP7/BQD9/wQA+/8BAPr//v/6//z/+//7//v/+//7//v//P/8/////P8BAPz/AgD9/wMA//8EAAAAAwABAAEAAQD//wIA/v8CAP//AgAAAAIAAAACAAAAAQAAAAAAAAD//////v////3/AAD9/wEA/v8CAP3/AgD+/wIA//8DAP//AwD//wIA//8CAAAAAwAAAAMAAAADAAEAAwABAAIAAgACAAEAAQAAAAEA//8AAP//AAD//wEA//8BAP//AQD//wEA//8BAP//AQD//wEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "melodicMode": false,
+        "chordSize": 1
+      }
+    },
+    {
+      "id": "acid",
+      "instanceId": 46,
+      "state": {
+        "params": {
+          "volume": 0.16,
+          "cutoff": 346,
+          "resonance": 21.6,
+          "envMod": 0.66,
+          "decay": 0.73,
+          "attack": 0.065,
+          "distortion": 0.2,
+          "portamento": 0.006,
+          "unisonVoices": 1,
+          "unisonDetune": 0,
+          "filterLfoLow": 100,
+          "filterLfoHigh": 4000,
+          "filterLfoOffset": 0,
+          "octaveOffset": 1,
+          "octaveJumpProb": 0.13,
+          "oscType": "square",
+          "filterLfoActive": false,
+          "filterLfoInterval": 4
+        },
+        "fx": {
+          "delayInterval": 0.5,
+          "delayFeedback": 0.13,
+          "delayFilterSweep": 0.496,
+          "delayModulation": 0.49,
+          "delayPingPong": 1
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "b"
+        },
+        "speedMultiplier": 1,
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 24
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 24
+              },
+              {
+                "active": false,
+                "note": 29,
+                "conditions": "2:2"
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 41
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 41,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 32,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 41,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 32,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 41,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 32,
+                "accent": true
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 29
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "preset": "Square"
+      }
+    }
+  ]
+}
