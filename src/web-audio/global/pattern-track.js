@@ -18,6 +18,13 @@
  * Chain position, rotation and trig conditions all count PLAYED cycles.
  * Rotation is an index offset applied at read time — stored patterns never move.
  *
+ * Scenes (global/scene-bank.js) add two bits of track state:
+ *   origin  — the global tick the current scene launched this track's chain at.
+ *             Positions are derived from (tick - origin), so a scene's chain,
+ *             rotation and trig conditions start fresh. 0 = count from Play.
+ *   silent  — the scene has this track sitting out: the pattern keeps its
+ *             place but nothing new fires (ringing notes / FX tails finish).
+ *
  * No DOM. Controls (and later the headless song player) call tick().
  */
 import { meetsBarCondition } from "./sequencer-conditions.js";
@@ -211,6 +218,36 @@ export class PatternTrack {
     this.rng = () => Math.random();
     this._queued = null; // pattern index waiting for the next cycle start
     this._nextTick = 0;
+    this.origin = 0; // global tick the current scene started this track (see header)
+    this.silent = false; // scene says "sit out": no new triggers
+  }
+
+  /** Track-local tick: ticks since the current scene launched this track (never negative). */
+  localTick(tick) {
+    return Math.max(0, tick - this.origin);
+  }
+
+  /**
+   * Apply a scene cell at global `tick` (the scene's launch tick).
+   *   { chain:[…] } → play that chain from its top, counted from `tick`
+   *   { silent:true } → stop triggering (the chain is kept for later)
+   *   { hold:true } / missing → leave the track alone
+   * The chain is replaced IN PLACE so a UI sharing the array sees it.
+   * @returns {boolean} true when the chain was replaced
+   */
+  applySceneCell(cell, tick) {
+    if (!cell || cell.hold) return false;
+    if (cell.silent) {
+      this.silent = true;
+      return false;
+    }
+    this.silent = false;
+    const valid = (cell.chain ?? []).filter((i) => this.patterns?.[patternNameForIndex(i)]);
+    if (!valid.length) return false;
+    this.chain.splice(0, this.chain.length, ...valid);
+    this._queued = null;
+    this.origin = tick;
+    return true;
   }
 
   /** The chain, never empty. */
@@ -224,7 +261,7 @@ export class PatternTrack {
   }
 
   position(tick) {
-    return trackPosition(tick, { ...this.params, speed: this.speed, steps: this.steps, chainLength: this.activeChain.length });
+    return trackPosition(this.localTick(tick), { ...this.params, speed: this.speed, steps: this.steps, chainLength: this.activeChain.length });
   }
 
   /** Sorted pattern names currently stored on this track. */
@@ -246,7 +283,7 @@ export class PatternTrack {
 
   /** True when the next tick starts a new cycle (or playback hasn't advanced yet). */
   get atCycleBoundary() {
-    return this._nextTick % cycleLength(this.speed, this.steps) === 0;
+    return this.localTick(this._nextTick) % cycleLength(this.speed, this.steps) === 0;
   }
 
   /** Queue a pattern to loop alone (chain = [it]) from the next cycle start — immediately if on a boundary. */
@@ -266,17 +303,19 @@ export class PatternTrack {
   _applyQueued() {
     this.chain.splice(0, this.chain.length, this._queued);
     this._queued = null;
+    this.silent = false; // a hand-launched pattern brings a scene-silenced track back in
   }
 
-  /** Back to the top (Play). A pending launch applies immediately. */
+  /** Back to the top (Play). A pending launch applies immediately. The scene's silence is kept. */
   reset() {
     this._nextTick = 0;
+    this.origin = 0;
     if (this._queued != null) this._applyQueued();
   }
 
   /**
    * Advance to `tick` and report what plays.
-   * @param {number} tick       global tick since Play
+   * @param {number} tick       global tick since Play (made track-local via `origin`)
    * @param {number} time       AudioContext time of the tick
    * @param {number} stepDur    tick duration (s)
    * @returns {{ patternName:string, launched:string|null, position:object,
@@ -286,11 +325,11 @@ export class PatternTrack {
     let launched = null;
     const steps = this.steps;
     const len = cycleLength(this.speed, steps);
-    if (this._queued != null && tick % len === 0) {
+    if (this._queued != null && this.localTick(tick) % len === 0) {
       launched = this._resolvePatternName(this._queued);
       this._applyQueued();
     }
-    const pos = trackPosition(tick, { ...this.params, speed: this.speed, steps, chainLength: this.activeChain.length });
+    const pos = trackPosition(this.localTick(tick), { ...this.params, speed: this.speed, steps, chainLength: this.activeChain.length });
     const chain = this.activeChain;
     const patternName = this._resolvePatternName(chain[pos.chainIndex]);
     const patSteps = this.patterns[patternName]?.steps ?? [];
@@ -301,7 +340,7 @@ export class PatternTrack {
       const index = rotatedIndex(position, pos.rotation, steps);
       const rawStep = patSteps[index];
       const dur = stepDur / of;
-      const fires = stepFires(rawStep, pos.playedCount, this.rng);
+      const fires = !this.silent && stepFires(rawStep, pos.playedCount, this.rng);
       let slotTime = time + sub * dur + (position % 2 === 1 ? swing * dur : 0);
       let step = rawStep;
       if (fires) {

@@ -105,6 +105,9 @@ Design constraints to resolve:
 - [ ] Live-performance Tracker tools: bar-quantized Pattern/Row Jump, **Follow Playhead** lock toggle (edit future bars while current loops), and instant **Clone & Branch** while performing.
 
 ### Step 4 — Song mode
+
+*Now planned in [scenes-and-arrangement.md](scenes-and-arrangement.md) (option A: scenes over per-track patterns, then an arrangement of scenes). Step 1 (scene launcher) built 2026-12-10.*
+
 - [ ] Order list / pattern matrix (per the pattern-ownership decision).
 - [ ] Loop mode vs song mode (play to end, loop a range of rows).
 - [ ] Jump / break / tempo commands; tempo changes on the global clock.

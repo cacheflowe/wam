@@ -35,6 +35,8 @@ import { startUndoRecording, recordAction } from "../web-audio/global/undo-recor
 import { undoHistory } from "../web-audio/global/undo-history.js";
 import "../web-audio/ui/mixer-panel.js";
 import "../web-audio/ui/tracker-view.js";
+import "../web-audio/ui/scene-grid.js";
+import { SceneBank } from "../web-audio/global/scene-bank.js";
 import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
 import { launchkeyController } from "../web-audio/midi/launchkey-controller.js";
@@ -151,6 +153,11 @@ export default class PlaygroundApp extends HTMLElement {
     this._instrumentBus = new Map();
 
     this._instanceCounter = 0;
+    // Scenes: one row across every track, launched on the bar grid (global/scene-bank.js).
+    this._scenes = new SceneBank();
+    this._scenes.onChange((reason) => {
+      if (reason === "edit" && !this._isLoadingState) this._debouncedSave();
+    });
     this._isLoadingState = false;
     this._loadEpoch = 0;
     this._activeDock = null; // null | "mix" | "grid" | "lcxl"
@@ -985,6 +992,22 @@ export default class PlaygroundApp extends HTMLElement {
     // Interactive vertical Tracker view over the same SequencerPanel / PatternTrack data.
     this._trackerEl = document.createElement("wam-tracker");
     this._trackerEl.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
+    // Scene launcher: rows = scenes, columns = tracks.
+    this._sceneGridEl = document.createElement("wam-scene-grid");
+    this._sceneGridEl.configure({
+      bank: this._scenes,
+      getTracks: () =>
+        this._slotEntries().map((e) => ({
+          id: e.instanceId,
+          title: e.ctrl.trackTitle ?? e.def.label,
+          color: e.ctrl.color ?? e.def.color,
+          patternNames: e.ctrl.patternNames ?? [],
+        })),
+      launch: (id, opts) => this.launchScene(id, opts),
+      capture: () => this.captureScene(),
+      captureTrack: (trackId) => this._slotEntries().find((e) => e.instanceId === trackId)?.ctrl.captureSceneCell?.() ?? null,
+      recapture: (id) => this.captureScene({ replaceId: id }),
+    });
     // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
     this._seqOverview.driver = launchpadSequencer;
@@ -1377,6 +1400,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Workspace view bar: 4 independent toggles (Rack, Tracker, Mixer, Visuals) on the left
     this._showRack = true;
     this._showTracker = false;
+    this._showScenes = false;
     this._showVisuals = false;
     this._visualsMode = "hud"; // "hud" | "3d"
     this._viewMode = "rack"; // derived ("rack" | "tracker" | "split") for legacy callers
@@ -1399,6 +1423,9 @@ export default class PlaygroundApp extends HTMLElement {
     this._rackToggleBtn = mkViewToggle("rack", "🎛 Rack", "Show or hide Instrument Rack", () => this.toggleRack());
     this._trackerToggleBtn = mkViewToggle("tracker", "▦ Tracker", "Show or hide Tracker pattern editor", () =>
       this.toggleTracker(),
+    );
+    this._scenesToggleBtn = mkViewToggle("scenes", "▤ Scenes", "Show or hide the Scene launcher (capture & launch song sections)", () =>
+      this.toggleScenes(),
     );
     this._mixerToggleBtn = mkViewToggle(
       "mixer",
@@ -1470,6 +1497,11 @@ export default class PlaygroundApp extends HTMLElement {
     visPanel.append(visHead, this._visualsBody);
     this._mainVisualsSlot.appendChild(visPanel);
     main.appendChild(this._mainVisualsSlot);
+
+    this._mainScenesSlot = document.createElement("div");
+    this._mainScenesSlot.className = "wam-main-scenes-slot";
+    this._mainScenesSlot.hidden = true;
+    main.appendChild(this._mainScenesSlot);
 
     this._mainTrackerSlot = document.createElement("div");
     this._mainTrackerSlot.className = "wam-main-tracker-slot";
@@ -1661,6 +1693,57 @@ export default class PlaygroundApp extends HTMLElement {
     return this._showTracker;
   }
 
+  /** Toggle the Scene launcher independently. */
+  toggleScenes(force) {
+    this._showScenes = typeof force === "boolean" ? force : !this._showScenes;
+    this._syncWorkspaceViews();
+    return this._showScenes;
+  }
+
+  // ---- Scenes ----
+
+  /**
+   * Launch a scene on the quantize boundary (opts.bars overrides, e.g. 1 = next bar).
+   * Stopped: applies immediately so the next Play starts in it.
+   */
+  launchScene(id, opts = {}) {
+    const running = !!this._clock?.running;
+    const nextTick = running ? (this._clock.current?.tick ?? -1) + 1 : null;
+    const r = this._scenes.queue(id, nextTick, opts);
+    if (r === "now") this._applyScene(this._scenes.launchNow(id), 0);
+  }
+
+  /** Apply a scene's cells at global `tick` (called from the clock handler, before that tick's steps). */
+  _applyScene(scene, tick) {
+    if (!scene) return;
+    for (const entry of this._slotEntries()) {
+      entry.ctrl.applySceneCell?.(scene.cells[entry.instanceId], tick);
+    }
+    this._trackerEl?.requestRender?.();
+    performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+  }
+
+  /** New scene from what every track is doing now (or overwrite `replaceId`). It becomes the current scene. */
+  captureScene({ replaceId = null } = {}) {
+    const cells = {};
+    for (const entry of this._slotEntries()) {
+      const cell = entry.ctrl.captureSceneCell?.();
+      if (cell) cells[entry.instanceId] = cell;
+    }
+    let scene = replaceId ? this._scenes.get(replaceId) : null;
+    if (scene) {
+      for (const id of Object.keys(scene.cells)) this._scenes.setCell(scene.id, id, null);
+      for (const [id, cell] of Object.entries(cells)) this._scenes.setCell(scene.id, id, cell);
+    } else {
+      scene = this._scenes.add({ cells });
+    }
+    this._scenes.currentId = scene.id;
+    toast(`${replaceId ? "Updated" : "Captured"} ${scene.name}`);
+    this._sceneGridEl?.requestRender?.();
+    return scene;
+  }
+
   /** Toggle the embedded Visuals iframe panel (`#hud-visuals-app` or `#visuals-app`). */
   toggleVisuals(force) {
     this._showVisuals = typeof force === "boolean" ? force : !this._showVisuals;
@@ -1710,6 +1793,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._rackToggleBtn?.toggleAttribute("data-active", showRack);
     this._trackerToggleBtn?.toggleAttribute("data-active", showTracker);
+    this._scenesToggleBtn?.toggleAttribute("data-active", !!this._showScenes);
     this._mixerToggleBtn?.toggleAttribute("data-active", !!this._mixerOpen);
     this._visualsToggleBtn?.toggleAttribute("data-active", !!this._showVisuals);
     this._visHudBtn?.toggleAttribute("data-active", this._visualsMode === "hud");
@@ -1737,6 +1821,13 @@ export default class PlaygroundApp extends HTMLElement {
       } else if (this._visualsBody.childElementCount > 0) {
         // Tear down iframe when hidden so visuals consume zero CPU/GPU while closed.
         this._visualsBody.replaceChildren();
+      }
+    }
+
+    if (this._mainScenesSlot) {
+      this._mainScenesSlot.hidden = !this._showScenes;
+      if (this._showScenes && this._sceneGridEl.parentNode !== this._mainScenesSlot) {
+        this._mainScenesSlot.replaceChildren(this._sceneGridEl);
       }
     }
 
@@ -1836,6 +1927,7 @@ export default class PlaygroundApp extends HTMLElement {
       if (!syncManager.settings.syncTransport) {
         performanceStream.transportState({ playing: false, bpm: this._transportEl.bpm }, { echoLocal: false });
       }
+      this._scenes.stop(); // a queued scene launch doesn't survive Stop
       // Clear any queued song so we don't accidentally load it on next play
       if (this._queuedState) {
         this._queuedState = null;
@@ -1857,6 +1949,9 @@ export default class PlaygroundApp extends HTMLElement {
       const { step, time, bar, dur } = pos;
       // Evolve runs at each bar start, before that bar's steps are scheduled.
       if (pos.downbeat) this._conductor.onBar(bar, pos.tick);
+      // Scene launch lands on its quantize boundary, before this tick's steps are scheduled.
+      const dueScene = this._scenes.due(pos.tick);
+      if (dueScene) this._applyScene(dueScene, pos.tick);
       // Process DJ style arrangement chaining over measure boundary
       if (step === 0 && this._queuedState) {
         this._applyState(this._queuedState);
@@ -2195,6 +2290,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._instruments = this._instruments.filter((e) => e !== entry);
     this._pendingInstruments = this._pendingInstruments.filter((e) => e !== entry);
+    if (!this._isLoadingState) this._scenes.forgetTrack(entry.instanceId);
     this._syncReorderButtons();
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
@@ -2528,6 +2624,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._emptyMsg.hidden = this._instruments.length > 0;
         this._dispatchBusUpdate();
         this._restoreLinks(staged);
+        this._scenes.fromJSON(state.scenes, this._instanceIdRemap(staged));
         performanceSurface.requestRefresh();
         launchpadSequencer.requestRefresh();
         launchkeyController.requestRefresh();
@@ -2595,6 +2692,7 @@ export default class PlaygroundApp extends HTMLElement {
         }
         this._dispatchBusUpdate();
         this._restoreLinks(loaded);
+        this._scenes.fromJSON(state.scenes, this._instanceIdRemap(loaded));
         performanceSurface.requestRefresh();
         launchpadSequencer.requestRefresh();
         launchkeyController.requestRefresh();
@@ -2629,6 +2727,16 @@ export default class PlaygroundApp extends HTMLElement {
     return failures;
   }
 
+  /** Saved instanceId -> loaded instanceId (songs without ids keep the raw id). */
+  _instanceIdRemap(items) {
+    const idMap = new Map();
+    for (const { entry, oldId } of items) if (oldId != null) idMap.set(Number(oldId), entry.instanceId);
+    return (id) => {
+      if (id == null || id === "") return null;
+      return idMap.size ? (idMap.get(Number(id)) ?? null) : Number(id);
+    };
+  }
+
   /**
    * Restore cross-instrument links (sidechain source, 808 Follow) once every
    * loaded instrument exists. Links are saved as instance ids, and loading
@@ -2637,12 +2745,7 @@ export default class PlaygroundApp extends HTMLElement {
    * @param {{ entry, oldId: number|undefined, state: object }[]} items
    */
   _restoreLinks(items) {
-    const idMap = new Map();
-    for (const { entry, oldId } of items) if (oldId != null) idMap.set(Number(oldId), entry.instanceId);
-    const remap = (id) => {
-      if (id == null || id === "") return null;
-      return idMap.size ? (idMap.get(Number(id)) ?? null) : Number(id);
-    };
+    const remap = this._instanceIdRemap(items);
     for (const { entry, state } of items) {
       const comp = remap(state?.fx?.compSourceId);
       if (comp != null) entry.ctrl._fxUnit?.fromJSON({ compSourceId: comp });
@@ -2661,6 +2764,8 @@ export default class PlaygroundApp extends HTMLElement {
       evolve: this._conductor.toJSON(),
       instruments: [],
     };
+    const scenes = this._scenes.toJSON();
+    if (scenes) state.scenes = scenes;
     // Save active and pending instruments
     for (const entry of this._instruments.concat(this._pendingInstruments)) {
       state.instruments.push({

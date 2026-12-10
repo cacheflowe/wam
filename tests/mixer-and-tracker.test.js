@@ -186,8 +186,16 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     document.body.appendChild(app);
 
     const chips = [...app._viewBar.querySelectorAll(".wam-view-chip")].map((b) => b.textContent);
-    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "🎚 Mixer", "◈ Visuals"]);
+    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "▤ Scenes", "🎚 Mixer", "◈ Visuals"]);
     expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
+
+    // Scenes launcher toggles into its own slot
+    expect(app._mainScenesSlot.hidden).toBe(true);
+    app._scenesToggleBtn.click();
+    expect(app._mainScenesSlot.hidden).toBe(false);
+    expect(app._mainScenesSlot.querySelector("wam-scene-grid")).toBeTruthy();
+    app._scenesToggleBtn.click();
+    expect(app._mainScenesSlot.hidden).toBe(true);
 
     expect(app._showRack).toBe(true);
     expect(app._showTracker).toBe(false);

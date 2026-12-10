@@ -19,7 +19,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 ## Plans
 - [exec-plans/roadmap.md](exec-plans/roadmap.md): vision and open backlog
 - [exec-plans/tech-debt-tracker.md](exec-plans/tech-debt-tracker.md)
-- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode)
+- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement)
 
 ## References
 - [references/audio-routing.md](references/audio-routing.md): buses, sidechain

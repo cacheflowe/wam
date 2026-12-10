@@ -11,7 +11,7 @@ Vanilla JS + Web Components + Web Audio, no framework, no TypeScript, no Shadow 
 
 | Layer | Where | DOM? | Owns |
 |---|---|---|---|
-| **Engine** | `src/web-audio/global/` | no | `Clock`, `PatternTrack`, `Channel`, `Events`, `param-schema`, `sound-design` (randomize/mutate), presets, scales, pattern-gen, `SongPlayer` |
+| **Engine** | `src/web-audio/global/` | no | `Clock`, `PatternTrack`, `SceneBank`, `Channel`, `Events`, `param-schema`, `sound-design` (randomize/mutate), presets, scales, pattern-gen, `SongPlayer` |
 | **Instruments** | `src/web-audio/instruments/*.js` | no (audio class) | `extends WebAudioInstrumentBase`; `static PARAMS`, `trigger()`, `triggerSequenceStep()` |
 | **FX** | `src/web-audio/fx/` | `fx-unit.js` is the UI | `FxChain` + effect classes; worklets beside them (`*.worklet.js`) |
 | **Controls (UI)** | same file as the instrument, plus `src/web-audio/ui/` | yes | `*Controls extends WebAudioControlsBase`: knobs, step grid, FX unit, channel strip, serialization |
@@ -79,6 +79,7 @@ instrument._out ─→ Channel.input → FxChain → preFader ─→ fader → p
 | An effect / FX chain / worklet | skill `wam-add-effect` |
 | MIDI input, learn, LCXL / Launchpad, LEDs | skill `wam-midi-hardware` |
 | Sequencer behavior (chain, rotation, conditions, ratchet) | `global/pattern-track.js`, `global/sequencer-conditions.js`, `ui/step-seq.js` |
+| Scenes (launch song sections, capture, song-level layout) | `global/scene-bank.js` (headless), `ui/scene-grid.js`, `ctrl.captureSceneCell()` / `applySceneCell()` in `ui/controls/playback.js`, `launchScene()` in `app/playground.js`; plan: [docs/exec-plans/active/scenes-and-arrangement.md](docs/exec-plans/active/scenes-and-arrangement.md) |
 | Controls base behavior | `ui/controls-base.js` (bind, routing) + `ui/controls/*.js` (feature groups installed onto the prototype by `installMethods`; a name collision throws) |
 | Visualizer feed | `global/performance-stream.js`, [docs/references/performance-stream.md](docs/references/performance-stream.md) |
 | Why it's built this way | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) |

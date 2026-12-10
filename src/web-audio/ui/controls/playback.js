@@ -251,6 +251,70 @@ export class Playback {
     }
     return targetMidi;
   }
+  // ---- Scenes (global/scene-bank.js) ----
+
+  /** True while the current scene has this track sitting out. */
+  get sceneSilent() {
+    return !!this._track?.silent;
+  }
+  /** Sound snapshot for a scene: instrument params (no volume) + insert FX (no sidechain source). */
+  _sceneSound() {
+    const json = this.toJSON?.();
+    if (!json) return {};
+    const { volume: _v, ...params } = json.params ?? {};
+    const { compSourceId: _c, ...fx } = json.fx ?? {};
+    return { params, ...(Object.keys(fx).length ? { fx } : {}) };
+  }
+  /**
+   * Scene cell for what this track is doing right now (Capture): its chain (or
+   * silent) plus a sound snapshot. A muted track captures as silent (muting is
+   * how you take a track out of a section). Tracks without a sequencer hold their pattern.
+   */
+  captureSceneCell() {
+    const sp = this._seqPanel;
+    const sound = this._sceneSound();
+    if (!sp?.seq) return { hold: true, ...sound };
+    if (this._track?.silent || this.muted) return { silent: true, ...sound };
+    const chain = Array.isArray(sp.chain) && sp.chain.length ? [...sp.chain] : [0];
+    return { chain, ...sound };
+  }
+  /**
+   * Apply a scene cell at global clock `tick` (the scene's launch tick): chain /
+   * silent / hold through the headless track, then reset the sound to the
+   * cell's snapshot. Only values that differ are re-applied (no reloads, no
+   * redundant knob events).
+   *
+   * Mute follows the scene the way params do: a cell that plays unmutes the
+   * track (you mute to take a track out of a section, then Capture). A silent
+   * cell does NOT mute — that would cut its tails; it stops new triggers and the
+   * Mute button shows the "out for this scene" state instead. Hold cells, solo,
+   * volume and pan are left alone.
+   */
+  applySceneCell(cell, tick) {
+    if (!cell) return;
+    const sp = this._seqPanel;
+    if (sp?.seq) {
+      this._syncTrack();
+      const replaced = this._track.applySceneCell(cell, tick);
+      if (replaced) this._onPatternLaunched(patternNameForIndex(this._track.chain[0]));
+      this.toggleAttribute("data-scene-silent", this._track.silent);
+      if (cell.chain?.length && this.muted) {
+        this._muteHandle?.setMuted(false);
+        this._emitChange();
+      }
+    }
+    if (cell.params || cell.fx) {
+      const now = this._sceneSound();
+      for (const [key, val] of Object.entries(cell.params ?? {})) {
+        if (key === "volume" || JSON.stringify(now.params?.[key]) === JSON.stringify(val)) continue;
+        this._restoreParam(key, val);
+      }
+      if (cell.fx && this._fxUnit && JSON.stringify(now.fx ?? {}) !== JSON.stringify(cell.fx)) {
+        const compSourceId = this._fxUnit.toJSON?.()?.compSourceId ?? null;
+        this._fxUnit.fromJSON({ ...cell.fx, compSourceId }, { syncVisibility: false });
+      }
+    }
+  }
   /** Point the headless track at this panel's live pattern data (shared references). */
   _syncTrack() {
     this._seqPanel.syncTrack(this._track);
