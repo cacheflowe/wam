@@ -221,10 +221,12 @@ await ctx.audioWorklet.addModule(
 `WebAudioSequencer` (in `sequencer.js`) implements the Chris Wilson lookahead technique:
 
 - `setInterval` fires every 25ms
-- Each tick pre-schedules steps within the next 100ms window
+- Each tick pre-schedules steps within the next 100ms window (1.5 s while the page is hidden, because browsers slow background timers; see "Background playback" in [RELIABILITY.md](RELIABILITY.md))
 - Steps are Web Audio events, not JS timers — sample-accurate
 
 Apps don't use it directly. They use `Clock` (`global/clock.js`), which wraps it and owns the tick count (see the headless playback table above).
+
+The playground's master out goes through `MediaSessionBridge` (`global/media-session.js`) rather than straight to `ctx.destination`. It handles the lock-screen Now Playing info and buttons, and on iOS routes audio through a hidden `<audio>` element so it keeps playing in the background.
 
 ### Step trig conditions ("gate by bar cycle")
 

@@ -37,6 +37,10 @@ export default class WebAudioSequencer {
     this._nextNoteTime = 0;
     this._lookaheadMs = 25; // setInterval period
     this._scheduleAheadSec = 0.1; // how far ahead to schedule
+    // While the page is hidden (backgrounded tab, phone locked) browsers slow
+    // timers to ~1/s, which would starve a 0.1 s window. Schedule further ahead
+    // then; knob changes lag up to this long, but nobody is looking.
+    this._hiddenScheduleAheadSec = 1.5;
     this._timerId = null;
     this._lastTickWall = 0;
     this.resetStats();
@@ -67,7 +71,9 @@ export default class WebAudioSequencer {
     if (this._lastTickWall) s.maxGapMs = Math.max(s.maxGapMs, now - this._lastTickWall);
     this._lastTickWall = now;
     s.ticks++;
-    while (this._nextNoteTime < this.ctx.currentTime + this._scheduleAheadSec) {
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const ahead = hidden ? this._hiddenScheduleAheadSec : this._scheduleAheadSec;
+    while (this._nextNoteTime < this.ctx.currentTime + ahead) {
       const step = this._currentStep;
       const time = this._nextNoteTime;
       const leadMs = (time - this.ctx.currentTime) * 1000;
@@ -95,12 +101,21 @@ export default class WebAudioSequencer {
     this._currentStep = 0;
     this._nextNoteTime = this.ctx.currentTime + 0.05;
     this._timerId = setInterval(() => this._tick(), this._lookaheadMs);
+    // Top up the window the moment the page hides, before timers get throttled.
+    if (typeof document !== "undefined" && !this._onVisibility) {
+      this._onVisibility = () => this._timerId && this._tick();
+      document.addEventListener("visibilitychange", this._onVisibility);
+    }
     return this;
   }
 
   stop() {
     clearInterval(this._timerId);
     this._timerId = null;
+    if (this._onVisibility) {
+      document.removeEventListener("visibilitychange", this._onVisibility);
+      this._onVisibility = null;
+    }
     this._lastTickWall = 0;
     return this;
   }

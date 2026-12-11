@@ -58,6 +58,7 @@ import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import "../web-audio/ui/loop-exporter-modal.js";
 import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
+import { MediaSessionBridge } from "../web-audio/global/media-session.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
 
 import electroBreakState from "../data/songs/electro-break.json" with { type: "json" };
@@ -485,6 +486,8 @@ export default class PlaygroundApp extends HTMLElement {
 
   disconnectedCallback() {
     this._teardownAudioFileDrop?.();
+    this._media?.destroy();
+    this._media = null;
     this.removeEventListener("controls-change", this._onControlsChange);
     document.removeEventListener(Events.INSTRUMENT_FOCUS_CHANGE, this._onInstrumentFocus);
     document.removeEventListener(Events.AUTOMAP_CHANGE, this._onAutoMapChange);
@@ -1884,7 +1887,20 @@ export default class PlaygroundApp extends HTMLElement {
       showScales: true,
       showRecorder: false,
     });
-    this._transportEl.connect(this._ctx.destination);
+    // Master → OS media session (Now Playing, lock-screen controls, iOS background
+    // playback through a hidden <audio>); see global/media-session.js.
+    this._media = new MediaSessionBridge(this._ctx, {
+      onPlay: () => {
+        if (this._ctx.state === "suspended") this._ctx.resume();
+        if (!this._transportEl.playing) this._transportEl.play();
+      },
+      onStop: () => this._transportEl.playing && this._transportEl.stop(),
+      onNext: () => this._libraryEl?.stepSampleSong(1),
+      onPrev: () => this._libraryEl?.stepSampleSong(-1),
+      artwork: [{ src: "/images/icon.png", sizes: "128x128", type: "image/png" }],
+    });
+    this._media.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
+    this._transportEl.connect(this._media.input);
 
     // Health monitor: wraps this context's source factories to count live voices,
     // reads the scheduler's stats and the post-FX master analyser once a second.
@@ -1910,6 +1926,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._transportEl.addEventListener(Events.TRANSPORT_PLAY, () => {
       if (this._ctx.state === "suspended") this._ctx.resume();
+      this._media.setPlaying(true); // inside the play gesture, so iOS lets the <audio> start
       // Flush any pending instruments — everything resets on play anyway
       for (const entry of this._pendingInstruments) this._instruments.push(entry);
       this._pendingInstruments = [];
@@ -1924,6 +1941,7 @@ export default class PlaygroundApp extends HTMLElement {
     });
 
     this._transportEl.addEventListener(Events.TRANSPORT_STOP, () => {
+      this._media.setPlaying(false);
       if (!syncManager.settings.syncTransport) {
         performanceStream.transportState({ playing: false, bpm: this._transportEl.bpm }, { echoLocal: false });
       }
@@ -2483,6 +2501,8 @@ export default class PlaygroundApp extends HTMLElement {
       window._store?.set(StoreKeys.SONG_NAME, this._currentSongName);
     }
     this._songEdited = false;
+    // Lock screen shows the playing song, not the "(Next: …)" queue label.
+    this._media?.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
     if (this._currentSongName) this._libraryEl?.syncSongName?.(this._currentSongName);
     this._syncSongLabel();
   }

@@ -289,15 +289,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     sec.hidden = !this._sampleSongs.length;
     if (!this._sampleSongs.length) return;
 
-    const songs = this._sampleSongs
-      .map((song) => ({ song, slug: song.slug || songSlug(song.name) }))
-      .filter(({ song, slug }) => this._matchesFilter(song.name, slug));
-    const byName = (a, b) => a.song.name.localeCompare(b.song.name, undefined, { sensitivity: "base", numeric: true });
-    if (this._sort === "recent") {
-      songs.sort((a, b) => songCreated(b.song) - songCreated(a.song) || byName(a, b));
-    } else {
-      songs.sort(byName);
-    }
+    const songs = this._orderedSampleSongs();
     count.textContent = this._filter ? `${songs.length}/${this._sampleSongs.length}` : String(this._sampleSongs.length);
 
     list.replaceChildren();
@@ -339,9 +331,39 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     }
   }
 
+  /** Bundled songs as the panel lists them (current filter and sort): [{ song, slug }]. */
+  _orderedSampleSongs() {
+    const songs = this._sampleSongs
+      .map((song) => ({ song, slug: song.slug || songSlug(song.name) }))
+      .filter(({ song, slug }) => this._matchesFilter(song.name, slug));
+    const byName = (a, b) => a.song.name.localeCompare(b.song.name, undefined, { sensitivity: "base", numeric: true });
+    if (this._sort === "recent") {
+      songs.sort((a, b) => songCreated(b.song) - songCreated(a.song) || byName(a, b));
+    } else {
+      songs.sort(byName);
+    }
+    return songs;
+  }
+
+  /**
+   * Load the next (+1) or previous (-1) bundled song in list order, wrapping
+   * around. Steps from the last bundled song requested here, so repeated
+   * presses while a load is queued for the next bar keep advancing.
+   * Used by lock-screen / hardware next & previous track (media-session.js).
+   */
+  stepSampleSong(delta = 1) {
+    const songs = this._orderedSampleSongs();
+    if (!songs.length) return;
+    const from = this._lastSampleSlug || this._activeSampleSlug;
+    const i = songs.findIndex((s) => s.slug === from);
+    const next = i < 0 ? (delta > 0 ? 0 : songs.length - 1) : (i + delta + songs.length) % songs.length;
+    return this._loadSample(songs[next].slug);
+  }
+
   async _loadSample(slug) {
     const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
     if (!song) return;
+    this._lastSampleSlug = slug;
     const state = song.state ?? (await song.load?.());
     if (!state) return;
     this._activeSavedId = "";
@@ -574,6 +596,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   _fireLoad(state, name, slug = null) {
     if (name) this._nameInput.value = name;
     this._activeSampleSlug = slug || "";
+    this._lastSampleSlug = slug || "";
     this.dispatchEvent(
       new CustomEvent("arrangement-load", {
         detail: { state, name, slug: this._activeSampleSlug || null },

@@ -85,5 +85,19 @@ The old cache-first worker served the HTML shell from cache forever, so returnin
 
 To reinstate offline support, restore the caching worker from git history, but use network-first (or stale-while-revalidate) for `/` and `/index.html`, keep cache-first only for Vite's content-hashed assets, and bump `CACHE_NAME`.
 
+## Background playback & lock screen (iOS)
+
+[`src/web-audio/global/media-session.js`](../src/web-audio/global/media-session.js) `MediaSessionBridge` sits between the playground's master out and the speakers (`transport.connect(media.input)` in `playground.js` `_initAudio`).
+
+- **Now Playing:** Media Session metadata shows the song name, the artist "WAM" and `/images/icon.png` as artwork. Lock-screen and hardware **play**, **pause/stop**, **next** and **previous** buttons work. Next and previous step through the bundled songs in the Songs panel's current order (`<wam-arrangement-library>.stepSampleSong(±1)`). While the transport is playing, the switch is queued to the next bar.
+- **iOS output route:** iOS gives a page a media session and keeps its audio running in the background only when an HTMLMediaElement is playing. Plain Web Audio gets neither. So on iPhone/iPad the master goes `ctx → MediaStreamDestination → hidden <audio>`.
+  - Until the first Play (a user gesture), output stays direct, so jamming still sounds.
+  - The element is never paused after that, because pausing it would silence live jamming while stopped. `playbackState` reports playing or paused instead.
+  - Other platforms stay direct.
+  - To force a route for testing, add `?mediaRoute=element` or `?mediaRoute=direct` to the URL.
+- **`navigator.audioSession.type = "playback"`** is set where the browser supports it (newer Safari). It plays through the silent switch.
+- **Clock while hidden:** browsers slow timers on hidden pages. While `document.visibilityState === "hidden"`, the sequencer ([`sequencer.js`](../src/web-audio/global/sequencer.js)) schedules 1.5 s ahead instead of 0.1 s. Trade-off: knob changes and Stop take up to 1.5 s to be heard while the page is hidden.
+- **Status:** tested in desktop Chrome with `?mediaRoute=element`. Behavior on an actual iPhone (locked screen, background, Control Center) is [UNVERIFIED]. If timers stall completely in the background, the next step is driving the sequencer tick from a Web Worker.
+
 ## Browser support
 Needs Web Audio with AudioWorklet, Custom Elements, and ES2022 class features (private fields). Hardware features also need Web MIDI with sysex. Tested versions: [UNVERIFIED] (the old doc claimed Chrome 120+, Firefox 120+, Safari 17+).
