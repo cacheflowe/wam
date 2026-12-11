@@ -51,6 +51,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **BroadcastChannel Visuals bridge & embedded `<iframe>` panel** | — | *Done (2026-12-07)* — [broadcast-bridge.js](../../src/web-audio/global/broadcast-bridge.js) (`AppStoreBroadcastChannel` envelope + snapshot replay) streams Playground into [sync-adapter.js](../../src/visuals/engine/sync-adapter.js) and a toggleable `◈ Visuals` `?embed=1` iframe panel in [playground.js](../../src/app/playground.js) with zero server setup |
 | **Scenes & Arrangement (pattern blocks for performing & song writing)** | High | *Step 1 built (2026-12-10), pending Justin's testing* — `▤ Scenes` launcher: Capture the current state as a scene, launch on a 4-bar grid (1/2/4/8, Shift = next bar), cells = chain / silent / hold + sound snapshot that resets live tweaks at the next scene; mute = out at Capture, playing cells unmute at launch. Next (Step 2, pick up from the plan's Handoff section): Launchpad / LCXL scene launch, then arrangement + song mode + record-a-performance ([active/scenes-and-arrangement.md](active/scenes-and-arrangement.md)) |
 | **Listen / view-only mode for shared songs (discuss)** | Future | Share a song without full edit access: a link or flag opens a **listen view** with transport, a read-only sequencer per instrument (steps / piano roll with playhead, no editing, no knobs or FX panels), and optionally a visualizer (HUD or 3D) instead of the full editor. Open questions: share-link flag vs separate route; whether mute/solo stays available to listeners; how "read-only" is enforced (it's a UI mode on a client-side app, not a permission system). Ties into the song-writing rethink above: once songs have structure, listen mode could play a **whole song** by stepping through a queue of sequencer patterns / scenes, with the current section shown |
+| **Video-scoring editor app (idea)** | Future | A new app for writing custom scores to picture: load a video, lay instrument tracks on a timeline under it, and write notes in an open-ended piano roll (not bound to 16/32/64-step loops), with per-note parameter locks like the existing Piano Roll p-locks. *(notes below under Video-Scoring Editor Idea)* |
 | **Vocoder polish & testing** | Low | Deprioritized specialty item; gate threshold added, remaining: latency & carrier routing |
 | **Tracker Mode — Step 3 (variable pattern lengths, song order matrix & envelopes)** | High | Phase 1 editing & MIDI recording complete (`Rack / Tracker / Split`, block select, copy/paste, transpose, undo/redo, `Events.MIDI_NOTE`); next up: variable pattern lengths, p-locks & song matrix ([active/tracker-mode.md](active/tracker-mode.md)). **Decided (2026-12-08):** pattern length is 16/32/64 **per instrument**, not mixed within a chain |
 | **Audio/Visual 4-bar loop renderer & exporter** | *Done (2026-12-07)* | Seamless 4-bar looping WAV / WebM / MP4 capture paired with Data HUD or 3D Visuals (`loop-exporter.js`, `pcm-capture.worklet.js`, `loop-exporter-modal.js`) |
@@ -110,6 +111,22 @@ Ideas captured for making each controller more self-sufficient when part of the 
   - Test the 4-bar exporter more broadly (instruments, songs, visual types, resolutions, browsers).
   - Add more visual arrangements/layouts to export.
   - Optimize for peak performance and fidelity during capture (e.g., pause or throttle non-essential UI work, fixed render resolution, frame-pacing and dropped-frame checks, encoder settings).
+
+### Video-Scoring Editor Idea (2026-12-11)
+
+A future app (its own hash route next to `#playground-app`) for writing scores to picture.
+
+- **Video + timeline:** load a local video file and show it above a horizontal timeline. Instrument tracks are lanes under the video, and scrubbing or playing the timeline moves the video in sync.
+- **Open-ended piano roll:** notes are placed at any time and length on the timeline (beats at a set tempo, or seconds/frames), instead of in the fixed 16/32/64-step loops the sequencer uses today.
+- **Per-note parameter locks:** each note can carry its own instrument and FX param values, the same idea as today's per-step `step.locks` in [piano-roll.js](../../src/web-audio/ui/piano-roll.js).
+- **Reuse:** the existing instruments, presets, `FxChain`, and the headless engine pieces (`Clock`, `SongPlayer`), so a score is "instruments + note events" rather than a new engine.
+
+Open questions to discuss before planning:
+- Is time measured in bars/beats at a tempo (with tempo changes), or in seconds/frames, or both?
+- How does it stay in sync with the video: video as the master clock, or audio as master with the video following?
+- Is a score a new JSON format, or an extension of song JSON?
+- Export: render audio only (offline, like the benchmark path), or mux the audio back into the video? The A/V loop exporter's WebM/MP4 capture might be reusable.
+- Markers/cues on the video (hit points) that notes can snap to.
 
 ### Humanization (remaining)
 
