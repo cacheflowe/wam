@@ -856,7 +856,7 @@ export default class PlaygroundApp extends HTMLElement {
     newSongBtn.dataset.newSong = "";
     newSongBtn.innerHTML = `✦ New<span class="wam-launcher-long"> Song</span>`;
     newSongBtn.title = "Clear all instruments and start a new song (Ctrl/Cmd+Z to undo)";
-    newSongBtn.addEventListener("click", () => this.newSong());
+    newSongBtn.addEventListener("click", () => this.newSong({ anchor: newSongBtn }));
     toolbar.appendChild(newSongBtn);
     this._newSongBtn = newSongBtn;
     mkLauncher("songs", "♪ Songs");
@@ -995,8 +995,7 @@ export default class PlaygroundApp extends HTMLElement {
     newSongDrawerBtn.textContent = "✦ New Song (Clear Instruments)";
     newSongDrawerBtn.title = "Clear all instruments and start a new blank song (Ctrl/Cmd+Z to undo)";
     newSongDrawerBtn.addEventListener("click", async () => {
-      await this.newSong();
-      this._drawer.close();
+      if (await this.newSong({ anchor: newSongDrawerBtn })) this._drawer.close();
     });
     this._newSongDrawerBtn = newSongDrawerBtn;
     songsPanel.append(newSongDrawerBtn, this._libraryEl, this._buildRecoverPanel());
@@ -2768,13 +2767,25 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   /** Clear all instruments, scenes, and song title to start a blank song (undoable via Ctrl+Z). */
-  async newSong() {
+  async newSong({ confirm = true, anchor = null } = {}) {
     const hadContent =
       this._instruments.length > 0 ||
       this._pendingInstruments.length > 0 ||
       this._scenes.scenes.length > 0 ||
       !!this._currentSongName;
     if (!hadContent) return false;
+    if (confirm) {
+      const count = this._instruments.length + this._pendingInstruments.length;
+      const cleanName = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
+      const label = cleanName ? `"${cleanName}"` : "the current song";
+      const detail = count > 0 ? ` (${count} instrument${count === 1 ? "" : "s"})` : "";
+      const ok = await confirmPopover(`Start a new blank song and clear ${label}${detail}?`, {
+        confirmLabel: "New Song",
+        tone: "danger",
+        anchor,
+      });
+      if (!ok) return false;
+    }
     this._queuedState = null;
     this._queuedSongName = null;
     if (this._transportEl?.playing) this._transportEl.stop?.();

@@ -1136,7 +1136,21 @@ describe("Ctrl+Z global undo shortcuts & Playground New Song", () => {
     expect(toolbarBtn.disabled).toBe(false);
     expect(drawerBtn.disabled).toBe(false);
 
+    // Cancelling the confirmation keeps the current song intact
     toolbarBtn.click();
+    const cancelBtn = document.querySelector(".wam-confirm-popover [data-confirm-cancel]");
+    expect(cancelBtn).toBeTruthy();
+    cancelBtn.click();
+    await sleep(0);
+    expect(app._instruments).toHaveLength(2);
+    expect(app._currentSongName).toBe("Neuro Sketch");
+    expect(app._scenes.scenes).toHaveLength(1);
+
+    // Confirming clears everything and pushes an undoable New song step
+    toolbarBtn.click();
+    const okBtn = document.querySelector(".wam-confirm-popover [data-confirm-ok]");
+    expect(okBtn).toBeTruthy();
+    okBtn.click();
     await sleep(0);
 
     expect(app._instruments).toHaveLength(0);
