@@ -1166,6 +1166,49 @@
         "lfoDepth": 1320,
         "volume": 0.72
       }
+    },
+    {
+      "name": "Deep Keys",
+      "tags": [
+        "keys",
+        "warm"
+      ],
+      "params": {
+        "voicing": "modern",
+        "algorithm": "tine",
+        "carrierRatio": 0.5,
+        "carrierWaveform": "triangle",
+        "ratioMode": "free",
+        "modRatio": 3.5,
+        "modFine": 0,
+        "modIndex": 0.9,
+        "modWaveform": "sine",
+        "op3Ratio": 7,
+        "op3Index": 3.2,
+        "feedback": 1,
+        "subLevel": 0.33,
+        "modAttack": 0.039,
+        "modDecay": 0.05,
+        "modSustain": 0.46,
+        "modRelease": 0.5,
+        "op3Decay": 0.18,
+        "unison": true,
+        "unisonSpread": 9,
+        "attack": 0.057,
+        "decay": 0.45,
+        "sustain": 0.56,
+        "release": 0.35,
+        "filterFreq": 5803,
+        "filterQ": 0.8,
+        "drive": 0.34,
+        "velToMod": 0.31,
+        "detune": 1,
+        "lfoInterval": 0,
+        "lfoShape": "triangle",
+        "lfoDest": "filter",
+        "lfoDepth": 80,
+        "volume": 0.72
+      }
     }
   ]
 }
