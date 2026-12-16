@@ -95,7 +95,7 @@ describe("sequencer panel length + step grid bars", () => {
     return { inst, ctrl, panel: ctrl._seqPanel, seq: ctrl._seqPanel.seq };
   }
 
-  it("Length resizes every pattern, shows bar tabs, and is undoable", () => {
+  it("Length resizes every pattern, renders stacked 16-step rows without bar tabs, and is undoable", () => {
     startUndoRecording();
     const { panel, seq } = mono();
     panel.addPattern();
@@ -108,11 +108,15 @@ describe("sequencer panel length + step grid bars", () => {
     expect(Object.values(panel.patterns).every((p) => p.steps.length === 32)).toBe(true);
     expect(panel.patternLength).toBe(32);
     expect(seq.barCount).toBe(2);
-    expect([...seq.querySelectorAll(".wass-bar")].map((b) => b.textContent)).toEqual(["1", "2"]);
+    expect(seq.querySelector(".wass-bars")).toBeNull();
+    expect(seq.querySelectorAll(".wass-bar")).toHaveLength(0);
     const cells = seq.querySelectorAll(".wass-step");
     expect(cells).toHaveLength(32);
-    expect(cells[0].hidden).toBe(false);
-    expect(cells[16].hidden).toBe(true);
+    expect([...cells].every((c) => c.hidden === false)).toBe(true);
+    expect(cells[0].hasAttribute("data-beat")).toBe(true);
+    expect(cells[1].hasAttribute("data-beat")).toBe(false);
+    expect(cells[4].hasAttribute("data-beat")).toBe(true);
+    expect(cells[16].hasAttribute("data-beat")).toBe(true);
     expect(panel.rotateInput.max).toBe("31");
 
     undoHistory.undo();
@@ -120,20 +124,21 @@ describe("sequencer panel length + step grid bars", () => {
     expect(select.value).toBe("16");
   });
 
-  it("bars page the grid and emit step-page-change; Follow tracks the playhead", () => {
+  it("bars page hardware state via setBar and emit step-page-change while keeping all 64 steps visible", () => {
     const { panel, seq } = mono();
     panel.setPatternLength(64);
     const pages = [];
     seq.addEventListener("step-page-change", (e) => pages.push(e.detail));
-    seq.querySelectorAll(".wass-bar")[2].click();
+    seq.setBar(2);
     expect(seq.bar).toBe(2);
     expect(seq.pageOffset).toBe(32);
     expect(pages.at(-1)).toEqual({ bar: 2, offset: 32 });
-    expect(seq.querySelectorAll(".wass-step")[32].hidden).toBe(false);
+    const cells = seq.querySelectorAll(".wass-step");
+    expect(cells).toHaveLength(64);
+    expect([...cells].every((c) => c.hidden === false)).toBe(true);
 
     seq.setActiveStep(50);
     expect(seq.bar).toBe(2); // Follow off: stays put
-    expect(seq.querySelectorAll(".wass-bar")[3].hasAttribute("data-playing")).toBe(true);
     seq.follow = true;
     expect(seq.bar).toBe(3);
     seq.setActiveStep(5);

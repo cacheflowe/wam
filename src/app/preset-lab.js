@@ -10,6 +10,8 @@ import { Clock } from "../web-audio/global/clock.js";
 import { canWritePresets, presetTags } from "../web-audio/global/presets.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";
+import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
+import "../web-audio/ui/bpm.js";
 
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
 const STORAGE_GUIDE_KEY = "wam_preset_lab_guide_open";
@@ -123,21 +125,28 @@ function injectPresetLabCSS() {
       gap: .35rem;
     }
     .plab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: var(--wam-btn-h-md, 28px);
+      min-height: var(--wam-btn-h-md, 28px);
       font-size: .75rem;
-      line-height: 1.2;
-      padding: .26rem .55rem;
-      border-radius: 4px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f1f5f9;
+      line-height: 1;
+      padding: 0 9px;
+      border-radius: var(--wam-radius-ctrl, 4px);
+      border: 1px solid var(--wam-border-ctrl, #334155);
+      background: var(--wam-bg-elevated, #1e293b);
+      color: var(--wam-text-primary, #f1f5f9);
       cursor: pointer;
       white-space: nowrap;
       margin: 0;
       width: auto;
     }
     .plab-btn:hover {
-      background: #283548;
-      border-color: #475569;
+      background: var(--wam-bg-hover, #283548);
+      border-color: var(--wam-border-ctrl-hover, #475569);
+      color: #fff;
     }
     .plab-btn[data-active] {
       background: #10b981;
@@ -145,8 +154,8 @@ function injectPresetLabCSS() {
       color: #052e16;
       font-weight: 700;
     }
-    .plab-select, .plab-num {
-      font-size: .73rem;
+    .plab-select {
+      font-size: var(--wam-font-size-select, 0.72rem);
       padding: .2rem .4rem;
       height: 1.75rem;
       border-radius: 4px;
@@ -156,7 +165,12 @@ function injectPresetLabCSS() {
       margin: 0;
       width: auto;
     }
-    .plab-num { width: 4.1rem; }
+    preset-lab wam-bpm {
+      height: 1.75rem;
+      min-width: 84px;
+      --wam-bg-well: #0f1420;
+      --wam-border-ctrl: #2d3748;
+    }
     .plab-inst-bar {
       display: flex;
       flex-wrap: wrap;
@@ -430,6 +444,7 @@ function injectPresetLabCSS() {
 export default class PresetLabApp extends HTMLElement {
   connectedCallback() {
     initTheme();
+    injectUiKitCSS();
     injectPresetLabCSS();
     this._defs = getCuratableInstruments();
     this._ctx = null;
@@ -621,18 +636,19 @@ export default class PresetLabApp extends HTMLElement {
       this._rootMidi = parseInt(this._rootSelect.value, 10) || 48;
     });
 
-    this._bpmInput = document.createElement("input");
-    this._bpmInput.type = "number";
-    this._bpmInput.className = "plab-num";
-    this._bpmInput.min = "60";
-    this._bpmInput.max = "200";
-    this._bpmInput.value = String(this._bpm);
-    this._bpmInput.title = "Loop BPM";
-    this._bpmInput.addEventListener("change", () => {
-      const next = Math.max(60, Math.min(200, parseInt(this._bpmInput.value, 10) || 120));
+    this._bpmInput = document.createElement("wam-bpm");
+    this._bpmInput.setAttribute("param", "bpm");
+    this._bpmInput.setAttribute("label", "BPM");
+    this._bpmInput.setAttribute("min", "60");
+    this._bpmInput.setAttribute("max", "200");
+    this._bpmInput.setAttribute("step", "1");
+    this._bpmInput.value = this._bpm;
+    this._bpmInput.title = "Loop BPM — drag or click to type";
+    this._bpmInput.addEventListener("slider-input", (e) => {
+      const next = e.detail.value;
       this._bpm = next;
-      this._bpmInput.value = String(next);
       if (this._clock) this._clock.bpm = next;
+      if (this._ctrl && this._ctrl.bpm !== undefined) this._ctrl.bpm = next;
     });
 
     audition.append(this._hitBtn, this._loopBtn, this._phraseSelect, this._rootSelect, this._bpmInput);

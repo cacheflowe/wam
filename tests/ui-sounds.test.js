@@ -240,15 +240,14 @@ describe("Web Audio UI sounds (ui/ui-sounds.js)", () => {
     slider.setAttribute("value", "10");
     document.body.appendChild(slider);
 
-    const range = slider.querySelector(".wam-range");
-    range.dispatchEvent(pointerEvt("pointerdown", { pointerType: "mouse" }));
-    range.value = "100";
-    range.dispatchEvent(new Event("input", { bubbles: true }));
-    range.dispatchEvent(pointerEvt("pointerup", { pointerType: "mouse" }));
+    slider.dispatchEvent(pointerEvt("pointerdown", { pointerType: "mouse", clientX: 20, clientY: 100 }));
+    window.dispatchEvent(pointerEvt("pointermove", { pointerType: "mouse", clientX: 20, clientY: 94 }));
+    window.dispatchEvent(pointerEvt("pointermove", { pointerType: "mouse", clientX: 20, clientY: 20 }));
+    window.dispatchEvent(pointerEvt("pointerup", { pointerType: "mouse", clientX: 20, clientY: 20 }));
     expect(oscSpy).toHaveBeenCalled();
 
     oscSpy.mockClear();
-    range.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    slider.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(slider.value).toBe(25);
     expect(oscSpy).toHaveBeenCalledTimes(2);
 

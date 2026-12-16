@@ -74,14 +74,11 @@ function injectSceneGridCSS() {
     }
     .wam-scn-row-btn:hover { border-color: var(--wam-border-ctrl-hover, #555a80); color: #fff; }
     .wam-scn-help { font-size: .63rem; color: var(--wam-text-secondary, #9aa3c2); opacity: .72; margin: 0 0 5px; }
-    wam-scene-grid [data-tooltip] { cursor: help; border-bottom: 0; }
+    wam-scene-grid [data-tooltip] { cursor: help; border-bottom: 0; text-decoration: none; }
     wam-scene-grid button[data-tooltip] { cursor: pointer; }
-    .wam-scn-title[data-tooltip], .wam-scn-ctl-lbl[data-tooltip] {
-      border-bottom: 1px dotted color-mix(in srgb, currentColor 35%, transparent);
-    }
     wam-scene-grid [data-tooltip]::before {
       white-space: normal; max-width: 220px; width: max-content;
-      text-align: left; line-height: 1.3; font-size: .66rem; z-index: 40;
+      text-align: left; line-height: 1.3; font-size: var(--wam-font-size-tooltip, 0.68rem); z-index: 40;
     }
     .wam-scn-rec[data-active] { border-color: #ef4444 !important; background: #5b181f !important; color: #fecaca !important; }
     .wam-scn-scroll { overflow-x: auto; max-width: 100%; }

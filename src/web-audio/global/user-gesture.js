@@ -16,7 +16,7 @@
  * Everything else (LFO frames, restores, presets) is automation and is ignored.
  */
 const BRIEF_MS = 150;
-const CONTROL_SELECTOR = "wam-knob, wam-slider, select, input[type='number'], input[type='range'], button";
+const CONTROL_SELECTOR = "wam-knob, wam-slider, wam-bpm, select, input[type='number'], input[type='range'], button";
 
 /** Tracked value controls: selects and number/range inputs (snapshot + engaged tracking). */
 function isValueInput(el) {
@@ -39,7 +39,7 @@ function snapshotOf(el) {
 }
 
 function controlOf(e) {
-  return e.target?.closest?.("wam-knob, wam-slider") ?? e.target?.closest?.(CONTROL_SELECTOR) ?? null;
+  return e.target?.closest?.("wam-knob, wam-slider, wam-bpm") ?? e.target?.closest?.(CONTROL_SELECTOR) ?? null;
 }
 
 /**

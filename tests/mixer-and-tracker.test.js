@@ -228,13 +228,12 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(app._dockSheet.contains(app._mixerEl)).toBe(true);
     expect(app._mixerToggleBtn.hasAttribute("data-active")).toBe(true);
     expect(app._mixerEl._meterRaf).not.toBeNull();
-    expect(app._transportEl._meter._paused).toBe(true);
+    expect(app._transportEl._meter).toBeNull();
 
     app.toggleMixer(false);
     expect(app._dockSheet.hidden).toBe(true);
     expect(app._mixerToggleBtn.hasAttribute("data-active")).toBe(false);
     expect(app._mixerEl._meterRaf).toBeNull();
-    expect(app._transportEl._meter._paused).toBe(false);
   });
 
   it("moves track level meters to <wam-mixer> with a single shared loop, pooling, and gradient caching", () => {
@@ -247,12 +246,13 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     acidCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Acid", color: "#8f0" });
     kickCtrl.bind(new WebAudioPercKick(ctx), ctx, { title: "Kick", color: "#f55" });
 
-    // Instrument channel strips omit <wam-level-meter> while keeping _meterAnalyser; Transport keeps Master meter
+    // Instrument channel strips and Transport strip omit <wam-level-meter> while keeping _meterAnalyser for Mixer
     expect(acidCtrl.querySelector("wam-level-meter")).toBeNull();
     expect(kickCtrl.querySelector("wam-level-meter")).toBeNull();
     expect(acidCtrl.meterAnalyser).toBeTruthy();
-    expect(transport.querySelector("wam-level-meter")).toBe(transport._meter);
-    expect(transport._meter._rafId).not.toBeNull();
+    expect(transport.querySelector("wam-level-meter")).toBeNull();
+    expect(transport._meter).toBeNull();
+    expect(transport.meterAnalyser).toBeTruthy();
 
     const mixer = document.createElement("wam-mixer");
     mixer.setInstrumentsProvider(() => [acidCtrl, kickCtrl]);
@@ -263,7 +263,6 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(meters).toHaveLength(3); // 2 track meters + Master meter
     expect(meters.every((m) => m._rafId === null)).toBe(true); // manual mode — no per-meter rAF
     expect(mixer._meterRaf).not.toBeNull(); // driven by one shared mixer loop
-    expect(transport._meter._paused).toBe(true); // Transport Master meter pauses while Mixer is active
 
     // Re-rendering pools and reuses the exact same meter elements (preserving peak-hold state)
     meters[0]._peak = 0.72;
@@ -272,10 +271,9 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(metersAfter[0]).toBe(meters[0]);
     expect(metersAfter[0]._peak).toBeCloseTo(0.72, 2);
 
-    // Deactivating mixer stops the shared loop and resumes Transport's standalone meter
+    // Deactivating mixer stops the shared loop
     mixer.setActive(false);
     expect(mixer._meterRaf).toBeNull();
-    expect(transport._meter._paused).toBe(false);
 
     // Cached vertical gradient allocates at most once per canvas height across multiple draws
     const meter = metersAfter[0];

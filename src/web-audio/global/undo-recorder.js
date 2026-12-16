@@ -253,6 +253,7 @@ function onValueInput(e) {
   if (undoHistory.suspended) return;
   const el = e.target;
   if (!el?.tagName) return;
+  if (el.hasAttribute("data-no-undo")) return;
   // Automation (LFO frames, presets, song load, Evolve…) is not a user edit — only real gestures get through.
   const gesture = consumeUserGesture(el);
   if (!gesture) return;

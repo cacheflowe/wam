@@ -10,9 +10,10 @@
  */
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
 import { NOTE_NAMES } from "../global/scales.js";
-import { lockableParams, isNumeric, optionLabel, toNormalized, fromNormalized } from "../global/param-schema.js";
+import { lockableParams, isNumeric, optionLabel } from "../global/param-schema.js";
 import { FX_LOCK_PARAMS, FX_LOCK_BY_KEY, FX_LOCK_PREFIX } from "../fx/fx-chain.js";
-import { attachRangeFineDrag } from "./drag-control.js";
+import { createCtrl } from "./controls-factory.js";
+import "./slider.js";
 import { injectPianoRollCSS } from "./piano-roll-css.js";
 
 function formatLockVal(def, val) {
@@ -49,6 +50,8 @@ export default class WebAudioPianoRoll extends HTMLElement {
     this._painting = false;
     this._paintActive = true;
     this._cellMap = new Map(); // `${midi}:${step}` -> HTMLButtonElement
+    this._rowEls = new Map(); // midi -> HTMLElement[] (row label + cells)
+    this._hoverMidi = null;
     this._stepHeads = [];
     this._propsEls = {};
     this._rows = [];
@@ -77,6 +80,21 @@ export default class WebAudioPianoRoll extends HTMLElement {
       this._scrollRaf = null;
     }
     this._painting = false;
+    this._setHoverRow(null);
+  }
+
+  _setHoverRow(midi) {
+    const next = midi == null || !Number.isFinite(Number(midi)) ? null : Number(midi);
+    if (next === this._hoverMidi) return;
+    const prevEls = this._rowEls.get(this._hoverMidi);
+    if (prevEls) {
+      for (const el of prevEls) el.removeAttribute("data-row-hover");
+    }
+    this._hoverMidi = next;
+    const nextEls = this._rowEls.get(next);
+    if (nextEls) {
+      for (const el of nextEls) el.setAttribute("data-row-hover", "");
+    }
   }
 
   get selectedStep() {
@@ -170,6 +188,8 @@ export default class WebAudioPianoRoll extends HTMLElement {
   _buildGrid(rows, stepCount, caps) {
     this.innerHTML = "";
     this._cellMap.clear();
+    this._rowEls.clear();
+    this._hoverMidi = null;
     this._stepHeads = [];
     this._rowLabelEls = [];
     this._propsEls = {};
@@ -181,7 +201,13 @@ export default class WebAudioPianoRoll extends HTMLElement {
 
     const grid = document.createElement("div");
     grid.className = "wam-pr-grid";
-    grid.style.gridTemplateColumns = `44px repeat(${stepCount}, minmax(22px, 1fr))`;
+    grid.style.gridTemplateColumns = `44px repeat(${stepCount}, minmax(26px, 1fr))`;
+    grid.addEventListener("pointerover", (e) => {
+      const target = e.target?.closest?.(".wam-pr-cell, .wam-pr-row-lbl");
+      const raw = target?.dataset?.prNote ?? target?.dataset?.prRowLabel;
+      this._setHoverRow(raw != null ? Number(raw) : null);
+    });
+    grid.addEventListener("pointerleave", () => this._setHoverRow(null));
 
     const corner = document.createElement("div");
     corner.className = "wam-pr-corner";
@@ -196,6 +222,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
       sh.textContent = String(s + 1);
       sh.title = `Select Step ${s + 1} in properties inspector`;
       if (s % 4 === 0) sh.toggleAttribute("data-beat", true);
+      if (s > 0 && s % 16 === 0) sh.setAttribute("data-bar-start", "");
       sh.addEventListener("click", () => this.selectStep(s));
       grid.appendChild(sh);
       this._stepHeads.push(sh);
@@ -213,6 +240,8 @@ export default class WebAudioPianoRoll extends HTMLElement {
       rLbl.addEventListener("click", () => this._onAudition?.(midi));
       grid.appendChild(rLbl);
       this._rowLabelEls.push(rLbl);
+      const rowBucket = [rLbl];
+      this._rowEls.set(midi, rowBucket);
 
       for (let s = 0; s < stepCount; s++) {
         const cell = document.createElement("button");
@@ -222,6 +251,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
         cell.dataset.prNote = String(midi);
         if (sharp) cell.toggleAttribute("data-sharp", true);
         if (s % 4 === 0) cell.toggleAttribute("data-beat", true);
+        if (s > 0 && s % 16 === 0) cell.setAttribute("data-bar-start", "");
 
         const badge = document.createElement("span");
         badge.className = "wam-pr-badge";
@@ -273,6 +303,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
 
         grid.appendChild(cell);
         this._cellMap.set(`${midi}:${s}`, cell);
+        rowBucket.push(cell);
       }
     }
 
@@ -408,22 +439,24 @@ export default class WebAudioPianoRoll extends HTMLElement {
     this._propsEls.tag = tag;
 
     // On/Off toggle
+    const activeWrap = createCtrl("Step", { tooltip: "Enable or disable the selected step." });
     const activeBtn = document.createElement("button");
     activeBtn.type = "button";
     activeBtn.className = "wam-toggle-btn";
     activeBtn.dataset.prProp = "active";
-    activeBtn.title = "Enable / disable selected step";
     activeBtn.addEventListener("click", () => {
       const cur = this._seq?.steps?.[this._selectedStep];
       this._seq?.updateStep(this._selectedStep, { active: !cur?.active });
     });
-    bar.appendChild(activeBtn);
+    activeWrap.appendChild(activeBtn);
+    bar.appendChild(activeWrap);
     this._propsEls.activeBtn = activeBtn;
 
     // Note / Slice selector
-    const noteWrap = document.createElement("label");
-    noteWrap.className = "wam-pr-prop";
-    noteWrap.textContent = this._isSliceMode ? "Slice" : "Note";
+    const noteLabel = this._isSliceMode ? "Slice" : "Note";
+    const noteWrap = createCtrl(noteLabel, {
+      tooltip: this._isSliceMode ? "Break slice triggered on this step." : "Musical pitch triggered on this step.",
+    });
     const noteSel = document.createElement("select");
     noteSel.className = "wam-select";
     noteSel.dataset.prProp = "note";
@@ -444,93 +477,103 @@ export default class WebAudioPianoRoll extends HTMLElement {
 
     // Step length / gate in steps (omitted for Break Slicer slice mode)
     if (!this._isSliceMode) {
-      const lenWrap = document.createElement("label");
-      lenWrap.className = "wam-pr-prop";
-      lenWrap.textContent = "Len";
-      lenWrap.title = "Sustained gate length in steps (1–16) — drives ADSR release time";
-      const lenSel = document.createElement("select");
-      lenSel.className = "wam-select";
-      lenSel.dataset.prProp = "length";
-      for (let len = 1; len <= 16; len++) {
-        const opt = document.createElement("option");
-        opt.value = String(len);
-        opt.textContent = String(len);
-        lenSel.appendChild(opt);
-      }
-      lenSel.addEventListener("change", () => {
-        const length = parseInt(lenSel.value, 10) || 1;
-        this._seq?.updateStep(this._selectedStep, { active: true, length });
+      const lenWrap = createCtrl("Len", {
+        tooltip: "Sustained gate length in steps (1–16) — drives ADSR release time.",
       });
+      const lenSel = document.createElement("wam-slider");
+      lenSel.className = "wam-pr-prop-slider";
+      lenSel.setAttribute("size", "md");
+      lenSel.setAttribute("data-pr-prop", "length");
+      lenSel.setAttribute("param", "length");
+      lenSel.setAttribute("label", "");
+      lenSel.setAttribute("min", "1");
+      lenSel.setAttribute("max", "16");
+      lenSel.setAttribute("step", "1");
+      lenSel.setAttribute("default", "1");
+      lenSel.setAttribute("data-no-undo", "");
+      lenSel.value = 1;
+      const commitLen = (val) => {
+        const length = Math.max(1, Math.min(16, Math.round(Number(val)) || 1));
+        this._seq?.updateStep(this._selectedStep, { active: true, length });
+      };
+      lenSel.addEventListener("slider-input", (e) => commitLen(e.detail.value));
+      lenSel.addEventListener("change", () => commitLen(lenSel.value));
       lenWrap.appendChild(lenSel);
       bar.appendChild(lenWrap);
       this._propsEls.lenSel = lenSel;
     }
 
     if (caps.accent) {
+      const accWrap = createCtrl("Accent", { tooltip: "Emphasize velocity/filter on the selected step." });
       const accBtn = document.createElement("button");
       accBtn.type = "button";
       accBtn.className = "wam-toggle-btn";
       accBtn.dataset.prProp = "accent";
       accBtn.textContent = "Acc";
-      accBtn.title = "Accent selected step";
       accBtn.addEventListener("click", () => {
         const cur = this._seq?.steps?.[this._selectedStep];
         this._seq?.updateStep(this._selectedStep, { accent: !cur?.accent });
       });
-      bar.appendChild(accBtn);
+      accWrap.appendChild(accBtn);
+      bar.appendChild(accWrap);
       this._propsEls.accBtn = accBtn;
     }
 
     if (caps.probability) {
-      const probWrap = document.createElement("label");
-      probWrap.className = "wam-pr-prop";
-      probWrap.textContent = "Prob";
-      const probInput = document.createElement("input");
-      probInput.type = "range";
-      probInput.className = "wam-pr-prob-range";
-      probInput.dataset.prProp = "probability";
-      probInput.min = "0";
-      probInput.max = "100";
-      probInput.step = "5";
-      const probVal = document.createElement("span");
-      probVal.className = "wam-pr-prob-val";
-      probInput.addEventListener("input", () => {
-        probVal.textContent = `${probInput.value}%`;
-      });
-      probInput.addEventListener("change", () => {
-        this._seq?.updateStep(this._selectedStep, { probability: parseInt(probInput.value, 10) / 100 });
-      });
-      probWrap.append(probInput, probVal);
+      const probWrap = createCtrl("Prob", { tooltip: "Probability (0–100%) that this step fires." });
+      const probInput = document.createElement("wam-slider");
+      probInput.className = "wam-pr-prob-slider";
+      probInput.setAttribute("size", "md");
+      probInput.setAttribute("data-pr-prop", "probability");
+      probInput.setAttribute("param", "probability");
+      probInput.setAttribute("label", "");
+      probInput.setAttribute("min", "0");
+      probInput.setAttribute("max", "100");
+      probInput.setAttribute("step", "1");
+      probInput.setAttribute("unit", "%");
+      probInput.setAttribute("default", "100");
+      probInput.setAttribute("data-no-undo", "");
+      probInput.value = 100;
+      const commitProb = (val) => {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return;
+        this._seq?.updateStep(this._selectedStep, { probability: num / 100 });
+      };
+      probInput.addEventListener("slider-input", (e) => commitProb(e.detail.value));
+      probInput.addEventListener("change", () => commitProb(probInput.value));
+      probWrap.appendChild(probInput);
       bar.appendChild(probWrap);
       this._propsEls.probInput = probInput;
-      this._propsEls.probVal = probVal;
     }
 
     if (caps.ratchet) {
-      const ratWrap = document.createElement("label");
-      ratWrap.className = "wam-pr-prop";
-      ratWrap.textContent = "Ratch";
-      const ratSel = document.createElement("select");
-      ratSel.className = "wam-select";
-      ratSel.dataset.prProp = "ratchet";
-      for (const r of [1, 2, 3]) {
-        const opt = document.createElement("option");
-        opt.value = String(r);
-        opt.textContent = `${r}x`;
-        ratSel.appendChild(opt);
-      }
-      ratSel.addEventListener("change", () => {
-        this._seq?.updateStep(this._selectedStep, { ratchet: parseInt(ratSel.value, 10) });
-      });
+      const ratWrap = createCtrl("Ratch", { tooltip: "Subdivide this step into 1×–3× rapid repeats." });
+      const ratSel = document.createElement("wam-slider");
+      ratSel.className = "wam-pr-prop-slider";
+      ratSel.setAttribute("size", "md");
+      ratSel.setAttribute("data-pr-prop", "ratchet");
+      ratSel.setAttribute("param", "ratchet");
+      ratSel.setAttribute("label", "");
+      ratSel.setAttribute("min", "1");
+      ratSel.setAttribute("max", "3");
+      ratSel.setAttribute("step", "1");
+      ratSel.setAttribute("unit", "x");
+      ratSel.setAttribute("default", "1");
+      ratSel.setAttribute("data-no-undo", "");
+      ratSel.value = 1;
+      const commitRat = (val) => {
+        const ratchet = Math.max(1, Math.min(3, Math.round(Number(val)) || 1));
+        this._seq?.updateStep(this._selectedStep, { ratchet });
+      };
+      ratSel.addEventListener("slider-input", (e) => commitRat(e.detail.value));
+      ratSel.addEventListener("change", () => commitRat(ratSel.value));
       ratWrap.appendChild(ratSel);
       bar.appendChild(ratWrap);
       this._propsEls.ratSel = ratSel;
     }
 
     if (caps.conditions) {
-      const condWrap = document.createElement("label");
-      condWrap.className = "wam-pr-prop";
-      condWrap.textContent = "Cond";
+      const condWrap = createCtrl("Cond", { tooltip: "Trig condition — fires on pass X of every Y bars (X:Y)." });
       const condSel = document.createElement("select");
       condSel.className = "wam-select";
       condSel.dataset.prProp = "conditions";
@@ -557,9 +600,9 @@ export default class WebAudioPianoRoll extends HTMLElement {
     const hasFxLocks = Boolean(this._getFxChain());
     if (hasCtrlLocks || hasFxLocks) {
       if (hasCtrlLocks) {
-        const ctrlWrap = document.createElement("label");
-        ctrlWrap.className = "wam-pr-prop";
-        ctrlWrap.title = "Lock an instrument control override onto the selected step";
+        const ctrlWrap = createCtrl("Ctrl Lock", {
+          tooltip: "Lock an instrument control override onto the selected step.",
+        });
         const ctrlAddSel = document.createElement("select");
         ctrlAddSel.className = "wam-select wam-pr-lock-add";
         ctrlAddSel.dataset.prLockAdd = "ctrl";
@@ -596,9 +639,9 @@ export default class WebAudioPianoRoll extends HTMLElement {
       }
 
       if (hasFxLocks) {
-        const fxWrap = document.createElement("label");
-        fxWrap.className = "wam-pr-prop";
-        fxWrap.title = "Lock a safe AudioParam FX automation onto the selected step";
+        const fxWrap = createCtrl("FX Lock", {
+          tooltip: "Lock a safe AudioParam FX automation onto the selected step.",
+        });
         const fxAddSel = document.createElement("select");
         fxAddSel.className = "wam-select wam-pr-lock-add";
         fxAddSel.dataset.prLockAdd = "fx";
@@ -724,14 +767,12 @@ export default class WebAudioPianoRoll extends HTMLElement {
       p.activeBtn.textContent = step.active ? "On" : "Off";
     }
     if (p.noteSel) p.noteSel.value = String(step.note);
-    if (p.lenSel) p.lenSel.value = String(step.length ?? 1);
+    if (p.lenSel && !p.lenSel.editing && !p.lenSel.dragging) p.lenSel.value = step.length ?? 1;
     if (p.accBtn) p.accBtn.toggleAttribute("data-active", !!step.accent);
-    if (p.probInput && p.probVal) {
-      const pct = Math.round((step.probability ?? 1) * 100);
-      p.probInput.value = String(pct);
-      p.probVal.textContent = `${pct}%`;
+    if (p.probInput && !p.probInput.editing && !p.probInput.dragging) {
+      p.probInput.value = Math.round((step.probability ?? 1) * 100);
     }
-    if (p.ratSel) p.ratSel.value = String(step.ratchet ?? 1);
+    if (p.ratSel && !p.ratSel.editing && !p.ratSel.dragging) p.ratSel.value = step.ratchet ?? 1;
     if (p.condSel) p.condSel.value = normalizeCondition(step.conditions);
     const curLocks = step.locks && typeof step.locks === "object" ? step.locks : {};
     for (const sel of [p.lockAddSel, p.fxLockAddSel]) {
@@ -822,27 +863,23 @@ export default class WebAudioPianoRoll extends HTMLElement {
       chip.appendChild(lbl);
 
       if (isNumeric(def)) {
-        const range = document.createElement("input");
-        range.type = "range";
-        range.className = "wam-pr-lock-range";
+        const range = document.createElement("wam-slider");
+        range.className = "wam-pr-lock-slider";
+        range.setAttribute("size", "xs");
+        range.setAttribute("param", param);
+        range.setAttribute("label", "");
+        range.setAttribute("min", String(def.min ?? 0));
+        range.setAttribute("max", String(def.max ?? 1));
+        range.setAttribute("step", String(def.step ?? 0.01));
+        if (def.scale) range.setAttribute("scale", def.scale);
+        range.setAttribute("data-no-undo", "");
         range.dataset.prLockInput = param;
-        range.min = "0";
-        range.max = "100";
-        range.step = "1";
-        range.value = String(Math.round(toNormalized(def, Number(val)) * 100));
-        attachRangeFineDrag(range);
-        const valSpan = document.createElement("span");
-        valSpan.className = "wam-pr-lock-val";
-        valSpan.textContent = formatLockVal(def, val);
-        range.addEventListener("input", () => {
-          const next = fromNormalized(def, parseFloat(range.value) / 100);
-          valSpan.textContent = formatLockVal(def, next);
+        range.formatDisplay = (v) => formatLockVal(def, v);
+        range.value = Number(val);
+        range.addEventListener("slider-input", (e) => {
+          commitLock(param, e.detail.value);
         });
-        range.addEventListener("change", () => {
-          const next = fromNormalized(def, parseFloat(range.value) / 100);
-          commitLock(param, next);
-        });
-        chip.append(range, valSpan);
+        chip.appendChild(range);
       } else if (def.type === "enum") {
         const sel = document.createElement("select");
         sel.className = "wam-select";

@@ -155,19 +155,19 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
 
   static PARAMS = [
     {
-      param: "slices", label: "Slices", type: "enum", options: [4, 8, 16, 32],
+      param: "slices", label: "Slices", type: "enum", control: "slider", options: [4, 8, 16, 32],
       optionLabels: ["4", "8", "16", "32"],
       group: "seq", role: "lfoRate", priority: 1, rand: false,
       tooltip: "Number of equal slices across the loop.",
     },
     {
-      param: "bars", label: "Bars", type: "enum", options: [0, 0.5, 1, 2, 4, 8],
+      param: "bars", label: "Bars", type: "enum", control: "slider", options: [0, 0.5, 1, 2, 4, 8],
       optionLabels: ["Auto", "1/2", "1", "2", "4", "8"],
       group: "seq", role: "ratio", priority: 2, rand: false,
       tooltip: "Loop bar length used for BPM sync (Auto detects from filename or length).",
     },
     {
-      param: "speedMultiplier", label: "Speed", type: "enum", options: [0.25, 0.5, 1, 2, 4, 8, 16],
+      param: "speedMultiplier", label: "Speed", type: "enum", control: "slider", options: [0.25, 0.5, 1, 2, 4, 8, 16],
       optionLabels: ["×0.25", "×0.5", "×1", "×2", "×4", "×8", "×16"],
       legacyDefault: 1,
       group: "seq", role: "octave", priority: 1, rand: false,
@@ -819,20 +819,20 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     pickBtn.type = "button";
     pickBtn.className = "wam-wave-btn";
     pickBtn.textContent = "PICK";
-    pickBtn.title = "Pick a random loop from the active folder";
+    pickBtn.setAttribute("data-tooltip", "Pick a random loop from the active folder");
     pickBtn.addEventListener("click", () => this._picker.pickRandom());
     const straightBtn = document.createElement("button");
     straightBtn.type = "button";
     straightBtn.className = "wam-wave-btn";
     straightBtn.textContent = "1→N";
-    straightBtn.title = "Reset pattern to straight sequential slices (1..N), spaced to fit bars, slices, and speed.";
+    straightBtn.setAttribute("data-tooltip", "Reset pattern to straight sequential slices (1..N), spaced to fit bars, slices, and speed.");
     straightBtn.addEventListener("click", () => this.resetStraightPattern());
     const resetSlicesBtn = document.createElement("button");
     resetSlicesBtn.type = "button";
     resetSlicesBtn.className = "wam-wave-btn";
     resetSlicesBtn.dataset.slicerResetSlices = "";
     resetSlicesBtn.textContent = "↺ Trim";
-    resetSlicesBtn.title = "Reset start/end trim brackets and slice dividers";
+    resetSlicesBtn.setAttribute("data-tooltip", "Reset start/end trim brackets and slice dividers");
     resetSlicesBtn.addEventListener("click", () => {
       this._instrument?.resetSlicePoints();
       this._drawWaveform();

@@ -7,6 +7,7 @@
 import { syncManager, ROLES, TRANSPORTS } from "./sync-manager.js";
 import { defaultSyncUrl } from "./sync-url.js";
 import { promptPopover } from "../web-audio/ui/confirm-popover.js";
+import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 
 const CSS = /* css */ `
   wam-sync-panel {
@@ -21,8 +22,8 @@ const CSS = /* css */ `
   wam-sync-panel label { display: flex; flex-direction: column; gap: .2rem; margin: 0; font-size: .75rem; }
   wam-sync-panel label[hidden] { display: none; }
   wam-sync-panel label.wam-sync-check { flex-direction: row; align-items: center; gap: .45rem; }
-  wam-sync-panel input, wam-sync-panel select { margin: 0; font-size: .8rem; }
-  wam-sync-panel input[type=checkbox] { flex: none; margin: 0; }
+  wam-sync-panel input, wam-sync-panel select { margin: 0; font-size: var(--wam-font-size-select, 0.72rem); }
+  wam-sync-panel input[type=checkbox]:not(.wam-check > input) { flex: none; margin: 0; }
   .wam-sync-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .5rem .75rem; }
   .wam-sync-grid .wam-sync-wide { grid-column: 1 / -1; }
   .wam-sync-status { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
@@ -41,6 +42,7 @@ let cssInjected = false;
 
 export class WamSyncPanel extends HTMLElement {
   connectedCallback() {
+    injectUiKitCSS();
     if (!cssInjected) {
       const style = document.createElement("style");
       style.textContent = CSS;
@@ -94,10 +96,10 @@ export class WamSyncPanel extends HTMLElement {
 
       <fieldset>
         <legend>Share over the connection</legend>
-        <label class="wam-sync-check"><input type="checkbox" name="syncTransport"> Transport — play/stop + BPM, both ways</label>
-        <label class="wam-sync-check"><input type="checkbox" name="streamNotes"> Notes <code>trigger</code></label>
-        <label class="wam-sync-check"><input type="checkbox" name="streamBeats"> Beats <code>transport.beat</code></label>
-        <label class="wam-sync-check"><input type="checkbox" name="streamInstruments"> Instrument slots <code>instruments.list</code></label>
+        <label class="wam-sync-check wam-check"><input type="checkbox" name="syncTransport"> Transport — play/stop + BPM, both ways</label>
+        <label class="wam-sync-check wam-check"><input type="checkbox" name="streamNotes"> Notes <code>trigger</code></label>
+        <label class="wam-sync-check wam-check"><input type="checkbox" name="streamBeats"> Beats <code>transport.beat</code></label>
+        <label class="wam-sync-check wam-check"><input type="checkbox" name="streamInstruments"> Instrument slots <code>instruments.list</code></label>
         <div class="wam-sync-grid" style="margin-top:.5rem">
           <label>Visual offset (ms) <input name="offsetMs" type="number" step="5"></label>
         </div>

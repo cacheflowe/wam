@@ -1,4 +1,5 @@
 import "./slider.js";
+import "./bpm.js";
 import "./waveform.js";
 import "./recorder.js";
 import "./midi-input-picker.js";
@@ -29,8 +30,8 @@ function injectTransportCSS() {
     }
 
     /* ---- Master transport deck: compact two-row layout on all viewports ----
-       row 1: [Play] [meter + waveform] [BPM ——o——]
-       row 2: [Key][Scale]  [vol knob] [FX]          */
+       row 1: [Play] [waveform] [BPM 128]
+       row 2: [Key][Scale]  [vol slider] [FX]          */
     wam-transport.wam-panel {
       background: var(--wam-bg-surface, #12121e);
       border: 1px solid var(--wam-border-panel, #2c2c44);
@@ -46,11 +47,12 @@ function injectTransportCSS() {
     wam-transport .wam-strip-name-group { display: none; }
     wam-transport .wam-strip-jam-group { order: -1; }
     wam-transport .wam-strip-viz-group {
-      order: 0; flex: 1 1 70px; min-width: 56px; max-width: 140px;
+      order: 0; flex: 1 1 70px; min-width: 56px; max-width: 140px; height: var(--wam-btn-h-sm, 24px); box-sizing: border-box;
+      display: flex; align-items: center;
       background: var(--wam-bg-well, #0a0a12); border: 1px solid var(--wam-border-panel, #222236); border-radius: var(--wam-radius-ctrl, 4px); padding: 1px 4px;
     }
-    wam-transport .wam-strip-viz-group wam-waveform { flex: 1; height: 18px; }
-    wam-transport .wam-strip-bpm-group { order: 0; flex: 1.5 1 130px; min-width: 112px; }
+    wam-transport .wam-strip-viz-group wam-waveform { flex: 1; height: 100%; }
+    wam-transport .wam-strip-bpm-group { order: 0; flex: 0 1 auto; min-width: 82px; }
     wam-transport .wam-strip-scale-group,
     wam-transport .wam-strip-mix-group,
     wam-transport .wam-strip-nav-group { order: 2; min-width: 0; gap: 5px; }
@@ -84,15 +86,16 @@ function injectTransportCSS() {
     wam-transport .wam-ctrl > label { margin: 0; font-size: 0.58rem; color: #7a7a9a; line-height: 1; }
     wam-transport .wam-strip-nav-group .wam-ctrl > label { display: none; }
     wam-transport .wam-select {
-      margin: 0; height: 21px; min-height: 21px; padding: 0 18px 0 4px; font-size: 0.72rem;
+      margin: 0; height: 21px; min-height: 21px; padding: 0 18px 0 4px; font-size: var(--wam-font-size-select, 0.72rem);
       background-color: var(--wam-bg-input, #181828); border-color: var(--wam-border-ctrl, #33334c); color: var(--wam-text-primary, #d8d8f0);
     }
     wam-transport .wam-strip-scale-group .wam-select { max-width: 120px; }
-    /* BPM slider: label + value left of the range. */
-    wam-transport wam-slider { flex: 1; flex-direction: row; align-items: center; gap: 6px; min-width: 0; }
-    wam-transport wam-slider .wam-top { flex: none; gap: 3px; }
-    wam-transport wam-slider .wam-label { font-size: 0.62rem; white-space: nowrap; }
-    wam-transport wam-slider .wam-range { flex: 1; min-width: 0; height: 16px; margin: 0; }
+    /* BPM control: compact draggable + click-to-type pill. */
+    wam-transport wam-bpm { width: 100%; height: 24px; }
+    /* Volume slider: compact draggable + click-to-type pill. */
+    wam-transport .wam-strip-mix-group wam-slider {
+      height: var(--wam-btn-h-sm, 24px); min-width: 74px;
+    }
     /* Volume knob: small dial with label + value beside it. */
     wam-transport wam-knob {
       display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
@@ -104,7 +107,7 @@ function injectTransportCSS() {
       grid-column: 2; grid-row: 2; text-align: left; line-height: 1; font-size: 0.62rem; font-variant-numeric: tabular-nums;
     }
     wam-transport .wam-toggle-btn {
-      margin: 0; height: 21px; min-height: 21px; padding: 0 7px; font-size: 0.68rem; border-radius: var(--wam-radius-ctrl, 4px);
+      margin: 0; height: var(--wam-ctrl-h-strip, 24px); min-height: var(--wam-ctrl-h-strip, 24px); padding: 0 7px; font-size: 0.68rem; border-radius: var(--wam-radius-ctrl, 4px);
     }
     wam-transport .wam-section-fx { border-top: 1px solid var(--wam-border-divider, #24243a); }
   `;
@@ -213,7 +216,7 @@ export class WebAudioTransportControls extends HTMLElement {
       pan: false,
       noCollapse: true,
       showMuteSolo: false,
-      showMeter: true,
+      showMeter: false,
     });
     this._muteHandle = {
       isMuted: strip.isMuted,
@@ -266,13 +269,13 @@ export class WebAudioTransportControls extends HTMLElement {
     // ---- BPM → dedicated strip group (inserted before mix group) ----
     const bpmGroup = document.createElement("div");
     bpmGroup.className = "wam-strip-bpm-group";
-    this._bpmSlider = document.createElement("wam-slider");
+    this._bpmSlider = document.createElement("wam-bpm");
     this._bpmSlider.setAttribute("param", "bpm");
     this._bpmSlider.setAttribute("label", "BPM");
     this._bpmSlider.setAttribute("min", "40");
     this._bpmSlider.setAttribute("max", "200");
     this._bpmSlider.setAttribute("step", "1");
-    this._bpmSlider.setAttribute("data-tooltip", "Sequencer tempo in beats per minute.");
+    this._bpmSlider.setAttribute("data-tooltip", "Sequencer tempo in BPM. Drag to adjust, or click to type.");
     this._bpmSlider.value = bpm;
     this._bpmSlider.addEventListener("slider-input", (e) => {
       this._setBpm(e.detail.value);

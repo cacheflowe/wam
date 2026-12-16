@@ -520,10 +520,8 @@ export default class WebAudioKnob extends HTMLElement {
         white-space: normal;
         min-width: 130px;
         max-width: 240px;
-        font-size: 0.5rem;
         font-family: var(--wam-font-mono, monospace);
         text-align: left;
-        line-height: 1;
         overflow: visible;
       }
       .wam-knob-svg {

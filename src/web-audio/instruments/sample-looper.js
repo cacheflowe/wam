@@ -116,11 +116,11 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
    * UI, serialization, randomize/mutate, and hardware mapping.
    */
   static PARAMS = [
-    { param: "subdivision", label: "Jump Grid", type: "enum", options: [4, 8, 16],
+    { param: "subdivision", label: "Jump Grid", type: "enum", control: "slider", options: [4, 8, 16],
       optionLabels: ["÷4", "÷8", "÷16"],
       group: "seq", role: "lfoRate", priority: 2, rand: false,
       tooltip: "How finely the loop is sliced for random jumps." },
-    { param: "returnSteps", label: "Return", type: "enum", options: [1, 2, 4, 8, 16],
+    { param: "returnSteps", label: "Return", type: "enum", control: "slider", options: [1, 2, 4, 8, 16],
       optionLabels: ["1 step", "2 steps", "4 steps", "8 steps", "16 steps"],
       group: "seq", role: "gate", priority: 2, rand: false,
       tooltip: "Steps before a random jump snaps back to normal playback." },

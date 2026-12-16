@@ -209,9 +209,11 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(slicer.activePool).toBe("vocals");
 
       // Changing slices -> 8 rebuilds pads, updates jamSlotLabels, and normalizes out-of-range steps
-      const slicesSel = ctrl._selects.slices.el;
-      slicesSel.value = "8";
-      slicesSel.dispatchEvent(new Event("change"));
+      const slicesSlider = ctrl._sliders.slices;
+      expect(slicesSlider.tagName).toBe("WAM-SLIDER");
+      expect(slicesSlider.values).toEqual([4, 8, 16, 32]);
+      slicesSlider.value = 8;
+      slicesSlider.dispatchEvent(new CustomEvent("slider-input", { bubbles: true, detail: { param: "slices", value: 8 } }));
       expect(ctrl.sliceCount).toBe(8);
       expect(ctrl._seq.noteOptions).toHaveLength(8);
       expect(ctrl.querySelectorAll(".wam-slicer-pad")).toHaveLength(8);
@@ -232,13 +234,14 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       );
       expect(trigSpy).toHaveBeenCalledWith(5, 0.92);
 
-      // Speed multiplier select renders ×0.25..×16, updates numeric property, and round-trips independently of seq speedMultiplier
-      const speedSel = ctrl._selects.speedMultiplier.el;
-      expect([...speedSel.options].map((o) => o.textContent)).toEqual([
+      // Speed multiplier slider renders ×0.25..×16, updates numeric property, and round-trips independently of seq speedMultiplier
+      const speedSlider = ctrl._sliders.speedMultiplier;
+      expect(speedSlider.tagName).toBe("WAM-SLIDER");
+      expect(speedSlider.valueLabels).toEqual([
         "×0.25", "×0.5", "×1", "×2", "×4", "×8", "×16",
       ]);
-      speedSel.value = "0.5";
-      speedSel.dispatchEvent(new Event("change"));
+      speedSlider.value = 0.5;
+      speedSlider.dispatchEvent(new CustomEvent("slider-input", { bubbles: true, detail: { param: "speedMultiplier", value: 0.5 } }));
       expect(slicer.speedMultiplier).toBe(0.5);
 
       ctrl.speedMultiplier = 2; // sequencer step speed (top-level), distinct from params.speedMultiplier
@@ -262,7 +265,7 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(slicer2.slices).toBe(8);
       expect(slicer2.pitch).toBe(-3);
       expect(slicer2.speedMultiplier).toBe(0.5);
-      expect(ctrl2._selects.speedMultiplier.el.value).toBe("0.5");
+      expect(ctrl2._sliders.speedMultiplier.value).toBe(0.5);
       expect(ctrl2.speedMultiplier).toBe(2);
       expect(ctrl2._seq.noteOptions).toHaveLength(8);
       expect(slicer2.getSampleDataUri("custom-break.wav")).toBe(TINY_WAV_URI);
@@ -272,7 +275,7 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       delete legacy.params.speedMultiplier;
       ctrl2.fromJSON(legacy);
       expect(slicer2.speedMultiplier).toBe(1);
-      expect(ctrl2._selects.speedMultiplier.el.value).toBe("1");
+      expect(ctrl2._sliders.speedMultiplier.value).toBe(1);
     });
 
     it("spaces 1→N straight-fill steps to fit pattern length, bars, slices, and speedMultiplier", async () => {

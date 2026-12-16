@@ -59,7 +59,7 @@ import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountP
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import "../web-audio/ui/loop-exporter-modal.js";
-import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
+import "../web-audio/ui/slider.js";
 import { MediaSessionBridge } from "../web-audio/global/media-session.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
 import { getUiSoundsEnabled, setUiSoundsEnabled, setUiSoundContext, playUiSound } from "../web-audio/ui/ui-sounds.js";
@@ -630,7 +630,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-topbar-tools > span:empty { display: none; }
       .wam-launcher {
         box-sizing: border-box;
-        height: 28px; min-height: 28px;
+        height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px);
         display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
         background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
         padding: 0 .7rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
@@ -641,13 +641,14 @@ export default class PlaygroundApp extends HTMLElement {
       select.wam-launcher.wam-theme-select {
         display: inline-block; max-width: 155px; min-width: 0; width: auto;
         padding: 0 20px 0 .55rem; background-color: var(--wam-bg-elevated, #1a1a2e);
+        font-size: var(--wam-font-size-select, 0.72rem);
       }
       .wam-song-label { opacity: 0.85; margin-left: 0.5rem; font-size: 0.8rem; color: #4f8; }
       .wam-save-status { margin-left: 0.75rem; font-size: 0.78rem; color: #ff7a59; cursor: help; }
       /* Compact top bar in the right column: tighter, smaller launchers. */
       .wam-topbar[data-compact] .wam-topbar-tools { gap: 4px; margin-top: 6px; }
       .wam-topbar[data-compact] .wam-launcher {
-        height: 23px; min-height: 23px; padding: 0 4px; font-size: .7rem;
+        height: var(--wam-btn-h-sm, 24px); min-height: var(--wam-btn-h-sm, 24px); padding: 0 4px; font-size: .7rem;
       }
       .wam-topbar[data-compact] select.wam-launcher.wam-theme-select { padding: 0 18px 0 4px; }
       /* Drawer panels & instrument list */
@@ -661,7 +662,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-palette-btn:hover { background: color-mix(in srgb, var(--btn-color) 28%, transparent); }
       .wam-midi-opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #c8c8e0; }
-      .wam-midi-opt .wam-select { margin: 0; width: auto; font-size: 0.8rem; padding: 0.15rem 0.4rem; }
+      .wam-midi-opt .wam-select { margin: 0; width: auto; font-size: var(--wam-font-size-select, 0.72rem); padding: 0.15rem 0.4rem; }
       .wam-record-hint { margin: 0; opacity: 0.7; font-size: 0.85rem; }
       .wam-list-wrap { display: flex; align-items: flex-start; }
       .wam-instrument-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
@@ -1025,7 +1026,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     // Auto-map ("device follows focus") opt-out.
     const autoMapLabel = document.createElement("label");
-    autoMapLabel.className = "wam-midi-opt";
+    autoMapLabel.className = "wam-midi-opt wam-check";
     const autoMapToggle = document.createElement("input");
     autoMapToggle.type = "checkbox";
     autoMapToggle.checked = autoMap.enabled;
@@ -1040,7 +1041,7 @@ export default class PlaygroundApp extends HTMLElement {
     const lkStatus = document.createElement("small");
     lkStatus.className = "wam-lk-status";
     const lkRecLbl = document.createElement("label");
-    lkRecLbl.className = "wam-midi-opt";
+    lkRecLbl.className = "wam-midi-opt wam-check";
     const lkRecChk = document.createElement("input");
     lkRecChk.type = "checkbox";
     lkRecChk.checked = launchkeyController.recordArmed;
@@ -1048,7 +1049,7 @@ export default class PlaygroundApp extends HTMLElement {
     lkRecLbl.append(lkRecChk, "Launchkey Rec Arm (write played notes while playing)");
 
     const lkSnapLbl = document.createElement("label");
-    lkSnapLbl.className = "wam-midi-opt";
+    lkSnapLbl.className = "wam-midi-opt wam-check";
     const lkSnapChk = document.createElement("input");
     lkSnapChk.type = "checkbox";
     lkSnapChk.checked = launchkeyController.scaleSnap;
@@ -3126,24 +3127,23 @@ export default class PlaygroundApp extends HTMLElement {
     el.className = "wam-evolve-panel";
     el.innerHTML = `
       <p>Patterns vary around their <b>home</b> and snap back (gravity). <b>Drift</b> lets good variations stick, so the song keeps moving. Per instrument: Perform mode → Evolve / Keep / Return.</p>
-      <label class="wam-ev-check"><input type="checkbox" name="auto"> Auto-vary on phrase boundaries</label>
-      <label>Energy <span class="ev-val" data-for="energy"></span> <small>(knob C8)</small>
-        <input type="range" name="energy" min="0" max="1" step="0.01"></label>
-      <label>Drift <span class="ev-val" data-for="drift"></span> <small>0 = always return home</small>
-        <input type="range" name="drift" min="0" max="1" step="0.01"></label>
+      <label class="wam-ev-check wam-check"><input type="checkbox" name="auto"> Auto-vary on phrase boundaries</label>
+      <wam-slider name="energy" param="energy" label="Energy" min="0" max="1" step="0.01" default="0.5" hint="knob C8" style="width:100%"></wam-slider>
+      <wam-slider name="drift" param="drift" label="Drift" min="0" max="1" step="0.01" default="0" hint="0 = return home" style="width:100%"></wam-slider>
       <label>Phrase <select name="phrase"><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
       <fieldset><legend>Taking part</legend><div class="ev-tracks"></div></fieldset>
       <div><div class="ev-log-title">Recent</div><ol class="ev-log"></ol></div>`;
     const f = (n) => el.querySelector(`[name="${n}"]`);
-    attachRangeFineDrag(f("energy"));
-    attachRangeFineDrag(f("drift"));
+    const fmtPct = (v) => `${Math.round(v * 100)}%`;
+    f("energy").formatDisplay = fmtPct;
+    f("drift").formatDisplay = fmtPct;
     const sync = () => {
       f("auto").checked = c.auto;
-      f("energy").value = c.energy;
-      f("drift").value = c.drift;
+      const energyEl = f("energy");
+      const driftEl = f("drift");
+      if (energyEl && !energyEl.editing && !energyEl.dragging) energyEl.value = c.energy;
+      if (driftEl && !driftEl.editing && !driftEl.dragging) driftEl.value = c.drift;
       f("phrase").value = String(c.phrase);
-      el.querySelector('[data-for="energy"]').textContent = `${Math.round(c.energy * 100)}%`;
-      el.querySelector('[data-for="drift"]').textContent = `${Math.round(c.drift * 100)}%`;
     };
     const renderTracks = () => {
       const box = el.querySelector(".ev-tracks");
@@ -3152,7 +3152,7 @@ export default class PlaygroundApp extends HTMLElement {
         const ev = e.ctrl.evolver;
         if (!ev) continue;
         const lab = document.createElement("label");
-        lab.className = "wam-ev-track";
+        lab.className = "wam-ev-track wam-check";
         const cb = document.createElement("input");
         cb.type = "checkbox";
         cb.checked = ev.enabled;
@@ -3169,8 +3169,8 @@ export default class PlaygroundApp extends HTMLElement {
       el.querySelector(".ev-log").innerHTML = c.log.map((x) => `<li>bar ${x.bar + 1} · ${x.label}: ${x.what}</li>`).join("") || `<li class="ev-empty">Nothing yet.</li>`;
     };
     f("auto").addEventListener("change", () => (c.auto = f("auto").checked));
-    f("energy").addEventListener("input", () => (c.energy = f("energy").value));
-    f("drift").addEventListener("input", () => (c.drift = f("drift").value));
+    f("energy").addEventListener("slider-input", (e) => (c.energy = e.detail.value));
+    f("drift").addEventListener("slider-input", (e) => (c.drift = e.detail.value));
     f("phrase").addEventListener("change", () => (c.phrase = f("phrase").value));
     c.addEventListener("change", sync);
     c.addEventListener("event", renderLog);

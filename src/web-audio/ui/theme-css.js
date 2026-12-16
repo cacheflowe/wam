@@ -85,6 +85,9 @@ export function injectThemeCSS() {
       --wam-font-size-title: 0.7em;
       --wam-font-size-label: 0.62em;
       --wam-font-size-ctrl: 0.8em;
+      --wam-font-size-select: 0.72rem;
+      --wam-font-size-option: 0.75rem;
+      --wam-font-size-tooltip: 0.68rem;
       --wam-font-size-val: 0.65em;
       --wam-font-size-xs-val: 0.56em;
 
@@ -94,29 +97,33 @@ export function injectThemeCSS() {
       --wam-radius-ctrl: 3px;
       --wam-radius-pill: 999px;
 
-      /* Control Height & Layout Grid (Option A: Compact 42px / Standard 58px) */
+      /* Control Height & Layout Grid (4px multiples: xs 20px / sm 24px / Compact 28px body (44px slot) / Standard 44px body (60px slot)) */
       --wam-section-pad-y: 5px;
       --wam-section-pad-x: 7px;
       --wam-section-gap: 4px;
-      --wam-section-title-h: 18px;
+      --wam-section-title-h: 20px;
       --wam-ctrl-gap-y: 4px;
       --wam-ctrl-gap-x: 6px;
       --wam-label-h: 12px;
-      --wam-label-gap: 2px;
+      --wam-label-gap: 4px;
       --wam-knob-svg-std: 32px;
       --wam-knob-val-h: 10px;
       --wam-knob-svg-xs: 28px;
+      --wam-btn-h-xs: 20px;
+      --wam-btn-h-sm: 24px;
+      --wam-btn-h-md: 28px;
+      --wam-btn-h-touch: 32px;
       --wam-ctrl-h-compact: 28px;
       --wam-slot-h-compact: calc(var(--wam-label-h) + var(--wam-label-gap) + var(--wam-ctrl-h-compact));
       --wam-ctrl-h-std: 44px;
       --wam-slot-h-std: calc(var(--wam-label-h) + var(--wam-label-gap) + var(--wam-ctrl-h-std));
       --wam-stack-gap: 4px;
       --wam-ctrl-h-stack: calc((var(--wam-slot-h-std) - var(--wam-stack-gap)) / 2);
-      --wam-ctrl-h-strip: 22px;
-      --wam-ctrl-h-slim: 19px;
-      --wam-pattern-tab-h: 19px;
+      --wam-ctrl-h-strip: var(--wam-btn-h-sm);
+      --wam-ctrl-h-slim: var(--wam-btn-h-xs);
+      --wam-pattern-tab-h: 20px;
       --wam-pattern-strip-gap: 2px;
-      --wam-pattern-dot-h: 7px;
+      --wam-pattern-dot-h: 6px;
 
       /* Semantic Surfaces, Borders, Text & Chrome Accents (Obsidian base) */
       --wam-bg-app: #0d0d14;
@@ -388,6 +395,51 @@ export function injectThemeCSS() {
       button, select, input
     ) {
       border-radius: 0 !important;
+    }
+
+    /* Uniform dropdown popup option sizing across all selects */
+    select option,
+    select optgroup {
+      font-family: var(--wam-font-mono, monospace);
+      font-size: var(--wam-font-size-option, 0.75rem);
+      font-weight: 400;
+    }
+
+    /* Unified themed hover tooltips (shared across all [data-tooltip] labels, headers, and action buttons) */
+    :root [data-tooltip]:not(a, button, input) {
+      cursor: help;
+      border-bottom: 0;
+      text-decoration: none;
+    }
+    button[data-tooltip],
+    .wam-btn[data-tooltip],
+    .wam-toggle-btn[data-tooltip],
+    .wam-action-btn[data-tooltip],
+    .wam-launcher[data-tooltip],
+    .wam-ctrl-pill[data-tooltip],
+    .wam-fx-pill[data-tooltip],
+    .wam-check[data-tooltip] {
+      cursor: pointer;
+    }
+    :root [data-tooltip]::before {
+      white-space: normal;
+      width: max-content;
+      max-width: 220px;
+      padding: 4px 7px;
+      font-family: var(--wam-font-mono, monospace);
+      font-size: var(--wam-font-size-tooltip, 0.68rem);
+      line-height: 1.3;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: normal;
+      text-align: left;
+      background: var(--wam-bg-overlay, rgba(22, 22, 36, 0.96));
+      color: var(--wam-text-primary, #dbe2f4);
+      border: 1px solid var(--wam-border-ctrl-hover, #555);
+      border-radius: var(--wam-radius-ctrl, 3px);
+      box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0, 0, 0, 0.45));
+      pointer-events: none;
+      z-index: 999;
     }
   `;
   (document.head ?? document.documentElement).prepend(s);

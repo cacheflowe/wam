@@ -21,9 +21,12 @@
  *
  * Touch (coarse pointer) bumps controls to 32px.
  */
+import { injectThemeCSS } from "./theme-css.js";
+
 let _injected = false;
 
 export function injectUiKitCSS() {
+  injectThemeCSS();
   if (_injected || typeof document === "undefined") return;
   _injected = true;
   const s = document.createElement("style");
@@ -31,16 +34,46 @@ export function injectUiKitCSS() {
   s.textContent = `
     .wam-btn, button.wam-btn, a.wam-btn {
       box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      height: 24px; min-height: 24px; width: auto; margin: 0; padding: 0 9px;
+      height: var(--wam-btn-h-sm, 24px); min-height: var(--wam-btn-h-sm, 24px); width: auto; margin: 0; padding: 0 9px;
       font-family: inherit; font-size: .72rem; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none;
       background: var(--wam-bg-elevated, #1a1b2a); color: var(--wam-text-primary, #dbe2f4);
       border: 1px solid var(--wam-border-ctrl, #333); border-radius: var(--wam-radius-ctrl, 4px);
       cursor: pointer; box-shadow: none; transition: border-color .12s, background-color .12s, color .12s;
     }
+    .wam-btn[data-size="xs"], button.wam-btn[data-size="xs"], a.wam-btn[data-size="xs"] {
+      height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: .66rem;
+    }
+    .wam-btn[data-size="md"], button.wam-btn[data-size="md"], a.wam-btn[data-size="md"] {
+      height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px);
+    }
     .wam-btn:hover { border-color: var(--wam-border-ctrl-hover, #555); color: #fff; }
     .wam-btn:focus-visible { outline: 1px solid var(--wam-ui-accent, #818cf8); outline-offset: 1px; }
     .wam-btn:disabled { opacity: .45; cursor: default; }
     .wam-btn[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
+    .wam-btn[data-tone="instrument"] {
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 10%, var(--wam-bg-panel, #111));
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+    }
+    .wam-btn[data-tone="instrument"]:hover {
+      background: var(--slider-accent, var(--wam-accent-default, #0f0));
+      color: var(--wam-accent-contrast, #000);
+    }
+    .wam-btn[data-variant="pill"] {
+      background: var(--wam-bg-pill, #14161e);
+      color: var(--wam-text-pill, #7c8499);
+      border-color: var(--wam-border-ctrl, #333);
+    }
+    .wam-btn[data-variant="pill"]:hover {
+      border-color: var(--wam-border-ctrl-hover, #556);
+      color: var(--wam-text-pill-hover, #cfd6e8);
+    }
+    .wam-btn[data-variant="pill"][data-open],
+    .wam-btn[data-variant="pill"][data-active] {
+      border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      color: var(--slider-accent, var(--wam-accent-default, #0f0));
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
+    }
     .wam-btn[data-tone="accent"] {
       background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 18%, var(--wam-bg-elevated, #1a1b2a));
       border-color: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 55%, transparent); color: #fff;
@@ -53,7 +86,7 @@ export function injectUiKitCSS() {
     .wam-btn[hidden] { display: none; }
 
     input.wam-input {
-      box-sizing: border-box; height: 24px; min-height: 24px; width: auto; min-width: 0; margin: 0; padding: 0 8px;
+      box-sizing: border-box; height: var(--wam-btn-h-sm, 24px); min-height: var(--wam-btn-h-sm, 24px); width: auto; min-width: 0; margin: 0; padding: 0 8px;
       font-family: inherit; font-size: .74rem; line-height: 1;
       background: var(--wam-bg-input, #1a1a1a); color: var(--wam-text-primary, #dbe2f4);
       border: 1px solid var(--wam-border-ctrl, #333); border-radius: var(--wam-radius-ctrl, 4px); box-shadow: none;
@@ -111,7 +144,40 @@ export function injectUiKitCSS() {
     }
     .wam-list-meta { flex: none; text-align: right; }
     .wam-list-actions { flex: none; display: inline-flex; gap: 3px; }
-    .wam-list-actions .wam-btn { height: 22px; min-height: 22px; padding: 0 6px; font-size: .68rem; }
+    .wam-list-actions .wam-btn { height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: .68rem; }
+
+    /* Styled toggle-pill checkbox wrapper: <label class="wam-check"><input type="checkbox"> Label</label> */
+    .wam-check {
+      display: inline-flex; flex-direction: row; align-items: center; gap: 7px; margin: 0;
+      font-size: .74rem; line-height: 1.25; color: var(--wam-text-primary, #dbe2f4);
+      cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .wam-check > input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto;
+      width: 26px; height: 14px; min-width: 26px; min-height: 14px; margin: 0; padding: 0;
+      border-radius: var(--wam-radius-ctrl, 3px); border: 1px solid var(--wam-border-ctrl, #333);
+      background: var(--wam-bg-well, #0d0d0d); background-image: none; box-shadow: none;
+      cursor: pointer; transition: background-color .12s, border-color .12s;
+    }
+    .wam-check > input[type="checkbox"]::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 8px; border-radius: 1px;
+      background: var(--wam-text-muted, #667); transition: transform .12s, background-color .12s;
+    }
+    .wam-check > input[type="checkbox"]:hover { border-color: var(--wam-border-ctrl-hover, #555); }
+    .wam-check > input[type="checkbox"]:checked {
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-ui-accent, #818cf8)) 28%, var(--wam-bg-well, #0d0d0d));
+      border-color: var(--slider-accent, var(--wam-ui-accent, #818cf8));
+    }
+    .wam-check > input[type="checkbox"]:checked::after {
+      transform: translateX(10px);
+      background: var(--slider-accent, var(--wam-ui-accent, #818cf8));
+    }
+    .wam-check > input[type="checkbox"]:focus-visible {
+      outline: 1px solid var(--slider-accent, var(--wam-ui-accent, #818cf8)); outline-offset: 1px;
+    }
+    .wam-check-compact {
+      gap: 5px; font-size: .66rem; color: var(--wam-text-secondary, #9aa3c2);
+    }
 
     .wam-kit-empty { padding: 8px 9px; font-size: .74rem; font-style: italic; color: var(--wam-text-secondary, #9aa3c2); opacity: .7; }
     .wam-kit-hint { margin: 0; font-size: .7rem; color: var(--wam-text-secondary, #9aa3c2); opacity: .8; }
@@ -120,9 +186,9 @@ export function injectUiKitCSS() {
     .wam-kit-status[hidden] { display: none; }
 
     @media (pointer: coarse) {
-      .wam-btn, button.wam-btn, a.wam-btn, input.wam-input { height: 32px; min-height: 32px; }
+      .wam-btn, button.wam-btn, a.wam-btn, input.wam-input { height: var(--wam-btn-h-touch, 32px); min-height: var(--wam-btn-h-touch, 32px); }
       .wam-list-row { min-height: 40px; }
-      .wam-list-actions .wam-btn { height: 30px; min-height: 30px; padding: 0 9px; }
+      .wam-list-actions .wam-btn { height: var(--wam-btn-h-touch, 32px); min-height: var(--wam-btn-h-touch, 32px); padding: 0 9px; }
     }
   `;
   document.head.appendChild(s);

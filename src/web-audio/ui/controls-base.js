@@ -259,7 +259,7 @@ export class WebAudioControlsBase extends HTMLElement {
       const btn = document.createElement("button");
       btn.className = "wam-toggle-btn";
       btn.textContent = label;
-      btn.title = tooltip;
+      btn.setAttribute("data-tooltip", tooltip);
       return btn;
     };
     this._ctrlBtn = mkToggle("Ctrl", "Show/hide instrument parameters");
@@ -364,7 +364,7 @@ export class WebAudioControlsBase extends HTMLElement {
       btn.className = "wam-ctrl-pill";
       btn.dataset.ctrlStage = id;
       btn.textContent = title;
-      btn.title = `Show or hide ${title} controls`;
+      btn.setAttribute("data-tooltip", `Show or hide ${title} controls`);
       btn.addEventListener("click", () => this.setCtrlSectionOpen(id, !this.isCtrlSectionOpen(id)));
       barCtrl.appendChild(btn);
       this._ctrlStages.set(id, { el: sec, btn });
@@ -375,7 +375,7 @@ export class WebAudioControlsBase extends HTMLElement {
     allBtn.className = "wam-ctrl-pill wam-ctrl-pill-all";
     allBtn.setAttribute("data-ctrl-all", "");
     allBtn.textContent = "All";
-    allBtn.title = "Show or hide all instrument control sections";
+    allBtn.setAttribute("data-tooltip", "Show or hide all instrument control sections");
     allBtn.addEventListener("click", () => {
       const allOpen = [...this._ctrlStages.values()].every((s) => !s.el.hidden);
       this.setAllCtrlSectionsOpen(!allOpen);
@@ -452,7 +452,7 @@ export class WebAudioControlsBase extends HTMLElement {
       btn.className = "wam-ctrl-pill";
       btn.dataset.seqStage = id;
       btn.textContent = title;
-      btn.title = `Show or hide ${title} controls`;
+      btn.setAttribute("data-tooltip", `Show or hide ${title} controls`);
       btn.addEventListener("click", () => this.setSeqSectionOpen(id, !this.isSeqSectionOpen(id)));
       barCtrl.appendChild(btn);
       this._seqStages.set(id, { el: sec, btn });
@@ -463,7 +463,7 @@ export class WebAudioControlsBase extends HTMLElement {
     allBtn.className = "wam-ctrl-pill wam-ctrl-pill-all";
     allBtn.setAttribute("data-seq-all", "");
     allBtn.textContent = "All";
-    allBtn.title = "Show or hide all sequence sections";
+    allBtn.setAttribute("data-tooltip", "Show or hide all sequence sections");
     allBtn.addEventListener("click", () => {
       const allOpen = [...this._seqStages.values()].every((s) => !s.el.hidden);
       this.setAllSeqSectionsOpen(!allOpen);

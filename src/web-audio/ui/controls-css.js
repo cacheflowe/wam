@@ -1,4 +1,5 @@
 import { injectThemeCSS } from "./theme-css.js";
+import { injectUiKitCSS } from "./ui-kit-css.js";
 import { installSelectTouchScrub } from "./drag-control.js";
 import { installButtonSounds } from "./ui-sounds.js";
 
@@ -10,6 +11,7 @@ let _controlsCSSInjected = false;
  */
 export function injectControlsCSS() {
   injectThemeCSS();
+  injectUiKitCSS();
   installSelectTouchScrub();
   installButtonSounds();
   if (_controlsCSSInjected) return;
@@ -29,8 +31,8 @@ export function injectControlsCSS() {
     .wam-strip-bpm-group {
       display: flex;
       align-items: center;
-      flex: 2 1 120px;
-      min-width: 100px;
+      flex: 0 1 auto;
+      min-width: 82px;
     }
     .wam-strip-scale-group {
       display: flex;
@@ -160,8 +162,8 @@ export function injectControlsCSS() {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: var(--wam-ctrl-h-strip, 22px);
-      min-height: var(--wam-ctrl-h-strip, 22px);
+      height: var(--wam-ctrl-h-strip, 24px);
+      min-height: var(--wam-ctrl-h-strip, 24px);
       min-width: 44px;
       padding: 0 8px;
       margin-right: 2px;
@@ -182,8 +184,8 @@ export function injectControlsCSS() {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      height: var(--wam-ctrl-h-strip, 22px);
-      min-height: var(--wam-ctrl-h-strip, 22px);
+      height: var(--wam-ctrl-h-strip, 24px);
+      min-height: var(--wam-ctrl-h-strip, 24px);
       margin: 0;
       padding: 0 8px;
       font-family: var(--wam-font-mono, monospace);
@@ -227,13 +229,7 @@ export function injectControlsCSS() {
       width: var(--wam-knob-svg-xs, 28px); height: var(--wam-knob-svg-xs, 28px);
     }
     .wam-section-controls wam-slider {
-      flex: 1 1 110px; min-width: 96px; gap: var(--wam-label-gap, 2px); min-height: var(--wam-slot-h, 58px);
-    }
-    .wam-section-controls wam-slider .wam-top {
-      height: var(--wam-label-h, 12px); line-height: var(--wam-label-h, 12px); align-items: center;
-    }
-    .wam-section-controls wam-slider .wam-range {
-      height: var(--wam-ctrl-h, 44px); margin: 0;
+      flex: 1 1 110px; min-width: 96px; height: var(--wam-ctrl-h-compact, 28px); align-self: center;
     }
     .wam-preset-section > .wam-section-controls {
       flex-direction: column;
@@ -250,7 +246,7 @@ export function injectControlsCSS() {
     .wam-evolve-row { display: flex; gap: 3px; }
     /* Stacked labeled controls (e.g. two enum selects) beside a knob: horizontal rows matching Standard height */
     .wam-section-controls .wam-enum-stack {
-      --wam-ctrl-h: var(--wam-ctrl-h-stack, 27px);
+      --wam-ctrl-h: var(--wam-ctrl-h-stack, 28px);
       display: flex;
       flex-direction: column;
       gap: var(--wam-stack-gap, 4px);
@@ -265,7 +261,7 @@ export function injectControlsCSS() {
       flex-direction: row;
       align-items: center;
       gap: 4px;
-      height: var(--wam-ctrl-h-stack, 27px);
+      height: var(--wam-ctrl-h-stack, 28px);
       min-width: 0;
       max-width: 100%;
       flex: 0 0 auto;
@@ -281,6 +277,7 @@ export function injectControlsCSS() {
       min-width: 0;
     }
     .wam-section-controls .wam-enum-stack .wam-select { width: 100%; max-width: 100%; min-width: 0; }
+    .wam-section-controls .wam-enum-stack wam-slider { height: var(--wam-ctrl-h-stack, 28px); min-width: 0; width: 100%; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach
@@ -297,8 +294,8 @@ export function injectControlsCSS() {
     .wam-play-btn {
       font-family: var(--wam-font-mono, monospace);
       font-size: var(--wam-font-size-ctrl, 0.8em);
-      height: var(--wam-ctrl-h-strip, 22px);
-      min-height: var(--wam-ctrl-h-strip, 22px);
+      height: var(--wam-ctrl-h-strip, 24px);
+      min-height: var(--wam-ctrl-h-strip, 24px);
       margin: 0;
       line-height: 1;
       box-sizing: border-box;
@@ -340,6 +337,7 @@ export function injectControlsCSS() {
       border: 1px solid var(--wam-border-ctrl, #333);
     }
     .wam-select { 
+      font-size: var(--wam-font-size-select, 0.72rem);
       padding: 0 5px; 
       min-width: 64px; 
       max-width: 150px; 
@@ -447,8 +445,8 @@ export function injectControlsCSS() {
     .wam-rec-btn {
       font-family: monospace;
       font-size: 0.8em;
-      height: 22px;
-      min-height: 22px;
+      height: var(--wam-ctrl-h-strip, 24px);
+      min-height: var(--wam-ctrl-h-strip, 24px);
       margin: 0;
       line-height: 1;
       box-sizing: border-box;
@@ -552,25 +550,26 @@ export function injectControlsCSS() {
     [data-collapsed] > .wam-channel-strip .wam-strip-chevron { transform: rotate(-90deg); }
     .wam-strip-viz-group { display: flex; align-items: center; gap: 4px; flex: 0 1 68px; max-width: 68px; min-width: 0; overflow: hidden; }
     .wam-strip-viz-group wam-level-meter { flex-shrink: 0; }
-    .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: 20px; min-width: 0; background: #080808; border-radius: var(--wam-radius-ctrl, 2px); }
+    .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: var(--wam-btn-h-xs, 20px); min-width: 0; background: #080808; border-radius: var(--wam-radius-ctrl, 2px); }
     .wam-strip-jam-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
     .wam-strip-jam-group:empty { display: none; }
     .wam-strip-mix-group { display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 120px; }
     .wam-strip-mix-group wam-knob { flex: 0 0 auto; min-width: 38px; gap: 1px; }
     .wam-strip-mix-group wam-knob .wam-knob-svg { width: 30px; height: 30px; }
+    .wam-strip-mix-group wam-slider { flex: 0 0 auto; min-width: 72px; }
     .wam-strip-mute-solo-group { display: flex; gap: 4px; flex: 0 0 auto; }
     .wam-strip-nav-group { display: flex; align-items: flex-end; gap: 4px; flex: 0 0 auto; margin-left: auto; }
     .wam-strip-nav-group .wam-ctrl { min-width: auto; }
     .wam-strip-nav-group:empty { display: none; }
     .wam-strip-remove-btn {
-      font-family: monospace; font-size: 0.72rem; line-height: 1; height: 20px; min-height: 20px;
+      font-family: monospace; font-size: 0.72rem; line-height: 1; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px);
       padding: 0 5px; margin: 0 0 0 2px; background: transparent; color: #755;
       border: 1px solid #332426; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer; flex: 0 0 auto;
     }
     .wam-strip-remove-btn:hover { background: #5a1820; border-color: #c44; color: #fee; }
     .wam-strip-copy-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      font-family: monospace; font-size: 0.68rem; line-height: 1; height: 19px; min-height: 19px;
+      font-family: monospace; font-size: 0.68rem; line-height: 1; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px);
       width: 22px; padding: 0; margin: 0; background: transparent; color: #789;
       border: 1px solid #2b2d3c; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer; flex: 0 0 auto;
     }
@@ -585,7 +584,7 @@ export function injectControlsCSS() {
     .wam-strip-move-btn {
       display: inline-flex; align-items: center; justify-content: center;
       font-family: monospace; font-size: 0.56rem; line-height: 1;
-      width: 18px; height: 19px; min-height: 19px; padding: 0; margin: 0;
+      width: var(--wam-btn-h-xs, 20px); height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0; margin: 0;
       background: transparent; color: #667; border: 1px solid #2b2d3c; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer;
     }
     .wam-strip-move-btn:hover:not(:disabled) { color: #ddd; border-color: #556; background: #1e2030; }
@@ -629,11 +628,11 @@ export function injectControlsCSS() {
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-chevron { font-size: 0.8rem; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 54px; width: 54px; max-width: 54px; min-width: 0; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { height: 15px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { height: var(--wam-btn-h-xs, 20px); }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 74px; width: 74px; gap: 3px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: flex; visibility: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn {
-      flex: 1 1 0; width: 0; min-width: 0; height: 19px; min-height: 19px; padding: 0 5px;
+      flex: 1 1 0; width: 0; min-width: 0; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px;
       font-size: 0.66rem; letter-spacing: 0.03em; text-align: center; overflow: hidden; text-overflow: ellipsis;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] { gap: 2px; }
@@ -641,51 +640,45 @@ export function injectControlsCSS() {
       padding: 0; font-size: 0.6rem; letter-spacing: 0;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { flex: 0 0 auto; min-width: max-content; gap: 6px; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob {
-      flex-direction: row; align-items: center; min-width: 0; gap: 2px; position: relative;
-    }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-label {
-      font-size: 0.58rem; letter-spacing: 0; color: #777; margin: 0;
-    }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-value { display: none; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob .wam-knob-svg { width: 20px; height: 20px; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-knob.wam-knob-active .wam-knob-value {
-      display: block; position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-      background: #111; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
-      padding: 1px 4px; font-size: 0.62rem; white-space: nowrap; z-index: 30; pointer-events: none;
+    .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-slider {
+      height: var(--wam-btn-h-xs, 20px); min-width: 68px;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group { flex-direction: row; gap: 3px; align-items: center; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-ctrl label,
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-ctrl label { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-mute-btn,
     .wam-channel-strip[data-instrument-strip] .wam-solo-btn {
-      min-width: 38px; height: 19px; min-height: 19px; padding: 0 5px; font-size: 0.64rem; text-align: center;
+      min-width: 38px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px; font-size: 0.64rem; text-align: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
       flex: 0 0 128px; min-width: 128px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn {
-      height: 19px; min-height: 19px; padding: 0 6px; font-size: 0.64rem;
+      height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: 0.64rem;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn {
-      flex: 0 0 20px; width: 20px; height: 19px; min-height: 19px; padding: 0; margin: 0; text-align: center;
+      flex: 0 0 20px; width: 20px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0; margin: 0; text-align: center;
     }
     [data-no-sequencer] .wam-strip-nav-group .wam-toggle-btn:nth-child(2) { display: none; }
     @media (pointer: coarse), (max-width: 640px) {
-      .wam-channel-strip[data-instrument-strip] { min-height: 34px; padding: 3px 8px; }
+      .wam-channel-strip[data-instrument-strip] { min-height: 36px; padding: 3px 8px; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 64px; width: auto; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { min-width: 24px; height: 24px; min-height: 24px; font-size: 0.75rem; opacity: 0.7; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { min-width: var(--wam-btn-h-sm, 24px); height: var(--wam-btn-h-sm, 24px); min-height: var(--wam-btn-h-sm, 24px); font-size: 0.75rem; opacity: 0.7; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { display: none; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 auto; min-width: 0; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 60px; width: 60px; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn { height: 26px; min-height: 26px; font-size: 0.72rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn { height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); font-size: 0.72rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] { flex: 0 0 88px; width: 88px; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] .wam-jam-btn { font-size: 0.68rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-slider {
+        height: var(--wam-btn-h-md, 28px); min-width: 78px;
+      }
       .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-mute-btn,
-      .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-solo-btn { height: 26px; min-height: 26px; min-width: 42px; font-size: 0.7rem; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn { height: 26px; min-height: 26px; padding: 0 8px; font-size: 0.7rem; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn { width: 26px; flex: 0 0 26px; height: 26px; min-height: 26px; font-size: 0.78rem; }
-      .wam-channel-strip[data-instrument-strip] .wam-strip-move-btn { width: 26px; height: 26px; min-height: 26px; font-size: 0.68rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-mute-solo-group .wam-solo-btn { height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); min-width: 42px; font-size: 0.7rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn { height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); padding: 0 8px; font-size: 0.7rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn { width: var(--wam-btn-h-md, 28px); flex: 0 0 var(--wam-btn-h-md, 28px); height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); font-size: 0.78rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-copy-btn { width: var(--wam-btn-h-md, 28px); height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); font-size: 0.75rem; }
+      .wam-channel-strip[data-instrument-strip] .wam-strip-move-btn { width: var(--wam-btn-h-md, 28px); height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px); font-size: 0.68rem; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: none; }
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group,
       [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-move-group,
@@ -693,16 +686,16 @@ export function injectControlsCSS() {
       .wam-preset-actions .wam-action-btn,
       .wam-preset-io-actions .wam-action-btn,
       .wam-preset-row .wam-action-btn {
-        height: var(--wam-ctrl-h-compact, 28px);
-        min-height: var(--wam-ctrl-h-compact, 28px);
+        height: var(--wam-btn-h-touch, 32px);
+        min-height: var(--wam-btn-h-touch, 32px);
       }
       .wam-ctrl-bar .wam-ctrl-bar-label {
         height: var(--wam-ctrl-h-compact, 28px);
         min-height: var(--wam-ctrl-h-compact, 28px);
       }
       .wam-ctrl-bar .wam-ctrl-pill {
-        height: var(--wam-ctrl-h-compact, 28px);
-        min-height: var(--wam-ctrl-h-compact, 28px);
+        height: var(--wam-btn-h-touch, 32px);
+        min-height: var(--wam-btn-h-touch, 32px);
         padding: 0 9px;
         font-size: 0.76em;
       }
@@ -714,24 +707,12 @@ export function injectControlsCSS() {
      drives the chevron rotation above — keeping the two concerns separate */
     [data-no-sequencer] wam-step-seq,
     [data-no-sequencer] .wam-action-row { display: none; }
-    /* ---- PicoCSS tooltip overrides for slider label ---- */
-    .wam-label-text[data-tooltip],
-    .wam-ctrl label[data-tooltip],
-    .wam-title[data-tooltip] {
-      cursor: help;
-      border-bottom: 0;
-    }
+    /* ---- Tooltips: core rules live in theme-css.js; keep compact min-width for section/control labels ---- */
     .wam-label-text[data-tooltip]::before,
     .wam-ctrl label[data-tooltip]::before,
     .wam-title[data-tooltip]::before {
-      white-space: normal;
-      overflow: visible;
       min-width: 130px;
-      width: 130px;
-      text-align: left;
-      line-height: 1;
-      font-family: monospace;
-      font-size: 0.5rem;
+      max-width: 220px;
     }
     /* ---- Preset Curation Workbench (ui/controls/preset-curator.js) ---- */
     .wam-action-btn[data-active] {
@@ -764,8 +745,8 @@ export function injectControlsCSS() {
       flex-wrap: wrap;
     }
     .wam-curate-cand {
-      min-width: 1.55rem;
-      height: 1.45rem;
+      min-width: var(--wam-btn-h-sm, 24px);
+      height: var(--wam-btn-h-sm, 24px);
       padding: 0 0.3rem;
       font-family: monospace;
       font-size: 0.68rem;

@@ -67,9 +67,9 @@ export class ParamControls {
     return Object.values(this._paramBindings ?? {}).some((b) => matchControl(b) === controlId);
   }
 
-  /** True if `param` is backed by a registered `<select>` control. */
+  /** True if `param` is backed by a registered `<select>` or discrete `<wam-slider>`. */
   hasChoiceParam(param) {
-    return !!this._selects?.[param]?.el;
+    return !!this._selects?.[param]?.el || !!this._sliders?.[param]?.values?.length;
   }
 
   /** Display label for a param (control attribute fallback). */
@@ -135,10 +135,31 @@ export class ParamControls {
     return this._instrument?.constructor?.PARAMS?.find((d) => d.param === name) ?? null;
   }
 
-  /** Build the control for a non-numeric schema param (enum → select, bool → toggle). */
+  /** Build the control for a non-numeric schema param (bool → toggle, control: "slider" → discrete slider, else select). */
   _makeParamControl(def) {
     if (isNumeric(def)) throw new Error(`[WAM] _makeParamControl: "${def.param}" is numeric — use mkSlider`);
-    return def.type === "bool" ? this._makeParamToggle(def) : this._makeParamSelect(def);
+    if (def.type === "bool") return this._makeParamToggle(def);
+    if (def.control === "slider") return this._makeParamDiscreteSlider(def);
+    return this._makeParamSelect(def);
+  }
+
+  /** Labeled discrete-value `<wam-slider>` for numeric choice params (`control: "slider"`). */
+  _makeParamDiscreteSlider(def) {
+    const wrap = createCtrl(def.label, def.tooltip ? { tooltip: def.tooltip } : {});
+    const slider = document.createElement("wam-slider");
+    slider.setAttribute("size", "md");
+    slider.setAttribute("label", "");
+    slider.setAttribute("param", def.param);
+    slider.values = def.options;
+    slider.valueLabels = def.options.map((_, i) => optionLabel(def, i));
+    const current = this._instrument[def.param];
+    slider.value = current;
+    (this._initialValues ??= {})[def.param] ??= current;
+    slider.resolveDefault = () => this._paramDefault(def.param);
+    this._sliders[def.param] = slider;
+    this._wireInputLearn(slider, def.param);
+    wrap.appendChild(slider);
+    return wrap;
   }
 
   /** Labeled <select> for an enum param. Numeric option values parse back to the exact option. */

@@ -25,10 +25,10 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     const strip = ctrl.querySelector(".wam-channel-strip");
     expect(strip?.hasAttribute("data-instrument-strip")).toBe(true);
-    // Both Vol and Pan inline knobs live right in the channel strip mix group
-    expect(strip?.querySelector('wam-knob[param="volume"]')).toBeTruthy();
-    expect(strip?.querySelector('wam-knob[param="pan"]')).toBeTruthy();
-    expect(ctrl._panSlider).toBe(strip?.querySelector('wam-knob[param="pan"]'));
+    // Both Vol and Pan inline sliders live right in the channel strip level group
+    expect(strip?.querySelector('wam-slider[param="volume"]')).toBeTruthy();
+    expect(strip?.querySelector('wam-slider[param="pan"]')).toBeTruthy();
+    expect(ctrl._panSlider).toBe(strip?.querySelector('wam-slider[param="pan"]'));
     const muteSoloGroup = strip?.querySelector(".wam-strip-mute-solo-group");
     expect(muteSoloGroup).toBeTruthy();
     expect(getComputedStyle(muteSoloGroup).flexDirection).toBe("row");
@@ -293,8 +293,8 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
 
     const removeBtn = ctrl.querySelector(".wam-strip-remove-btn");
     const renameBtn = ctrl.querySelector(".wam-strip-rename-btn");
-    const volKnob = ctrl.querySelector('.wam-strip-extra-group wam-knob[param="volume"]');
-    const panKnob = ctrl.querySelector('.wam-strip-extra-group wam-knob[param="pan"]');
+    const volKnob = ctrl.querySelector('.wam-strip-extra-group wam-slider[param="volume"]');
+    const panKnob = ctrl.querySelector('.wam-strip-extra-group wam-slider[param="pan"]');
     const muteSoloGroup = ctrl.querySelector(".wam-strip-mute-solo-group");
     const extraRow = ctrl.querySelector(".wam-strip-extra-group");
     // Vol / pan / ✕ live in the extra row under the header; the header row itself is the same collapsed or open.

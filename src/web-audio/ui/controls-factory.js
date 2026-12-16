@@ -3,6 +3,7 @@
 import "./level-meter.js";
 import { gainFaderState } from "../global/channel.js";
 import "./knob.js";
+import "./slider.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
 import { recordAction } from "../global/undo-recorder.js";
 export { injectControlsCSS } from "./controls-css.js";
@@ -151,7 +152,7 @@ export function createChannelStrip(
     }
     if (removeBtn) {
       const label = currentCustomName ? `${currentCustomName} (${title})` : title;
-      removeBtn.title = `Remove ${label}`;
+      removeBtn.setAttribute("data-tooltip", `Remove ${label}`);
       removeBtn.setAttribute("aria-label", `Remove ${label}`);
     }
   };
@@ -264,25 +265,30 @@ export function createChannelStrip(
     extraGroup.appendChild(levelGroup);
   }
 
-  const volSlider = document.createElement("wam-knob");
+  const volSlider = document.createElement("wam-slider");
   volSlider.setAttribute("param", "volume");
   volSlider.setAttribute("label", "Vol");
   volSlider.setAttribute("min", "0");
   volSlider.setAttribute("max", "1");
   volSlider.setAttribute("step", "0.01");
   volSlider.setAttribute("default", String(initialVol ?? 1)); // double-click → the track's starting level
+  if (!noCollapse) volSlider.setAttribute("size", "xs");
+  volSlider.formatDisplay = (v) => `${Math.round(v * 100)}%`;
   volSlider.value = initialVol;
   levelGroup.appendChild(volSlider);
 
   let panSlider = null;
   if (pan) {
-    panSlider = document.createElement("wam-knob");
+    panSlider = document.createElement("wam-slider");
     panSlider.setAttribute("param", "pan");
     panSlider.setAttribute("label", "Pan");
     panSlider.setAttribute("min", "-1");
     panSlider.setAttribute("max", "1");
     panSlider.setAttribute("step", "0.01");
     panSlider.setAttribute("default", "0");
+    if (!noCollapse) panSlider.setAttribute("size", "xs");
+    panSlider.formatDisplay = (v) =>
+      Math.abs(v) < 0.015 ? "C" : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`;
     panSlider.value = initialPan;
     levelGroup.appendChild(panSlider);
   }
@@ -347,7 +353,7 @@ export function createChannelStrip(
     copyBtn.type = "button";
     copyBtn.className = "wam-strip-copy-btn";
     copyBtn.textContent = "⧉";
-    copyBtn.title = "Copy instrument JSON (paste into another song via + Add)";
+    copyBtn.setAttribute("data-tooltip", "Copy instrument JSON (paste into another song via + Add)");
     copyBtn.setAttribute("aria-label", "Copy instrument JSON");
     copyBtn.addEventListener("click", (e) => {
       e.stopPropagation();

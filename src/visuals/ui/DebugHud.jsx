@@ -10,6 +10,41 @@ import { SCENE_PRESETS } from "../scenes/registry.js";
 import { FX_DEFINITIONS } from "../fx/registry.js";
 import { CAMERA_MODES } from "../camera/CameraDirector.jsx";
 import "./visual-hud.js";
+import "../../web-audio/ui/slider.js";
+
+function WamSliderField({ param, label, min, max, step, value, onChange, unit = "" }) {
+  const ref = useRef(null);
+  const cbRef = useRef(onChange);
+  cbRef.current = onChange;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onInput = (e) => cbRef.current?.(Number(e.detail.value));
+    el.addEventListener("slider-input", onInput);
+    return () => el.removeEventListener("slider-input", onInput);
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.editing && !el.dragging) el.value = value;
+  }, [value]);
+
+  return (
+    <wam-slider
+      ref={ref}
+      size="xs"
+      param={param}
+      label={label}
+      min={String(min)}
+      max={String(max)}
+      step={String(step)}
+      unit={unit}
+      value={String(value)}
+      style={{ flex: 1, minWidth: 0 }}
+    />
+  );
+}
 
 const STYLES = {
   input: {
@@ -357,33 +392,25 @@ export default function DebugHud({
                   </div>
 
                   <div style={{ ...STYLES.row, fontSize: 10 }}>
-                    <span style={{ width: 48, opacity: 0.65 }}>{def.baseLabel || "Base"}</span>
-                    <input
-                      type="range"
+                    <WamSliderField
+                      param={`${def.id}-base`}
+                      label={def.baseLabel || "Base"}
                       min={def.min}
                       max={def.max}
                       step={def.step}
                       value={cfg.base ?? def.defaultBase}
-                      title={`${def.baseLabel || "Base"}: ${cfg.base ?? def.defaultBase}`}
-                      onChange={(e) => onUpdateFx(def.id, { base: parseFloat(e.target.value) })}
-                      style={{ flex: 1, margin: 0 }}
+                      onChange={(v) => onUpdateFx(def.id, { base: v })}
                     />
-                    <span style={{ width: 48, opacity: 0.65, textAlign: "right" }}>{def.amountLabel || "Mod"}</span>
-                    <input
-                      type="range"
+                    <WamSliderField
+                      param={`${def.id}-amount`}
+                      label={def.amountLabel || "Mod"}
                       min={def.amountMin ?? 0}
                       max={def.amountMax ?? def.max}
                       step={def.amountStep ?? def.step}
                       value={cfg.amount ?? def.defaultAmount}
-                      title={`${def.amountLabel || "Mod"}: ${cfg.amount ?? def.defaultAmount}`}
-                      onChange={(e) => onUpdateFx(def.id, { amount: parseFloat(e.target.value) })}
-                      style={{ flex: 1, margin: 0 }}
+                      unit={def.amountLabel === "Beats" ? "b" : ""}
+                      onChange={(v) => onUpdateFx(def.id, { amount: v })}
                     />
-                    {def.amountLabel === "Beats" && (
-                      <span style={{ width: 22, opacity: 0.75, textAlign: "right" }}>
-                        {cfg.amount ?? def.defaultAmount}b
-                      </span>
-                    )}
                   </div>
                 </div>
               );

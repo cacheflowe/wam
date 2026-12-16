@@ -535,8 +535,8 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     });
 
     const syncLabel = document.createElement("label");
-    syncLabel.className = "wam-808-sync-glide-wrap";
-    syncLabel.title = "Copy glide/portamento time from the followed synth track.";
+    syncLabel.className = "wam-check wam-check-compact wam-808-sync-glide-wrap";
+    syncLabel.setAttribute("data-tooltip", "Copy glide/portamento time from the followed synth track.");
     const syncCb = document.createElement("input");
     syncCb.type = "checkbox";
     syncCb.className = "wam-808-sync-glide";

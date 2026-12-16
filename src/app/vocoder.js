@@ -3,6 +3,7 @@ import WebAudioSynthFM from "../web-audio/instruments/synth-fm.js";
 import WebAudioSynthMono from "../web-audio/instruments/synth-mono.js";
 import "../web-audio/ui/waveform.js";
 import "../web-audio/ui/level-meter.js";
+import "../web-audio/ui/slider.js";
 
 // QWERTY piano — two rows covering C3 to E4
 const KEY_NOTE_MAP = {
@@ -233,8 +234,7 @@ class VocoderApp extends HTMLElement {
   }
 
   _syncPitchFromFreq(hz) {
-    if (this._pitchSlider) this._pitchSlider.value = Math.log2(hz / 20) / Math.log2(20000 / 20);
-    if (this._pitchLabel) this._pitchLabel.textContent = `${Math.round(hz)} Hz`;
+    if (this._pitchSlider) this._pitchSlider.value = hz;
   }
 
   _highlightKey(key, on) {
@@ -279,60 +279,32 @@ class VocoderApp extends HTMLElement {
                 <button class="vc-wave-btn" data-type="noise">NOI</button>
               </div>
 
-              <label class="vc-label">
-                <span>Pitch</span>
-                <span class="vc-val" id="pitchLabel">220 Hz</span>
-              </label>
-              <input type="range" class="vc-range" id="pitchSlider"
-                min="0" max="1" step="0.001" value="0.317">
+              <wam-slider class="vc-slider" id="pitchSlider" param="pitch" label="Pitch"
+                min="20" max="20000" step="1" scale="log" unit=" Hz" value="220"></wam-slider>
             </div>
 
-            <label class="vc-label">
-              <span>Formant</span>
-              <span class="vc-val" id="formantLabel">0 st</span>
-            </label>
-            <input type="range" class="vc-range" id="formantSlider"
-              min="-12" max="12" step="0.5" value="0">
+            <wam-slider class="vc-slider" id="formantSlider" param="formant" label="Formant"
+              min="-12" max="12" step="0.5" unit=" st" value="0"></wam-slider>
           </section>
 
           <!-- Middle: analysis params -->
           <section class="vc-section">
             <div class="vc-section-title">Analysis</div>
 
-            <label class="vc-label">
-              <span>Sensitivity</span>
-              <span class="vc-val" id="sensitivityLabel">10</span>
-            </label>
-            <input type="range" class="vc-range" id="sensitivitySlider"
-              min="1" max="200" step="1" value="10">
+            <wam-slider class="vc-slider" id="sensitivitySlider" param="sensitivity" label="Sensitivity"
+              min="1" max="200" step="1" value="10"></wam-slider>
 
-            <label class="vc-label">
-              <span>Gate</span>
-              <span class="vc-val" id="gateLabel">0.05</span>
-            </label>
-            <input type="range" class="vc-range" id="gateSlider"
-              min="0" max="0.3" step="0.005" value="0.05">
+            <wam-slider class="vc-slider" id="gateSlider" param="gate" label="Gate"
+              min="0" max="0.3" step="0.005" value="0.05"></wam-slider>
 
-            <label class="vc-label">
-              <span>Env Speed</span>
-              <span class="vc-val" id="envSpeedLabel">20 Hz</span>
-            </label>
-            <input type="range" class="vc-range" id="envSpeedSlider"
-              min="1" max="100" step="1" value="20">
+            <wam-slider class="vc-slider" id="envSpeedSlider" param="envSpeed" label="Env Speed"
+              min="1" max="100" step="1" unit=" Hz" value="20"></wam-slider>
 
-            <label class="vc-label">
-              <span>Band Q</span>
-              <span class="vc-val" id="filterQLabel">3.5</span>
-            </label>
-            <input type="range" class="vc-range" id="filterQSlider"
-              min="0.5" max="12" step="0.1" value="3.5">
+            <wam-slider class="vc-slider" id="filterQSlider" param="filterQ" label="Band Q"
+              min="0.5" max="12" step="0.1" value="3.5"></wam-slider>
 
-            <label class="vc-label">
-              <span>Volume</span>
-              <span class="vc-val" id="volumeLabel">0.8</span>
-            </label>
-            <input type="range" class="vc-range" id="volumeSlider"
-              min="0" max="1" step="0.01" value="0.8">
+            <wam-slider class="vc-slider" id="volumeSlider" param="volume" label="Volume"
+              min="0" max="1" step="0.01" value="0.8"></wam-slider>
           </section>
 
           <!-- Right: keyboard -->
@@ -356,7 +328,6 @@ class VocoderApp extends HTMLElement {
     this._playBtn = this.querySelector("#playBtn");
     this._waveform = this.querySelector("#waveform");
     this._pitchSlider = this.querySelector("#pitchSlider");
-    this._pitchLabel = this.querySelector("#pitchLabel");
 
     this._micBtn.addEventListener("click", () => this._toggleMic());
     this._playBtn.addEventListener("click", () => this._togglePlay());
@@ -417,61 +388,42 @@ class VocoderApp extends HTMLElement {
 
   _wireSliders() {
     const pitchEl = this.querySelector("#pitchSlider");
-    const pitchLbl = this.querySelector("#pitchLabel");
-    const sliderToHz = (v) => 20 * Math.pow(20000 / 20, parseFloat(v));
-    pitchEl.addEventListener("input", () => {
-      const hz = sliderToHz(pitchEl.value);
-      pitchLbl.textContent = `${Math.round(hz)} Hz`;
+    pitchEl.addEventListener("slider-input", (e) => {
+      const hz = e.detail.value;
       this.querySelector("#noteDisplay").textContent = `${Math.round(hz)} Hz`;
       if (this._vocoder && this._carrierMode === "builtin") this._vocoder.carrierFreq = hz;
     });
 
     const formantEl = this.querySelector("#formantSlider");
-    const formantLbl = this.querySelector("#formantLabel");
-    formantEl.addEventListener("input", () => {
-      const v = parseFloat(formantEl.value);
-      formantLbl.textContent = `${v > 0 ? "+" : ""}${v} st`;
-      if (this._vocoder) this._vocoder.formantShift = v;
+    formantEl.formatDisplay = (v) => `${v > 0 ? "+" : ""}${v} st`;
+    formantEl.value = 0;
+    formantEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.formantShift = e.detail.value;
     });
 
     const sensEl = this.querySelector("#sensitivitySlider");
-    const sensLbl = this.querySelector("#sensitivityLabel");
-    sensEl.addEventListener("input", () => {
-      const v = parseFloat(sensEl.value);
-      sensLbl.textContent = v.toFixed(1);
-      if (this._vocoder) this._vocoder.sensitivity = v;
+    sensEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.sensitivity = e.detail.value;
     });
 
     const gateEl = this.querySelector("#gateSlider");
-    const gateLbl = this.querySelector("#gateLabel");
-    gateEl.addEventListener("input", () => {
-      const v = parseFloat(gateEl.value);
-      gateLbl.textContent = v.toFixed(3);
-      if (this._vocoder) this._vocoder.gate = v;
+    gateEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.gate = e.detail.value;
     });
 
     const envEl = this.querySelector("#envSpeedSlider");
-    const envLbl = this.querySelector("#envSpeedLabel");
-    envEl.addEventListener("input", () => {
-      const v = parseFloat(envEl.value);
-      envLbl.textContent = `${Math.round(v)} Hz`;
-      if (this._vocoder) this._vocoder.envSpeed = v;
+    envEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.envSpeed = e.detail.value;
     });
 
     const qEl = this.querySelector("#filterQSlider");
-    const qLbl = this.querySelector("#filterQLabel");
-    qEl.addEventListener("input", () => {
-      const v = parseFloat(qEl.value);
-      qLbl.textContent = v.toFixed(1);
-      if (this._vocoder) this._vocoder.filterQ = v;
+    qEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.filterQ = e.detail.value;
     });
 
     const volEl = this.querySelector("#volumeSlider");
-    const volLbl = this.querySelector("#volumeLabel");
-    volEl.addEventListener("input", () => {
-      const v = parseFloat(volEl.value);
-      volLbl.textContent = v.toFixed(2);
-      if (this._vocoder) this._vocoder.volume = v;
+    volEl.addEventListener("slider-input", (e) => {
+      if (this._vocoder) this._vocoder.volume = e.detail.value;
     });
   }
 
@@ -578,20 +530,10 @@ class VocoderApp extends HTMLElement {
 
       .vc-hint { font-size: 0.65rem; color: #444; text-transform: none; letter-spacing: 0; }
 
-      .vc-label {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.75rem;
-        color: #888;
-        margin-top: 0.5rem;
-        margin-bottom: 2px;
-      }
-      .vc-val { color: #9b8dff; }
-
-      .vc-range {
+      wam-slider.vc-slider {
         width: 100%;
-        accent-color: #7c6cff;
-        margin-bottom: 0.2rem;
+        margin: 5px 0;
+        --slider-accent: #9b8dff;
       }
 
       /* Source selector */

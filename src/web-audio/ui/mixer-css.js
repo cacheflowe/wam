@@ -39,9 +39,14 @@ export function injectMixerCSS() {
     .wam-mix-trim-btn {
       all: unset;
       box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: var(--wam-btn-h-xs, 20px);
+      min-height: var(--wam-btn-h-xs, 20px);
       cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
+      padding: 0 6px;
+      border-radius: var(--wam-radius-ctrl, 4px);
       border: 1px solid var(--wam-border-ctrl, #343852);
       background: var(--wam-bg-elevated, #1c1e2e);
       color: var(--wam-text-primary, #d8d8f0);
@@ -51,7 +56,7 @@ export function injectMixerCSS() {
       touch-action: manipulation;
     }
     .wam-mix-trim-btn:hover { background: var(--wam-bg-hover, #282c42); border-color: var(--wam-border-ctrl-hover, #5b6390); color: #fff; }
-    input.wam-mix-trim-range { width: 78px; height: 16px; margin: 0 2px; padding: 0; cursor: ew-resize; }
+    wam-slider.wam-mix-trim-range { width: 78px; height: var(--wam-btn-h-sm, 24px); margin: 0 2px; }
     .wam-mix-strips {
       display: flex;
       gap: 6px;
@@ -199,9 +204,9 @@ export function injectMixerCSS() {
       .wam-mix-fader-row wam-level-meter canvas { width: 8px; }
       .wam-mix-pan-track { width: 60px; height: 18px; }
       .wam-mix-pan-thumb { width: 8px; margin-left: -4px; }
-      .wam-mix-ms { min-width: 28px; height: 28px; font-size: 0.68rem; }
-      .wam-mix-trim-btn { min-height: 30px; padding: 4px 9px; font-size: 0.72rem; }
-      input.wam-mix-trim-range { width: 96px; height: 24px; }
+      .wam-mix-ms { min-width: var(--wam-btn-h-md, 28px); height: var(--wam-btn-h-md, 28px); font-size: 0.68rem; }
+      .wam-mix-trim-btn { height: var(--wam-btn-h-touch, 32px); min-height: var(--wam-btn-h-touch, 32px); padding: 0 9px; font-size: 0.72rem; }
+      wam-slider.wam-mix-trim-range { width: 96px; height: var(--wam-btn-h-md, 28px); }
     }
   `;
   document.head.appendChild(style);

@@ -1328,8 +1328,8 @@ export default class WebAudioFxUnit extends HTMLElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: var(--wam-ctrl-h-strip, 22px);
-        min-height: var(--wam-ctrl-h-strip, 22px);
+        height: var(--wam-ctrl-h-strip, 24px);
+        min-height: var(--wam-ctrl-h-strip, 24px);
         min-width: 44px;
         padding: 0 8px;
         margin-right: 2px;
@@ -1350,8 +1350,8 @@ export default class WebAudioFxUnit extends HTMLElement {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: var(--wam-ctrl-h-strip, 22px);
-        min-height: var(--wam-ctrl-h-strip, 22px);
+        height: var(--wam-ctrl-h-strip, 24px);
+        min-height: var(--wam-ctrl-h-strip, 24px);
         margin: 0;
         padding: 0 8px;
         font-family: var(--wam-font-mono, monospace);
@@ -1404,8 +1404,8 @@ export default class WebAudioFxUnit extends HTMLElement {
           min-height: var(--wam-ctrl-h-compact, 28px);
         }
         wam-fx-unit .wam-fx-pill {
-          height: var(--wam-ctrl-h-compact, 28px);
-          min-height: var(--wam-ctrl-h-compact, 28px);
+          height: var(--wam-btn-h-touch, 32px);
+          min-height: var(--wam-btn-h-touch, 32px);
           padding: 0 9px;
           font-size: 0.76em;
         }
@@ -1419,7 +1419,7 @@ export default class WebAudioFxUnit extends HTMLElement {
       wam-fx-unit .wam-eq-graph {
         flex: 0 0 140px;
         width: 140px;
-        height: var(--wam-slot-h-std, 58px);
+        height: var(--wam-slot-h-std, 60px);
         align-self: flex-start;
         display: block;
         border-radius: 4px;

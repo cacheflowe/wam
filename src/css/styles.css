@@ -180,7 +180,7 @@ small {
   background: currentColor;
 }
 
-/* Pattern column: tab button + its always-visible mini step-strip preview (19 + 2 + 7 = 28px compact tier) */
+/* Pattern column: tab button + its always-visible mini step-strip preview (20 + 2 + 6 = 28px compact tier) */
 .wam-pattern-col {
   display: flex;
   flex-direction: column;
@@ -196,7 +196,7 @@ small {
 
 .wam-mini-dot {
   width: 3px;
-  height: var(--wam-pattern-dot-h, 7px);
+  height: var(--wam-pattern-dot-h, 6px);
   border-radius: 1px;
   background: var(--pico-muted-border-color, #444);
 }
@@ -247,8 +247,8 @@ small {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 18px;
-  min-height: 18px;
+  height: var(--wam-btn-h-xs, 20px);
+  min-height: var(--wam-btn-h-xs, 20px);
   line-height: 1;
   margin-left: 5px;
   padding: 0 3px;
@@ -278,8 +278,8 @@ small {
 
 .wam-pattern-row .wam-pattern-tab,
 .wam-pattern-row .wam-pattern-add-btn {
-  height: var(--wam-pattern-tab-h, 19px);
-  min-height: var(--wam-pattern-tab-h, 19px);
+  height: var(--wam-pattern-tab-h, 20px);
+  min-height: var(--wam-pattern-tab-h, 20px);
 }
 
 @media (pointer: coarse), (max-width: 640px) {
@@ -287,16 +287,16 @@ small {
   .wam-pattern-tab,
   .wam-chain-pill,
   .wam-chain-add-btn {
-    height: 30px;
-    min-height: 30px;
-    min-width: 30px;
+    height: var(--wam-btn-h-touch, 32px);
+    min-height: var(--wam-btn-h-touch, 32px);
+    min-width: var(--wam-btn-h-touch, 32px);
     padding: 0 8px;
     font-size: 0.78rem;
   }
   .wam-chain-remove {
-    min-width: 24px;
-    height: 24px;
-    min-height: 24px;
+    min-width: var(--wam-btn-h-sm, 24px);
+    height: var(--wam-btn-h-sm, 24px);
+    min-height: var(--wam-btn-h-sm, 24px);
     padding: 0 5px;
     opacity: 0.85;
   }

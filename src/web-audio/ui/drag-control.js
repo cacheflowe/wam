@@ -179,7 +179,9 @@ export function attachRangeFineDrag(rangeInput, { fineFactor = FINE_DRAG_FACTOR 
 }
 
 const _installedSelectScrubRoots = new WeakSet();
+const SCRUB_SELECT_SELECTOR = "select.wam-select, select.wass-note, select.wass-ratchet, select.wass-conditions, select.plab-select";
 const SCRUB_SLOP_PX = 10;
+const POINTER_SCRUB_SLOP_PX = 6;
 const STEP_PX_DEFAULT = 24;
 const STEP_PX_LONG = 16;
 const SUPPRESS_CLICK_MS = 400;
@@ -201,18 +203,73 @@ function _enabledOptionIndices(select) {
   return out;
 }
 
+function _matchScrubSelect(target) {
+  const select = target?.closest?.(SCRUB_SELECT_SELECTOR);
+  if (!select || select.disabled || select.hasAttribute("data-no-scrub")) return null;
+  const enabled = _enabledOptionIndices(select);
+  return enabled.length > 1 ? { select, enabled } : null;
+}
+
+function _createScrubSession(select, enabled, startX, startY, extras = {}) {
+  const curPos = enabled.indexOf(select.selectedIndex);
+  return {
+    select,
+    enabled,
+    startX,
+    startY,
+    startPos: curPos >= 0 ? curPos : 0,
+    startIdx: select.selectedIndex,
+    stepPx: (select.options?.length ?? 0) > 16 ? STEP_PX_LONG : STEP_PX_DEFAULT,
+    scrubbed: false,
+    aborted: false,
+    label: _resolveSelectLabel(select),
+    startDisplay: select.options[select.selectedIndex]?.textContent?.trim() ?? "",
+    ...extras,
+  };
+}
+
+function _stepScrubSession(session, dy, note) {
+  const delta = Math.round(-dy / session.stepPx);
+  const nextPos = Math.max(0, Math.min(session.enabled.length - 1, session.startPos + delta));
+  const nextIdx = session.enabled[nextPos];
+  if (session.select.selectedIndex === nextIdx) return;
+
+  const target = session.select;
+  const hudKey = `select-scrub:${session.label}`;
+  const label = session.label;
+  const startIdx = session.startIdx;
+  const startDisplay = session.startDisplay;
+  target.selectedIndex = nextIdx;
+  target.dispatchEvent(new Event("change", { bubbles: true }));
+  playUiSound("select", {
+    value: session.enabled.length > 1 ? nextPos / (session.enabled.length - 1) : 0.5,
+  });
+  const display = target.options[nextIdx]?.textContent?.trim() ?? "";
+  const reset = () => {
+    if (target.selectedIndex === startIdx) return;
+    target.selectedIndex = startIdx;
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+    document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
+      detail: { key: hudKey, label, display: startDisplay, startDisplay },
+    }));
+  };
+  document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
+    detail: { key: hudKey, label, display, startDisplay, note, reset },
+  }));
+}
+
 /**
- * Enable delegated vertical touch-scrubbing on `.wam-select` dropdowns.
- * Normal taps (<10px movement) never call preventDefault() so the native
- * OS select picker opens unchanged. Sliding vertically >=10px enters scrub
- * mode, steps through enabled options with <wam-value-hud> feedback, and
- * suppresses the trailing click so the native picker does not pop open.
+ * Enable delegated vertical touch & pointer drag-scrubbing across app `<select>` dropdowns.
+ * Normal taps/clicks (<6–10px movement) open the native select menu as expected.
+ * Dragging vertically steps through enabled options with `<wam-value-hud>` feedback and
+ * suppresses the trailing click so the native menu stays closed.
  */
 export function installSelectTouchScrub(root = typeof document !== "undefined" ? document : null) {
   if (!root || _installedSelectScrubRoots.has(root)) return;
   _installedSelectScrubRoots.add(root);
 
   let active = null;
+  let pointerActive = null;
   let suppressClickEl = null;
   let suppressClickUntil = 0;
 
@@ -226,27 +283,12 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
 
   root.addEventListener("touchstart", (e) => {
     if (!e.touches || e.touches.length !== 1) return;
-    const select = e.target?.closest?.("select.wam-select");
-    if (!select || select.disabled || select.hasAttribute("data-no-scrub")) return;
-    const enabled = _enabledOptionIndices(select);
-    if (enabled.length <= 1) return;
-
+    const match = _matchScrubSelect(e.target);
+    if (!match) return;
     const t = e.touches[0];
-    const curPos = enabled.indexOf(select.selectedIndex);
-    active = {
-      select,
+    active = _createScrubSession(match.select, match.enabled, t.clientX ?? 0, t.clientY ?? 0, {
       touchId: t.identifier,
-      startX: t.clientX ?? 0,
-      startY: t.clientY ?? 0,
-      enabled,
-      startPos: curPos >= 0 ? curPos : 0,
-      startIdx: select.selectedIndex,
-      stepPx: (select.options?.length ?? 0) > 16 ? STEP_PX_LONG : STEP_PX_DEFAULT,
-      scrubbed: false,
-      aborted: false,
-      label: _resolveSelectLabel(select),
-      startDisplay: select.options[select.selectedIndex]?.textContent?.trim() ?? "",
-    };
+    });
   }, { passive: true });
 
   root.addEventListener("touchmove", (e) => {
@@ -267,40 +309,7 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
     }
 
     if (e.cancelable) e.preventDefault();
-    const delta = Math.round(-dy / active.stepPx);
-    const nextPos = Math.max(0, Math.min(active.enabled.length - 1, active.startPos + delta));
-    const nextIdx = active.enabled[nextPos];
-    if (active.select.selectedIndex !== nextIdx) {
-      const target = active.select;
-      const hudKey = `select-scrub:${active.label}`;
-      const label = active.label;
-      const startIdx = active.startIdx;
-      const startDisplay = active.startDisplay;
-      target.selectedIndex = nextIdx;
-      target.dispatchEvent(new Event("change", { bubbles: true }));
-      playUiSound("select", {
-        value: active.enabled.length > 1 ? nextPos / (active.enabled.length - 1) : 0.5,
-      });
-      const display = target.options[nextIdx]?.textContent?.trim() ?? "";
-      const reset = () => {
-        if (target.selectedIndex === startIdx) return;
-        target.selectedIndex = startIdx;
-        target.dispatchEvent(new Event("change", { bubbles: true }));
-        document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
-          detail: { key: hudKey, label, display: startDisplay, startDisplay },
-        }));
-      };
-      document.dispatchEvent(new CustomEvent(Events.VALUE_HUD, {
-        detail: {
-          key: hudKey,
-          label,
-          display,
-          startDisplay,
-          note: "↕ slide to scrub · tap for list",
-          reset,
-        },
-      }));
-    }
+    _stepScrubSession(active, dy, "↕ slide to scrub · tap for list");
   }, { passive: false });
 
   const endTouch = (e, isCancel = false) => {
@@ -321,6 +330,68 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
   root.addEventListener("touchend", (e) => endTouch(e, false), { passive: false });
   root.addEventListener("touchcancel", (e) => endTouch(e, true));
 
+  // Mouse / pen vertical drag-scrubbing
+  root.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    const match = _matchScrubSelect(e.target);
+    if (match && typeof match.select.showPicker === "function") {
+      e.preventDefault();
+    }
+  });
+
+  root.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.button > 0) return;
+    const match = _matchScrubSelect(e.target);
+    if (!match) return;
+    pointerActive = _createScrubSession(match.select, match.enabled, e.clientX ?? 0, e.clientY ?? 0, {
+      pointerId: e.pointerId,
+    });
+    try {
+      if (e.pointerId != null) match.select.setPointerCapture?.(e.pointerId);
+    } catch {}
+  });
+
+  const win = typeof window !== "undefined" ? window : root;
+  win.addEventListener("pointermove", (e) => {
+    if (!pointerActive || pointerActive.aborted) return;
+    if (pointerActive.pointerId != null && e.pointerId != null && e.pointerId !== pointerActive.pointerId) return;
+    const dx = (e.clientX ?? 0) - pointerActive.startX;
+    const dy = (e.clientY ?? 0) - pointerActive.startY;
+    if (!pointerActive.scrubbed) {
+      if (Math.abs(dx) < POINTER_SCRUB_SLOP_PX && Math.abs(dy) < POINTER_SCRUB_SLOP_PX) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        pointerActive.aborted = true;
+        return;
+      }
+      pointerActive.scrubbed = true;
+      pointerActive.select.setAttribute("data-scrubbing", "");
+    }
+    _stepScrubSession(pointerActive, dy, "↕ drag to scrub · click for list");
+  });
+
+  const endPointer = (e, isCancel = false) => {
+    if (!pointerActive) return;
+    if (pointerActive.pointerId != null && e.pointerId != null && e.pointerId !== pointerActive.pointerId) return;
+    const session = pointerActive;
+    pointerActive = null;
+    session.select.removeAttribute("data-scrubbing");
+    try {
+      if (session.pointerId != null && session.select.hasPointerCapture?.(session.pointerId)) {
+        session.select.releasePointerCapture?.(session.pointerId);
+      }
+    } catch {}
+    if (!isCancel && session.scrubbed) {
+      try { session.select.blur(); } catch {}
+      suppressClickEl = session.select;
+      suppressClickUntil = Date.now() + SUPPRESS_CLICK_MS;
+    } else if (!isCancel && !session.scrubbed && typeof session.select.showPicker === "function") {
+      try { session.select.showPicker(); } catch {}
+    }
+  };
+
+  win.addEventListener("pointerup", (e) => endPointer(e, false));
+  win.addEventListener("pointercancel", (e) => endPointer(e, true));
+
   root.addEventListener("click", (e) => {
     if (suppressClickEl && e.target === suppressClickEl && Date.now() <= suppressClickUntil) {
       e.preventDefault();
@@ -331,3 +402,5 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
     }
   }, true);
 }
+
+export const installSelectScrub = installSelectTouchScrub;

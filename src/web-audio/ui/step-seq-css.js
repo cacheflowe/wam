@@ -1,10 +1,12 @@
 import { injectThemeCSS } from "./theme-css.js";
+import { injectUiKitCSS } from "./ui-kit-css.js";
 
 let cssInjected = false;
 
 /** Inject shared CSS for `<wam-step-seq>` once per document. */
 export function injectStepSeqCSS() {
   injectThemeCSS();
+  injectUiKitCSS();
   if (cssInjected) return;
   cssInjected = true;
   const style = document.createElement("style");
@@ -12,7 +14,7 @@ export function injectStepSeqCSS() {
     wam-step-seq {
       display: grid;
       grid-template-columns: repeat(var(--seq-cols, 16), 1fr);
-      gap: 4px;
+      gap: 6px 4px;
     }
     wam-step-seq .wass-step {
       display: flex;
@@ -24,6 +26,15 @@ export function injectStepSeqCSS() {
       border-radius: 4px;
       transition: background 0.05s;
     }
+    wam-step-seq .wass-step[data-beat] {
+      background: color-mix(in srgb, var(--seq-color, var(--wam-accent-default, #0f0)) 7%, var(--wam-bg-elevated, rgba(255, 255, 255, 0.04)));
+      box-shadow: inset 0 2px 0 color-mix(in srgb, var(--seq-color, var(--wam-accent-default, #0f0)) 45%, transparent);
+    }
+    wam-step-seq .wass-step[data-beat] .wass-num {
+      opacity: 0.95;
+      font-weight: 700;
+      color: var(--seq-color, var(--wam-accent-default, #0f0));
+    }
     wam-step-seq .wass-step.wass-active {
       background: color-mix(in srgb, var(--seq-color, #0f0) 25%, transparent);
     }
@@ -34,7 +45,7 @@ export function injectStepSeqCSS() {
       display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
     }
     wam-step-seq .wass-bar, wam-step-seq .wass-follow {
-      position: relative; margin: 0; width: auto; min-width: 30px; height: 20px; padding: 0 8px;
+      position: relative; margin: 0; width: auto; min-width: 30px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 8px;
       font-size: 0.66rem; line-height: 1; cursor: pointer;
       background: var(--wam-bg-elevated, #1a1a2e); color: var(--wam-text-secondary, #9a9ac0);
       border: 1px solid var(--wam-border-ctrl, #3a3a5a); border-radius: var(--wam-radius-ctrl, 4px);
@@ -52,7 +63,7 @@ export function injectStepSeqCSS() {
     wam-step-seq .wass-follow { margin-left: auto; }
     wam-step-seq .wass-follow[data-active] { color: #fff; border-color: var(--seq-color, var(--wam-accent-default, #0f0)); }
     @media (pointer: coarse) {
-      wam-step-seq .wass-bar, wam-step-seq .wass-follow { height: 30px; min-width: 40px; }
+      wam-step-seq .wass-bar, wam-step-seq .wass-follow { height: var(--wam-btn-h-touch, 32px); min-height: var(--wam-btn-h-touch, 32px); min-width: 40px; }
     }
     wam-step-seq .wass-num {
       font-size: 0.6rem;
@@ -64,7 +75,8 @@ export function injectStepSeqCSS() {
       border: 1px solid color-mix(in srgb, var(--seq-color, #0f0) 50%, transparent);
       color: color-mix(in srgb, var(--seq-color, #0f0) 50%, transparent);
       width: 100%;
-      height: 22px;
+      height: var(--wam-btn-h-sm, 24px);
+      min-height: var(--wam-btn-h-sm, 24px);
       font-size: 0.7rem;
       cursor: pointer;
       padding: 0;
@@ -87,46 +99,51 @@ export function injectStepSeqCSS() {
       padding: 1px 2px;
     }
     wam-step-seq .wass-accent {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      font-size: 0.55rem;
-      opacity: 0.7;
-      cursor: pointer;
-      user-select: none;
-    }
-    wam-step-seq .wass-accent input[type=checkbox] {
-      margin: 0;
-      width: 10px;
-      height: 10px;
-    }
-    wam-step-seq .wass-probability {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      font-size: 0.55rem;
-      opacity: 0.7;
       width: 100%;
-      min-width: 0;
+      height: var(--wam-btn-h-xs, 20px);
+      min-height: var(--wam-btn-h-xs, 20px);
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.54rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      --slider-accent: var(--seq-color, var(--wam-accent-default, #0f0));
     }
-    wam-step-seq .wass-probability input[type=range] {
-      width: 100%;
+    wam-step-seq .wass-accent > input[type="checkbox"] {
+      width: 20px;
+      height: 12px;
+      min-width: 20px;
+      min-height: 12px;
+    }
+    wam-step-seq .wass-accent > input[type="checkbox"]::after {
+      width: 8px;
       height: 6px;
-      margin: 0;
-      padding: 0;
-      cursor: pointer;
-      accent-color: var(--seq-color, #0f0);
     }
+    wam-step-seq .wass-accent > input[type="checkbox"]:checked::after {
+      transform: translateX(6px);
+    }
+    wam-step-seq .wass-probability,
     wam-step-seq .wass-ratchet {
+      display: flex;
+      align-items: center;
+      gap: 2px;
       font-size: 0.55rem;
+      opacity: 0.92;
       width: 100%;
       min-width: 0;
-      background: var(--wam-bg-input, #222);
-      color: var(--wam-text-primary, #ccc);
-      border: 1px solid var(--wam-border-ctrl, #444);
-      border-radius: 2px;
-      padding: 1px 2px;
-      opacity: 0.7;
+    }
+    wam-step-seq .wass-probability wam-slider,
+    wam-step-seq .wass-ratchet wam-slider {
+      width: 100%;
+      padding: 0 3px;
+      gap: 2px;
+      font-size: 0.56rem;
+      --slider-accent: var(--seq-color, #0f0);
+    }
+    wam-step-seq .wass-probability wam-slider .wam-bpm-label,
+    wam-step-seq .wass-ratchet wam-slider .wam-bpm-label {
+      font-size: 0.78em;
+      letter-spacing: 0.02em;
     }
     wam-step-seq .wass-conditions {
       font-size: 0.55rem;

@@ -114,19 +114,18 @@ describe("Drag controls: knob stability & universal 5× Shift-drag precision", (
     slider.setAttribute("value", "50");
     document.body.appendChild(slider);
 
-    const range = slider.querySelector(".wam-range");
-    range.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 22 });
-
     const inputs = [];
     slider.addEventListener("slider-input", (e) => inputs.push(e.detail.value));
 
-    // Shift+pointerdown far from thumb (x=10) should NOT jump from 50 to 10; dragging +25px moves +5.0
-    range.dispatchEvent(pointerEvt("pointerdown", { clientX: 10, clientY: 10, shiftKey: true }));
+    // Shift+pointerdown does NOT jump; moving past 4px threshold engages drag, then +60px up with Shift moves +5.0 (60 / (240 * 5) * 100)
+    slider.dispatchEvent(pointerEvt("pointerdown", { clientX: 10, clientY: 100, shiftKey: true }));
     expect(slider.value).toBeCloseTo(50, 1);
-    window.dispatchEvent(pointerEvt("pointermove", { clientX: 35, clientY: 10, shiftKey: true }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 10, clientY: 94, shiftKey: true }));
+    expect(slider.value).toBeCloseTo(50, 1);
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 10, clientY: 34, shiftKey: true }));
     expect(slider.value).toBeCloseTo(55, 1);
     expect(inputs.at(-1)).toBeCloseTo(55, 1);
-    window.dispatchEvent(pointerEvt("pointerup", { clientX: 35, clientY: 10 }));
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 10, clientY: 34 }));
   });
 
   it("<wam-hardware-map> and <wam-launchkey-map> support 5× fine Shift-drag on knobs and faders", () => {
@@ -414,5 +413,31 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
 
     expect(move.defaultPrevented).toBe(false);
     expect(select.selectedIndex).toBe(0);
+  });
+
+  it("scrubs options on desktop mouse pointer vertical drag across .wam-select and .wass-note dropdowns", () => {
+    installSelectTouchScrub();
+    const noteSel = document.createElement("select");
+    noteSel.className = "wass-note";
+    for (const lbl of ["C3", "D3", "E3", "F3"]) {
+      const opt = document.createElement("option");
+      opt.value = lbl;
+      opt.textContent = lbl;
+      noteSel.appendChild(opt);
+    }
+    noteSel.selectedIndex = 0;
+    document.body.appendChild(noteSel);
+
+    const changes = [];
+    noteSel.addEventListener("change", () => changes.push(noteSel.value));
+
+    noteSel.dispatchEvent(pointerEvt("pointerdown", { clientX: 40, clientY: 100, pointerId: 1 }));
+    window.dispatchEvent(pointerEvt("pointermove", { clientX: 40, clientY: 50, pointerId: 1 }));
+    expect(noteSel.hasAttribute("data-scrubbing")).toBe(true);
+    expect(noteSel.selectedIndex).toBe(2);
+    expect(changes.at(-1)).toBe("E3");
+
+    window.dispatchEvent(pointerEvt("pointerup", { clientX: 40, clientY: 50, pointerId: 1 }));
+    expect(noteSel.hasAttribute("data-scrubbing")).toBe(false);
   });
 });

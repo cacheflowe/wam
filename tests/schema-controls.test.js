@@ -76,9 +76,16 @@ describe.each(TYPES)("%s schema controls", (tag, Cls) => {
   it("builds a registered control for every enum / bool param", () => {
     const { ctrl } = mount(tag, Cls);
     for (const def of nonNumeric) {
-      const reg = def.type === "enum" ? ctrl._selects[def.param] : ctrl._toggles[def.param];
-      expect(reg, def.param).toBeTruthy();
-      expect(reg.el.isConnected, def.param).toBe(true);
+      if (def.type === "enum" && def.control === "slider") {
+        const slider = ctrl._sliders[def.param];
+        expect(slider, def.param).toBeTruthy();
+        expect(slider.tagName, def.param).toBe("WAM-SLIDER");
+        expect(slider.isConnected, def.param).toBe(true);
+      } else {
+        const reg = def.type === "enum" ? ctrl._selects[def.param] : ctrl._toggles[def.param];
+        expect(reg, def.param).toBeTruthy();
+        expect(reg.el.isConnected, def.param).toBe(true);
+      }
     }
   });
 
@@ -95,7 +102,11 @@ describe.each(TYPES)("%s schema controls", (tag, Cls) => {
     other.fromJSON(json);
     for (const def of nonNumeric) {
       expect(otherInst[def.param], def.param).toEqual(json.params[def.param]);
-      if (def.type === "enum") expect(other._selects[def.param].el.value, def.param).toBe(String(json.params[def.param]));
+      if (def.type === "enum" && def.control === "slider") {
+        expect(other._sliders[def.param].value, def.param).toEqual(json.params[def.param]);
+      } else if (def.type === "enum") {
+        expect(other._selects[def.param].el.value, def.param).toBe(String(json.params[def.param]));
+      }
     }
   });
 });

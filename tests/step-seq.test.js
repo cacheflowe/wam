@@ -166,4 +166,58 @@ describe("wam-step-seq toggleStep", () => {
     expect(entry.ctrl._seq._noteSelects[0].selectedIndex).toBeGreaterThanOrEqual(0);
     pg.remove();
   });
+
+  it("renders <wam-slider size='xs'> for step probability & ratchet and .wam-check switch checkboxes for Acc", () => {
+    const seq = document.createElement("wam-step-seq");
+    document.body.appendChild(seq);
+    seq.init({
+      steps: Array.from({ length: 16 }, () => ({ active: true, note: 60, accent: false, probability: 1, ratchet: 1 })),
+      noteOptions: [["C4", 60]],
+      accent: true,
+      probability: true,
+      ratchet: true,
+    });
+
+    expect(seq.querySelectorAll('input[type="range"]')).toHaveLength(0);
+    expect(seq.querySelectorAll("select.wass-ratchet")).toHaveLength(0);
+
+    const accSwitches = seq.querySelectorAll('label.wam-check.wass-accent > input[type="checkbox"]');
+    expect(accSwitches).toHaveLength(16);
+    accSwitches[0].checked = true;
+    accSwitches[0].dispatchEvent(new Event("change", { bubbles: true }));
+    expect(seq.steps[0].accent).toBe(true);
+
+    const steps = seq.querySelectorAll(".wass-step");
+    for (const idx of [0, 4, 8, 12]) expect(steps[idx].hasAttribute("data-beat")).toBe(true);
+    for (const idx of [1, 2, 3]) expect(steps[idx].hasAttribute("data-beat")).toBe(false);
+
+    const probSliders = seq.querySelectorAll(".wass-probability wam-slider");
+    expect(probSliders).toHaveLength(16);
+    expect(probSliders[0].getAttribute("size")).toBe("xs");
+    expect(probSliders[0].getAttribute("label")).toBe("prob");
+    expect(probSliders[0].getAttribute("unit")).toBe("%");
+    expect(probSliders[0].formatValue(100)).toBe("100%");
+
+    probSliders[0].beginEdit();
+    const input = probSliders[0].querySelector("input.wam-bpm-input");
+    input.value = "45";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(seq.steps[0].probability).toBeCloseTo(0.45, 2);
+
+    const ratchSliders = seq.querySelectorAll(".wass-ratchet wam-slider");
+    expect(ratchSliders).toHaveLength(16);
+    expect(ratchSliders[0].getAttribute("size")).toBe("xs");
+    expect(ratchSliders[0].getAttribute("label")).toBe("ratch");
+    expect(ratchSliders[0].getAttribute("min")).toBe("1");
+    expect(ratchSliders[0].getAttribute("max")).toBe("3");
+    expect(ratchSliders[0].getAttribute("unit")).toBe("x");
+    expect(ratchSliders[0].formatValue(2)).toBe("2x");
+
+    ratchSliders[0].beginEdit();
+    const rInput = ratchSliders[0].querySelector("input.wam-bpm-input");
+    rInput.value = "3";
+    rInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(seq.steps[0].ratchet).toBe(3);
+    seq.remove();
+  });
 });

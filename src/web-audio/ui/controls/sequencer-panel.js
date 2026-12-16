@@ -8,6 +8,7 @@
  * (like the upcoming tracker) can share without private reach-ins.
  */
 import { createCtrl, createSection } from "../controls-factory.js";
+import "../slider.js";
 import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
@@ -112,7 +113,7 @@ export class SequencerPanel {
     compactBtn.type = "button";
     compactBtn.textContent = "Compact";
     compactBtn.className = "wam-toggle-btn wam-title-toggle";
-    compactBtn.title = "Hide per-step note/probability/ratchet controls — fits more steps per row on small screens.";
+    compactBtn.setAttribute("data-tooltip", "Hide per-step note/probability/ratchet controls — fits more steps per row on small screens.");
     compactBtn.addEventListener("click", () => {
       if (!this.seq) return;
       this.seq.compact = !this.seq.compact;
@@ -125,7 +126,7 @@ export class SequencerPanel {
     pianoRollBtn.textContent = "Roll";
     pianoRollBtn.className = "wam-toggle-btn wam-title-toggle";
     pianoRollBtn.setAttribute("data-piano-roll-toggle", "");
-    pianoRollBtn.title = "Toggle Piano Roll / Slice Lane sequencer view";
+    pianoRollBtn.setAttribute("data-tooltip", "Toggle Piano Roll / Slice Lane sequencer view");
     pianoRollBtn.hidden = true;
     pianoRollBtn.addEventListener("click", () => this.setPianoRollOpen(!this._pianoRollActive));
 
@@ -177,16 +178,24 @@ export class SequencerPanel {
 
     const addNum = (label, tooltip, min, max, initial, paramKey, refKey) => {
       const wrap = createCtrl(label, { tooltip });
-      const input = document.createElement("input");
-      input.type = "number";
-      input.min = String(min);
-      input.max = String(max);
-      input.value = String(initial);
-      input.className = "wam-num-input";
-      input.addEventListener("change", () => {
-        this.seq?.setPatternParams({ [paramKey]: parseInt(input.value, 10) });
+      const input = document.createElement("wam-slider");
+      input.setAttribute("size", "md");
+      input.setAttribute("param", paramKey);
+      input.setAttribute("label", "");
+      input.setAttribute("min", String(min));
+      input.setAttribute("max", String(max));
+      input.setAttribute("step", "1");
+      input.setAttribute("default", String(initial));
+      input.value = initial;
+      input.className = "wam-num-slider";
+      const commit = (val) => {
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n)) return;
+        this.seq?.setPatternParams({ [paramKey]: n });
         this._host._emitChange();
-      });
+      };
+      input.addEventListener("slider-input", (e) => commit(e.detail.value));
+      input.addEventListener("change", () => commit(input.value));
       wrap.appendChild(input);
       seqCtrl.appendChild(wrap);
       this[refKey] = input;

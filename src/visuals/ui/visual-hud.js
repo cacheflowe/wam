@@ -10,6 +10,7 @@
  * - Hotkeys footer
  */
 import "./visual-sync-panel.js";
+import "../../web-audio/ui/bpm.js";
 import { DEFAULT_SIM_SLOTS } from "../engine/mock-simulator.js";
 
 const CSS = /* css */ `
@@ -406,8 +407,7 @@ export class WamVisualHud extends HTMLElement {
         <span class="vhud-card-label">Offline Groove Simulator [Space]</span>
         <button type="button" class="vhud-btn" data-vhud-sim-toggle>▶ Start Techno Groove</button>
         <div class="vhud-row" style="justify-content:space-between">
-          <span data-vhud-sim-bpm-label>BPM (128)</span>
-          <input type="range" min="70" max="175" step="1" value="128" style="flex:1;margin:0" data-vhud-sim-bpm />
+          <wam-bpm param="bpm" label="BPM" min="70" max="175" step="1" value="128" data-vhud-sim-bpm style="width:100%"></wam-bpm>
         </div>
       </div>
       <div class="vhud-card">
@@ -416,7 +416,6 @@ export class WamVisualHud extends HTMLElement {
       </div>
     `;
     this._simToggleBtn = wrap.querySelector("[data-vhud-sim-toggle]");
-    this._simBpmLabel = wrap.querySelector("[data-vhud-sim-bpm-label]");
     this._simBpmInput = wrap.querySelector("[data-vhud-sim-bpm]");
     const padsEl = wrap.querySelector("[data-vhud-sim-pads]");
 
@@ -432,8 +431,8 @@ export class WamVisualHud extends HTMLElement {
     }
 
     this._simToggleBtn.addEventListener("click", () => this._config.sim?.toggle());
-    this._simBpmInput.addEventListener("input", (e) => {
-      this._config.sim?.setBpm(Number(e.target.value));
+    this._simBpmInput.addEventListener("slider-input", (e) => {
+      this._config.sim?.setBpm(Number(e.detail.value));
     });
     return wrap;
   }
@@ -577,9 +576,8 @@ export class WamVisualHud extends HTMLElement {
     if (sim) {
       this._simToggleBtn.textContent = simRunning ? "■ Stop Simulator" : "▶ Start Techno Groove";
       this._simToggleBtn.style.borderColor = simRunning ? "#22c55e" : "#475569";
-      this._simBpmLabel.textContent = `BPM (${sim.bpm})`;
-      if (document.activeElement !== this._simBpmInput) {
-        this._simBpmInput.value = String(sim.bpm);
+      if (!this._simBpmInput.editing && !this._simBpmInput.dragging) {
+        this._simBpmInput.value = sim.bpm;
       }
     }
 

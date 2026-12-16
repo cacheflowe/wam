@@ -7,7 +7,8 @@ import { Events } from "../global/events.js";
 import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
 import { VisibilityGate } from "./visibility-gate.js";
-import { attachRangeFineDrag, startRelativeDrag } from "./drag-control.js";
+import { startRelativeDrag } from "./drag-control.js";
+import "./slider.js";
 import { createDragSounds, playUiSound } from "./ui-sounds.js";
 
 /**
@@ -140,22 +141,26 @@ export class WamMixer extends HTMLElement {
     }
 
     // Spring-loaded proportional trim slider (0.5x..1.5x)
-    const trimSlider = document.createElement("input");
-    trimSlider.type = "range";
+    const trimSlider = document.createElement("wam-slider");
     trimSlider.className = "wam-mix-trim-range";
-    trimSlider.min = "0.5";
-    trimSlider.max = "1.5";
-    trimSlider.step = "0.01";
-    trimSlider.value = "1";
-    trimSlider.title = "Drag to scale all track levels up or down together";
+    trimSlider.setAttribute("size", "xs");
+    trimSlider.setAttribute("param", "trim");
+    trimSlider.setAttribute("label", "×");
+    trimSlider.setAttribute("min", "0.5");
+    trimSlider.setAttribute("max", "1.5");
+    trimSlider.setAttribute("step", "0.01");
+    trimSlider.setAttribute("default", "1");
+    trimSlider.setAttribute("data-no-undo", "");
+    trimSlider.value = 1;
+    trimSlider.title = "Drag or click to scale all track levels up or down together";
     let baseVols = null;
     trimSlider.addEventListener("pointerdown", () => {
       this._dragging = true;
       baseVols = controls.map((c) => c?.volume ?? 0.25);
     });
-    trimSlider.addEventListener("input", () => {
+    trimSlider.addEventListener("slider-input", (e) => {
       if (!baseVols) baseVols = controls.map((c) => c?.volume ?? 0.25);
-      const ratio = parseFloat(trimSlider.value) || 1;
+      const ratio = Number(e.detail.value) || 1;
       controls.forEach((c, idx) => {
         if (!c?.setVolume) return;
         const next = Math.max(0, Math.min(1, baseVols[idx] * ratio));
@@ -165,13 +170,11 @@ export class WamMixer extends HTMLElement {
     });
     const finishTrim = () => {
       baseVols = null;
-      trimSlider.value = "1";
+      trimSlider.value = 1;
       this._dragging = false;
       this.render();
     };
-    trimSlider.addEventListener("change", finishTrim);
-    trimSlider.addEventListener("pointerup", finishTrim);
-    attachRangeFineDrag(trimSlider);
+    trimSlider.addEventListener("slider-end", finishTrim);
     trim.appendChild(trimSlider);
 
     head.append(title, trim);

@@ -70,11 +70,20 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     expect(highCell.hasAttribute("data-accent")).toBe(true);
 
     const ratSel = roll.querySelector('[data-pr-prop="ratchet"]');
+    expect(ratSel.tagName.toLowerCase()).toBe("wam-slider");
+    expect(ratSel.closest(".wam-ctrl")?.querySelector("label[data-tooltip]")).toBeTruthy();
     ratSel.value = "3";
     ratSel.dispatchEvent(new Event("change", { bubbles: true }));
     expect(ctrl.sequencer.steps[3].ratchet).toBe(3);
 
+    const lenSel = roll.querySelector('[data-pr-prop="length"]');
+    expect(lenSel.tagName.toLowerCase()).toBe("wam-slider");
+    expect(lenSel.closest(".wam-ctrl")?.querySelector("label[data-tooltip]")).toBeTruthy();
+
     const probInput = roll.querySelector('[data-pr-prop="probability"]');
+    expect(probInput.tagName.toLowerCase()).toBe("wam-slider");
+    expect(probInput.closest(".wam-ctrl")?.querySelector("label[data-tooltip]")).toBeTruthy();
+    expect(roll.querySelectorAll('input[type="range"]')).toHaveLength(0);
     probInput.value = "50";
     probInput.dispatchEvent(new Event("change", { bubbles: true }));
     expect(ctrl.sequencer.steps[3].probability).toBeCloseTo(0.5, 2);
@@ -177,7 +186,7 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
 
       const lenSel = roll.querySelector('[data-pr-prop="length"]');
       expect(lenSel).toBeTruthy();
-      expect(lenSel.value).toBe("1");
+      expect(Number(lenSel.value)).toBe(1);
 
       // Set length to 4 steps -> steps 3, 4, 5 show [data-tail] bar on the same note row
       lenSel.value = "4";
@@ -253,6 +262,8 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
       flushGestures();
       expect(ctrl.sequencer.steps[0].locks).toEqual({ detune: 0 });
       expect(roll.querySelector('[data-pr-lock-chip="detune"]')).toBeTruthy();
+      expect(roll.querySelector('[data-pr-lock-input="detune"]')?.tagName.toLowerCase()).toBe("wam-slider");
+      expect(roll.querySelectorAll('input[type="range"]')).toHaveLength(0);
       const lockedCell = roll.querySelector(`.wam-pr-cell[data-pr-step="0"][data-pr-note="${note}"]`);
       expect(lockedCell.hasAttribute("data-locked")).toBe(true);
       expect(lockedCell.textContent).toContain("◆");
@@ -452,5 +463,39 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     } finally {
       stopUndo();
     }
+  });
+
+  it("highlights the entire pitch row (sticky label + step cells) while hovering the piano roll", () => {
+    const ctx = new AudioContext();
+    const mono = new WebAudioSynthMono(ctx);
+    const ctrl = document.createElement("wam-synth-mono-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(mono, ctx, {});
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+
+    const roll = ctrl._seqPanel.pianoRoll;
+    const grid = roll.querySelector(".wam-pr-grid");
+    const rowMidis = roll._rows.map(([, m]) => m);
+    expect(rowMidis.length).toBeGreaterThanOrEqual(2);
+    const [mA, mB] = rowMidis;
+
+    const cellA = roll.querySelector(`.wam-pr-cell[data-pr-note="${mA}"][data-pr-step="4"]`);
+    cellA.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+
+    expect(roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${mA}"]`).hasAttribute("data-row-hover")).toBe(true);
+    const cellsA = [...roll.querySelectorAll(`.wam-pr-cell[data-pr-note="${mA}"]`)];
+    expect(cellsA.every((c) => c.hasAttribute("data-row-hover"))).toBe(true);
+    expect(roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${mB}"]`).hasAttribute("data-row-hover")).toBe(false);
+
+    // Moving to another row shifts the highlight cleanly
+    const lblB = roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${mB}"]`);
+    lblB.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    expect(roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${mA}"]`).hasAttribute("data-row-hover")).toBe(false);
+    expect(lblB.hasAttribute("data-row-hover")).toBe(true);
+    expect([...roll.querySelectorAll(`.wam-pr-cell[data-pr-note="${mB}"]`)].every((c) => c.hasAttribute("data-row-hover"))).toBe(true);
+
+    // Leaving the grid clears all row hover highlights
+    grid.dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }));
+    expect(roll.querySelectorAll("[data-row-hover]")).toHaveLength(0);
   });
 });

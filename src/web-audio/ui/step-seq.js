@@ -36,10 +36,10 @@
 import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/sequencer-conditions.js";
 import { NOTE_NAMES } from "../global/scales.js";
 import { injectStepSeqCSS } from "./step-seq-css.js";
+import "./slider.js";
 
 /** Steps per bar / editing page. */
 const BAR_STEPS = 16;
-import { attachRangeFineDrag } from "./drag-control.js";
 
 function formatCustomNoteLabel(midi, noteOptions) {
   if (noteOptions.length > 0 && noteOptions.every(([lbl]) => /^S\d+$/i.test(lbl))) {
@@ -195,6 +195,8 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._steps.forEach((step, i) => {
       const el = document.createElement("div");
       el.className = `wass-step ${this._stepClass}`;
+      if (i % 4 === 0) el.setAttribute("data-beat", "");
+      if (i > 0 && i % BAR_STEPS === 0) el.setAttribute("data-bar-start", "");
 
       // Step number
       const num = document.createElement("div");
@@ -228,66 +230,79 @@ export default class WebAudioStepSeq extends HTMLElement {
       el.appendChild(noteSelect);
       this._noteSelects.push(noteSelect);
 
-      // Accent checkbox (optional)
+      // Accent toggle switch (optional)
       if (this._hasAccent) {
-        const accentLabel = document.createElement("label");
-        accentLabel.className = "wass-accent";
-        accentLabel.title = "Accent — louder with stronger filter sweep";
-        const accentChk = document.createElement("input");
-        accentChk.type = "checkbox";
-        accentChk.checked = step.accent ?? false;
-        accentChk.addEventListener("change", () => {
-          this._steps[i].accent = accentChk.checked;
+        const accLabel = document.createElement("label");
+        accLabel.className = "wam-check wam-check-compact wass-accent";
+        accLabel.setAttribute("data-tooltip", "Accent — louder with stronger filter sweep");
+        const accChk = document.createElement("input");
+        accChk.type = "checkbox";
+        accChk.checked = !!step.accent;
+        accChk.addEventListener("change", () => {
+          this._steps[i].accent = accChk.checked;
           this._dispatch(i);
         });
-        accentLabel.appendChild(accentChk);
-        accentLabel.appendChild(document.createTextNode("Acc"));
-        el.appendChild(accentLabel);
-        this._accentChks.push(accentChk);
+        const accText = document.createElement("span");
+        accText.textContent = "Acc";
+        accLabel.append(accChk, accText);
+        el.appendChild(accLabel);
+        this._accentChks.push(accChk);
       }
 
       // Probability slider (optional)
       if (this._hasProbability) {
         const probLabel = document.createElement("label");
         probLabel.className = "wass-probability";
-        probLabel.title = "Fire probability (0–100%)";
-        const probInput = document.createElement("input");
-        probInput.type = "range";
-        probInput.min = "0";
-        probInput.max = "100";
-        probInput.step = "1";
+        probLabel.title = "Fire probability (0–100%) — drag or click to type";
+        const probInput = document.createElement("wam-slider");
+        probInput.className = "wass-prob";
+        probInput.setAttribute("size", "xs");
+        probInput.setAttribute("param", "probability");
+        probInput.setAttribute("label", "prob");
+        probInput.setAttribute("min", "0");
+        probInput.setAttribute("max", "100");
+        probInput.setAttribute("step", "1");
+        probInput.setAttribute("unit", "%");
+        probInput.setAttribute("default", "100");
+        probInput.setAttribute("data-no-undo", "");
         probInput.value = Math.round((step.probability ?? 1) * 100);
-        probInput.addEventListener("input", () => {
-          this._steps[i].probability = parseInt(probInput.value) / 100;
-        });
-        probInput.addEventListener("change", () => {
-          this._steps[i].probability = parseInt(probInput.value) / 100;
+        probInput.addEventListener("slider-input", (e) => {
+          this._steps[i].probability = e.detail.value / 100;
           this._dispatch(i);
         });
-        attachRangeFineDrag(probInput);
         probLabel.appendChild(probInput);
         el.appendChild(probLabel);
         this._probabilityInputs.push(probInput);
       }
 
-      // Ratchet selector (optional)
+      // Ratchet slider (optional)
       if (this._hasRatchet) {
-        const ratchetSelect = document.createElement("select");
-        ratchetSelect.className = "wass-ratchet";
-        ratchetSelect.title = "Ratchet — subdivide trigger into repeats";
-        [1, 2, 3].forEach((val) => {
-          const opt = document.createElement("option");
-          opt.value = val;
-          opt.textContent = `${val}x`;
-          if (val === (step.ratchet ?? 1)) opt.selected = true;
-          ratchetSelect.appendChild(opt);
-        });
-        ratchetSelect.addEventListener("change", () => {
-          this._steps[i].ratchet = parseInt(ratchetSelect.value);
+        const ratchetLabel = document.createElement("label");
+        ratchetLabel.className = "wass-ratchet";
+        ratchetLabel.setAttribute("data-tooltip", "Ratchet — subdivide trigger into repeats (1×–3×)");
+        const ratchetInput = document.createElement("wam-slider");
+        ratchetInput.className = "wass-ratchet-slider";
+        ratchetInput.setAttribute("size", "xs");
+        ratchetInput.setAttribute("param", "ratchet");
+        ratchetInput.setAttribute("label", "ratch");
+        ratchetInput.setAttribute("min", "1");
+        ratchetInput.setAttribute("max", "3");
+        ratchetInput.setAttribute("step", "1");
+        ratchetInput.setAttribute("unit", "x");
+        ratchetInput.setAttribute("default", "1");
+        ratchetInput.setAttribute("data-no-undo", "");
+        ratchetInput.value = step.ratchet ?? 1;
+        const commitRat = (val) => {
+          const ratchet = Math.max(1, Math.min(3, Math.round(Number(val)) || 1));
+          if (this._steps[i].ratchet === ratchet) return;
+          this._steps[i].ratchet = ratchet;
           this._dispatch(i);
-        });
-        el.appendChild(ratchetSelect);
-        this._ratchetSelects.push(ratchetSelect);
+        };
+        ratchetInput.addEventListener("slider-input", (e) => commitRat(e.detail.value));
+        ratchetInput.addEventListener("change", () => commitRat(ratchetInput.value));
+        ratchetLabel.appendChild(ratchetInput);
+        el.appendChild(ratchetLabel);
+        this._ratchetSelects.push(ratchetInput);
       }
 
       // Conditions selector (optional)
@@ -329,56 +344,58 @@ export default class WebAudioStepSeq extends HTMLElement {
       // Play every N bars
       const playEveryDiv = document.createElement("div");
       playEveryDiv.className = "wass-pattern-control";
-      const playEveryLabel = document.createElement("label");
-      playEveryLabel.textContent = "Play";
-      const playEveryInput = document.createElement("input");
-      playEveryInput.type = "number";
-      playEveryInput.min = "1";
-      playEveryInput.max = "16";
+      const playEveryInput = document.createElement("wam-slider");
+      playEveryInput.setAttribute("size", "xs");
+      playEveryInput.setAttribute("param", "playEvery");
+      playEveryInput.setAttribute("label", "Play");
+      playEveryInput.setAttribute("min", "1");
+      playEveryInput.setAttribute("max", "16");
+      playEveryInput.setAttribute("step", "1");
+      playEveryInput.setAttribute("default", "1");
       playEveryInput.value = this._patternParams.playEvery;
-      playEveryInput.addEventListener("change", () => {
-        this._patternParams.playEvery = parseInt(playEveryInput.value);
+      playEveryInput.addEventListener("slider-input", (e) => {
+        this._patternParams.playEvery = Math.round(e.detail.value);
         this._dispatchPatternChange();
       });
       const playEveryOf = document.createElement("span");
       playEveryOf.textContent = "of N bars";
-      playEveryDiv.appendChild(playEveryLabel);
-      playEveryDiv.appendChild(playEveryInput);
-      playEveryDiv.appendChild(playEveryOf);
+      playEveryDiv.append(playEveryInput, playEveryOf);
       controlsDiv.appendChild(playEveryDiv);
 
       // Rotation offset
       const rotationDiv = document.createElement("div");
       rotationDiv.className = "wass-pattern-control";
-      const rotationLabel = document.createElement("label");
-      rotationLabel.textContent = "Rotate";
-      const rotationInput = document.createElement("input");
-      rotationInput.type = "number";
-      rotationInput.min = "0";
-      rotationInput.max = "15";
+      const rotationInput = document.createElement("wam-slider");
+      rotationInput.setAttribute("size", "xs");
+      rotationInput.setAttribute("param", "rotationOffset");
+      rotationInput.setAttribute("label", "Rotate");
+      rotationInput.setAttribute("min", "0");
+      rotationInput.setAttribute("max", "15");
+      rotationInput.setAttribute("step", "1");
+      rotationInput.setAttribute("default", "0");
       rotationInput.value = this._patternParams.rotationOffset;
-      rotationInput.addEventListener("change", () => {
-        this._patternParams.rotationOffset = parseInt(rotationInput.value);
+      rotationInput.addEventListener("slider-input", (e) => {
+        this._patternParams.rotationOffset = Math.round(e.detail.value);
         this._dispatchPatternChange();
       });
       const rotationSteps = document.createElement("span");
       rotationSteps.textContent = "steps every";
-      const rotationIntervalInput = document.createElement("input");
-      rotationIntervalInput.type = "number";
-      rotationIntervalInput.min = "1";
-      rotationIntervalInput.max = "16";
+      const rotationIntervalInput = document.createElement("wam-slider");
+      rotationIntervalInput.setAttribute("size", "xs");
+      rotationIntervalInput.setAttribute("param", "rotationIntervalBars");
+      rotationIntervalInput.setAttribute("label", "Every");
+      rotationIntervalInput.setAttribute("min", "1");
+      rotationIntervalInput.setAttribute("max", "16");
+      rotationIntervalInput.setAttribute("step", "1");
+      rotationIntervalInput.setAttribute("default", "1");
       rotationIntervalInput.value = this._patternParams.rotationIntervalBars;
-      rotationIntervalInput.addEventListener("change", () => {
-        this._patternParams.rotationIntervalBars = parseInt(rotationIntervalInput.value);
+      rotationIntervalInput.addEventListener("slider-input", (e) => {
+        this._patternParams.rotationIntervalBars = Math.round(e.detail.value);
         this._dispatchPatternChange();
       });
       const rotationBars = document.createElement("span");
       rotationBars.textContent = "bars";
-      rotationDiv.appendChild(rotationLabel);
-      rotationDiv.appendChild(rotationInput);
-      rotationDiv.appendChild(rotationSteps);
-      rotationDiv.appendChild(rotationIntervalInput);
-      rotationDiv.appendChild(rotationBars);
+      rotationDiv.append(rotationInput, rotationSteps, rotationIntervalInput, rotationBars);
       controlsDiv.appendChild(rotationDiv);
 
       this.appendChild(controlsDiv);
@@ -427,38 +444,13 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._barBtns = [];
     this._followBtn = null;
     if (this._bar >= this.barCount) this._bar = this.barCount - 1;
-    if (this.barCount > 1) {
-      const bars = document.createElement("div");
-      bars.className = "wass-bars";
-      for (let b = 0; b < this.barCount; b++) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "wass-bar";
-        btn.textContent = String(b + 1);
-        btn.title = `Bar ${b + 1}: steps ${b * BAR_STEPS + 1}–${(b + 1) * BAR_STEPS}`;
-        btn.addEventListener("click", () => this.setBar(b));
-        bars.appendChild(btn);
-        this._barBtns.push(btn);
-      }
-      const follow = document.createElement("button");
-      follow.type = "button";
-      follow.className = "wass-follow";
-      follow.textContent = "Follow";
-      follow.title = "Show the bar that's playing";
-      follow.toggleAttribute("data-active", this._follow);
-      follow.addEventListener("click", () => (this.follow = !this._follow));
-      bars.appendChild(follow);
-      this._followBtn = follow;
-      this.prepend(bars);
-      this._barsEl = bars;
-    }
     this._applyBar();
   }
 
   _applyBar() {
-    const multi = this.barCount > 1;
-    this._stepEls.forEach((el, i) => {
-      el.hidden = multi && Math.floor(i / BAR_STEPS) !== this._bar;
+    // Render all 16-step rows stacked vertically in the grid (hardware barCount/bar paging stays intact).
+    this._stepEls.forEach((el) => {
+      el.hidden = false;
     });
     this._paintBars();
   }
@@ -685,11 +677,15 @@ export default class WebAudioStepSeq extends HTMLElement {
     const sel = this._noteSelects[i];
     if (sel) this._syncNoteSelect(sel, step, i);
     const chk = this._accentChks[i];
-    if (chk) chk.checked = step.accent ?? false;
+    if (chk) chk.checked = !!step.accent;
     const probInput = this._probabilityInputs[i];
-    if (probInput) probInput.value = Math.round((step.probability ?? 1) * 100);
+    if (probInput && !probInput.editing && !probInput.dragging) {
+      probInput.value = Math.round((step.probability ?? 1) * 100);
+    }
     const ratchetSel = this._ratchetSelects[i];
-    if (ratchetSel) ratchetSel.value = step.ratchet ?? 1;
+    if (ratchetSel && !ratchetSel.editing && !ratchetSel.dragging) {
+      ratchetSel.value = step.ratchet ?? 1;
+    }
     const condSel = this._conditionSelects[i];
     if (condSel) condSel.value = normalizeCondition(step.conditions);
   }

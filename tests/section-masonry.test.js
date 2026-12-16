@@ -206,8 +206,8 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       files: [{ label: "Break", file: "audio/samples/breaks/funky-drummer-loop-8.wav" }],
     });
     const loopSec = [...looperCtrl.querySelectorAll(".wam-section")].find((s) => secTitle(s) === "Loop");
-    // Folder (hidden with a single folder) + Loop + Speed + Subdivision
-    expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(4);
+    // Folder (hidden with a single folder) + Loop + Speed + Subdivision (discrete slider)
+    expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select, wam-slider").length).toBe(4);
 
     const samplerCtrl = document.createElement("wam-sample-player-controls");
     document.body.appendChild(samplerCtrl);

@@ -48,13 +48,15 @@ export function injectInputLearnCSS() {
   const style = document.createElement("style");
   style.textContent = `
     wam-slider.wam-input-bound,
-    wam-knob.wam-input-bound {
+    wam-knob.wam-input-bound,
+    wam-bpm.wam-input-bound {
       outline: 1px solid rgba(102, 255, 102, 0.45);
       outline-offset: 2px;
       border-radius: 5px;
     }
     wam-slider.wam-input-learning,
-    wam-knob.wam-input-learning {
+    wam-knob.wam-input-learning,
+    wam-bpm.wam-input-learning {
       outline: 2px solid #6f6;
       outline-offset: 2px;
       border-radius: 5px;
@@ -92,6 +94,13 @@ export function paramPosition(controls, param) {
   const el = controls?._learnRegistry?.[param];
   if (el) {
     const v = parseFloat(el.value);
+    const discrete = el.values;
+    if (Array.isArray(discrete) && discrete.length) {
+      if (!Number.isFinite(v)) return null;
+      const norm = typeof el._normOf === "function" ? el._normOf(v) : 0;
+      const display = typeof el.formatValue === "function" ? el.formatValue(v) : String(v);
+      return { value: Math.max(0, Math.min(1, norm)), display };
+    }
     const min = parseFloat(el.getAttribute("min") ?? "0");
     const max = parseFloat(el.getAttribute("max") ?? "1");
     if (!Number.isFinite(v) || max === min) return null;
@@ -281,14 +290,19 @@ export const InputLearnMixin = {
     return true;
   },
 
-  /** Map a normalized 0..1 input value onto a control's min/max (with log + step). */
+  /** Map a normalized 0..1 input value onto a control's discrete values or min/max (with log + step). */
   _inputValueToControlValue(detail, control) {
     const norm = detail?.value;
     if (norm == null) return null;
+    const clamped = Math.max(0, Math.min(1, norm));
+    const discrete = control?.values;
+    if (Array.isArray(discrete) && discrete.length) {
+      const idx = Math.min(discrete.length - 1, Math.floor(clamped * discrete.length));
+      return discrete[idx];
+    }
     const min = parseFloat(control.getAttribute("min") ?? "0");
     const max = parseFloat(control.getAttribute("max") ?? "1");
     const step = parseFloat(control.getAttribute("step") ?? "0.01");
-    const clamped = Math.max(0, Math.min(1, norm));
     let value = scaleFromNormalized(clamped, min, max, control.getAttribute("scale"));
     if (Number.isFinite(step) && step > 0) value = Math.round(value / step) * step;
     return Math.max(min, Math.min(max, value));
@@ -297,7 +311,8 @@ export const InputLearnMixin = {
   _setControlValueFromInput(control, param, value) {
     markUserGesture(control); // hardware / MIDI edit: let the value HUD + undo see it (automation is ignored)
     control.value = value;
-    const eventName = control.tagName.toLowerCase() === "wam-slider" ? "slider-input" : "knob-input";
+    const tag = control.tagName.toLowerCase();
+    const eventName = tag === "wam-slider" || tag === "wam-bpm" ? "slider-input" : "knob-input";
     control.dispatchEvent(
       new CustomEvent(eventName, {
         bubbles: true,
