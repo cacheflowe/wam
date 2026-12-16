@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import { undoHistory } from "../src/web-audio/global/undo-history.js";
 
 describe("PresetCurator workbench", () => {
   let ctx;
@@ -11,6 +12,7 @@ describe("PresetCurator workbench", () => {
 
   beforeEach(() => {
     localStorage.clear();
+    undoHistory.clear();
     ctx = new AudioContext();
     synth = new WebAudioSynthAcid(ctx);
     ctrl = document.createElement("wam-synth-acid-controls");
@@ -24,7 +26,7 @@ describe("PresetCurator workbench", () => {
     ctrl?.remove();
   });
 
-  it("keeps live Playground instruments slim by omitting curation workbench and section locks by default", () => {
+  it("keeps live Playground instruments slim by omitting curation workbench while providing per-section randomize buttons", () => {
     const liveCtrl = document.createElement("wam-synth-acid-controls");
     document.body.appendChild(liveCtrl);
     liveCtrl.bind(new WebAudioSynthAcid(ctx), ctx, { color: "#8f0" });
@@ -38,16 +40,24 @@ describe("PresetCurator workbench", () => {
     const ioLabels = [...liveCtrl.querySelectorAll(".wam-preset-io-actions button")].map((b) => b.textContent);
     expect(ioLabels).toEqual(["💾 Save", "⬇", "⬆"]);
 
-    // Heavy curation UI & per-section lock icons omitted in live performance mode
+    // Heavy curation UI & legacy lock icons omitted; per-section randomize buttons attached to randomizable sections
     expect(liveCtrl.querySelector(".wam-curate-panel")).toBeNull();
     expect(liveCtrl.querySelectorAll(".wam-lock-btn")).toHaveLength(0);
+    const sectionRandBtns = [...liveCtrl.querySelectorAll(".wam-section-rand-btn")];
+    expect(sectionRandBtns.length).toBeGreaterThan(0);
+    expect(sectionRandBtns.some((b) => b.dataset.sectionRand === "Filter")).toBe(true);
+    // Non-randomizable section (Octave has rand: false) gets no section randomize button
+    expect(sectionRandBtns.some((b) => b.dataset.sectionRand === "Octave")).toBe(false);
+    // Preset / Randomize / Save-Load sections themselves do not get section randomize buttons
+    expect(liveCtrl.querySelectorAll(".wam-preset-section .wam-section-rand-btn")).toHaveLength(0);
     liveCtrl.remove();
   });
 
-  it("renders ◀ ▶ preset steppers, section locks, and toggles the curation workbench in curationMode", () => {
+  it("renders ◀ ▶ preset steppers, per-section randomize buttons, and toggles the curation workbench in curationMode", () => {
     const stepBtns = ctrl.querySelectorAll(".wam-preset-row .wam-preset-step");
     expect(stepBtns.length).toBe(2);
-    expect(ctrl.querySelectorAll(".wam-lock-btn").length).toBeGreaterThan(0);
+    expect(ctrl.querySelectorAll(".wam-lock-btn")).toHaveLength(0);
+    expect(ctrl.querySelectorAll(".wam-section-rand-btn").length).toBeGreaterThan(0);
     expect(curator.el.hidden).toBe(true);
 
     ctrl._presetPanel.curateBtn.click();
@@ -55,16 +65,11 @@ describe("PresetCurator workbench", () => {
     expect(ctrl._presetPanel.curateBtn.hasAttribute("data-active")).toBe(true);
   });
 
-  it("generates 8 random and mutated candidates while respecting section locks", () => {
-    // Lock cutoff so Gen 8 / Breed 8 leave it untouched
-    ctrl._presetPanel.soundLocks.add("cutoff");
-    const lockedCutoff = synth.cutoff;
-
+  it("generates 8 random and mutated candidates", () => {
     const cands = curator.generateCandidates("random", 8);
     expect(cands).toHaveLength(8);
     expect(curator.activeCandidate).toBe(0);
     expect(cands[0].visited).toBe(true);
-    expect(synth.cutoff).toBe(lockedCutoff);
 
     // Step through candidates
     curator.stepCandidate(1);
@@ -74,7 +79,48 @@ describe("PresetCurator workbench", () => {
     // Breed 8 around current sound
     const bred = curator.generateCandidates("mutate", 8);
     expect(bred).toHaveLength(8);
-    expect(synth.cutoff).toBe(lockedCutoff);
+  });
+
+  it("selectively randomizes only a section's params and supports sound + global undo", () => {
+    const filterRandBtn = ctrl.querySelector('.wam-section-rand-btn[data-section-rand="Filter"]');
+    expect(filterRandBtn).toBeTruthy();
+
+    const beforeCutoff = synth.cutoff;
+    const beforeRes = synth.resonance;
+    const beforeEnvMod = synth.envMod;
+    const beforeDecay = synth.decay;
+    const beforeOctave = synth.octaveOffset;
+    const beforeWave = synth.wave;
+
+    // Click until at least one Filter param moves (avoids tiny chance of identical quantized draw)
+    let moved = false;
+    for (let i = 0; i < 4 && !moved; i++) {
+      filterRandBtn.click();
+      moved =
+        synth.cutoff !== beforeCutoff ||
+        synth.resonance !== beforeRes ||
+        synth.envMod !== beforeEnvMod;
+    }
+    expect(moved).toBe(true);
+
+    // Unrelated sections stay untouched
+    expect(synth.decay).toBe(beforeDecay);
+    expect(synth.octaveOffset).toBe(beforeOctave);
+    expect(synth.wave).toBe(beforeWave);
+
+    // Global undo restores step-by-step back to the starting patch
+    while (undoHistory.canUndo) undoHistory.undo();
+    expect(synth.cutoff).toBe(beforeCutoff);
+    expect(synth.resonance).toBe(beforeRes);
+    expect(synth.envMod).toBe(beforeEnvMod);
+
+    // Local sound undo also restores after a single section randomize
+    filterRandBtn.click();
+    expect(ctrl.canUndoSound).toBe(true);
+    ctrl.undoSound();
+    expect(synth.cutoff).toBe(beforeCutoff);
+    expect(synth.resonance).toBe(beforeRes);
+    expect(synth.envMod).toBe(beforeEnvMod);
   });
 
   it("saves presets with tag pills directly to repo without modal prompts, then tosses and restores", async () => {

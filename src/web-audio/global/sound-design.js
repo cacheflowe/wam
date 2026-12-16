@@ -25,8 +25,13 @@ function isLocked(def, locks) {
   return !!locks && (locks.has(def.param) || (def.group && locks.has(def.group)));
 }
 
+/** Is this param included in an `only` allowlist (by its own name or by its group)? */
+function inOnly(def, only) {
+  return !only || only.has(def.param) || (def.group && only.has(def.group));
+}
+
 /** Can randomize/mutate touch this param at all? */
-const isRandomizable = (def, locks) => def.rand !== false && !isLocked(def, locks);
+const isRandomizable = (def, locks, only) => def.rand !== false && !isLocked(def, locks) && inOnly(def, only);
 
 /** Pick an enum option, honoring `rand.weights`. */
 function pickOption(def, rng) {
@@ -54,13 +59,15 @@ function normRange(def) {
  * @param {object} current          Current values (copied; locked params kept).
  * @param {object} [o]
  * @param {Set<string>} [o.locks]   Param names and/or group names to leave alone.
+ * @param {Iterable<string>} [o.only]  Optional allowlist of param names and/or group names to randomize.
  * @param {() => number} [o.rng]
  * @param {(v: object) => object} [o.constrain]  Cross-param fix-ups.
  */
-export function randomizeValues(params, current, { locks = null, rng = Math.random, constrain = null } = {}) {
+export function randomizeValues(params, current, { locks = null, only = null, rng = Math.random, constrain = null } = {}) {
+  const onlySet = only ? (only instanceof Set ? only : new Set(only)) : null;
   const next = { ...current };
   for (const def of params) {
-    if (!isRandomizable(def, locks)) continue;
+    if (!isRandomizable(def, locks, onlySet)) continue;
     const type = def.type ?? "number";
     if (type === "number") {
       const [lo, hi] = normRange(def);
@@ -82,11 +89,12 @@ export function randomizeValues(params, current, { locks = null, rng = Math.rand
  * Enums switch (weighted) with probability ∝ amount. amount 0 = identity.
  * @param {number} amount  0..1 — see MUTATE_AMOUNTS.
  */
-export function mutateValues(params, current, amount, { locks = null, rng = Math.random, constrain = null } = {}) {
+export function mutateValues(params, current, amount, { locks = null, only = null, rng = Math.random, constrain = null } = {}) {
   const next = { ...current };
   if (!(amount > 0)) return next;
+  const onlySet = only ? (only instanceof Set ? only : new Set(only)) : null;
   for (const def of params) {
-    if (!isRandomizable(def, locks)) continue;
+    if (!isRandomizable(def, locks, onlySet)) continue;
     const type = def.type ?? "number";
     const value = current[def.param];
     if (type === "number") {

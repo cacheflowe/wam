@@ -36,7 +36,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
 | `controls/jam.js` | jam binding / keys / trigger notification, jam-learn input interception |
-| `controls/preset-panel.js` | standalone `PresetPanel` — slim live performance controls by default (`◀ ▶` steppers, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`); opt-in `options.curationMode` attaches per-section `🔒` randomize locks and full curation management |
+| `controls/preset-panel.js` | standalone `PresetPanel` — slim live performance controls by default (`◀ ▶` steppers, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`) plus per-section `⚄` selective randomize buttons on every randomizable Ctrl section; opt-in `options.curationMode` enables full curation management |
 | `controls/preset-curator.js` | `PresetCurator` workbench (`🎲 Gen 8` / `≈ Breed 8` candidate pills, 1-click tag pills, modal-free `💾 Save`, 1-click `✕ Toss` + `↶ Restore`), hosted by `#preset-lab` (`src/app/preset-lab.js`) or inline when `curationMode: true` |
 | `controls/presets.js` | thin prototype facade delegating to `this._presetPanel` |
 | `controls/sound-design-ui.js` | thin prototype facade exposing `SoundDesignControls` API (`randomizeSound`, `canUndoSound`, etc.) |
@@ -162,7 +162,7 @@ Global design tokens and theme presets live in [`ui/theme-css.js`](../src/web-au
 - **Built-in theme presets (`WAM_THEMES`)**: `obsidian` (default), `slate` (`Studio Slate`), `analog` (`Warm Analog`), `terminal` (`Phosphor`), `contrast` (`High Contrast`), and `monolith` (`Monolith` — mid-contrast monochrome graphite with `0px` radii). `applyTheme(id)` sets `<html data-wam-theme="...">`, persists to `localStorage` (`wam_theme`), and fires `Events.THEME_CHANGE`; Playground exposes a compact `<select data-theme-select>` switcher in `.wam-topbar-tools` right after `♪ Songs`.
 - **Complete panel token coverage**: semantic surface, border, text, shadow, and UI accent tokens (`--wam-bg-*`, `--wam-border-*`, `--wam-text-*`, `--wam-ui-accent*`, `--wam-font-*`, `--wam-radius-*`, `--wam-select-scrub-icon*`) drive controls/FX panels as well as standalone tool panels (`<wam-mixer>`, `<wam-tracker>`, `<wam-step-seq>`, `<wam-piano-roll>`, `<wam-drawer>`, `<wam-value-hud>`, hardware maps, Playground, and Preset Lab).
 - **2-Tier Control Height Grid (Option A)**:
-  - Section headers (`.wam-section > .wam-title`): fixed `min-height: var(--wam-section-title-h)` (`18px`), aligning plain titles, `.wam-title-row` toggles, and `.wam-title-lockable` buttons identically.
+  - Section headers (`.wam-section > .wam-title`): fixed `min-height: var(--wam-section-title-h)` (`18px`), aligning plain titles and `.wam-title-row` header controls (`.wam-section-rand-btn`, `.wam-title-toggle`) identically.
   - Control labels (`.wam-section-controls .wam-ctrl > label` & `.wam-knob-label`): `var(--wam-label-h)` (`12px`) + `var(--wam-label-gap)` (`2px`).
   - **Compact tier (`42px` total = `12px` label + `2px` gap + `28px` `--wam-ctrl-h-compact`)**: used in `.wam-pattern-row`, `.wam-preset-section`, and `[data-density="compact"]` so `Humanize` `xs` knobs (`28px` dial), sequencer selects/num-inputs/action buttons (`28px`), and `Patterns` tab + mini-strip (`19px + 2px + 7px = 28px`) share the exact same height.
   - **Standard tier (`58px` total = `12px` label + `2px` gap + `44px` `--wam-ctrl-h-std`)**: default in `Ctrl` & `FX` sections so standard knobs (`32px` SVG + `2px` gap + `10px` value readout = `44px` body), full-height buttons/selects/sliders (`44px`), EQ graph canvas (`58px`), and 2-row horizontal `.wam-enum-stack` dropdowns (`2 × 27px + 4px = 58px`) align cleanly.
@@ -396,7 +396,7 @@ Every Controls component implements:
 
 ```js
 toJSON()   // → { params, fx, muted, soloed, pan, jamBinding, midiParamBindings, speedMultiplier,
-           //     patternParams, sections, patterns, chain, [evolveEnabled], [soundLocks], … }
+           //     patternParams, sections, patterns, chain, [evolveEnabled], … }
 fromJSON() // ← restores all of it; missing keys keep defaults
 ```
 
@@ -495,7 +495,7 @@ The second pattern skips the channel strip, so `volume` lands on the instrument'
 
 Zero-dependency, Cuelume-inspired Web Audio micro-sounds synthesized live with short oscillator and filtered-noise transients (no asset files). Works across desktop, iOS Safari, and Android:
 
-- **Routing:** `setUiSoundContext(ctx, dest)` registers an existing `AudioContext` and output node (`this._media.input` in Playground, so UI sounds bypass Master FX and the audio recorder while still playing through `MediaSessionBridge` on iOS). Outside Playground, `playUiSound()` falls back to a shared `AudioContext` when available.
+- **Routing & playback suppression:** `setUiSoundContext(ctx, dest, { isPlaying })` registers an existing `AudioContext`, output node (`this._media.input` in Playground, so UI sounds bypass Master FX and the audio recorder while still playing through `MediaSessionBridge` on iOS), and live playback check. UI sounds are automatically suppressed while the transport is playing (`Events.TRANSPORT_PLAY` / `Events.TRANSPORT_STOP` and Playground's `isPlaying` check) so they never overlap with music. Outside Playground, `playUiSound()` falls back to a shared `AudioContext` when available.
 - **Sound palette (`UI_SOUND_PRESETS`):** `tap`, `toggle` (pitch direction reflects `active` state), `select` (pitch-tracked step detent), `notch` (subtle pitch-tracked rotary tick), `edge` (end-stop thump), `center` (bipolar center detent), `press` (hardware pad/transport thump), `open`, `close`, `reset` (double-click / double-tap reset chirp), `success`, and `error`.
 - **Delegated button & drag sounds:** `installButtonSounds()` (installed once on `document` from `injectControlsCSS()` and `src/site/app.js`) triggers on mouse and touch clicks, with `data-ui-sound="preset|off|none"` overrides. `createDragSounds()` drives rate-limited detents for `<wam-knob>`, `<wam-slider>`, `<wam-mixer>` faders/pan bars, and `installSelectTouchScrub()`, while programmatic `.value` updates stay silent.
 - **Preference & toolbar toggle:** `getUiSoundsEnabled()` / `setUiSoundsEnabled()` persist `"1"` / `"0"` under `localStorage` key `wam_ui_sounds` (`UI_SOUNDS_STORAGE_KEY`) and broadcast `Events.UI_SOUNDS_CHANGE`. `<playground-app>` exposes a `🔊 UI FX` / `🔇 UI FX` toggle (`[data-ui-sounds-toggle]`) in the top toolbar for both desktop and mobile. Tests: [tests/ui-sounds.test.js](../tests/ui-sounds.test.js).

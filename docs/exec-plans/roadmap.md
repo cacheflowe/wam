@@ -1,7 +1,7 @@
 # Roadmap
 
 Owner: Justin Gitlin
-Last reviewed: 2026-12-09
+Last reviewed: 2026-12-16
 
 ## Vision
 
@@ -70,6 +70,9 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Global send / return FX bus** | Medium | Shared global send FX buses (Delay, Reverb, plus optional parallel glue/drive, dub filter-delay, stereo chorus/shimmer, and sidechain-ducked wet returns) fed by per-instrument FX send-mix controls |
 | **Visuals curation & polish** | Medium | Review every visual one-by-one (keep / remove / adjust); verify wide-format presentation (HUD grid columns + 3D camera framing landed 2026-12-08, needs per-visual check) |
 | **A/V loop capture hardening** | Medium | More real-world testing, more visual arrangements for export, and performance/fidelity optimization of the app while capturing |
+| **UI component library page & SVG icon system** | Medium | Dedicated page/route to view, develop, normalize, and test all Playground UI components together; audit which components are used where, and replace UI emojis with SVGs from an existing icon library rather than hand-drawing custom icons *(notes below under UI Component Library & Icon System Notes)* |
+| **Piano Roll UX & interaction improvements** | Medium | Direct click-and-drag note length drawing/resizing in `<wam-piano-roll>` ([piano-roll.js](../../src/web-audio/ui/piano-roll.js)) instead of relying only on the Length dropdown, expanded usable octave range above/below current cutoffs, hovered-row pitch highlighting, and hover tooltips on notes matching app tooltips — plus broader piano-roll workflow polish *(notes below under Piano Roll Improvements Notes)* |
+| **Multi-touch UI control handling** | Medium | Proper simultaneous multi-finger interaction across touchscreen UI controls (knobs, faders, pads, selects, toggles) via independent `pointerId` tracking and touch-gesture hygiene; pairs with the UI component library page as a test playground *(notes below under Multi-Touch UI Controls Notes)* |
 | **Multi-user jamming surface** | Future | Transport sync exists; see [../design-docs/sync-architecture.md](../design-docs/sync-architecture.md) for remaining phases |
 | **npm package publication** | Low | Named module exports per instrument |
 
@@ -127,6 +130,26 @@ Open questions to discuss before planning:
 - Is a score a new JSON format, or an extension of song JSON?
 - Export: render audio only (offline, like the benchmark path), or mux the audio back into the video? The A/V loop exporter's WebM/MP4 capture might be reusable.
 - Markers/cues on the video (hit points) that notes can snap to.
+
+### UI Component Library & Icon System Notes (2026-12-16)
+
+- **Dedicated component library / workbench page:** add a page or hash route (alongside `#playground-app`) that renders all UI components used in the instrument playground in one place (`<wam-knob>`, controls, selects, toggles, step sequencer, piano roll, FX unit, modals, Value HUD, toasts, etc.) across themes and states.
+- **Visibility & normalization:** audit which components are used across which UIs, compare sizing/spacing/behavior side by side to normalize inconsistencies, and provide an isolated test bed for iterating on components (including testing multi-touch control behavior on touchscreen devices).
+- **SVG icon system (replace emojis):** replace ad-hoc UI emoji glyphs with SVGs from an existing SVG icon library (e.g., Lucide, Tabler, Phosphor — select during planning) rather than hand-drawing custom icons.
+
+### Piano Roll Improvements Notes (2026-12-16)
+
+- **Direct note-length drawing / resizing:** click-and-drag horizontally to draw multi-step notes directly in `<wam-piano-roll>` ([piano-roll.js](../../src/web-audio/ui/piano-roll.js)) (and/or resize existing note tails) rather than relying solely on the Length dropdown.
+- **Expanded octave range:** revisit the upper and lower octave cutoffs so notes above and below the main octaves remain accessible when needed.
+- **Hover row highlight:** highlight the entire pitch row under the pointer (and its keyboard label) so it is immediately clear which note you are targeting across wide patterns.
+- **Note hover tooltips:** display note details on hover (pitch, step, length, velocity/accent, parameter locks, etc.), consistent with tooltips elsewhere in the app.
+- **Broader workflow polish (discuss):** flag `<wam-piano-roll>` as a high-value UI surface for additional enhancements when this work is picked up (e.g., auditioning, multi-note selection/transpose, velocity/length editing ergonomics).
+
+### Multi-Touch UI Controls Notes (2026-12-16)
+
+- **Simultaneous multi-finger control:** allow players on phones/tablets to manipulate multiple UI controls at once (e.g., turning two knobs simultaneously, riding mixer faders while toggling steps/mutes, or playing pads while tweaking FX).
+- **Pointer & gesture audit:** review drag/touch handlers across controls (`drag-control.js`, `<wam-knob>`, sliders, step/pad grids, `<select>` touch-scrub) to eliminate shared singleton drag state, track active interactions per `pointerId` with `setPointerCapture`, and tighten `touch-action` rules so concurrent touches don't collide or trigger page scroll/zoom.
+- **Component library test bed:** use the planned UI component library page to test and verify multi-touch behavior across all controls side by side on touchscreen hardware.
 
 ### Humanization (remaining)
 

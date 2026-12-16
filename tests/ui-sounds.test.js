@@ -6,6 +6,8 @@ import {
   getUiSoundsEnabled,
   setUiSoundsEnabled,
   setUiSoundContext,
+  isUiSoundsSuppressedByTransport,
+  setUiSoundsTransportPlaying,
   playUiSound,
   createDragSounds,
   installButtonSounds,
@@ -288,7 +290,7 @@ describe("Web Audio UI sounds (ui/ui-sounds.js)", () => {
       <button class="disabled-btn" type="button" disabled>Disabled</button>
     `;
     document.body.appendChild(box);
-    installButtonSounds(box);
+    installButtonSounds(document);
 
     // Mouse click works too
     box.querySelector(".plain-btn").click();
@@ -337,5 +339,66 @@ describe("Web Audio UI sounds (ui/ui-sounds.js)", () => {
     const oscSpy = vi.spyOn(pg._ctx, "createOscillator");
     expect(playUiSound("tap")).toBe(true);
     expect(oscSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("suppresses UI sounds while the transport is playing (via events or isPlaying callback)", () => {
+    const ctx = new AudioContext();
+    let playingFlag = false;
+    setUiSoundContext(ctx, ctx.destination, { isPlaying: () => playingFlag });
+    const oscSpy = vi.spyOn(ctx, "createOscillator");
+
+    const box = document.createElement("div");
+    box.innerHTML = `<button class="plain-btn" type="button">Plain</button>`;
+    const knob = document.createElement("wam-knob");
+    knob.setAttribute("param", "cutoff");
+    knob.setAttribute("label", "Cutoff");
+    knob.setAttribute("min", "0");
+    knob.setAttribute("max", "100");
+    knob.setAttribute("step", "1");
+    knob.setAttribute("value", "20");
+    box.appendChild(knob);
+    document.body.appendChild(box);
+    installButtonSounds(document);
+
+    // Works when stopped
+    expect(isUiSoundsSuppressedByTransport()).toBe(false);
+    expect(playUiSound("tap")).toBe(true);
+    expect(oscSpy).toHaveBeenCalledTimes(1);
+
+    // Suppressed via isPlaying() callback
+    oscSpy.mockClear();
+    playingFlag = true;
+    expect(isUiSoundsSuppressedByTransport()).toBe(true);
+    expect(playUiSound("tap")).toBe(false);
+    box.querySelector(".plain-btn").click();
+    knob.querySelector(".wam-knob-svg").dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }),
+    );
+    expect(oscSpy).not.toHaveBeenCalled();
+
+    // Resumes once callback returns false
+    playingFlag = false;
+    expect(isUiSoundsSuppressedByTransport()).toBe(false);
+    box.querySelector(".plain-btn").click();
+    expect(oscSpy).toHaveBeenCalledTimes(1);
+
+    // Suppressed via TRANSPORT_PLAY / TRANSPORT_STOP events
+    oscSpy.mockClear();
+    box.dispatchEvent(new CustomEvent(Events.TRANSPORT_PLAY, { bubbles: true }));
+    expect(isUiSoundsSuppressedByTransport()).toBe(true);
+    expect(playUiSound("press")).toBe(false);
+    box.querySelector(".plain-btn").click();
+    expect(oscSpy).not.toHaveBeenCalled();
+
+    box.dispatchEvent(new CustomEvent(Events.TRANSPORT_STOP, { bubbles: true }));
+    expect(isUiSoundsSuppressedByTransport()).toBe(false);
+    expect(playUiSound("tap")).toBe(true);
+    expect(oscSpy).toHaveBeenCalledTimes(1);
+
+    // Direct helper toggles cleanly too
+    setUiSoundsTransportPlaying(true);
+    expect(playUiSound("tap")).toBe(false);
+    setUiSoundsTransportPlaying(false);
+    expect(playUiSound("tap")).toBe(true);
   });
 });

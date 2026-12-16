@@ -31,8 +31,11 @@ let _enabledOverride = null;
 let _ctx = null;
 let _dest = null;
 let _fallbackCtx = null;
+let _transportPlaying = false;
+let _isPlayingCheck = null;
 const _noiseBuffers = new WeakMap();
 const _installedButtonSoundRoots = new WeakSet();
+const _installedTransportRoots = new WeakSet();
 
 function clamp01(v) {
   return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
@@ -69,14 +72,35 @@ export function setUiSoundsEnabled(enabled, { persist = true } = {}) {
 }
 
 /**
- * Register the app's AudioContext and optional destination node (for example
- * `MediaSessionBridge.input` so UI sounds bypass Master FX and the recorder).
+ * Whether UI sounds are currently muted because the musical transport is playing.
+ */
+export function isUiSoundsSuppressedByTransport() {
+  if (_transportPlaying) return true;
+  try {
+    return Boolean(_isPlayingCheck?.());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Explicitly update transport playback state for UI sound suppression.
+ */
+export function setUiSoundsTransportPlaying(playing) {
+  _transportPlaying = !!playing;
+}
+
+/**
+ * Register the app's AudioContext, optional destination node (for example
+ * `MediaSessionBridge.input` so UI sounds bypass Master FX and the recorder),
+ * and an optional `isPlaying` callback to suppress UI sounds during playback.
  * Pass `null` to clear the registered context.
  */
-export function setUiSoundContext(ctx, destination = null) {
+export function setUiSoundContext(ctx, destination = null, { isPlaying = null } = {}) {
   if (!ctx) {
     _ctx = null;
     _dest = null;
+    _isPlayingCheck = null;
     return;
   }
   if (_fallbackCtx && _fallbackCtx !== ctx) {
@@ -87,6 +111,7 @@ export function setUiSoundContext(ctx, destination = null) {
   }
   _ctx = ctx;
   _dest = destination ?? null;
+  _isPlayingCheck = typeof isPlaying === "function" ? isPlaying : null;
 }
 
 function _resolveContext() {
@@ -169,7 +194,7 @@ function _scheduleNoise(ctx, dest, { start, dur, freq = 2400, q = 1.5, filterTyp
  * Unknown preset names fall back cleanly to `"tap"`.
  */
 export function playUiSound(preset = "tap", options = {}) {
-  if (!getUiSoundsEnabled()) return false;
+  if (!getUiSoundsEnabled() || isUiSoundsSuppressedByTransport()) return false;
   const ctx = _resolveContext();
   if (!ctx || ctx.state === "closed") return false;
   if (ctx.state === "suspended") {
@@ -378,7 +403,17 @@ function _playDefaultButtonSound(el) {
  * checkboxes, and scene cells on `root` (once per root; works for mouse & touch).
  */
 export function installButtonSounds(root = typeof document !== "undefined" ? document : null) {
-  if (!root || _installedButtonSoundRoots.has(root)) return;
+  if (!root) return;
+  if (!_installedTransportRoots.has(root)) {
+    _installedTransportRoots.add(root);
+    root.addEventListener(Events.TRANSPORT_PLAY, () => {
+      _transportPlaying = true;
+    });
+    root.addEventListener(Events.TRANSPORT_STOP, () => {
+      _transportPlaying = false;
+    });
+  }
+  if (_installedButtonSoundRoots.has(root)) return;
   _installedButtonSoundRoots.add(root);
 
   root.addEventListener(
@@ -419,4 +454,6 @@ export function _resetUiSoundsForTests() {
   _ctx = null;
   _dest = null;
   _enabledOverride = null;
+  _transportPlaying = false;
+  _isPlayingCheck = null;
 }

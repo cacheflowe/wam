@@ -171,18 +171,17 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
 
   it("stacks multi-dropdown sections and Sidechain Source + Reduction vertically in .wam-enum-stack", () => {
     const ctx = new AudioContext();
+    const secTitle = (s) => (s.querySelector(".wam-title-text") ?? s.querySelector(".wam-title"))?.textContent?.trim();
 
     const polyCtrl = document.createElement("wam-synth-poly-controls");
     document.body.appendChild(polyCtrl);
     polyCtrl.bind(new WebAudioSynthPoly(ctx), ctx, { color: "#0cf" });
     const polySections = [...polyCtrl.querySelectorAll(".wam-section")];
-    const polyFilter = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "Filter & Drive");
+    const polyFilter = polySections.find((s) => secTitle(s) === "Filter & Drive");
     expect(polyFilter.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(2);
-    const polyLfo1 = polySections.find((s) => s.querySelector(".wam-title")?.textContent === "LFO 1");
+    const polyLfo1 = polySections.find((s) => secTitle(s) === "LFO 1");
     expect(polyLfo1.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
-    const sidechain = polySections.find(
-      (s) => (s.querySelector(".wam-title-text") ?? s.querySelector(".wam-title"))?.textContent === "Sidechain",
-    );
+    const sidechain = polySections.find((s) => secTitle(s) === "Sidechain");
     const scStack = sidechain.querySelector(".wam-enum-stack");
     expect(scStack).toBeTruthy();
     expect(scStack.querySelector("wam-instrument-source-picker")).toBeTruthy();
@@ -191,17 +190,13 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     const fmCtrl = document.createElement("wam-synth-fm-controls");
     document.body.appendChild(fmCtrl);
     fmCtrl.bind(new WebAudioSynthFM(ctx), ctx, { color: "#0cf" });
-    const fmOps = [...fmCtrl.querySelectorAll(".wam-section")].find(
-      (s) => s.querySelector(".wam-title")?.textContent === "FM Operators",
-    );
+    const fmOps = [...fmCtrl.querySelectorAll(".wam-section")].find((s) => secTitle(s) === "FM Operators");
     expect(fmOps.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
 
     const snareCtrl = document.createElement("wam-perc-snare-controls");
     document.body.appendChild(snareCtrl);
     snareCtrl.bind(new WebAudioPercSnare(ctx), ctx, { color: "#f80" });
-    const shellBody = [...snareCtrl.querySelectorAll(".wam-section")].find(
-      (s) => s.querySelector(".wam-title")?.textContent === "Shell Body",
-    );
+    const shellBody = [...snareCtrl.querySelectorAll(".wam-section")].find((s) => secTitle(s) === "Shell Body");
     expect(shellBody.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(2);
 
     const looperCtrl = document.createElement("wam-sample-looper-controls");
@@ -210,9 +205,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       color: "#0af",
       files: [{ label: "Break", file: "audio/samples/breaks/funky-drummer-loop-8.wav" }],
     });
-    const loopSec = [...looperCtrl.querySelectorAll(".wam-section")].find(
-      (s) => s.querySelector(".wam-title")?.textContent === "Loop",
-    );
+    const loopSec = [...looperCtrl.querySelectorAll(".wam-section")].find((s) => secTitle(s) === "Loop");
     // Folder (hidden with a single folder) + Loop + Speed + Subdivision
     expect(loopSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(4);
 
@@ -222,9 +215,7 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
       color: "#0f8",
       files: [{ label: "Kick", file: "audio/samples/kicks/B.DRUM_14.wav" }],
     });
-    const sampleSec = [...samplerCtrl.querySelectorAll(".wam-section")].find(
-      (s) => s.querySelector(".wam-title")?.textContent === "Sample",
-    );
+    const sampleSec = [...samplerCtrl.querySelectorAll(".wam-section")].find((s) => secTitle(s) === "Sample");
     expect(sampleSec.querySelector(".wam-enum-stack")?.querySelectorAll("select").length).toBe(3);
   });
 
@@ -242,7 +233,9 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     looperCtrl.collapsed = false;
 
     const trackedSections = looperCtrl._masonry._allSections();
-    const titles = trackedSections.map((s) => s.querySelector(".wam-title")?.textContent);
+    const titles = trackedSections.map(
+      (s) => (s.querySelector(".wam-title-text") ?? s.querySelector(".wam-title"))?.textContent?.trim(),
+    );
     expect(looperCtrl._topControls.querySelector(".wam-ctrl-bar")).toBeTruthy();
     expect(titles).toContain("Loop");
     expect(titles).toContain("Chop");

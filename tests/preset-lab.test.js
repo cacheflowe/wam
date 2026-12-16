@@ -25,16 +25,18 @@ describe("<preset-lab> dedicated sound curation app", () => {
     expect(app.querySelectorAll(".plab-inst-tab")).toHaveLength(13);
   });
 
-  it("mounts the curator open by default alongside section 🔒 locks on the active instrument", () => {
+  it("mounts the curator open by default alongside per-section randomize buttons on the active instrument", () => {
     const curatorEl = app.querySelector(".plab-workbench .wam-curate-panel");
     expect(curatorEl).toBeTruthy();
     expect(curatorEl.hidden).toBe(false);
 
-    // Active Acid synth has Ctrl + FX expanded and per-section 🔒 locks enabled
+    // Active Acid synth has Ctrl + FX expanded and per-section ⚄ randomize buttons enabled (no legacy locks)
     const hostCtrl = app._ctrl;
     expect(hostCtrl.tagName.toLowerCase()).toBe("wam-synth-acid-controls");
     expect(hostCtrl.collapsed).toBe(false);
-    expect(hostCtrl.querySelectorAll(".wam-lock-btn").length).toBeGreaterThan(0);
+    expect(hostCtrl.querySelectorAll(".wam-lock-btn")).toHaveLength(0);
+    expect(hostCtrl.querySelectorAll(".wam-section-rand-btn").length).toBeGreaterThan(0);
+    expect([...app.querySelectorAll(".plab-btn")].some((b) => b.textContent.includes("Unlock All"))).toBe(false);
 
     // Duplicate inline curator is NOT rendered inside the instrument's own Presets card
     expect(hostCtrl.querySelector(".wam-curate-panel")).toBeNull();

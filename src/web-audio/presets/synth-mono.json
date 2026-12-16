@@ -791,6 +791,108 @@
         "lfoDest": "filter",
         "volume": 0.88
       }
+    },
+    {
+      "name": "Unstable Bass",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "oscType": "triangle",
+        "detune": 0,
+        "unisonVoices": 2,
+        "unisonDetune": 1,
+        "stereoWidth": 0.4,
+        "subGain": 0.43,
+        "portamento": 0.13,
+        "attack": 0.041,
+        "decay": 0.91,
+        "sustain": 0.69,
+        "release": 0.74,
+        "filterType": "lowpass",
+        "filterFreq": 1223,
+        "filterQ": 9.8,
+        "drive": 0.06,
+        "filterEnvAmt": -1,
+        "filterAttack": 0.207,
+        "filterDecay": 0.45,
+        "filterSustain": 0.23,
+        "filterRelease": 0.55,
+        "lfoRate": 1.04,
+        "lfoDepth": 0.05,
+        "lfoShape": "sine",
+        "lfoDest": "pitch",
+        "volume": 0.88
+      }
+    },
+    {
+      "name": "Classic Syn",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "oscType": "sawtooth",
+        "detune": 0,
+        "unisonVoices": 2,
+        "unisonDetune": 19,
+        "stereoWidth": 0.66,
+        "subGain": 0.07,
+        "portamento": 0.01,
+        "attack": 0.04,
+        "decay": 0.58,
+        "sustain": 0.4,
+        "release": 0.8,
+        "filterType": "lowpass",
+        "filterFreq": 2188,
+        "filterQ": 7.9,
+        "drive": 0.06,
+        "filterEnvAmt": 3.8,
+        "filterAttack": 0.013,
+        "filterDecay": 0.42,
+        "filterSustain": 0.53,
+        "filterRelease": 0.16,
+        "lfoRate": 0.29,
+        "lfoDepth": 0.27,
+        "lfoShape": "sine",
+        "lfoDest": "amp",
+        "volume": 0.88
+      }
+    },
+    {
+      "name": "ZeldaTone",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "oscType": "sine",
+        "detune": 0,
+        "unisonVoices": 3,
+        "unisonDetune": 0,
+        "stereoWidth": 0.26,
+        "subGain": 0.43,
+        "portamento": 0.04,
+        "attack": 0.002,
+        "decay": 0.07,
+        "sustain": 0.35,
+        "release": 1.1,
+        "filterType": "lowpass",
+        "filterFreq": 429,
+        "filterQ": 5.8,
+        "drive": 0.09,
+        "filterEnvAmt": 0.8,
+        "filterAttack": 0.135,
+        "filterDecay": 0.49,
+        "filterSustain": 0.6,
+        "filterRelease": 1.46,
+        "lfoRate": 1.76,
+        "lfoDepth": 0.29,
+        "lfoShape": "sine",
+        "lfoDest": "filter",
+        "volume": 0.88
+      }
     }
   ]
 }

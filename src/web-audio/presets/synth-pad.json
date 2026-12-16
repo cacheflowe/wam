@@ -406,6 +406,36 @@
         "lfoDest": "pitch",
         "volume": 0.76
       }
+    },
+    {
+      "name": "Amber Haze",
+      "tags": [
+        "pad",
+        "warm"
+      ],
+      "params": {
+        "oscType": "triangle",
+        "detune2": 19,
+        "stereoWidth": 0.81,
+        "subLevel": 0.02,
+        "attack": 0.64,
+        "decay": 1.45,
+        "sustain": 0.6,
+        "release": 0.83,
+        "filterType": "lowpass",
+        "filterFreq": 820,
+        "filterQ": 1.9,
+        "filterEnvAmt": 0.4,
+        "velToFilter": 0.32,
+        "filterAttack": 0.063,
+        "filterDecay": 1.05,
+        "filterSustain": 0.45,
+        "lfoRate": 2.68,
+        "lfoDepth": 0.11,
+        "lfoShape": "triangle",
+        "lfoDest": "filter",
+        "volume": 0.82
+      }
     }
   ]
 }

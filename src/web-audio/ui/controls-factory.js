@@ -13,6 +13,8 @@ export {
   getUiSoundsEnabled,
   setUiSoundsEnabled,
   setUiSoundContext,
+  isUiSoundsSuppressedByTransport,
+  setUiSoundsTransportPlaying,
   playUiSound,
 } from "./ui-sounds.js";
 

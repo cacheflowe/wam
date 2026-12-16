@@ -65,6 +65,21 @@ describe("randomizeValues", () => {
     expect(byName.decay).toBe(0.5);
   });
 
+  it("supports selective randomization with `only` by group or param name", () => {
+    const rng = seeded(13);
+    const filterOnly = randomizeValues(PARAMS, CURRENT, { rng, only: new Set(["filter"]) });
+    expect(filterOnly.decay).toBe(CURRENT.decay);
+    expect(filterOnly.wave).toBe(CURRENT.wave);
+    expect(filterOnly.octave).toBe(CURRENT.octave);
+    expect(filterOnly.cutoff !== CURRENT.cutoff || filterOnly.res !== CURRENT.res).toBe(true);
+
+    const decayOnly = randomizeValues(PARAMS, CURRENT, { rng, only: ["decay"] });
+    expect(decayOnly.cutoff).toBe(CURRENT.cutoff);
+    expect(decayOnly.res).toBe(CURRENT.res);
+    expect(decayOnly.wave).toBe(CURRENT.wave);
+    expect(decayOnly.decay).not.toBe(CURRENT.decay);
+  });
+
   it("applies the constrain hook and does not mutate the input", () => {
     const input = { ...CURRENT };
     const v = randomizeValues(PARAMS, input, { rng: seeded(1), constrain: (x) => ({ ...x, res: 0 }) });
@@ -104,6 +119,14 @@ describe("mutateValues", () => {
   it("never touches rand:false params", () => {
     const rng = seeded(6);
     for (let i = 0; i < 100; i++) expect(mutateValues(PARAMS, CURRENT, 1, { rng }).octave).toBe(1);
+  });
+
+  it("supports selective mutation with `only` by group or param name", () => {
+    const rng = seeded(17);
+    const filterOnly = mutateValues(PARAMS, CURRENT, 1, { rng, only: new Set(["filter"]) });
+    expect(filterOnly.decay).toBe(CURRENT.decay);
+    expect(filterOnly.wave).toBe(CURRENT.wave);
+    expect(filterOnly.cutoff !== CURRENT.cutoff || filterOnly.res !== CURRENT.res).toBe(true);
   });
 });
 

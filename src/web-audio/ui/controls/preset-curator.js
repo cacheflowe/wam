@@ -74,7 +74,7 @@ export class PresetCurator {
       const genBar = document.createElement("div");
       genBar.className = "wam-curate-row";
 
-      const genBtn = this._mkBtn("🎲 Gen 8", "Generate 8 fresh random patches (respects section locks)", () => {
+      const genBtn = this._mkBtn("🎲 Gen 8", "Generate 8 fresh random patches", () => {
         this.generateCandidates("random", 8);
       });
       const breedBtn = this._mkBtn("≈ Breed 8", "Generate 8 mutations around the current sound", () => {
@@ -254,7 +254,7 @@ export class PresetCurator {
     if (!this._panel.hasSchema || !this._instrument) return [];
     const Cls = this._instrument.constructor;
     const seed = captureValues(this._instrument);
-    const opts = { locks: this._panel.soundLocks ?? null, constrain: Cls.constrain?.bind(Cls) };
+    const opts = { constrain: Cls.constrain?.bind(Cls) };
     const amt = parseFloat(this._panel.mutateAmountSelect?.value) || MUTATE_AMOUNTS.medium;
 
     this.candidates = Array.from({ length: count }, () => ({

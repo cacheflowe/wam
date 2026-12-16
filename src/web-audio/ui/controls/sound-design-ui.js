@@ -11,12 +11,6 @@ export class SoundDesignControls {
   get _soundHistory() {
     return this._presetPanel.history;
   }
-  get _soundLocks() {
-    return this._presetPanel.soundLocks;
-  }
-  set _soundLocks(v) {
-    this._presetPanel.soundLocks = v;
-  }
   get hasSoundSchema() {
     return this._presetPanel.hasSchema;
   }
@@ -29,11 +23,11 @@ export class SoundDesignControls {
   _recordSound() {
     return this._presetPanel.recordSound();
   }
-  _attachSectionLocks(root) {
-    return this._presetPanel.attachLocks(root);
+  _attachSectionRandomizers(root) {
+    return this._presetPanel.attachSectionRandomizers(root);
   }
-  _paintSectionLocks() {
-    return this._presetPanel.paintLocks();
+  randomizeSection(params, label) {
+    return this._presetPanel.randomizeSection(params, label);
   }
   mutate(amount = MUTATE_AMOUNTS.medium) {
     return this._presetPanel.mutate(amount);

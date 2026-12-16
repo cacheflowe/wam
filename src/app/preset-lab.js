@@ -660,18 +660,6 @@ export default class PresetLabApp extends HTMLElement {
     const curateTools = document.createElement("div");
     curateTools.className = "plab-card-tools";
 
-    const unlockBtn = document.createElement("button");
-    unlockBtn.type = "button";
-    unlockBtn.className = "plab-btn";
-    unlockBtn.textContent = "🔓 Unlock All";
-    unlockBtn.title = "Clear all section 🔒 locks on the active instrument";
-    unlockBtn.addEventListener("click", () => {
-      const panel = this._ctrl?._presetPanel;
-      if (!panel) return;
-      panel.soundLocks.clear();
-      panel.paintLocks();
-    });
-
     const exportBtn = document.createElement("button");
     exportBtn.type = "button";
     exportBtn.className = "plab-btn";
@@ -679,7 +667,7 @@ export default class PresetLabApp extends HTMLElement {
     exportBtn.title = "Copy local user presets for this instrument to clipboard";
     exportBtn.addEventListener("click", () => this._ctrl?._presetPanel?.exportAllUserPresets());
 
-    curateTools.append(unlockBtn, exportBtn);
+    curateTools.append(exportBtn);
     curateHead.append(curateTitle, curateTools);
 
     this._curatorSlot = document.createElement("div");
@@ -687,7 +675,7 @@ export default class PresetLabApp extends HTMLElement {
     const shortcuts = document.createElement("div");
     shortcuts.className = "plab-shortcuts";
     shortcuts.innerHTML =
-      `<kbd>Hold Space / Hit</kbd> Sustain · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Lock sections below with <kbd>🔒</kbd>`;
+      `<kbd>Hold Space / Hit</kbd> Sustain · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Randomize sections below with <kbd>⚄</kbd>`;
 
     curateCard.append(curateHead, this._curatorSlot, shortcuts);
 

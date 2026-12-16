@@ -172,7 +172,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._buildControls(this._topControls, this._seqControls, mkSlider, ctx, options);
     this._buildCtrlSectionBar(options);
     this._buildSeqSectionBar(options);
-    if (options.curationMode || options.sectionLocks) this._attachSectionLocks(this._topControls);
+    this._attachSectionRandomizers(this._topControls);
     this._wireControlInput();
 
     this._fxUnit = this._createFxUnit(this._topControls, ctx, options);

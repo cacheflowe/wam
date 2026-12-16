@@ -41,7 +41,6 @@ export class SerializationControls {
       ...(Object.keys(this._paramBindings ?? {}).length ? { midiParamBindings: { ...this._paramBindings } } : {}),
       speedMultiplier: this._seqPanel.speedMultiplier,
       ...(this.__evolver && !this.__evolver.enabled ? { evolveEnabled: false } : {}),
-      ...(this._presetPanel.soundLocks?.size ? { soundLocks: [...this._presetPanel.soundLocks] } : {}),
       // Last loaded preset: the dropdown shows it and knob reset (double-click) targets its values.
       ...(this._presetPanel.loadedName ? { preset: this._presetPanel.loadedName } : {}),
       patternParams: this._seqPanel.seq?.getPatternParams(),
@@ -93,9 +92,7 @@ export class SerializationControls {
     this._restorePresetName(obj.preset);
     this._restoreExtra(obj);
     this._restoreSequencer(obj);
-    this._presetPanel.soundLocks = new Set(obj.soundLocks ?? []);
     if (obj.evolveEnabled === false && this.evolver) this.evolver.enabled = false;
-    this._presetPanel.paintLocks();
     if (obj.fx) this._fxUnit?.fromJSON(obj.fx);
     if (obj.muted != null) this._muteHandle?.setMuted(obj.muted);
     if (obj.soloed != null) {

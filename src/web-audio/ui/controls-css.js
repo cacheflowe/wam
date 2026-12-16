@@ -108,14 +108,31 @@ export function injectControlsCSS() {
     .wam-title-toggle {
       height: 17px; min-height: 17px; padding: 0 6px; font-size: 0.62rem; line-height: 1;
     }
-    .wam-title-lockable { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-    .wam-lock-btn {
-      all: unset; cursor: pointer; font-size: 0.7rem; line-height: 1;
-      opacity: 0.3; filter: grayscale(1); transition: opacity 0.15s;
+    .wam-section-rand-btn {
+      all: unset;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      line-height: 1;
+      padding: 1px 3px;
+      border-radius: var(--wam-radius-pill, 3px);
+      color: var(--wam-text-muted, rgba(255, 255, 255, 0.5));
+      opacity: 0.55;
+      touch-action: manipulation;
+      transition: opacity 0.15s, color 0.15s, background 0.15s, transform 0.1s;
     }
-    .wam-lock-btn:hover { opacity: 0.8; }
-    .wam-lock-btn[data-locked] { opacity: 1; filter: none; }
-    .wam-section[data-locked] { border-style: dashed; }
+    .wam-section-rand-btn:hover {
+      opacity: 1;
+      color: var(--slider-accent, var(--wam-text-primary, #fff));
+      background: var(--wam-bg-hover, rgba(255, 255, 255, 0.08));
+    }
+    .wam-section-rand-btn:active { transform: scale(0.9); }
+    .wam-section-rand-btn:focus-visible {
+      outline: 1px solid var(--slider-accent, var(--wam-accent, #7cf));
+      opacity: 1;
+    }
     .wam-section-controls {
       --wam-ctrl-h: var(--wam-ctrl-h-std, 44px);
       --wam-slot-h: var(--wam-slot-h-std, 58px);
