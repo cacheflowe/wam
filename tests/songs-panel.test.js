@@ -186,4 +186,81 @@ describe("playground keeps the song name through edits", () => {
     expect(Date.parse(state.modified)).toBeGreaterThan(Date.parse(song.created));
     app.remove();
   });
+
+  it("arrangement-save immediately persists the new songName in autosave", async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await import("../src/app/playground.js");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    await Promise.resolve();
+
+    await app._applyState({ songName: "Old Song", instruments: [] }, { save: true });
+    app._autosave.save();
+    expect(app._autosave.load().state.songName).toBe("Old Song");
+
+    let capturedState = null;
+    app._libraryEl.dispatchEvent(
+      new CustomEvent("arrangement-save", {
+        detail: { name: "Renamed Song", callback: (s) => (capturedState = s) },
+      }),
+    );
+
+    expect(capturedState.songName).toBe("Renamed Song");
+    expect(app._autosave.load().state.songName).toBe("Renamed Song");
+    app.remove();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("arrangement-load keeps the row name even when state.songName is null", async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await import("../src/app/playground.js");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    await Promise.resolve();
+
+    app._libraryEl.dispatchEvent(
+      new CustomEvent("arrangement-load", {
+        detail: { name: "Wobbler", state: { songName: null, instruments: [] } },
+      }),
+    );
+    await Promise.resolve();
+
+    expect(app._currentSongName).toBe("Wobbler");
+    expect(app._libraryEl._nameInput.value).toBe("Wobbler");
+    expect(app._getState().songName).toBe("Wobbler");
+    app.remove();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("queueing a song while playing keeps title input clean and Stop restores the playing song name", async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await import("../src/app/playground.js");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    await Promise.resolve();
+
+    await app._applyState({ songName: "Current Track", instruments: [] }, { save: false });
+    app._transportEl.play();
+
+    app._libraryEl.dispatchEvent(
+      new CustomEvent("arrangement-load", {
+        detail: { name: "Queued Track", state: { songName: "Queued Track", instruments: [] } },
+      }),
+    );
+
+    expect(app._currentSongName).toBe("Current Track (Next: Queued Track)");
+    expect(app._libraryEl._nameInput.value).toBe("Current Track");
+
+    app._transportEl.stop();
+    expect(app._currentSongName).toBe("Current Track");
+    expect(app._libraryEl._nameInput.value).toBe("Current Track");
+    app.remove();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 });

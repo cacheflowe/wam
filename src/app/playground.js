@@ -967,16 +967,18 @@ export default class PlaygroundApp extends HTMLElement {
     this._libraryEl = document.createElement("wam-arrangement-library");
     this._libraryEl.addEventListener("arrangement-save", (e) => {
       this._setCurrentSongName(e.detail.name);
+      this._autosave?.save?.();
       e.detail.callback(this._getState());
     });
     this._libraryEl.addEventListener("arrangement-load", (e) => {
+      const nextName = e.detail.name || e.detail.state?.songName || null;
       if (this._transportEl.playing) {
         this._queuedState = e.detail.state;
-        this._queuedSongName = e.detail.name;
-        this._setCurrentSongName(this._currentSongName + ` (Next: ${e.detail.name})`);
+        this._queuedSongName = nextName;
+        const base = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || "";
+        this._setCurrentSongName(base ? `${base} (Next: ${nextName})` : `(Next: ${nextName})`);
       } else {
-        this._setCurrentSongName(e.detail.name);
-        this._applyState(e.detail.state);
+        this._applyState({ ...e.detail.state, songName: nextName });
       }
     });
     this._libraryEl.addEventListener("arrangement-export", (e) => {
@@ -2151,8 +2153,9 @@ export default class PlaygroundApp extends HTMLElement {
       // Clear any queued song so we don't accidentally load it on next play
       if (this._queuedState) {
         this._queuedState = null;
-        this._setCurrentSongName(this._queuedSongName); // Restore intended next name
         this._queuedSongName = null;
+        const base = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
+        this._setCurrentSongName(base);
       }
 
       // Pending instruments never played; move them to active so stop/reset hits them too
@@ -2184,10 +2187,11 @@ export default class PlaygroundApp extends HTMLElement {
       }
       // Process DJ style arrangement chaining over measure boundary
       if (step === 0 && this._queuedState) {
-        this._applyState(this._queuedState);
-        this._setCurrentSongName(this._queuedSongName);
+        const queuedState = this._queuedState;
+        const queuedName = this._queuedSongName || queuedState?.songName || null;
         this._queuedState = null;
         this._queuedSongName = null;
+        this._applyState({ ...queuedState, songName: queuedName });
       }
 
       // Activate pending instruments on bar boundary so they start in phase
@@ -2714,8 +2718,9 @@ export default class PlaygroundApp extends HTMLElement {
     }
     this._songEdited = false;
     // Lock screen shows the playing song, not the "(Next: …)" queue label.
-    this._media?.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
-    if (this._currentSongName) this._libraryEl?.syncSongName?.(this._currentSongName);
+    const cleanName = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
+    this._media?.setTitle(cleanName);
+    if (cleanName) this._libraryEl?.syncSongName?.(cleanName);
     else this._libraryEl?.clearSongName?.();
     this._syncSongLabel();
     this._syncNewSongButtons?.();
