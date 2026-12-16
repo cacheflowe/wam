@@ -118,17 +118,48 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(sources[1].stops.length).toBe(beforeStops);
     });
 
-    it("computes playbackRate from tempoSync and semitone pitch", () => {
+    it("computes playbackRate from tempoSync, speedMultiplier, and semitone pitch and scales slice duration", () => {
+      expect(slicer.speedMultiplier).toBe(1);
+
       slicer.bars = 1; // 2s buffer = 1 bar @ 120 BPM
       slicer.bpm = 180;
       slicer.tempoSync = true;
       slicer.pitch = 12; // +1 octave = 2x
-      // (180 / 120) * 2 = 3.0
+      // (180 / 120) * 1 * 2 = 3.0
       expect(slicer.playbackRate).toBeCloseTo(3.0, 3);
 
+      // speedMultiplier scales playbackRate on top of tempoSync & pitch
+      slicer.speedMultiplier = 0.5;
+      expect(slicer.playbackRate).toBeCloseTo(1.5, 3);
+      slicer.speedMultiplier = 2;
+      expect(slicer.playbackRate).toBeCloseTo(6.0, 3);
+      slicer.pitch = 0;
+      slicer.bpm = 120;
+      slicer.speedMultiplier = 0.25;
+      expect(slicer.playbackRate).toBeCloseTo(0.25, 3);
+      slicer.speedMultiplier = 16;
+      expect(slicer.playbackRate).toBeCloseTo(16.0, 3);
+
+      // Works with tempoSync = false too
       slicer.tempoSync = false;
       slicer.pitch = 0;
+      slicer.speedMultiplier = 1;
       expect(slicer.playbackRate).toBeCloseTo(1.0, 3);
+      slicer.speedMultiplier = 2;
+      expect(slicer.playbackRate).toBeCloseTo(2.0, 3);
+
+      // trigger() passes scaled playbackRate and adjusts stop time (realDur = sliceBufDur / rate)
+      // 2s buffer / 16 slices = 0.125s per slice
+      slicer.gate = 1.0;
+      slicer.speedMultiplier = 0.5;
+      slicer.trigger(48, null, 0.9, 1.0, { reverse: false });
+      expect(sources[0].node.playbackRate.value).toBeCloseTo(0.5, 5);
+      expect(sources[0].stops[0][0]).toBeCloseTo(1.0 + 0.25 + 0.005, 5);
+
+      slicer.speedMultiplier = 2;
+      slicer.trigger(48, null, 0.9, 2.0, { reverse: false });
+      expect(sources[1].node.playbackRate.value).toBeCloseTo(2.0, 5);
+      expect(sources[1].stops[0][0]).toBeCloseTo(2.0 + 0.0625 + 0.005, 5);
     });
 
     it("triggerSequenceStep supports ratchets", () => {
@@ -201,6 +232,17 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       );
       expect(trigSpy).toHaveBeenCalledWith(5, 0.92);
 
+      // Speed multiplier select renders ×0.25..×16, updates numeric property, and round-trips independently of seq speedMultiplier
+      const speedSel = ctrl._selects.speedMultiplier.el;
+      expect([...speedSel.options].map((o) => o.textContent)).toEqual([
+        "×0.25", "×0.5", "×1", "×2", "×4", "×8", "×16",
+      ]);
+      speedSel.value = "0.5";
+      speedSel.dispatchEvent(new Event("change"));
+      expect(slicer.speedMultiplier).toBe(0.5);
+
+      ctrl.speedMultiplier = 2; // sequencer step speed (top-level), distinct from params.speedMultiplier
+
       // Embedded sample + JSON round-trip preserves pool, file, fileData, and params
       await ctrl.loadEmbeddedSample("custom-break.wav", TINY_WAV_URI);
       slicer.pitch = -3;
@@ -209,6 +251,8 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(saved.fileData).toBe(TINY_WAV_URI);
       expect(saved.params.slices).toBe(8);
       expect(saved.params.pitch).toBe(-3);
+      expect(saved.params.speedMultiplier).toBe(0.5);
+      expect(saved.speedMultiplier).toBe(2);
 
       const slicer2 = new WebAudioSampleSlicer(ctx);
       const ctrl2 = document.createElement("wam-sample-slicer-controls");
@@ -217,8 +261,103 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       ctrl2.fromJSON(saved);
       expect(slicer2.slices).toBe(8);
       expect(slicer2.pitch).toBe(-3);
+      expect(slicer2.speedMultiplier).toBe(0.5);
+      expect(ctrl2._selects.speedMultiplier.el.value).toBe("0.5");
+      expect(ctrl2.speedMultiplier).toBe(2);
       expect(ctrl2._seq.noteOptions).toHaveLength(8);
       expect(slicer2.getSampleDataUri("custom-break.wav")).toBe(TINY_WAV_URI);
+
+      // Legacy state without params.speedMultiplier restores to legacyDefault 1
+      const legacy = structuredClone(saved);
+      delete legacy.params.speedMultiplier;
+      ctrl2.fromJSON(legacy);
+      expect(slicer2.speedMultiplier).toBe(1);
+      expect(ctrl2._selects.speedMultiplier.el.value).toBe("1");
+    });
+
+    it("spaces 1→N straight-fill steps to fit pattern length, bars, slices, and speedMultiplier", async () => {
+      const ctx = makeTwoSecCtx();
+      const slicer = new WebAudioSampleSlicer(ctx);
+      await slicer.loadSample(TINY_WAV_URI, "Amen", "amen_loop_4.wav");
+      const ctrl = document.createElement("wam-sample-slicer-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(slicer, ctx, { title: "Break Slicer", color: "#4f8" });
+
+      // 1 bar, 16 slices, speedMultiplier = 1 -> every step active S1..S16 (stride 1)
+      slicer.bars = 1;
+      slicer.slices = 16;
+      slicer.speedMultiplier = 1;
+      slicer.tempoSync = true;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps).toHaveLength(16);
+      expect(slicer.steps.every((s) => s.active)).toBe(true);
+      expect(slicer.steps.map((s) => s.note)).toEqual(
+        Array.from({ length: 16 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+
+      // 1 bar, 16 slices, half-time (0.5x) -> stride 2 on 16 steps (S1..S8 on even steps)
+      slicer.speedMultiplier = 0.5;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.map((s) => s.active)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i % 2 === 0),
+      );
+      expect(slicer.steps.filter((s) => s.active).map((s) => s.note)).toEqual(
+        Array.from({ length: 8 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+
+      // Across a 32-step pattern at 0.5x -> all 16 slices S1..S16 fit cleanly on even steps
+      ctrl._seqPanel.setPatternLength(32);
+      ctrl.resetStraightPattern();
+      expect(slicer.steps).toHaveLength(32);
+      expect(slicer.steps.filter((s) => s.active).map((s) => s.note)).toEqual(
+        Array.from({ length: 16 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+      ctrl._seqPanel.setPatternLength(16);
+
+      // 2-bar loop, 16 slices: 1x -> stride 2; 2x -> stride 1 (every step active S1..S16)
+      slicer.bars = 2;
+      slicer.speedMultiplier = 1;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.map((s) => s.active)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i % 2 === 0),
+      );
+      slicer.speedMultiplier = 2;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.every((s) => s.active)).toBe(true);
+      expect(slicer.steps.map((s) => s.note)).toEqual(
+        Array.from({ length: 16 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+
+      // 1-bar loop, 8 slices, 1x -> stride 2 (S1..S8 on even steps)
+      slicer.bars = 1;
+      slicer.slices = 8;
+      slicer.speedMultiplier = 1;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.map((s) => s.active)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i % 2 === 0),
+      );
+      expect(slicer.steps.filter((s) => s.active).map((s) => s.note)).toEqual(
+        Array.from({ length: 8 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+
+      // 1-bar loop, 16 slices, 2x -> stepsPerSlice=0.5 clamps to stride 1
+      slicer.slices = 16;
+      slicer.speedMultiplier = 2;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.every((s) => s.active)).toBe(true);
+
+      // tempoSync = false: 2s buffer at 120 BPM (0.125s/step), 8 slices, 0.5x -> 0.5s/slice -> stride 4
+      slicer.tempoSync = false;
+      slicer.bpm = 120;
+      slicer.slices = 8;
+      slicer.speedMultiplier = 0.5;
+      ctrl.resetStraightPattern();
+      expect(slicer.steps.map((s) => s.active)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i % 4 === 0),
+      );
+      expect(slicer.steps.filter((s) => s.active).map((s) => s.note)).toEqual(
+        [SLICER_BASE_MIDI, SLICER_BASE_MIDI + 1, SLICER_BASE_MIDI + 2, SLICER_BASE_MIDI + 3],
+      );
     });
   });
 

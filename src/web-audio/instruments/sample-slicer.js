@@ -167,6 +167,13 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
       tooltip: "Loop bar length used for BPM sync (Auto detects from filename or length).",
     },
     {
+      param: "speedMultiplier", label: "Speed", type: "enum", options: [0.25, 0.5, 1, 2, 4, 8, 16],
+      optionLabels: ["×0.25", "×0.5", "×1", "×2", "×4", "×8", "×16"],
+      legacyDefault: 1,
+      group: "seq", role: "octave", priority: 1, rand: false,
+      tooltip: "Playback speed multiplier (e.g. ×0.5 half-time, ×2 double-time) when a sample doesn't match the song's tempo multiplier.",
+    },
+    {
       param: "tempoSync", label: "Sync", type: "bool",
       group: "seq", role: "lfoOn", priority: 2, rand: false,
       tooltip: "Match loop playback speed to the song BPM.",
@@ -221,6 +228,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this._loopEnd = 1;
     this._slicePoints = null;
     this.bars = 0; // 0 = Auto
+    this.speedMultiplier = 1;
     this.tempoSync = true;
     this.choke = true;
     this.gate = 1.0;
@@ -459,7 +467,9 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     const pitchRate = Math.pow(2, (this.pitch || 0) / 12);
     const entry = this.activeEntry;
     const tempoRate = this.tempoSync && entry ? (this.bpm || 120) / this.originalBpm : 1;
-    return Math.max(0.1, Math.min(8, tempoRate * pitchRate));
+    const mult = Number(this.speedMultiplier);
+    const speedRate = Number.isFinite(mult) && mult > 0 ? mult : 1;
+    return Math.max(0.05, Math.min(16, tempoRate * speedRate * pitchRate));
   }
 
   // ---- Slice Mapping & Bounded Trigger ----
@@ -612,16 +622,22 @@ installSampleCatalog(WebAudioSampleSlicer.prototype);
 export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSampleSlicer.PARAMS);
 
-  static DEFAULT_PATTERN(slices = 16) {
+  static DEFAULT_PATTERN(slices = 16, { length = 16, stride = 1 } = {}) {
     const n = Math.max(1, Number(slices) || 16);
-    return Array.from({ length: 16 }, (_, i) => ({
-      active: true,
-      note: SLICER_BASE_MIDI + (i % n),
-      accent: i % 4 === 0,
-      probability: 1,
-      ratchet: 1,
-      conditions: "",
-    }));
+    const len = Math.max(1, Number(length) || 16);
+    const stepStride = Math.max(1, Math.min(len, Math.round(Number(stride) || 1)));
+    return Array.from({ length: len }, (_, i) => {
+      const hit = i % stepStride === 0;
+      const sliceIdx = Math.floor(i / stepStride) % n;
+      return {
+        active: hit,
+        note: SLICER_BASE_MIDI + sliceIdx,
+        accent: hit && i % 4 === 0,
+        probability: 1,
+        ratchet: 1,
+        conditions: "",
+      };
+    });
   }
 
   constructor() {
@@ -809,7 +825,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     straightBtn.type = "button";
     straightBtn.className = "wam-wave-btn";
     straightBtn.textContent = "1→N";
-    straightBtn.title = "Reset pattern to straight sequential slices (1..N)";
+    straightBtn.title = "Reset pattern to straight sequential slices (1..N), spaced to fit bars, slices, and speed.";
     straightBtn.addEventListener("click", () => this.resetStraightPattern());
     const resetSlicesBtn = document.createElement("button");
     resetSlicesBtn.type = "button";
@@ -830,7 +846,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
     // ---- Slice section ----
     const { el: sliceEl, controls: sliceCtrl } = createSection("Slice");
-    sliceCtrl.appendChild(enumStack(mkSlider("slices"), mkSlider("bars")));
+    sliceCtrl.appendChild(enumStack(mkSlider("slices"), mkSlider("bars"), mkSlider("speedMultiplier")));
     sliceCtrl.appendChild(mkSlider("tempoSync"));
     sliceCtrl.appendChild(mkSlider("choke"));
     controls.appendChild(sliceEl);
@@ -1066,11 +1082,37 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._refreshStripJamTooltips();
   }
 
+  /** Sequencer steps occupied by one slice at the current bars / slices / speed settings. */
+  _straightStepStride() {
+    const inst = this._instrument;
+    if (!inst) return 1;
+    const n = this.sliceCount;
+    const mult = Number(inst.speedMultiplier);
+    const speedRate = Number.isFinite(mult) && mult > 0 ? mult : 1;
+    const seqSpeed = Number(this._seqPanel?.speedMultiplier) || 1;
+
+    let stepsPerSlice = 1;
+    if (inst.tempoSync) {
+      stepsPerSlice = (inst.effectiveBars * 16 * seqSpeed) / (n * speedRate);
+    } else {
+      const bufDur = bufferDuration(inst.activeEntry?.buffer);
+      const trimSpan = Math.max(SLICER_MIN_TRIM_SPAN, inst.loopEnd - inst.loopStart);
+      const trimmedDur = bufDur * trimSpan;
+      if (trimmedDur > 0) {
+        const stepDur = 15 / ((inst.bpm || 120) * seqSpeed);
+        stepsPerSlice = (trimmedDur / n / speedRate) / stepDur;
+      }
+    }
+    return Math.max(1, Math.round(stepsPerSlice));
+  }
+
   resetStraightPattern() {
     if (!this._seq || !this._instrument) return;
     const name = this._seqPanel?.editedPatternName?.() ?? "A";
     const before = this._evolveSnapshot?.(name);
-    const straight = WebAudioSampleSlicerControls.DEFAULT_PATTERN(this.sliceCount);
+    const length = this._seqPanel?.patternLength ?? 16;
+    const stride = this._straightStepStride();
+    const straight = WebAudioSampleSlicerControls.DEFAULT_PATTERN(this.sliceCount, { length, stride });
     if (this._seqPanel?.patterns?.[name]) {
       this._writePatternSteps(name, straight);
     } else {
@@ -1081,7 +1123,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     if (before && after && JSON.stringify(before) !== JSON.stringify(after)) {
       recordAction({
         label: "Straight Chop",
-        display: `1→${this.sliceCount}`,
+        display: stride > 1 ? `1→${this.sliceCount} (every ${stride})` : `1→${this.sliceCount}`,
         undo: () => this._restoreEvolveState(name, before),
         redo: () => this._restoreEvolveState(name, after),
         valid: () => !!(this.evolver && this._seqPanel?.patterns?.[name]),
