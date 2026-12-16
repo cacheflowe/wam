@@ -130,6 +130,24 @@ export class SequencerPanel {
     pianoRollBtn.hidden = true;
     pianoRollBtn.addEventListener("click", () => this.setPianoRollOpen(!this._pianoRollActive));
 
+    // Sequencer speed multiplier: sits beside pattern length in the Steps header.
+    this.speedSelect = document.createElement("select");
+    this.speedSelect.className = "wam-select wam-seq-speed";
+    this.speedSelect.setAttribute("data-seq-speed", "");
+    this.speedSelect.setAttribute("aria-label", "Speed");
+    this.speedSelect.title = "Playback rate multiplier for this instrument (0.5x half-time, 1x normal, 2x double-time)";
+    [0.5, 1, 2].forEach((val) => {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = val === 0.5 ? "0.5x" : val === 1 ? "1x" : "2x";
+      if (val === 1) opt.selected = true;
+      this.speedSelect.appendChild(opt);
+    });
+    this.speedSelect.addEventListener("change", () => {
+      this.speedMultiplier = parseFloat(this.speedSelect.value);
+      this._host._emitChange();
+    });
+
     // Pattern length: one length for every pattern on this track.
     const lengthSelect = document.createElement("select");
     lengthSelect.className = "wam-select wam-seq-length";
@@ -150,31 +168,14 @@ export class SequencerPanel {
 
     const toggleGroup = document.createElement("div");
     toggleGroup.className = "wam-evolve-row";
-    toggleGroup.append(lengthSelect, compactBtn, pianoRollBtn);
+    toggleGroup.append(this.speedSelect, lengthSelect, compactBtn, pianoRollBtn);
     stepsTitleRow.append(stepsTitleText, toggleGroup);
     this.compactBtn = compactBtn;
     this.pianoRollBtn = pianoRollBtn;
     this._stepsSectionEl = stepsEl;
     seqControls?.appendChild(stepsEl);
 
-    const { el, controls: seqCtrl } = createSection("Sequencer");
-
-    const speedWrap = createCtrl("Speed", { tooltip: "Playback rate multiplier for this instrument." });
-    this.speedSelect = document.createElement("select");
-    this.speedSelect.className = "wam-select";
-    [0.5, 1, 2].forEach((val) => {
-      const opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = val === 0.5 ? "0.5x" : val === 1 ? "1x (Normal)" : "2x";
-      if (val === 1) opt.selected = true;
-      this.speedSelect.appendChild(opt);
-    });
-    this.speedSelect.addEventListener("change", () => {
-      this.speedMultiplier = parseFloat(this.speedSelect.value);
-      this._host._emitChange();
-    });
-    speedWrap.appendChild(this.speedSelect);
-    seqCtrl.appendChild(speedWrap);
+    const { el, controls: seqCtrl } = createSection("Playback");
 
     const addNum = (label, tooltip, min, max, initial, paramKey, refKey) => {
       const wrap = createCtrl(label, { tooltip });
@@ -205,35 +206,41 @@ export class SequencerPanel {
     addNum("Rotate", "Shift pattern left by N steps each rotation interval.", 0, 15, 0, "rotationOffset", "rotateInput");
     addNum("Rot.Bars", "Apply rotation every N bars.", 1, 16, 1, "rotationIntervalBars", "rotateIntervalInput");
 
-    // --- Humanize knobs (Swing / Jitter / Vel±) ---
+    // --- Humanize sliders (Swing / Jitter / Vel±) ---
     const { el: humanizeEl, controls: humanizeCtrls } = createSection("Humanize");
     const humanizeSpec = [
-      ["seqSwing", "swing", "Swing", "Delay off-beat 16th steps by 0–75% of a step (33 = triplet shuffle).", 0, 75, 1, "swingKnob"],
-      ["seqJitter", "jitter", "Jitter", "Humanize timing by ±0–20 ms per hit.", 0, 20, 1, "jitterKnob"],
-      ["seqVelVar", "velVar", "Vel±", "Humanize hit velocity by ±0–20%.", 0, 20, 1, "velVarKnob"],
+      ["seqSwing", "swing", "Swing", "Delay off-beat 16th steps by 0–75% of a step (33 = triplet shuffle).", 0, 75, 1, "%", "swingKnob"],
+      ["seqJitter", "jitter", "Jitter", "Humanize timing by ±0–20 ms per hit.", 0, 20, 1, "ms", "jitterKnob"],
+      ["seqVelVar", "velVar", "Vel±", "Humanize hit velocity by ±0–20%.", 0, 20, 1, "%", "velVarKnob"],
     ];
-    for (const [param, paramKey, label, tooltip, min, max, step, refKey] of humanizeSpec) {
-      const knob = document.createElement("wam-knob");
-      knob.setAttribute("param", param);
-      knob.setAttribute("label", label);
-      knob.setAttribute("min", String(min));
-      knob.setAttribute("max", String(max));
-      knob.setAttribute("step", String(step));
-      knob.setAttribute("size", "xs");
-      knob.setAttribute("default", "0");
-      knob.setAttribute("value", "0");
-      knob.setAttribute("data-tooltip", tooltip);
-      const onKnob = (e) => {
-        const v = Math.round(e?.detail?.value ?? parseFloat(knob.getAttribute("value") || "0"));
+    for (const [param, paramKey, label, tooltip, min, max, step, unit, refKey] of humanizeSpec) {
+      const wrap = createCtrl(label, { tooltip });
+      const slider = document.createElement("wam-slider");
+      slider.className = "wam-num-slider";
+      slider.setAttribute("size", "md");
+      slider.setAttribute("param", param);
+      slider.setAttribute("label", "");
+      slider.setAttribute("min", String(min));
+      slider.setAttribute("max", String(max));
+      slider.setAttribute("step", String(step));
+      slider.setAttribute("unit", unit);
+      slider.setAttribute("default", "0");
+      slider.value = 0;
+      const onHumanize = (e) => {
+        const v = Math.round(e?.detail?.value ?? Number(slider.value) ?? 0);
+        if (!Number.isFinite(v)) return;
         this.setHumanizeParam(paramKey, v);
         this._host._emitChange();
       };
-      knob.addEventListener("knob-input", onKnob);
-      knob.addEventListener("input", onKnob);
-      humanizeCtrls.appendChild(knob);
-      (this._humanizeKnobs ??= {})[paramKey] = knob;
-      this[refKey] = knob;
-      this[refKey.replace(/Knob$/, "Input")] = knob;
+      slider.addEventListener("slider-input", onHumanize);
+      slider.addEventListener("knob-input", onHumanize);
+      slider.addEventListener("input", onHumanize);
+      slider.addEventListener("change", onHumanize);
+      wrap.appendChild(slider);
+      humanizeCtrls.appendChild(wrap);
+      (this._humanizeKnobs ??= {})[paramKey] = slider;
+      this[refKey] = slider;
+      this[refKey.replace(/Knob$/, "Input")] = slider;
     }
     this._humanizeSectionEl = humanizeEl;
     seqControls?.appendChild(humanizeEl);

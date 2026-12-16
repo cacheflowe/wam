@@ -80,6 +80,8 @@ describe("Control height standardization & global CSS tokens (Option A)", () => 
     expect(ctrlCss).toMatch(
       /\.wam-section-controls\s+\.wam-enum-stack\s+\.wam-ctrl\s*\{[^}]*flex-direction:\s*row;[^}]*height:\s*var\(--wam-ctrl-h-stack/,
     );
+    expect(ctrlCss).toMatch(/\.wam-section-controls\s*>\s*wam-slider\s*\{[^}]*flex:\s*1 1 110px/);
+    expect(ctrlCss).toMatch(/\.wam-section-controls\s+\.wam-ctrl\s*>\s*wam-slider\s*\{[^}]*flex:\s*0 0 auto/);
   });
 
   it("styles.css uses compact tier height and pattern tokens without hardcoded 22px buttons", () => {
@@ -109,7 +111,8 @@ describe("Control height standardization & global CSS tokens (Option A)", () => 
     const titles = [...patternRow.querySelectorAll(":scope > .wam-section > .wam-title")].map((el) =>
       el.textContent.trim(),
     );
-    expect(titles).toEqual(["Sequencer", "Humanize", "Generate", "Patterns & Chain"]);
+    expect(titles).toEqual(["Playback", "Humanize", "Generate", "Patterns & Chain"]);
+    expect(ctrl._seqPanel._stepsSectionEl.querySelector("[data-seq-speed]")).toBe(ctrl._seqPanel.speedSelect);
 
     expect(ctrl.querySelector(".wam-preset-section")).toBeTruthy();
     expect(ctrl.querySelectorAll(".wam-enum-stack").length).toBeGreaterThanOrEqual(2);

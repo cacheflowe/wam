@@ -309,19 +309,20 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     );
   });
 
-  it("renders size='xs' knobs with value centered inside .wam-knob-dial for Humanize controls", () => {
+  it("renders size='md' stacked <wam-slider> controls for Humanize (Swing / Jitter / Vel±)", () => {
     const ctx = new AudioContext();
     const ctrl = document.createElement("wam-synth-poly-controls");
     document.body.appendChild(ctrl);
     ctrl.bind(new WebAudioSynthPoly(ctx), ctx, { title: "Poly", color: "#7cf" });
 
-    for (const key of ["swingKnob", "jitterKnob", "velVarKnob"]) {
-      const k = ctrl._seqPanel[key];
-      expect(k.getAttribute("data-size")).toBe("xs");
-      const dial = k.querySelector(".wam-knob-dial");
-      expect(dial).toBeTruthy();
-      expect(dial.querySelector(".wam-knob-svg")).toBeTruthy();
-      expect(dial.querySelector(".wam-knob-value")).toBeTruthy();
+    const expectedUnits = { swingKnob: "%", jitterKnob: "ms", velVarKnob: "%" };
+    for (const [key, unit] of Object.entries(expectedUnits)) {
+      const s = ctrl._seqPanel[key];
+      expect(s.tagName).toBe("WAM-SLIDER");
+      expect(s.getAttribute("size")).toBe("md");
+      expect(s.classList.contains("wam-num-slider")).toBe(true);
+      expect(s.getAttribute("unit")).toBe(unit);
+      expect(s.closest(".wam-ctrl")).toBeTruthy();
     }
   });
 });

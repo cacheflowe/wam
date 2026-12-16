@@ -108,7 +108,11 @@ export function injectControlsCSS() {
     }
     .wam-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .wam-title-toggle {
-      height: 17px; min-height: 17px; padding: 0 6px; font-size: 0.62rem; line-height: 1;
+      height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: 0.62rem; line-height: 1;
+    }
+    .wam-title-row .wam-select {
+      height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px);
+      min-width: 0; width: auto; font-size: 0.68rem;
     }
     .wam-section-rand-btn {
       all: unset;
@@ -228,8 +232,18 @@ export function injectControlsCSS() {
     .wam-section-controls wam-knob[data-size="xs"] .wam-knob-svg {
       width: var(--wam-knob-svg-xs, 28px); height: var(--wam-knob-svg-xs, 28px);
     }
-    .wam-section-controls wam-slider {
+    .wam-section-controls > wam-slider {
       flex: 1 1 110px; min-width: 96px; height: var(--wam-ctrl-h-compact, 28px); align-self: center;
+    }
+    .wam-section-controls .wam-ctrl > wam-slider {
+      flex: 0 0 auto;
+      height: var(--wam-ctrl-h, var(--wam-ctrl-h-compact, 28px));
+      min-width: 56px;
+      width: 100%;
+    }
+    .wam-section-controls .wam-ctrl > wam-slider.wam-num-slider {
+      width: 60px;
+      min-width: 56px;
     }
     .wam-preset-section > .wam-section-controls {
       flex-direction: column;
@@ -277,7 +291,7 @@ export function injectControlsCSS() {
       min-width: 0;
     }
     .wam-section-controls .wam-enum-stack .wam-select { width: 100%; max-width: 100%; min-width: 0; }
-    .wam-section-controls .wam-enum-stack wam-slider { height: var(--wam-ctrl-h-stack, 28px); min-width: 0; width: 100%; }
+    .wam-section-controls .wam-enum-stack .wam-ctrl > wam-slider { flex: 1 1 auto; height: var(--wam-ctrl-h-stack, 28px); min-width: 0; width: 100%; }
     /* ---- Shared control foundation ---- */
     /* All interactive controls share the same height, font, and box model.
        <input> elements need the element+class selector (input.wam-num-input) to reach

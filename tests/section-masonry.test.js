@@ -112,13 +112,13 @@ describe("SectionMasonry (regular macro-grid skyline + dedicated FX row)", () =>
     expect(stepsSec.querySelector(":scope > .wam-title .wam-title-toggle")).toBe(ctrl._seqPanel.compactBtn);
     expect(stepsSec.querySelector(".wam-section-controls .wam-toggle-btn")).toBeNull();
 
-    // Humanize knobs render a single label each (no outer .wam-ctrl wrapper)
+    // Humanize sliders render stacked .wam-ctrl cells matching Sequencer compact controls
     const humanizeSec = [...patternRow.querySelectorAll(":scope > .wam-section")].find(
       (s) => s.querySelector(".wam-title")?.textContent === "Humanize",
     );
     expect(humanizeSec).toBeTruthy();
-    expect(humanizeSec.querySelectorAll(".wam-ctrl").length).toBe(0);
-    expect(humanizeSec.querySelectorAll("wam-knob").length).toBe(3);
+    expect(humanizeSec.querySelectorAll(".wam-ctrl").length).toBe(3);
+    expect(humanizeSec.querySelectorAll("wam-slider").length).toBe(3);
 
     // Patterns, Chain, and Actions are grouped into .wam-patterns-system with inline labels + tooltips
     const patSystem = patternRow.querySelector(".wam-patterns-system");
