@@ -8,6 +8,7 @@ import { injectMixerCSS } from "./mixer-css.js";
 import { PressGuard } from "./press-guard.js";
 import { VisibilityGate } from "./visibility-gate.js";
 import { attachRangeFineDrag, startRelativeDrag } from "./drag-control.js";
+import { createDragSounds, playUiSound } from "./ui-sounds.js";
 
 /**
  * Pixels of pointer travel for the full 0..1 range of a mixer fader or pan bar.
@@ -335,6 +336,7 @@ export class WamMixer extends HTMLElement {
     panTrack.addEventListener("dblclick", () => {
       ctrl.setPan?.(0);
       paintValues();
+      playUiSound("reset");
     });
 
     const btns = document.createElement("div");
@@ -445,13 +447,18 @@ export class WamMixer extends HTMLElement {
     el.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
       const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
+      const dragSounds = createDragSounds({ enabled: true, startNorm: getVal(), buckets: 12 });
+      const emitVal = (norm, ev) => {
+        dragSounds.update(norm);
+        onVal(norm, ev);
+      };
       const begin = (fromEv) => {
         this._dragging = true;
         startRelativeDrag(fromEv, {
           axis: "y",
           pixels: MIX_DRAG_PIXELS,
           startValue: getVal(),
-          onValue: onVal,
+          onValue: emitVal,
           onEnd: () => {
             this._dragging = false;
             this.render();
@@ -480,7 +487,7 @@ export class WamMixer extends HTMLElement {
         if (Math.abs(dx) > Math.abs(dy)) return;
         ev.preventDefault?.();
         // Count the travel since touch-down, then drag relative from here.
-        onVal(Math.max(0, Math.min(1, getVal() + (startY - ev.clientY) / MIX_DRAG_PIXELS)));
+        emitVal(Math.max(0, Math.min(1, getVal() + (startY - ev.clientY) / MIX_DRAG_PIXELS)), ev);
         begin(ev);
       };
       window.addEventListener("pointermove", onIntent);
@@ -494,11 +501,20 @@ export class WamMixer extends HTMLElement {
       if (e.button > 0) return;
       e.preventDefault();
       this._dragging = true;
+      const dragSounds = createDragSounds({
+        enabled: true,
+        startNorm: (getPan() + 1) / 2,
+        buckets: 12,
+        centerNorm: 0.5,
+      });
       startRelativeDrag(e, {
         axis: "x",
         pixels: MIX_DRAG_PIXELS,
         startValue: (getPan() + 1) / 2,
-        onValue: (norm) => onPan(norm * 2 - 1),
+        onValue: (norm) => {
+          dragSounds.update(norm);
+          onPan(norm * 2 - 1);
+        },
         onEnd: () => {
           this._dragging = false;
           this.render();
