@@ -93,6 +93,9 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     this.glide = 0;
     this._lastFreq = 0;
     this._activeVoice = null;
+    this._heldKey = null;
+    this._pendingVelocity = null;
+    this._pendingGlide = null;
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
 
@@ -118,6 +121,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   /** Clear portamento memory and choke any ringing bass voice when stopping/restarting. */
   reset() {
     this._lastFreq = 0;
+    this._heldKey = null;
     this._chokeActiveVoice(this.ctx.currentTime);
   }
 
@@ -181,6 +185,12 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   trigger(midi, stepDurSec, atTime) {
     const ctx = this.ctx;
     const isBass = this.mode === "bass";
+    const pendingVel = this._pendingVelocity;
+    const pendingGlide = this._pendingGlide;
+    this._pendingVelocity = null;
+    this._pendingGlide = null;
+    const velGain = pendingVel != null ? 0.45 + 0.55 * Math.max(0, Math.min(1, pendingVel)) : 1;
+    const effGlide = typeof pendingGlide === "number" && Number.isFinite(pendingGlide) ? pendingGlide : this.glide;
 
     const shifted = midi + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
     const targetFreq = WebAudioInstrumentBase._midiToFreq(shifted);
@@ -201,9 +211,9 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     osc.type = "sine";
 
     // Portamento glide from previous note when glide > 0, else 808 pitch drop
-    if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+    if (effGlide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
       freq.setValueAtTime(prevFreq, atTime);
-      freq.exponentialRampToValueAtTime(targetFreq, atTime + this.glide);
+      freq.exponentialRampToValueAtTime(targetFreq, atTime + effGlide);
     } else if (isBass) {
       const sweepSt = this.pitchSweepSemitones * 0.35;
       const startFreq = targetFreq * Math.pow(2, sweepSt / 12);
@@ -217,7 +227,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     }
 
     dist.curve = this._distortionCurve;
-    if ((this.punch > 0 || this.glide > 0) && this._distortion > 0.15) dist.oversample = "2x";
+    if ((this.punch > 0 || effGlide > 0) && this._distortion > 0.15) dist.oversample = "2x";
 
     // Amplitude: in Bass mode follow Piano Roll note length/gate + short release;
     // in Drum mode use the classic free decay envelope.
@@ -225,15 +235,15 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
       const gateDur = Math.max(0.04, stepDurSec * 0.92);
       const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-      amp.setValueAtTime(1.0, atTime);
-      amp.setValueAtTime(0.95, atTime + gateDur);
+      amp.setValueAtTime(1.0 * velGain, atTime);
+      amp.setValueAtTime(0.95 * velGain, atTime + gateDur);
       amp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       stopAt = atTime + gateDur + relDur + 0.05;
     } else {
-      amp.setValueAtTime(1.0, atTime);
+      amp.setValueAtTime(1.0 * velGain, atTime);
       const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
       if (holdDur > 0.002) {
-        amp.setValueAtTime(0.95, atTime + holdDur);
+        amp.setValueAtTime(0.95 * velGain, atTime + holdDur);
       }
       amp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
       stopAt = atTime + this.decay + 0.05;
@@ -251,7 +261,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       const clickSrc = ctx.createBufferSource();
       clickSrc.buffer = this._clickBuffer;
       const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(this.click, atTime);
+      clickGain.gain.setValueAtTime(this.click * velGain, atTime);
       clickSrc.connect(clickGain);
       clickGain.connect(this._out);
       clickSrc.start(atTime);
@@ -270,17 +280,18 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       subGain = ctx.createGain();
       subAmp = trackParam(subGain.gain);
       subOsc.type = "sine";
-      if (this.glide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+      if (effGlide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
         subOsc.frequency.setValueAtTime(prevFreq / 2, atTime);
-        subOsc.frequency.exponentialRampToValueAtTime(targetFreq / 2, atTime + this.glide);
+        subOsc.frequency.exponentialRampToValueAtTime(targetFreq / 2, atTime + effGlide);
       } else {
         subOsc.frequency.value = targetFreq / 2;
       }
-      subAmp.setValueAtTime(this.subOscMix, atTime);
+      const subLevel = this.subOscMix * velGain;
+      subAmp.setValueAtTime(subLevel, atTime);
       if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
         const gateDur = Math.max(0.04, stepDurSec * 0.92);
         const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-        subAmp.setValueAtTime(this.subOscMix, atTime + gateDur);
+        subAmp.setValueAtTime(subLevel, atTime + gateDur);
         subAmp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       } else {
         subAmp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
@@ -313,6 +324,132 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   triggerSequenceStep(index, s, subTime, subStepDur) {
     this._triggerRatcheted(s, subTime, subStepDur, (t, dur) => this.trigger(s.note, dur, t));
   }
+
+  noteOn(midiNote, velocity = 0.85, atTime = 0) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
+    const raw = Array.isArray(midiNote) ? midiNote[0] : midiNote;
+    const pendingVel = this._pendingVelocity;
+    const pendingGlide = this._pendingGlide;
+    this._pendingVelocity = null;
+    this._pendingGlide = null;
+    const vel = pendingVel != null ? pendingVel : velocity;
+    const velGain = 0.45 + 0.55 * Math.max(0, Math.min(1, vel));
+    const effGlide = typeof pendingGlide === "number" && Number.isFinite(pendingGlide) ? pendingGlide : this.glide;
+
+    const shifted = raw + this.octaveOffset * 12;
+    const targetFreq = WebAudioInstrumentBase._midiToFreq(shifted);
+    let prevFreq = this._lastFreq;
+    const prev = this._activeVoice;
+    if (prev && t >= prev.start && t < prev.end) prevFreq = prev.freq.valueAt(t);
+    this._lastFreq = targetFreq;
+    this._chokeActiveVoice(t);
+
+    const osc = ctx.createOscillator();
+    const dist = ctx.createWaveShaper();
+    const vca = ctx.createGain();
+    const freq = trackParam(osc.frequency);
+    const amp = trackParam(vca.gain);
+
+    osc.type = "sine";
+    if (effGlide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+      freq.setValueAtTime(prevFreq, t);
+      freq.exponentialRampToValueAtTime(targetFreq, t + effGlide);
+    } else if (this.mode === "bass") {
+      const sweepSt = this.pitchSweepSemitones * 0.35;
+      const startFreq = targetFreq * Math.pow(2, sweepSt / 12);
+      const sweepDec = Math.max(0.008, Math.min(this.pitchDecay, 0.06));
+      freq.setValueAtTime(startFreq, t);
+      freq.exponentialRampToValueAtTime(targetFreq, t + sweepDec);
+    } else {
+      const startFreq = targetFreq * Math.pow(2, this.pitchSweepSemitones / 12);
+      freq.setValueAtTime(startFreq, t);
+      freq.exponentialRampToValueAtTime(targetFreq, t + this.pitchDecay);
+    }
+
+    dist.curve = this._distortionCurve;
+    if ((this.punch > 0 || effGlide > 0) && this._distortion > 0.15) dist.oversample = "2x";
+    amp.setValueAtTime(1.0 * velGain, t);
+    amp.setValueAtTime(0.95 * velGain, t + 0.02);
+
+    osc.connect(dist);
+    dist.connect(vca);
+    vca.connect(this._filter);
+    osc.start(t);
+
+    if (this.click > 0) {
+      const clickSrc = ctx.createBufferSource();
+      clickSrc.buffer = this._clickBuffer;
+      const clickGain = ctx.createGain();
+      clickGain.gain.setValueAtTime(this.click * velGain, t);
+      clickSrc.connect(clickGain);
+      clickGain.connect(this._out);
+      clickSrc.start(t);
+      clickSrc.onended = () => {
+        clickSrc.disconnect();
+        clickGain.disconnect();
+      };
+    }
+
+    let subOsc = null;
+    let subGain = null;
+    let subAmp = null;
+    if (this.subOscMix > 0) {
+      subOsc = ctx.createOscillator();
+      subGain = ctx.createGain();
+      subAmp = trackParam(subGain.gain);
+      subOsc.type = "sine";
+      if (effGlide > 0.002 && prevFreq > 0 && Math.abs(prevFreq - targetFreq) > 0.1) {
+        subOsc.frequency.setValueAtTime(prevFreq / 2, t);
+        subOsc.frequency.exponentialRampToValueAtTime(targetFreq / 2, t + effGlide);
+      } else {
+        subOsc.frequency.value = targetFreq / 2;
+      }
+      subAmp.setValueAtTime(this.subOscMix * velGain, t);
+      subOsc.connect(subGain);
+      subGain.connect(this._filter);
+      subOsc.start(t);
+      subOsc.onended = () => {
+        subOsc.disconnect();
+        subGain.disconnect();
+      };
+    }
+
+    const voice = { osc, amp, freq, subOsc, subAmp, start: t, end: Infinity };
+    this._activeVoice = voice;
+    this._heldKey = raw;
+    osc.onended = () => {
+      if (this._activeVoice === voice) this._activeVoice = null;
+      osc.disconnect();
+      dist.disconnect();
+      vca.disconnect();
+    };
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._activeVoice || this._heldKey == null) return this;
+    if (midiNotes != null) {
+      const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+      if (!raw.includes(this._heldKey)) return this;
+    }
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    const v = this._activeVoice;
+    this._activeVoice = null;
+    this._heldKey = null;
+    const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
+    try {
+      v.amp.fadeOut(t, relDur, { to: 0.0001, curve: "exponential" });
+      v.osc.stop(t + relDur + 0.03);
+    } catch {}
+    if (v.subAmp && v.subOsc) {
+      try {
+        v.subAmp.fadeOut(t, relDur, { to: 0.0001, curve: "exponential" });
+        v.subOsc.stop(t + relDur + 0.03);
+      } catch {}
+    }
+    return this;
+  }
 }
 
 // ---- Controls companion component ----
@@ -334,6 +471,8 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     super();
     this._rootMidi = 29;
     this._scaleName = "Minor";
+    this._followSyncGlide = false;
+    this._syncGlideCb = null;
   }
 
   _defaultColor() {
@@ -394,6 +533,22 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
       this._setFollowSource(picker.sourceCtrl);
       this._emitChange();
     });
+
+    const syncLabel = document.createElement("label");
+    syncLabel.className = "wam-808-sync-glide-wrap";
+    syncLabel.title = "Copy glide/portamento time from the followed synth track.";
+    const syncCb = document.createElement("input");
+    syncCb.type = "checkbox";
+    syncCb.className = "wam-808-sync-glide";
+    syncCb.checked = this._followSyncGlide;
+    syncCb.addEventListener("change", () => {
+      this._followSyncGlide = syncCb.checked;
+      this._emitChange();
+    });
+    syncLabel.appendChild(syncCb);
+    syncLabel.appendChild(document.createTextNode(" Sync Glide"));
+    followWrap.appendChild(syncLabel);
+    this._syncGlideCb = syncCb;
 
     shapeCtrl.appendChild(mkSlider("decay"));
     shapeCtrl.appendChild(mkSlider("punch"));
@@ -472,6 +627,14 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     // Two 808s following each other would loop forever.
     if (WebAudioSynth808Controls._followDepth > 0) return;
     const src = note.notes.length ? Math.min(...note.notes) : this._rootMidi;
+    this._instrument._pendingVelocity = typeof note.velocity === "number" ? note.velocity : null;
+    if (this._followSyncGlide) {
+      const srcInst = this._followSrc?._instrument;
+      const g = srcInst?.glide ?? srcInst?.portamento;
+      this._instrument._pendingGlide = typeof g === "number" ? g : null;
+    } else {
+      this._instrument._pendingGlide = null;
+    }
     WebAudioSynth808Controls._followDepth++;
     try {
       this._instrument.trigger(WebAudioSynth808Controls.followNote(src), note.duration ?? undefined, note.time);
@@ -511,12 +674,15 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
   _extendJSON(obj) {
     const id = this.followId;
     if (id != null) obj.followId = id;
+    if (this._followSyncGlide) obj.followSyncGlide = true;
   }
 
   _restoreExtra(obj) {
     // A song load strips followId and calls restoreLinks() later (ids are remapped);
     // a direct fromJSON (undo, duplicate) restores against the live ids.
     if ("followId" in obj) this.restoreLinks({ followId: obj.followId });
+    this._followSyncGlide = !!obj.followSyncGlide;
+    if (this._syncGlideCb) this._syncGlideCb.checked = this._followSyncGlide;
   }
 
   disconnectedCallback() {

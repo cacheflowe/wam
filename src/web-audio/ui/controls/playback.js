@@ -234,7 +234,7 @@ export class Playback {
    * instrument's trigger path. Falls back to `_triggerJam()` on non-pitched
    * instruments like the Loop Player. Returns the played MIDI note number.
    */
-  playNote(midi, { velocity = 0.85, durationSec = 0.28, snapToScale = false } = {}) {
+  playNote(midi, { velocity = 0.85, durationSec = 0.28, snapToScale = false, hold = false } = {}) {
     if (this._ctx?.state === "suspended") this._ctx.resume();
     let targetMidi = Number(midi);
     if (!Number.isFinite(targetMidi)) targetMidi = 60;
@@ -244,7 +244,9 @@ export class Playback {
       targetMidi = midis.reduce((a, b) => (Math.abs(b - targetMidi) < Math.abs(a - targetMidi) ? b : a), midis[0]);
     }
     const when = (this._ctx?.currentTime ?? 0) + 0.005;
-    if (typeof this._instrument?.triggerSequenceStep === "function") {
+    if (hold && typeof this._instrument?.noteOn === "function") {
+      this._instrument.noteOn(targetMidi, velocity, when);
+    } else if (typeof this._instrument?.triggerSequenceStep === "function") {
       const idx = this._lastPlayedIndex >= 0 ? this._lastPlayedIndex : 0;
       this._instrument.triggerSequenceStep(
         idx,
@@ -256,6 +258,18 @@ export class Playback {
       this._triggerJam(when, durationSec);
     }
     return targetMidi;
+  }
+
+  /** Trigger a sustained note until `noteOff(midi)` (falls back to playNote on non-gated instruments). */
+  noteOn(midi, opts = {}) {
+    return this.playNote(midi, { ...opts, hold: true });
+  }
+
+  /** Release a held note (or all held notes when `midi` is null). */
+  noteOff(midi = null) {
+    const when = (this._ctx?.currentTime ?? 0) + 0.005;
+    this._instrument?.noteOff?.(midi, when);
+    return this;
   }
   // ---- Scenes (global/scene-bank.js) ----
 

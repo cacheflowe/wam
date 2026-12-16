@@ -186,4 +186,46 @@ describe("808 Follow (sub layer under another track)", () => {
     leadCtrl.step(0, 6, 0.25);
     expect(played).toHaveLength(1);
   });
+
+  it("scales 808 follow gain by source velocity and optionally syncs glide/portamento", () => {
+    const { ctx, lead, leadCtrl, s808, subCtrl } = setup();
+    lead.portamento = 0.095;
+    s808.mode = "bass";
+    s808.glide = 0.01;
+    pick(subCtrl, 1);
+
+    const syncCb = subCtrl.querySelector(".wam-808-sync-glide");
+    expect(syncCb).toBeTruthy();
+    expect(syncCb.checked).toBe(false);
+    syncCb.checked = true;
+    syncCb.dispatchEvent(new Event("change"));
+    expect(subCtrl.toJSON().followSyncGlide).toBe(true);
+
+    // Observe the pending glide/velocity read on trigger
+    const seen = [];
+    const origTrigger = s808.trigger.bind(s808);
+    s808.trigger = (midi, dur, atTime) => {
+      seen.push({ vel: s808._pendingVelocity, glide: s808._pendingGlide });
+      return origTrigger(midi, dur, atTime);
+    };
+
+    lead.trigger(64, 0.25, 0.35, 1.0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].vel).toBeCloseTo(0.35, 5);
+    expect(seen[0].glide).toBeCloseTo(0.095, 5);
+    // Consumed & reset after trigger so manual hits don't reuse synced values
+    expect(s808._pendingVelocity).toBeNull();
+    expect(s808._pendingGlide).toBeNull();
+
+    // Round-trip save/restore of followSyncGlide
+    const saved = subCtrl.toJSON();
+    subCtrl.fromJSON({ ...saved, followSyncGlide: false });
+    expect(subCtrl.querySelector(".wam-808-sync-glide").checked).toBe(false);
+    expect("followSyncGlide" in subCtrl.toJSON()).toBe(false);
+
+    subCtrl.fromJSON(saved);
+    expect(subCtrl.querySelector(".wam-808-sync-glide").checked).toBe(true);
+    expect(leadCtrl).toBeTruthy();
+    expect(ctx).toBeTruthy();
+  });
 });

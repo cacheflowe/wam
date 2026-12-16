@@ -134,6 +134,7 @@ export class JamControls {
     const k = key.toLowerCase();
     const handler = (e) => {
       if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.toLowerCase() !== k) return;
       if (this._ctx?.state === "suspended") this._ctx.resume();
       fn(e);
