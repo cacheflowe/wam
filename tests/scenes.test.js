@@ -1,8 +1,8 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import "../src/web-audio/instruments/registry.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import { PatternTrack } from "../src/web-audio/global/pattern-track.js";
-import { SceneBank, nextLaunchTick, normalizeCell, cellKind } from "../src/web-audio/global/scene-bank.js";
+import { SceneBank, DEFAULT_SCENE_BARS, nextLaunchTick, normalizeCell, cellKind } from "../src/web-audio/global/scene-bank.js";
 import { cellLabel, cycleCell } from "../src/web-audio/ui/scene-grid.js";
 
 const steps = (active, n = 16) => Array.from({ length: n }, (_, i) => ({ active: active.includes(i), probability: 1, conditions: "off" }));
@@ -198,6 +198,35 @@ describe("Controls capture / apply", () => {
     expect(ctrl.sceneSilent).toBe(true);
   });
 
+  it("Mute and launchPattern bring a scene-silenced track back in", () => {
+    const { ctrl } = mkCtrl();
+    ctrl.applySceneCell({ silent: true }, 0);
+    expect(ctrl.sceneSilent).toBe(true);
+    expect(ctrl.hasAttribute("data-scene-silent")).toBe(true);
+
+    // Strip Mute button clears sceneSilent instead of trapping the track muted + silent
+    ctrl.querySelector(".wam-mute-btn").click();
+    expect(ctrl.sceneSilent).toBe(false);
+    expect(ctrl.muted).toBe(false);
+    expect(ctrl.hasAttribute("data-scene-silent")).toBe(false);
+
+    // toggleMute() also clears both sceneSilent and muted
+    ctrl.toggleMute(); // mute
+    ctrl.applySceneCell({ silent: true }, 16);
+    expect(ctrl.sceneSilent).toBe(true);
+    expect(ctrl.muted).toBe(true);
+    ctrl.toggleMute();
+    expect(ctrl.sceneSilent).toBe(false);
+    expect(ctrl.muted).toBe(false);
+
+    // Hand-launching a pattern clears data-scene-silent
+    ctrl.applySceneCell({ silent: true }, 32);
+    expect(ctrl.hasAttribute("data-scene-silent")).toBe(true);
+    ctrl.launchPattern("A");
+    expect(ctrl.sceneSilent).toBe(false);
+    expect(ctrl.hasAttribute("data-scene-silent")).toBe(false);
+  });
+
   it("a muted track captures as silent (keeping its sound snapshot)", () => {
     const { ctrl } = mkCtrl();
     expect(ctrl.captureSceneCell().chain).toEqual([0]);
@@ -275,4 +304,353 @@ describe("playground scenes", () => {
     app._removeInstrument(hat, hat.row, { recordUndo: false });
     expect(scene.cells[hat.instanceId]).toBeUndefined();
   });
+
+  it("exitSceneMode returns to free jam and un-silences every track", async () => {
+    const app = await mkApp();
+    const kick = app._instruments[0];
+    const silent = app._scenes.add({ name: "Out", cells: { [kick.instanceId]: { silent: true } } });
+    app.launchScene(silent.id);
+    expect(app._scenes.currentId).toBe(silent.id);
+    expect(kick.ctrl.sceneSilent).toBe(true);
+
+    app.exitSceneMode();
+    expect(app._scenes.currentId).toBeNull();
+    expect(app._scenes.pending).toBeNull();
+    expect(app._scenes.song).toBeNull();
+    expect(kick.ctrl.sceneSilent).toBe(false);
+    expect(kick.ctrl.hasAttribute("data-scene-silent")).toBe(false);
+  });
+
+  it("updates Measure.Beat on transport and scene grid on every beat and resets on stop", async () => {
+    const app = await mkApp();
+    app.toggleScenes(true);
+    const posEl = app._transportEl.querySelector(".wam-transport-pos");
+    expect(posEl.textContent).toBe("1.1");
+
+    app._clock.rewind();
+    for (let i = 0; i <= 36; i++) app._clock.advance(i * 0.1); // tick 36 → bar 2, beat 1 (displayed 3.2)
+    expect(posEl.textContent).toBe("3.2");
+    expect(posEl.hasAttribute("data-playing")).toBe(true);
+    expect(posEl.hasAttribute("data-downbeat")).toBe(false);
+    expect(app._sceneGridEl.querySelector(".wam-scn-pos").textContent).toBe("3.2");
+
+    for (let i = 37; i <= 48; i++) app._clock.advance(i * 0.1); // tick 48 → bar 3, beat 0 (displayed 4.1, downbeat)
+    expect(app._transportEl.querySelector(".wam-transport-pos").hasAttribute("data-downbeat")).toBe(true);
+
+    app._transportEl.stop();
+    expect(posEl.textContent).toBe("1.1");
+    expect(posEl.hasAttribute("data-playing")).toBe(false);
+    expect(app._sceneGridEl.querySelector(".wam-scn-pos").textContent).toBe("1.1");
+  });
 });
+
+describe("SceneBank undo snapshots + previous", () => {
+  it("records before/after on edits and restores them", () => {
+    const bank = new SceneBank();
+    const log = [];
+    bank.onRecord = (b, a) => log.push([b, a]);
+    const s = bank.add({ cells: { 1: { chain: [0] } } });
+    expect(log).toHaveLength(1);
+    expect(log[0][0].list).toHaveLength(0);
+    bank.rename(s.id, "Verse");
+    bank.rename(s.id, "Verse"); // no-op: not recorded
+    expect(log).toHaveLength(2);
+    bank.restore(log[1][0]);
+    expect(bank.get(s.id).name).toBe("Scene 1");
+    bank.restore(log[0][0]);
+    expect(bank.scenes).toHaveLength(0);
+    expect(log).toHaveLength(2); // restore doesn't record
+  });
+  it("replaceCells is one edit", () => {
+    const bank = new SceneBank();
+    const s = bank.add({ cells: { 1: { chain: [0] }, 2: { silent: true } } });
+    let n = 0;
+    bank.onRecord = () => n++;
+    bank.replaceCells(s.id, { 3: { chain: [1] } });
+    expect(n).toBe(1);
+    expect(Object.keys(bank.get(s.id).cells)).toEqual(["3"]);
+  });
+  it("tracks the previous scene", () => {
+    const bank = new SceneBank();
+    const a = bank.add();
+    const b = bank.add();
+    bank.launchNow(a.id);
+    bank.launchNow(b.id);
+    expect(bank.previousId).toBe(a.id);
+  });
+});
+
+describe("SceneBank unified song mode", () => {
+  const mk = () => {
+    const bank = new SceneBank();
+    const a = bank.add({ name: "A", bars: 2, cells: { 1: { chain: [0] } } });
+    const b = bank.add({ name: "B", bars: 1, cells: { 1: { chain: [1] } } });
+    return { bank, a, b };
+  };
+
+  it("edits scene bars/hold, duplicates/moves rows, computes totalBars, and fixes song.index", () => {
+    const { bank, a, b } = mk();
+    expect(bank.add({ name: "C" }).bars).toBe(DEFAULT_SCENE_BARS);
+    bank.setSceneBars(b.id, 500);
+    expect(b.bars).toBe(128);
+    bank.setSceneBars(b.id, 1);
+
+    const dup = bank.duplicate(a.id);
+    expect(dup.name).toBe("A");
+    expect(dup.cells).toEqual(a.cells);
+    expect(bank.scenes.map((s) => s.id)).toEqual([a.id, dup.id, b.id, bank.scenes[3].id]);
+    bank.moveTo(b.id, 0);
+    expect(bank.scenes.map((s) => s.id)).toEqual([b.id, a.id, dup.id, bank.scenes[3].id]);
+    expect(bank.totalBars).toBe(1 + 2 + 2 + DEFAULT_SCENE_BARS);
+
+    // Track song.index when adding/removing before the playing row
+    bank.armSong(null, 2); // playing dup
+    bank.songTick(0);
+    expect(bank.song.index).toBe(2);
+    bank.add({ name: "Pre", bars: 1 }, 0);
+    expect(bank.song.index).toBe(3);
+    bank.remove(b.id);
+    expect(bank.song.index).toBe(2);
+    bank.remove(dup.id); // removing playing row disarms
+    expect(bank.song).toBeNull();
+  });
+
+  it("plays scenes back to back by bar length, wraps when looping, stops when not", () => {
+    const { bank, a, b } = mk();
+    expect(bank.armSong(null)).toBe(true);
+    expect(bank.songTick(0).id).toBe(a.id);
+    expect(bank.songTick(1)).toBeNull();
+    expect(bank.songBarsLeft(16)).toBe(1);
+    expect(bank.songProgress(16)).toBe(0.5);
+    expect(bank.songTick(32).id).toBe(b.id); // a = 2 bars = 32 ticks
+    expect(bank.songTick(48).id).toBe(a.id); // wraps
+    bank.setSongLoop(false);
+    expect(bank.songTick(80).id).toBe(b.id);
+    expect(bank.songTick(96)).toBeNull();
+    expect(bank.song).toBeNull();
+    expect(bank.currentId).toBe(b.id);
+  });
+
+  it("hold scenes wait until songNext advances on the quantize boundary (or Shift next bar)", () => {
+    const { bank, a, b } = mk();
+    bank.setSceneHold(a.id, true);
+    expect(a.hold).toBe(true);
+    bank.armSong(null);
+    expect(bank.songTick(0).id).toBe(a.id);
+    expect(bank.songHolding).toBe(true);
+    expect(bank.songBarsLeft(16)).toBeNull();
+    expect(bank.songProgress(16)).toBeNull();
+    expect(bank.songTick(128)).toBeNull(); // still holding at bar 8
+
+    // Next advances on quantize boundary (4 bars → next at 192)
+    expect(bank.songNext(130)).toBe(true);
+    expect(bank.songAdvancing).toBe(true);
+    expect(bank.songBarsLeft(144)).toBe(3);
+    expect(bank.songTick(160)).toBeNull();
+    expect(bank.songTick(192).id).toBe(b.id);
+    expect(bank.songHolding).toBe(false);
+    expect(bank.songAdvancing).toBe(false);
+
+    // Toggling hold off mid-scene schedules a clean end; Shift Next advances on next bar
+    bank.setSceneHold(a.id, false);
+    expect(a.hold).toBe(false);
+    bank.armSong(null);
+    bank.songTick(0);
+    bank.setSceneHold(a.id, true);
+    expect(bank.songHolding).toBe(true);
+    bank.songNext(5, { bars: 1 });
+    expect(bank.songTick(16).id).toBe(b.id);
+  });
+
+  it("starts on the next quantize boundary when armed while playing, from a chosen row", () => {
+    const { bank, b } = mk();
+    bank.armSong(5, 1);
+    expect(bank.songTick(32)).toBeNull();
+    expect(bank.songTick(64).id).toBe(b.id); // 4-bar quantize
+    bank.armSong(65, 0, { bars: 1 }); // Shift/next-bar override
+    expect(bank.songTick(80).name).toBe("A");
+  });
+
+  it("a hand launch takes over; Stop re-arms from the top", () => {
+    const { bank, b } = mk();
+    bank.armSong(null);
+    bank.songTick(0);
+    bank.queue(b.id, 3);
+    bank.due(bank.pending.tick);
+    expect(bank.song).toBeNull();
+    bank.armSong(null);
+    bank.songTick(0);
+    bank.stop();
+    expect(bank.song).toMatchObject({ index: -1, from: 0, startTick: 0, advancing: false });
+  });
+
+  it("records live launches into cloned scene rows sized to held bars and is undoable", () => {
+    const { bank, a, b } = mk();
+    const log = [];
+    bank.onRecord = (before, after) => log.push([before, after]);
+    bank.launchNow(a.id);
+    bank.startRecording(0);
+    bank.launchNow(b.id, 64); // a ran 4 bars
+    bank.launchNow(a.id, 80); // b ran 1 bar
+    expect(bank.stopRecording(112)).toBe(3); // last a ran 2 bars
+    expect(bank.scenes.map((s) => [s.name, s.bars])).toEqual([
+      ["A", 4],
+      ["B", 1],
+      ["A", 2],
+    ]);
+    bank.restore(log.at(-1)[0]);
+    expect(bank.scenes.map((s) => [s.name, s.bars])).toEqual([
+      ["A", 2],
+      ["B", 1],
+    ]);
+  });
+
+  it("saves scene bars, hold, and songLoop as JSON without arrangement and reloads cleanly", () => {
+    const { bank, a } = mk();
+    bank.setSceneHold(a.id, true);
+    bank.add({ name: "Default" }); // 4 bars, hold false (omitted from JSON)
+    bank.setSongLoop(false);
+    const json = JSON.parse(JSON.stringify(bank.toJSON()));
+    expect(json.arrangement).toBeUndefined();
+    expect(json.list[0].bars).toBe(2);
+    expect(json.list[0].hold).toBe(true);
+    expect(json.list[2].bars).toBeUndefined();
+    expect(json.list[2].hold).toBeUndefined();
+    expect(json.songLoop).toBe(false);
+    const again = new SceneBank();
+    again.fromJSON(json);
+    expect(again.scenes.map((s) => [s.bars, s.hold])).toEqual([
+      [2, true],
+      [1, false],
+      [DEFAULT_SCENE_BARS, false],
+    ]);
+    expect(again.songLoop).toBe(false);
+  });
+});
+
+describe("scene grid unified Free / Song UI", () => {
+  it("renders unified Free/Song controls, per-row bars/hold/duplicate, drag-reorder, progress, and clock meter", () => {
+    const bank = new SceneBank();
+    const a = bank.add({ name: "Verse", bars: 2, cells: { 10: { chain: [0] }, 20: { silent: true } } });
+    const b = bank.add({ name: "Chorus", bars: 4, cells: { 10: { chain: [1] } } });
+    const song = { start: vi.fn(), stop: vi.fn(), next: vi.fn(), record: vi.fn() };
+    const tracks = [
+      { id: 10, title: "Bass", color: "#38c996", patternNames: ["A", "B"] },
+      { id: 20, title: "Lead", color: "#4da3ff", patternNames: ["A", "B"] },
+    ];
+    const el = document.createElement("wam-scene-grid");
+    document.body.appendChild(el);
+    el.configure({ bank, getTracks: () => tracks, launch: () => {}, capture: () => {}, captureTrack: () => null, song });
+    el.render();
+
+    expect(el.querySelector(".wam-scn-title").textContent).toContain("6 bars");
+    const segBtns = [...el.querySelectorAll(".wam-seg button")];
+    expect(segBtns.map((btn) => btn.textContent.trim())).toEqual(["Free", "Song"]);
+    expect(segBtns[0].hasAttribute("data-active")).toBe(true);
+    expect(el.querySelector(".wam-arr-next")).toBeNull();
+
+    // Per-scene bar selector, Hold (∞), and Duplicate (⧉)
+    const barSel = el.querySelector(".wam-scn-bars");
+    barSel.value = "8";
+    barSel.dispatchEvent(new Event("change"));
+    expect(a.bars).toBe(8);
+    el.render();
+    expect(el.querySelector(".wam-scn-title").textContent).toContain("12 bars");
+
+    el.querySelector("tbody tr .wam-scn-hold").click();
+    expect(a.hold).toBe(true);
+    const dupBtn = [...el.querySelectorAll("tbody tr .wam-scn-tools button")].find((btn) => btn.textContent === "⧉");
+    dupBtn.click();
+    el.render();
+    expect(bank.scenes).toHaveLength(3);
+    expect(bank.scenes[1].name).toBe("Verse");
+
+    // Drag row 2 before row 0
+    const rows = el.querySelectorAll("tbody tr");
+    rows[2].dispatchEvent(new Event("dragstart"));
+    rows[0].dispatchEvent(new Event("drop"));
+    el.render();
+    expect(bank.scenes.map((s) => s.id)).toEqual([b.id, a.id, bank.scenes[2].id]);
+
+    // Mobile edit toggle (✎)
+    const editBtn = el.querySelector(".wam-scn-edit-toggle");
+    expect(el.hasAttribute("data-editing")).toBe(false);
+    editBtn.click();
+    expect(el.hasAttribute("data-editing")).toBe(true);
+
+    // Free Jam exit button shows only when active in scene/song mode or a track is sceneSilent
+    expect(el.querySelector(".wam-scn-exit")).toBeNull();
+    const onExit = vi.fn();
+    el.configure({ bank, getTracks: () => tracks, launch: () => {}, capture: () => {}, captureTrack: () => null, exit: onExit, song });
+    bank.launchNow(a.id);
+    el.render();
+    const exitBtn = el.querySelector(".wam-scn-exit");
+    expect(exitBtn).toBeTruthy();
+    exitBtn.click();
+    expect(onExit).toHaveBeenCalled();
+    bank.exit();
+    el.render();
+    expect(el.querySelector(".wam-scn-exit")).toBeNull();
+
+    // Clicking Song calls song.start(0); active Song mode exposes Next, Loop, progress, and HOLD state
+    [...el.querySelectorAll(".wam-seg button")].find((btn) => btn.textContent.trim() === "Song").click();
+    expect(song.start).toHaveBeenCalledWith(0);
+
+    bank.armSong(null);
+    bank.songTick(0);
+    el.render();
+    expect(el.querySelector(".wam-arr-next")).toBeTruthy();
+    el.setStatus({ songLeft: 2, songProgress: 0.5, songHolding: false, songAdvancing: false });
+    expect(el.querySelector("tr[data-playing] [data-song-left]").textContent).toBe("2b");
+    expect(el.querySelector("tr[data-playing] .wam-scn-prog").style.width).toBe("50%");
+
+    el.setStatus({ songLeft: null, songProgress: null, songHolding: true, songAdvancing: false });
+    expect(el.querySelector("tr[data-playing] [data-song-left]").textContent).toBe("HOLD");
+    expect(el.querySelector(".wam-arr-next").hasAttribute("data-holding")).toBe(true);
+    el.querySelector(".wam-arr-next").click();
+    expect(song.next).toHaveBeenCalled();
+
+    [...el.querySelectorAll(".wam-seg button")].find((btn) => btn.textContent.trim() === "Free").click();
+    expect(song.stop).toHaveBeenCalled();
+
+    // Live Measure.Beat + quantize phrase pips
+    el.setClock({ bar: 2, beat: 3 }); // 4-bar quantize → bar index 2 of 4 (3rd pip active)
+    expect(el.querySelector(".wam-scn-pos").textContent).toBe("3.4");
+    const pips4 = [...el.querySelectorAll(".wam-scn-pip")];
+    expect(pips4).toHaveLength(4);
+    expect(pips4[0].hasAttribute("data-past")).toBe(true);
+    expect(pips4[1].hasAttribute("data-past")).toBe(true);
+    expect(pips4[2].hasAttribute("data-now")).toBe(true);
+    expect(pips4[2].hasAttribute("data-last")).toBe(false);
+    expect(el.querySelector(".wam-scn-meter").hasAttribute("data-imminent")).toBe(false);
+
+    // Final bar of phrase with a queued scene → [data-last] + [data-imminent]
+    bank.queue(a.id, 49);
+    el.render();
+    el.setClock({ bar: 3, beat: 0 });
+    expect(el.querySelectorAll(".wam-scn-pip")[3].hasAttribute("data-last")).toBe(true);
+    expect(el.querySelector(".wam-scn-meter").hasAttribute("data-imminent")).toBe(true);
+
+    // 1-bar quantize shows 4 beat pips
+    bank.setQuantize(1);
+    el.render();
+    el.setClock({ bar: 4, beat: 3 });
+    expect(el.querySelectorAll(".wam-scn-pip")[3].hasAttribute("data-last")).toBe(true);
+
+    el.setClock(null);
+    expect(el.querySelector(".wam-scn-pos").textContent).toBe("1.1");
+    expect(el.querySelector(".wam-scn-meter").hasAttribute("data-playing")).toBe(false);
+
+    // WAM UI kit classes, labeled controls, tooltips, and single symbol legend
+    const headBtns = [...el.querySelectorAll(".wam-scn-head button")];
+    expect(headBtns.length).toBeGreaterThan(4);
+    expect(headBtns.every((btn) => btn.classList.contains("wam-btn"))).toBe(true);
+    expect(headBtns.every((btn) => btn.hasAttribute("data-tooltip"))).toBe(true);
+    expect([...el.querySelectorAll("select")].every((sel) => sel.classList.contains("wam-select"))).toBe(true);
+    expect(el.querySelector(".wam-scn-title").hasAttribute("data-tooltip")).toBe(true);
+    expect(el.querySelectorAll(".wam-scn-help")).toHaveLength(1);
+
+    document.body.removeChild(el);
+  });
+});
+

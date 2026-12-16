@@ -117,7 +117,29 @@ const CSS = /* css */ `
 
 let cssInjected = false;
 
-const isTextTarget = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"], .wam-trk-grid');
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+const isTextTarget = (t) => {
+  if (!t || typeof t.closest !== "function") return false;
+  if (t.closest('textarea, [contenteditable="true"], [contenteditable=""], .wam-trk-grid')) return true;
+  const input = t.closest("input");
+  if (input) {
+    const type = (input.getAttribute("type") || input.type || "text").toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
+  return false;
+};
 
 export class WamValueHud extends HTMLElement {
   constructor() {
@@ -359,13 +381,13 @@ export class WamValueHud extends HTMLElement {
   }
 
   _handleKey(e) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTextTarget(e.target)) return;
-    const k = e.key.toLowerCase();
-    if (k === "z") {
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || isTextTarget(e.target)) return;
+    const k = (e.key || "").toLowerCase();
+    if (k === "z" || k === "\x1a") {
       e.preventDefault();
       if (e.shiftKey) undoHistory.redo();
       else undoHistory.undo();
-    } else if (k === "y") {
+    } else if (k === "y" || k === "\x19") {
       e.preventDefault();
       undoHistory.redo();
     }

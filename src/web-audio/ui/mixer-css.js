@@ -189,6 +189,7 @@ export function injectMixerCSS() {
       touch-action: manipulation;
     }
     .wam-mix-ms[data-muted] { background: #6b1d26; border-color: #d14352; color: #fff; }
+    .wam-mix-ms[data-scene-silent]:not([data-muted]) { border-style: dashed; border-color: #e8a040; color: #e8a040; background: rgba(232, 160, 64, 0.14); }
     .wam-mix-ms[data-soloed] { background: #856404; border-color: #eab308; color: #fff; }
     .wam-mix-empty { padding: 8px 4px; color: var(--wam-text-muted, #7c84a3); font-style: italic; }
     @media (pointer: coarse), (max-width: 640px) {

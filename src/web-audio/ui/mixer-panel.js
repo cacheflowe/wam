@@ -343,11 +343,14 @@ export class WamMixer extends HTMLElement {
     mBtn.type = "button";
     mBtn.className = "wam-mix-ms";
     mBtn.textContent = "M";
-    mBtn.title = "Mute";
+    mBtn.title = ctrl.sceneSilent ? "Out for this scene — click to bring back in" : "Mute";
     mBtn.toggleAttribute("data-muted", !!ctrl.muted);
+    mBtn.toggleAttribute("data-scene-silent", !!ctrl.sceneSilent);
     mBtn.addEventListener("click", () => {
       ctrl.toggleMute?.();
       mBtn.toggleAttribute("data-muted", !!ctrl.muted);
+      mBtn.toggleAttribute("data-scene-silent", !!ctrl.sceneSilent);
+      mBtn.title = ctrl.sceneSilent ? "Out for this scene — click to bring back in" : "Mute";
       paintValues();
     });
 

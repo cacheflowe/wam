@@ -16,7 +16,12 @@
  * jam hit (immediately while stopped, on the next step while playing). Pads
  * flash whenever the instrument plays. ▲ / ▼ scroll one row (4), ◀ / ▶ a page (16).
  *
- * Both modes: Session = play / stop · logo = focused instrument's color.
+ * SCENES — (Keys button toggles; only when the song has scenes) rows = scenes,
+ * columns = tracks. Side buttons (and any pad) launch that row's scene; the
+ * queued scene blinks, the current one is lit. ▲ / ▼ scroll scenes, ◀ / ▶ tracks.
+ * Pads show each cell: bright = plays a chain, dim = hold, dark = silent.
+ *
+ * All modes: Session = play / stop · logo = focused instrument's color.
  * Focusing an instrument anywhere scrolls the window to it. While any
  * instrument is soloed, the silent ones are dimmed.
  *
@@ -43,7 +48,10 @@ import {
 import { COMMANDS } from "./launch-control-xl.js";
 import { dispatchCommand } from "../input/input-bindings.js";
 
-export const MODES = Object.freeze({ STEPS: "steps", JAM: "jam" });
+export const MODES = Object.freeze({ STEPS: "steps", JAM: "jam", SCENES: "scenes" });
+/** SCENES: 8 scenes (rows) × 8 tracks (columns) per page. */
+export const SCENE_PAGE = 8;
+const BLINK_MS = 250;
 
 /** STEPS: instruments visible at once on a single Launchpad (2 rows each). */
 export const WINDOW_SIZE = 4;
@@ -65,12 +73,20 @@ const WHITE = [127, 127, 127];
 const PLAYHEAD_EMPTY = [26, 26, 26];
 const MUTE_ON = [127, 0, 0];
 const MUTE_OFF = [8, 8, 8];
+const SCENE_SILENT_LED = [64, 30, 0];
 const SOLO_ON = [127, 100, 0];
 const NAV_ON = [40, 40, 40];
 const PLAY = [0, 60, 0];
 const JAM_MODE_ON = [127, 50, 0];
 const JAM_MODE_OFF = [20, 8, 0];
 const SWAP_ON = [0, 32, 48];
+const SCENES_MODE_ON = [0, 90, 90];
+const SCENES_MODE_OFF = [0, 14, 14];
+const SCENE_CURRENT = [0, 127, 20];
+const SCENE_PENDING = [127, 80, 0];
+const SCENE_IDLE = [18, 18, 40];
+const SONG_HOLD = [127, 100, 0];
+const SONG_READY = [0, 35, 10];
 
 const LANE_LEVEL = 0.07; // STEPS: inactive step, faint lane in the instrument color
 const SILENT_LEVEL = 0.3; // active step / jam pad of a muted (or solo-suppressed) instrument
@@ -86,6 +102,11 @@ export class LaunchpadSequencer {
     this._mode = MODES.STEPS;
     this._offset = 0; // STEPS window start (instrument index)
     this._jamOffset = 0; // JAM page start (multiple of JAM_COLS)
+    this._sceneRow = 0; // SCENES: first visible scene
+    this._sceneCol = 0; // SCENES: first visible track
+    this._scenes = null; // provider, see setScenesProvider()
+    this._prevMode = MODES.STEPS;
+    this._blinkTimer = null;
     this._access = null;
     this._rawUnits = [];
     this._units = [];
@@ -165,6 +186,8 @@ export class LaunchpadSequencer {
     this._lastSentByOut.clear();
     if (this._frame != null && hasRAF) cancelAnimationFrame(this._frame);
     this._frame = null;
+    clearInterval(this._blinkTimer);
+    this._blinkTimer = null;
     this._started = false;
   }
 
@@ -261,12 +284,54 @@ export class LaunchpadSequencer {
     this.requestRefresh();
   }
 
+  /**
+   * Scene launcher hook (the app owns the SceneBank).
+   * `{ count(): number, state(i): { current, pending }, kind(i, ctrl): "chain"|"silent"|"hold", launch(i): void }`
+   */
+  setScenesProvider(p) {
+    this._scenes = p;
+    this.requestRefresh();
+  }
+
+  get sceneCount() {
+    return this._scenes?.count?.() ?? 0;
+  }
+
+  /** Keys button: enter / leave the scene grid (needs at least one scene). */
+  toggleScenes() {
+    if (this._mode === MODES.SCENES) return this.setMode(this._prevMode);
+    if (!this.sceneCount) return;
+    this._prevMode = this._mode;
+    this.setMode(MODES.SCENES);
+  }
+
+  /** Launch scene `i` (what a side button / pad does in SCENES mode). */
+  launchScene(i) {
+    if (i >= 0 && i < this.sceneCount) this._scenes.launch(i);
+  }
+
+  get songState() {
+    return this._scenes?.song?.() ?? null;
+  }
+
+  /** User button in SCENES mode (or single-unit STEPS while song plays): start song / advance block. */
+  songAction() {
+    this._scenes?.songAction?.();
+    this.requestRefresh();
+  }
+
+  _clampScene(n, count, size) {
+    return Math.max(0, Math.min(Math.max(0, count - size), n | 0));
+  }
+
   toggleMode() {
+    if (this._mode === MODES.SCENES) return this.setMode(this._prevMode);
     this.setMode(this._mode === MODES.JAM ? MODES.STEPS : MODES.JAM);
   }
 
   /** First visible instrument in the current mode. */
   get offset() {
+    if (this._mode === MODES.SCENES) return this._clampScene(this._sceneRow, this.sceneCount, SCENE_PAGE);
     return this._mode === MODES.JAM ? this._clampJam(this._jamOffset) : this._clampSteps(this._offset);
   }
 
@@ -280,6 +345,7 @@ export class LaunchpadSequencer {
 
   /** Instruments visible at once in the current mode. */
   get windowSize() {
+    if (this._mode === MODES.SCENES) return SCENE_PAGE;
     return this._mode === MODES.JAM ? this._jamPageSize : this._stepsWindowSize;
   }
 
@@ -298,7 +364,11 @@ export class LaunchpadSequencer {
   }
 
   setOffset(n) {
-    if (this._mode === MODES.JAM) {
+    if (this._mode === MODES.SCENES) {
+      const next = this._clampScene(n, this.sceneCount, SCENE_PAGE);
+      if (next === this._sceneRow) return;
+      this._sceneRow = next;
+    } else if (this._mode === MODES.JAM) {
       const next = this._clampJam(n);
       if (next === this._jamOffset) return;
       this._jamOffset = next;
@@ -317,6 +387,14 @@ export class LaunchpadSequencer {
 
   /** Scroll by whole pages. */
   page(pages) {
+    if (this._mode === MODES.SCENES) {
+      const next = this._clampScene(this._sceneCol + pages * SCENE_PAGE, this.allInstruments.length, SCENE_PAGE);
+      if (next !== this._sceneCol) {
+        this._sceneCol = next;
+        this.requestRefresh();
+      }
+      return;
+    }
     this.setOffset(this.offset + pages * this.windowSize);
   }
 
@@ -427,9 +505,9 @@ export class LaunchpadSequencer {
     return whole || (subActive && sub.sub === subIndex);
   }
 
-  /** True when the instrument is audible-in-principle (not muted, not suppressed by someone else's solo). */
+  /** True when the instrument is silent (muted, scene-silent, or suppressed by someone else's solo). */
   isSilenced(ctrl, anySoloed = this.instruments.some((c) => c.soloed)) {
-    return !!ctrl?.muted || (anySoloed && !ctrl?.soloed);
+    return !!ctrl?.muted || !!ctrl?.sceneSilent || (anySoloed && !ctrl?.soloed);
   }
 
   _flash(ctrl, subIndex = null) {
@@ -451,6 +529,11 @@ export class LaunchpadSequencer {
     const off = this.offset;
     const jam = this._mode === MODES.JAM;
     const dual = this.dual;
+
+    if (this._mode === MODES.SCENES) {
+      if (!msg.pressed) return;
+      if (msg.kind === "pad" || msg.kind === "side") return this.launchScene(off + msg.row);
+    }
 
     // Mute buttons need the release too (tap vs hold).
     if (msg.kind === "side" && !jam) {
@@ -495,8 +578,11 @@ export class LaunchpadSequencer {
         case TOP.RIGHT: return this.page(1);
         case TOP.SESSION: return dispatchCommand(COMMANDS.PLAY_STOP);
         case TOP.DRUMS: return this.toggleMode();
+        case TOP.KEYS: return this.toggleScenes();
         case TOP.USER:
-          if (dual) this.swapUnits();
+          if (this._mode === MODES.SCENES) return this.songAction();
+          if (dual) return this.swapUnits();
+          if (this.songState?.playing) return this.songAction();
           return;
       }
     }
@@ -626,6 +712,7 @@ export class LaunchpadSequencer {
     const leds = new Map();
     const list = this.instruments;
     const anySoloed = list.some((c) => c.soloed);
+    if (this._mode === MODES.SCENES) return this._scenesFrame(leds);
     if (this._mode === MODES.JAM) this._jamFrame(leds, list, anySoloed, unitIndex);
     else if (this.dual) this._dualStepsFrame(leds, list, anySoloed, unitIndex);
     else this._stepsFrame(leds, list, anySoloed);
@@ -638,11 +725,76 @@ export class LaunchpadSequencer {
     leds.set(TOP.RIGHT, more ? NAV_ON : OFF);
     leds.set(TOP.SESSION, PLAY);
     leds.set(TOP.DRUMS, this._mode === MODES.JAM ? JAM_MODE_ON : JAM_MODE_OFF);
-    leds.set(TOP.KEYS, OFF);
-    leds.set(TOP.USER, this.dual ? SWAP_ON : OFF);
+    leds.set(TOP.KEYS, this.sceneCount ? SCENES_MODE_OFF : OFF);
+    const st = this.songState;
+    if (!this.dual && st?.playing) {
+      const blinkOn = Math.floor(now() / BLINK_MS) % 2 === 0;
+      leds.set(TOP.USER, this._songUserLed(blinkOn));
+      this._setBlink(!!st.advancing);
+    } else {
+      leds.set(TOP.USER, this.dual ? SWAP_ON : OFF);
+      this._setBlink(false);
+    }
     const focused = list.find((c) => c?.focused) ?? null;
     leds.set(LOGO, focused ? hexToRgb127(focused.color ?? "#0f0", 0.6) : OFF);
     return leds;
+  }
+
+  _songUserLed(blinkOn) {
+    const st = this.songState;
+    if (!st?.hasBlocks) return OFF;
+    if (st.advancing) return blinkOn ? SCENE_PENDING : OFF;
+    if (st.holding) return SONG_HOLD;
+    if (st.playing || st.armed) return SCENE_CURRENT;
+    return SONG_READY;
+  }
+
+  _scenesFrame(leds) {
+    const tracks = this.allInstruments;
+    const rowOff = this.offset;
+    const colOff = this._clampScene(this._sceneCol, tracks.length, SCENE_PAGE);
+    const blinkOn = Math.floor(now() / BLINK_MS) % 2 === 0;
+    let anyPending = !!this.songState?.advancing;
+    for (let r = 0; r < SCENE_PAGE; r++) {
+      const idx = rowOff + r;
+      const st = idx < this.sceneCount ? this._scenes.state(idx) : null;
+      anyPending ||= !!st?.pending;
+      for (let c = 0; c < SCENE_PAGE; c++) {
+        const ctrl = tracks[colOff + c];
+        let rgb = OFF;
+        if (st && ctrl) {
+          const kind = this._scenes.kind(idx, ctrl);
+          const color = ctrl.color ?? "#0f0";
+          const lvl = kind === "chain" ? (st.current ? 1 : 0.55) : kind === "hold" ? (st.current ? 0.22 : 0.1) : 0.03;
+          rgb = hexToRgb127(color, lvl);
+        }
+        leds.set(padNumber(r, c), rgb);
+      }
+      leds.set(SIDE[r], !st ? OFF : st.pending ? (blinkOn ? SCENE_PENDING : OFF) : st.current ? SCENE_CURRENT : SCENE_IDLE);
+    }
+    this._setBlink(anyPending);
+    const more = rowOff + SCENE_PAGE < this.sceneCount;
+    const moreCols = colOff + SCENE_PAGE < tracks.length;
+    leds.set(TOP.UP, rowOff > 0 ? NAV_ON : OFF);
+    leds.set(TOP.DOWN, more ? NAV_ON : OFF);
+    leds.set(TOP.LEFT, colOff > 0 ? NAV_ON : OFF);
+    leds.set(TOP.RIGHT, moreCols ? NAV_ON : OFF);
+    leds.set(TOP.SESSION, PLAY);
+    leds.set(TOP.DRUMS, JAM_MODE_OFF);
+    leds.set(TOP.KEYS, SCENES_MODE_ON);
+    leds.set(TOP.USER, this._songUserLed(blinkOn));
+    const focused = this.instruments.find((c) => c?.focused) ?? null;
+    leds.set(LOGO, focused ? hexToRgb127(focused.color ?? "#0f0", 0.6) : OFF);
+    return leds;
+  }
+
+  /** Repaint on a timer while a scene is queued so its side button blinks. */
+  _setBlink(on) {
+    if (on && !this._blinkTimer) this._blinkTimer = setInterval(() => this.requestRefresh(), BLINK_MS);
+    else if (!on && this._blinkTimer) {
+      clearInterval(this._blinkTimer);
+      this._blinkTimer = null;
+    }
   }
 
   _dualStepsFrame(leds, list, anySoloed, unitIndex = 0) {
@@ -669,7 +821,7 @@ export class LaunchpadSequencer {
       const side = SIDE[row];
       if (!ctrl) leds.set(side, OFF);
       else if (unitIndex === 0) leds.set(side, hexToRgb127(color, ctrl.focused ? 1 : 0.15));
-      else leds.set(side, ctrl.soloed ? SOLO_ON : ctrl.muted ? MUTE_ON : MUTE_OFF);
+      else leds.set(side, ctrl.soloed ? SOLO_ON : ctrl.muted ? MUTE_ON : ctrl.sceneSilent ? SCENE_SILENT_LED : MUTE_OFF);
     }
   }
 
@@ -699,7 +851,7 @@ export class LaunchpadSequencer {
         const side = SIDE[row];
         if (!ctrl) leds.set(side, OFF);
         else if (r === 0) leds.set(side, hexToRgb127(color, ctrl.focused ? 1 : 0.15));
-        else leds.set(side, ctrl.soloed ? SOLO_ON : ctrl.muted ? MUTE_ON : MUTE_OFF);
+        else leds.set(side, ctrl.soloed ? SOLO_ON : ctrl.muted ? MUTE_ON : ctrl.sceneSilent ? SCENE_SILENT_LED : MUTE_OFF);
       }
     }
   }

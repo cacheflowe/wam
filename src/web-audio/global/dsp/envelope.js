@@ -130,3 +130,45 @@ export function applyFilterEnv(param, { base, envAmtOctaves, sustain, attack, de
   });
   return { peak, sus };
 }
+
+/**
+ * Schedule an open-ended Attack → Decay → Sustain hold contour that stays at
+ * `sustain` indefinitely until `releaseHeldEnvelope()` fires on note-off.
+ */
+export function scheduleHoldEnvelope(
+  param,
+  { start, peak, sustain, attack, decay, from = 0, curve = "linear" },
+) {
+  const exp = curve === "exponential";
+  const ramp = exp ? "exponentialRampToValueAtTime" : "linearRampToValueAtTime";
+  const atk = Math.max(0, attack);
+  const dec = Math.max(0, decay);
+  const safeFrom = exp ? Math.max(0.0001, from) : from;
+  const safePeak = exp ? Math.max(0.0001, peak) : peak;
+  const safeSus = exp ? Math.max(0.0001, sustain) : sustain;
+
+  param.setValueAtTime(safeFrom, start);
+  param.linearRampToValueAtTime(safePeak, start + atk);
+  if (dec > 0 || safeSus !== safePeak) {
+    param[ramp](safeSus, start + atk + dec);
+  }
+  return param;
+}
+
+/**
+ * Release a tracked `ParamTimeline` cleanly from its exact live level at `at`
+ * (even if interrupted mid-attack or mid-decay) and ramp to `to` over `release`.
+ */
+export function releaseHeldEnvelope(trackedParam, { at, release, to = 0, curve = "linear" }) {
+  const rel = Math.max(0.004, release ?? 0.05);
+  const heldVal = trackedParam.holdAt(at);
+  const endTime = at + rel;
+  if (curve === "exponential") {
+    const safeStart = Math.max(0.0001, heldVal);
+    if (safeStart !== heldVal) trackedParam.setValueAtTime(safeStart, at);
+    trackedParam.exponentialRampToValueAtTime(Math.max(0.0001, to), endTime);
+  } else {
+    trackedParam.linearRampToValueAtTime(to, endTime);
+  }
+  return endTime;
+}

@@ -1022,3 +1022,154 @@ describe("Tracker, FX Reset & Playground session undo", () => {
   });
 });
 
+describe("Ctrl+Z global undo shortcuts & Playground New Song", () => {
+  let stop;
+  beforeEach(() => {
+    undoHistory.clear();
+    stop = startUndoRecording(document);
+  });
+  afterEach(() => {
+    flushGestures();
+    stop?.();
+    undoHistory.clear();
+    document.body.innerHTML = "";
+  });
+
+  it("Ctrl+Z / Cmd+Z undoes from <select>, range slider, and checkbox, while preserving native text input undo", () => {
+    const hud = WamValueHud.ensure();
+    expect(hud).toBeTruthy();
+
+    const knob = mkKnob(0.2);
+    const select = document.createElement("select");
+    select.innerHTML = `<option value="a">A</option><option value="b">B</option>`;
+    const range = document.createElement("input");
+    range.type = "range";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    const textInput = document.createElement("input");
+    textInput.type = "text";
+    const textarea = document.createElement("textarea");
+    document.body.append(select, range, checkbox, textInput, textarea);
+
+    const press = (target, opts) => {
+      const ev = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...opts });
+      target.dispatchEvent(ev);
+      return ev;
+    };
+
+    // Works when focus is on <select>, <input type="range">, <input type="checkbox">
+    for (const [el, mod] of [
+      [select, { ctrlKey: true }],
+      [range, { metaKey: true }],
+      [checkbox, { ctrlKey: true }],
+    ]) {
+      moveLikeHardware(knob, 0.75);
+      flushGestures();
+      expect(knob.value).toBeCloseTo(0.75, 5);
+
+      const undoEv = press(el, { key: "z", ...mod });
+      expect(undoEv.defaultPrevented).toBe(true);
+      expect(knob.value).toBeCloseTo(0.2, 5);
+
+      const redoEv = press(el, { key: "y", ctrlKey: true });
+      expect(redoEv.defaultPrevented).toBe(true);
+      expect(knob.value).toBeCloseTo(0.75, 5);
+    }
+
+    // Preserves native undo inside <input type="text"> and <textarea>
+    moveLikeHardware(knob, 0.9);
+    flushGestures();
+    const textEv = press(textInput, { key: "z", ctrlKey: true });
+    expect(textEv.defaultPrevented).toBe(false);
+    expect(knob.value).toBeCloseTo(0.9, 5);
+
+    const taEv = press(textarea, { key: "z", ctrlKey: true });
+    expect(taEv.defaultPrevented).toBe(false);
+    expect(knob.value).toBeCloseTo(0.9, 5);
+  });
+
+  it("<wam-tracker> Ctrl+Z falls back to global undoHistory when no tracker-scoped entries remain", () => {
+    const knob = mkKnob(0.2);
+    moveLikeHardware(knob, 0.65);
+    flushGestures();
+
+    const ctx = new AudioContext();
+    const acid = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(acid);
+    acid.bind(new WebAudioSynthAcid(ctx), ctx, { title: "Bass", color: "#0f0" });
+    const tracker = document.createElement("wam-tracker");
+    tracker.setInstrumentsProvider(() => [acid]);
+    document.body.appendChild(tracker);
+
+    const grid = tracker.querySelector(".wam-trk-grid");
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(knob.value).toBeCloseTo(0.2, 5);
+
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    expect(knob.value).toBeCloseTo(0.65, 5);
+  });
+
+  it("Playground New Song button clears instruments/scenes/name and restores them on Ctrl+Z", async () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    await app._applyState(
+      {
+        songName: "Neuro Sketch",
+        transport: { bpm: 172 },
+        instruments: [
+          { id: "kick", trackName: "Sub Kick", state: { volume: 0.7 } },
+          { id: "acid", trackName: "Main 303", state: { volume: 0.6 } },
+        ],
+      },
+      { save: false },
+    );
+    app.captureScene();
+    expect(app._instruments).toHaveLength(2);
+    expect(app._scenes.scenes).toHaveLength(1);
+    undoHistory.clear();
+
+    const toolbarBtn = app.querySelector("[data-new-song]");
+    const drawerBtn = app.querySelector("[data-new-song-drawer]");
+    expect(toolbarBtn).toBeTruthy();
+    expect(drawerBtn).toBeTruthy();
+    expect(toolbarBtn.disabled).toBe(false);
+    expect(drawerBtn.disabled).toBe(false);
+
+    toolbarBtn.click();
+    await sleep(0);
+
+    expect(app._instruments).toHaveLength(0);
+    expect(app._pendingInstruments).toHaveLength(0);
+    expect(app._emptyMsg.hidden).toBe(false);
+    expect(app._currentSongName).toBeNull();
+    expect(app._libraryEl._nameInput.value).toBe("");
+    expect(app._scenes.scenes).toHaveLength(0);
+    expect(toolbarBtn.disabled).toBe(true);
+    expect(drawerBtn.disabled).toBe(true);
+    expect(undoHistory.nextUndoLabel).toBe("New song");
+
+    // Ctrl+Z restores the entire song
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    await sleep(0);
+
+    expect(app._currentSongName).toBe("Neuro Sketch");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "acid"]);
+    expect(app._instruments[0].ctrl.trackName).toBe("Sub Kick");
+    expect(app._scenes.scenes).toHaveLength(1);
+    expect(toolbarBtn.disabled).toBe(false);
+    expect(drawerBtn.disabled).toBe(false);
+
+    // Ctrl+Shift+Z re-applies New song
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    await sleep(0);
+
+    expect(app._instruments).toHaveLength(0);
+    expect(app._currentSongName).toBeNull();
+    expect(toolbarBtn.disabled).toBe(true);
+
+    app.remove();
+  });
+});
+
+

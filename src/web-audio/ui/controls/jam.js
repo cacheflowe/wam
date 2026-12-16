@@ -103,10 +103,11 @@ export class JamControls {
         instrument[method] = function (...args) {
           if (depth === 0) {
             const note = describeTrigger(instrument.constructor, method, args);
-            if (self.audible) self._notifyTrigger(note?.velocity ?? 1, note);
+            if (self.audible && !self._silentTrigger) self._notifyTrigger(note?.velocity ?? 1, note);
             // Followers (808 Follow) hear every note, even while this track is
-            // muted or another is soloed. Non-bubbling: listeners attach here.
+            // muted, scene-silent, or another is soloed. Non-bubbling: listeners attach here.
             if (note) self.dispatchEvent(new CustomEvent(Events.NOTE_OUT, { detail: note }));
+            if (self._silentTrigger) return;
           }
           depth++;
           try {

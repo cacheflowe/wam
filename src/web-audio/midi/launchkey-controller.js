@@ -101,6 +101,7 @@ export class LaunchkeyController {
     this._heldSteps = new Set();
     this._heldStepEdited = new Set();
     this._latchedStep = null;
+    this._heldLiveNotes = new Map();
     this._flashUntil = new Map();
     this._flashSlice = -1;
     this._flashSliceUntil = 0;
@@ -117,6 +118,7 @@ export class LaunchkeyController {
 
     this._onAnyChange = () => this.requestRefresh();
     this._onFocusChange = () => {
+      this._releaseAllHeldNotes();
       this._latchedStep = null;
       this._heldSteps.clear();
       this._heldStepEdited.clear();
@@ -465,6 +467,7 @@ export class LaunchkeyController {
       else this._target.removeEventListener(ev, this._onAnyChange);
     }
     this._target.removeEventListener(Events.TRIGGER, this._onTrigger);
+    this._releaseAllHeldNotes();
     clearTimeout(this._flashTimer);
     if (this._frame != null && hasRAF) cancelAnimationFrame(this._frame);
     this._frame = null;
@@ -638,6 +641,10 @@ export class LaunchkeyController {
     this._handleNoteInput(midi, velocity);
   }
 
+  releaseKey(midi) {
+    this._handleNoteRelease(midi);
+  }
+
   pressButton(id) {
     this._handleHardwareButton(id);
   }
@@ -652,8 +659,9 @@ export class LaunchkeyController {
       if (!this._dawIn && data && (data[0] & 0xf0) === 0xb0) this._handleDawPortMessage(data);
       return;
     }
-    if (msg.kind === "key" && msg.pressed) {
-      this._handleNoteInput(msg.note, msg.velocity);
+    if (msg.kind === "key") {
+      if (msg.pressed) this._handleNoteInput(msg.note, msg.velocity);
+      else this.releaseKey(msg.note);
       return;
     }
     if (msg.kind === "drumPad") {
@@ -734,28 +742,33 @@ export class LaunchkeyController {
       for (const stepIdx of targets) {
         if (this._heldSteps.has(stepIdx)) this._heldStepEdited.add(stepIdx);
       }
-      focused.playNote?.(playedNote, { velocity, snapToScale: false });
+      this._handleNoteRelease(rawNote);
+      focused.playNote?.(playedNote, { velocity, snapToScale: false, hold: true });
+      this._heldLiveNotes.set(rawNote, { ctrl: focused, playedNote, startTimeMs: now(), recordStep: null });
       this._flashTrack(focused);
       consumedByStepHold = true;
       playedLive = true;
     } else if (focused) {
+      let recordStep = null;
       if (focused.sliceCount > 0 && this._mode === LK_MODES.SLICES && typeof focused.triggerSlice === "function") {
         const sliceIdx = focused._instrument?.midiToSlice?.(playedNote) ?? 0;
         focused.triggerSlice(sliceIdx, velocity);
         this._triggerSliceFlash(sliceIdx);
         playedLive = true;
       } else {
-        focused.playNote?.(playedNote, { velocity, snapToScale: false });
+        this._handleNoteRelease(rawNote);
+        focused.playNote?.(playedNote, { velocity, snapToScale: false, hold: true });
         this._flashTrack(focused);
         playedLive = true;
-      }
-
-      if (this._recordArmed) {
-        const playingStep = focused.sequencer?.activeStep ?? -1;
-        if (playingStep >= 0) {
-          this._writeNoteSteps(focused, [playingStep], playedNote, velocity);
-          recordedLiveStep = true;
+        if (this._recordArmed) {
+          const playingStep = focused.sequencer?.activeStep ?? -1;
+          if (playingStep >= 0) {
+            this._writeNoteSteps(focused, [playingStep], playedNote, velocity);
+            recordedLiveStep = true;
+            recordStep = playingStep;
+          }
         }
+        this._heldLiveNotes.set(rawNote, { ctrl: focused, playedNote, startTimeMs: now(), recordStep });
       }
     }
 
@@ -777,6 +790,28 @@ export class LaunchkeyController {
     );
     this._emitState();
     this.requestRefresh();
+  }
+
+  _handleNoteRelease(rawNote) {
+    const held = this._heldLiveNotes.get(rawNote);
+    if (!held) return;
+    this._heldLiveNotes.delete(rawNote);
+    held.ctrl?.noteOff?.(held.playedNote);
+    if (held.recordStep != null) {
+      const bpm = Number(this._transport?.()?.bpm) || 120;
+      const stepDurMs = 60000 / bpm / 4;
+      const heldSteps = Math.max(1, Math.min(16, Math.round((now() - held.startTimeMs) / stepDurMs)));
+      if (heldSteps > 1) {
+        if (typeof held.ctrl.updateStep === "function") held.ctrl.updateStep(held.recordStep, { length: heldSteps });
+        else held.ctrl.sequencer?.updateStep?.(held.recordStep, { length: heldSteps });
+      }
+    }
+  }
+
+  _releaseAllHeldNotes() {
+    for (const rawNote of [...this._heldLiveNotes.keys()]) {
+      this._handleNoteRelease(rawNote);
+    }
   }
 
   _focusAndJam(ctrl, { keepCollapsed = true } = {}) {

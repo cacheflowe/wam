@@ -315,9 +315,17 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       const base = this._state?.baseMidi ?? 48;
+      const midi = base + semi;
       el.setAttribute("data-pressed", "");
-      setTimeout(() => el.removeAttribute("data-pressed"), 140);
-      this._controller?.pressKey(base + semi, 0.85);
+      this._controller?.pressKey(midi, 0.85);
+      const onUp = () => {
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        el.removeAttribute("data-pressed");
+        this._controller?.releaseKey?.(midi);
+      };
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     });
   }
 

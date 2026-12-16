@@ -494,4 +494,63 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     sh.stop();
     driver.stop();
   });
+
+  it("holds live keys via noteOn until releaseKey / MIDI Note Off and records sustained step length when Rec-armed", () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = new AudioContext();
+      const synth = new WebAudioSynthAcid(ctx);
+      const ctrl = document.createElement("wam-synth-acid-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(synth, ctx, { title: "Acid", color: "#8f0" });
+      ctrl.classList.add("wam-focused");
+
+      const midiIn = { id: "lk-m", name: "Launchkey Mini MK3 MIDI", onmidimessage: null };
+      const dawOut = { id: "lk-o", name: "Launchkey Mini MK3 DAW", send: vi.fn() };
+      const access = {
+        inputs: new Map([["1", midiIn]]),
+        outputs: new Map([["2", dawOut]]),
+      };
+
+      const driver = new LaunchkeyController(document);
+      driver.setContext({
+        instruments: () => [ctrl],
+        transport: { playing: true, bpm: 120 },
+        getFocused: () => ctrl,
+      });
+      driver.setScaleSnap(false);
+      driver.start();
+      driver.adoptAccess(access);
+
+      const playSpy = vi.spyOn(ctrl, "playNote");
+      const offSpy = vi.spyOn(ctrl, "noteOff");
+      const noteOnSpy = vi.spyOn(synth, "noteOn");
+      const synthOffSpy = vi.spyOn(synth, "noteOff");
+
+      // Note On via hardware MIDI (0x90) triggers sustain hold, Note Off (0x80) releases
+      midiIn.onmidimessage({ data: [0x90, 48, 100] });
+      expect(playSpy).toHaveBeenCalledWith(48, expect.objectContaining({ hold: true }));
+      expect(noteOnSpy).toHaveBeenCalledTimes(1);
+      expect(offSpy).not.toHaveBeenCalled();
+
+      midiIn.onmidimessage({ data: [0x80, 48, 0] });
+      expect(offSpy).toHaveBeenCalledWith(48);
+      expect(synthOffSpy).toHaveBeenCalledTimes(1);
+
+      // Rec-armed live hold across ~4 sixteenth steps (at 120 BPM, 1 step = 125ms) writes length=4
+      ctrl.sequencer.setActiveStep(2);
+      driver.toggleRecordArm();
+      driver.pressKey(52, 0.9);
+      vi.advanceTimersByTime(500);
+      driver.releaseKey(52);
+      const step = ctrl.sequencer.steps[2];
+      expect(step.active).toBe(true);
+      expect(step.note).toBe(52);
+      expect(step.length).toBe(4);
+
+      driver.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

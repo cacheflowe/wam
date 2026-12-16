@@ -6,6 +6,7 @@ import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param
 import { attachRangeFineDrag, roundToStep } from "./drag-control.js";
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
 import { injectThemeCSS } from "./theme-css.js";
+import { createDragSounds, playUiSound } from "./ui-sounds.js";
 
 /**
  * WebAudioSlider — shared range-input web component for audio parameter controls.
@@ -37,6 +38,7 @@ export default class WebAudioSlider extends HTMLElement {
     this._range = null;
     this._valEl = null;
     this._built = false;
+    this._dragSounds = null;
   }
 
   connectedCallback() {
@@ -167,15 +169,48 @@ export default class WebAudioSlider extends HTMLElement {
 
     this._setDisplayValue(parseFloat(value));
 
+    this._range.addEventListener("pointerdown", () => {
+      const curMin = parseFloat(this.getAttribute("min") || "0");
+      const curMax = parseFloat(this.getAttribute("max") || "1");
+      const curStep = parseFloat(this.getAttribute("step") || "0.01");
+      const raw = parseFloat(this._range.value);
+      const startVal = this._isLog ? this._fromSlider(raw) : raw;
+      const startNorm = this._isLog ? raw : (curMax === curMin ? 0 : (startVal - curMin) / (curMax - curMin));
+      const totalSteps = !this._isLog && curStep > 0 ? Math.round((curMax - curMin) / curStep) : Infinity;
+      const discrete = totalSteps >= 1 && totalSteps <= 24;
+      const centerNorm = !this._isLog && curMin < 0 && curMax > 0 ? (0 - curMin) / (curMax - curMin) : null;
+      this._dragSounds = createDragSounds({
+        enabled: true,
+        startNorm,
+        buckets: 12,
+        discrete,
+        startStepKey: startVal,
+        centerNorm,
+      });
+    });
+
     // Return focus to document after dragging so spacebar/key commands aren't swallowed
     this._range.addEventListener("pointerup", () => {
+      this._dragSounds = null;
       this._range.blur();
+    });
+    this._range.addEventListener("pointercancel", () => {
+      this._dragSounds = null;
+    });
+    this._range.addEventListener("change", () => {
+      this._dragSounds = null;
     });
 
     // User interaction only — dispatches slider-input event
     this._range.addEventListener("input", () => {
       const raw = parseFloat(this._range.value);
       const v = this._isLog ? this._fromSlider(raw) : raw;
+      if (this._dragSounds) {
+        const curMin = parseFloat(this.getAttribute("min") || "0");
+        const curMax = parseFloat(this.getAttribute("max") || "1");
+        const norm = this._isLog ? raw : (curMax === curMin ? 0 : (v - curMin) / (curMax - curMin));
+        this._dragSounds.update(norm, v);
+      }
       this._setDisplayValue(v);
       this.setAttribute("value", v);
       this.dispatchEvent(
@@ -187,7 +222,9 @@ export default class WebAudioSlider extends HTMLElement {
     });
 
     // Double-click reset (default resolved at click time; see defaultValue)
-    this._range.addEventListener("dblclick", () => this.resetToDefault());
+    this._range.addEventListener("dblclick", () => {
+      if (this.resetToDefault()) playUiSound("reset");
+    });
   }
 
   /** Reset value: `resolveDefault()` callback property, else the `default` attribute, else null. */

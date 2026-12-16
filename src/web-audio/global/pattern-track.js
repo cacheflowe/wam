@@ -340,17 +340,19 @@ export class PatternTrack {
       const index = rotatedIndex(position, pos.rotation, steps);
       const rawStep = patSteps[index];
       const dur = stepDur / of;
-      const fires = !this.silent && stepFires(rawStep, pos.playedCount, this.rng);
+      const stepWouldFire = stepFires(rawStep, pos.playedCount, this.rng);
+      const fires = !this.silent && stepWouldFire;
+      const silentFire = this.silent && stepWouldFire;
       let slotTime = time + sub * dur + (position % 2 === 1 ? swing * dur : 0);
       let step = rawStep;
-      if (fires) {
+      if (fires || silentFire) {
         if (jitterSec > 0) slotTime = Math.max(0, slotTime + (this.rng() * 2 - 1) * jitterSec);
         if (velVar > 0 && rawStep) {
           const velScale = Math.max(0.1, 1 + (this.rng() * 2 - 1) * velVar);
           step = { ...rawStep, _velScale: velScale };
         }
       }
-      return { position, index, step, time: slotTime, dur, fires };
+      return { position, index, step, time: slotTime, dur, fires, silentFire };
     });
     this._nextTick = tick + 1;
     return { patternName, launched, position: pos, slots };

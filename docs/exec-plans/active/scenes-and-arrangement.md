@@ -1,6 +1,6 @@
 # Plan: Scenes & Arrangement (Pattern Blocks for Performing and Song Writing)
 
-Status: Step 1 built & committed (2026-12-10), pending Justin's testing; Step 2 next
+Status: Steps 1–3 built (2026-12-10/11). Step 1 committed and liked; Step 2 (Launchpad) and Step 3 (song mode) are uncommitted and untested on devices / in a browser
 Owner: Justin Gitlin
 Created: 2026-12-10
 
@@ -10,9 +10,9 @@ Lay out blocks of patterns across every track, so a song can be **performed** (l
 
 ## Model
 
-Two layers over the existing per-track patterns + chains:
+A single unified **Scenes** list over the existing per-track patterns + chains, played in **Free** mode (performing live) or **Song** mode (ordered sequence):
 
-1. **Scenes (performing).** A scene is one row across all tracks. Each cell, keyed by track `instanceId`:
+1. **Scene rows.** Each scene is one row across all tracks, with `name`, bar length (`bars`, default 4), optional pause (`hold`), and per-track cells keyed by `instanceId`:
 
    | Cell | Meaning |
    |---|---|
@@ -22,7 +22,9 @@ Two layers over the existing per-track patterns + chains:
 
    Any cell may carry a **sound snapshot** (`params` without volume, `fx` without sidechain source). Launching re-applies it, so knob tweaks made during a scene reset at the next one.
 
-2. **Arrangement (writing).** An ordered list of `{ scene, bars }`; song mode launches each scene when the previous one's bars run out. *(Step 3, not built.)*
+2. **Free vs Song mode.**
+   - **Free** plays whatever scene you cue (`▶` or Launchpad) indefinitely until you launch another.
+   - **Song** steps through the same scene list top-to-bottom by each row's `bars` (or pauses on `hold` `∞` rows until `⏭ Next`), wrapping with `⟲ Loop` or stopping at the end. Repeating a section is just duplicating a row (`⧉`). Clicking a row while Song plays jumps there on the quantize boundary. *(Step 3, unified Option 1 — built.)*
 
 ## Decisions (2026-12-10)
 
@@ -35,7 +37,11 @@ Two layers over the existing per-track patterns + chains:
 | Launch quantize | Default **4 bars** (a phrase; also exactly one 64-step pattern, so it lines up with every track length). Selector 1 / 2 / 4 / 8; Shift-click ▶ = next bar. Boundaries are on the global bar grid from Play. |
 | Where counting starts | Each launched track counts from the scene's launch tick (`PatternTrack.origin`), so chains, rotation and trig conditions start fresh per section. |
 | First scope | Scene grid + Capture first, then Launchpad, then arrangement / song mode. |
-| Orientation | Time runs down (rows = scenes, columns = tracks), matching the tracker. |
+| Orientation & single list (2026-12-13) | Unified Option 1 (Elektron / Tracker Song style): one vertical scene table with a `[ Free | Song ]` toggle in a single header. Each row owns `bars` and `hold` (`∞`), duplicates via `⧉`, and drags to reorder — no separate horizontal arrangement strip or lane grid. |
+| Hold / Next performing (2026-12-11) | Any row can toggle `hold` (`∞`) to pause advancing in Song mode until **Next** (`⏭ Next` on screen or Launchpad `User`), which launches the next row on the quantize boundary (Shift = next bar). |
+| Mute / Free Jam (2026-12-11) | Pressing Mute on a scene-silent track (or hand-launching a pattern) brings that track back in immediately without muting it. A `⏹ Free Jam` button exits scene / song mode and un-silences every track. |
+| Mobile layout (2026-12-11) | Below 640px: sticky scene names, icon-only toolbar labels, lanes collapsed by default, and a `✎` edit toggle that hides secondary row tools and exposes `←`/`→` block reorder buttons. |
+| 808 Follow + scene-silent (2026-12-12) | Scene-silent tracks still emit `NOTE_OUT` (`silentFire` → `_silentTrigger`) without creating audio voices or `wam-trigger` events, so 808 Follow keeps playing under a scene-silent source while FX tails ring; a scene-silent 808 suppresses its own follow notes. |
 
 ## Implementation (Step 1)
 
@@ -66,18 +72,24 @@ Suggested order for Step 2: Launchpad Session scene grid (also show scene-silent
 
 ## Next steps
 
-### Step 2 — Hardware + polish
-- [ ] Launchpad Session view as the scene grid (rows = scenes, side buttons launch, queued blink, current lit).
-- [ ] LCXL: repurpose `Pattern A–D` → scene launch, `Keep / Return` → back to the previous scene.
-- [ ] Undo for scene edits (add / delete / cell edits / recapture).
-- [ ] Bar countdown on a queued scene; current-scene label in the transport.
+### Step 2 — Hardware + polish (built 2026-12-10; hardware paths `[UNVERIFIED]` on real devices)
+- [x] Launchpad **SCENES mode** (Keys button toggles; needs ≥1 scene): rows = scenes, columns = tracks, side buttons / pads launch, queued side button blinks, current lit; ▲▼ scroll scenes, ◀▶ tracks. `setScenesProvider()` in [launchpad-sequencer.js](../../../src/web-audio/midi/launchpad-sequencer.js).
+- [x] On-screen mirror: the Launchpad overview has a **Scenes** tab (shown when the song has scenes) that paints the driver's own LED frame, launches on click, and scrolls with the same chips. The scene grid (▶ per row, current / queued, countdown) is the full editor.
+- [x] **Decision (2026-12-10): scenes are cued from the Launchpad, not the LCXL.** The LCXL scene mapping was tried and removed; PERFORM keeps Pattern A–D.
+- [x] Undo for scene edits: `SceneBank.onRecord(before, after)` pushes whole-bank snapshots onto `undoHistory`; `restore()` puts them back (recapture is one edit via `replaceCells`).
+- [x] Bar countdown on a queued scene (grid header "launching in N bars"), current / queued scene in the ▤ Scenes chip (`_updateSceneStatus`), and a live `Measure.Beat` + quantize phrase pip meter in both `<wam-transport>` and `<wam-scene-grid>`.
+- [x] `SceneBank.previousId` + `launchPreviousScene()`.
 - [ ] Sync scene launches across Oversite clients (AppStore key, public API only).
 - [ ] Decide: should Evolve variations reset at scene launch?
+- [x] Scene-silent tracks on the Launchpad mute LEDs (amber `[64, 30, 0]`, distinct from red mute and gold solo; `isSilenced` dims steps/jam pads; tapping Mute brings the track back in).
 
-### Step 3 — Arrangement & song mode
-- [ ] `arrangement: [{ sceneIndex, bars }]` in song JSON; vertical block list beside the scene grid.
-- [ ] Loop vs Song mode; song mode auto-queues the next block; loop a range of blocks.
-- [ ] **Record a performance into the arrangement**: log each live launch with its bar count.
+### Step 3 — Unified Song mode (Option 1: single scene list)
+- [x] `list: [{ name, bars?, hold?, cells }]` (+ `songLoop: false` when off) in song JSON (`SceneBank`, part of undo snapshots). Built 2026-12-13, replaces the earlier two-layer `arrangement` strip.
+- [x] Unified `<wam-scene-grid>` header & table: `● Capture`, `[ Free | Song ]` segmented toggle (`.wam-seg`), `⏭ Next` & `⟲ Loop` shown in Song mode, `⏺ Rec`, `Quantize` + live `Bar` phrase pip meter, mobile `✎` edit toggle, `⏹ Free Jam`, and single `.wam-scn-help` legend. Rows have live `.wam-scn-prog` fill + `[data-song-left]` (`2b` / `HOLD` / `NEXT`), `bars` selector, `∞` Hold, `⧉` Duplicate, drag-to-reorder, and `.wam-btn` / `.wam-select` / `[data-tooltip]` styling.
+- [x] Song mode: toggling `Song` arms `SceneBank` (starts transport when stopped; next quantize boundary when playing). `SceneBank.songTick(tick)` advances down `this.scenes` by each row's `bars` (or holds on `hold` rows until `⏭ Next` / `songNext()`), wrapping with `⟲ Loop` or stopping at the end. Clicking a row while Song plays queues a jump to that index; Launchpad scene pads jump too; Stop re-arms from the first row. `♪ 2/5` in the Scenes chip.
+- [x] Launchpad `User` button (in SCENES mode, or single-unit STEPS while song plays) + `<wam-sequencer-overview>` chip start Song mode or trigger **Next**, lit by state (ready / playing / hold amber / advancing blink).
+- [ ] Loop a *range* of rows, per-row repeat counts.
+- [x] **Record a performance**: `⏺ Rec` logs every scene launch (the current scene counts as the first row). Stopping (`⏺` again or transport Stop) replaces `scenes` with cloned rows sized to each scene's held bar count in one undo step.
 - [ ] `SongPlayer` plays song mode headless; listen-only mode plays the whole song ([roadmap](../roadmap.md)).
 
 ## Known gaps

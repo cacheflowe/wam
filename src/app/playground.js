@@ -36,7 +36,8 @@ import { undoHistory } from "../web-audio/global/undo-history.js";
 import "../web-audio/ui/mixer-panel.js";
 import "../web-audio/ui/tracker-view.js";
 import "../web-audio/ui/scene-grid.js";
-import { SceneBank } from "../web-audio/global/scene-bank.js";
+import { SceneBank, cellKind, nextLaunchTick } from "../web-audio/global/scene-bank.js";
+import { STEPS } from "../web-audio/global/pattern-track.js";
 import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
 import { launchkeyController } from "../web-audio/midi/launchkey-controller.js";
@@ -60,6 +61,7 @@ import "../web-audio/ui/loop-exporter-modal.js";
 import { attachRangeFineDrag } from "../web-audio/ui/drag-control.js";
 import { MediaSessionBridge } from "../web-audio/global/media-session.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
+import { getUiSoundsEnabled, setUiSoundsEnabled, setUiSoundContext, playUiSound } from "../web-audio/ui/ui-sounds.js";
 
 import electroBreakState from "../data/songs/electro-break.json" with { type: "json" };
 import letsGoState from "../data/songs/lets-go.json" with { type: "json" };
@@ -128,6 +130,7 @@ const INSTRUMENT_TYPES = INSTRUMENTS.map((def) => ({
   color: def.color,
   hidden: !!def.hidden,
   samples: def.samples ?? null,
+  guide: def.guide ?? null,
   make: (ctx) => createInstrument(def, ctx),
   tag: def.controlsTag,
   bindOpts: (bpm) =>
@@ -157,8 +160,20 @@ export default class PlaygroundApp extends HTMLElement {
     // Scenes: one row across every track, launched on the bar grid (global/scene-bank.js).
     this._scenes = new SceneBank();
     this._scenes.onChange((reason) => {
-      if (reason === "edit" && !this._isLoadingState) this._debouncedSave();
+      if ((reason === "edit" || reason === "restore") && !this._isLoadingState) this._debouncedSave();
+      this._updateSceneStatus();
+      performanceSurface.requestRefresh();
+      launchpadSequencer.requestRefresh();
     });
+    // Scene edits (add / delete / cells / recapture / rename / move) are undoable as whole-bank snapshots.
+    this._scenes.onRecord = (before, after) => {
+      if (this._isLoadingState || undoHistory.suspended) return;
+      undoHistory.push({
+        label: "Scene edit",
+        undo: () => this._scenes.restore(before),
+        redo: () => this._scenes.restore(after),
+      });
+    };
     this._isLoadingState = false;
     this._loadEpoch = 0;
     this._activeDock = null; // null | "mix" | "grid" | "lcxl"
@@ -196,11 +211,39 @@ export default class PlaygroundApp extends HTMLElement {
     // Steps/Mixer/Perform button modes, knob paging, LED state.
     performanceSurface.setInstrumentsProvider(() => [...this._instruments, ...this._pendingInstruments].map((e) => e.ctrl));
     performanceSurface.setConductor(this._conductor);
+
     performanceSurface.start();
     // Launchpad Mini MK3: every instrument's steps, 2 grid rows each, scrollable
     // (mirrored on screen by <wam-sequencer-overview>).
     launchpadSequencer.setInstrumentsProvider(() => this._slotEntries().map((e) => e.ctrl));
     launchpadSequencer.start();
+    // Launchpad SCENES mode (Keys button): rows = scenes, columns = tracks.
+    launchpadSequencer.setScenesProvider({
+      count: () => this._scenes.scenes.length,
+      state: (i) => {
+        const s = this._scenes.scenes[i];
+        return { current: this._scenes.currentId === s?.id, pending: this._scenes.pending?.id === s?.id };
+      },
+      kind: (i, ctrl) => {
+        const entry = this._slotEntries().find((e) => e.ctrl === ctrl);
+        return cellKind(this._scenes.scenes[i]?.cells[entry?.instanceId]);
+      },
+      launch: (i) => {
+        const s = this._scenes.scenes[i];
+        if (s) this.launchScene(s.id);
+      },
+      song: () => ({
+        hasBlocks: this._scenes.scenes.length > 0,
+        playing: !!(this._scenes.song && this._scenes.song.index >= 0),
+        armed: !!(this._scenes.song && this._scenes.song.index < 0),
+        holding: this._scenes.songHolding,
+        advancing: this._scenes.songAdvancing,
+      }),
+      songAction: () => {
+        if (this._scenes.song && this._scenes.song.index >= 0) this.nextSongBlock();
+        else if (this._scenes.scenes.length) this.startSong(0);
+      },
+    });
     // Launchkey Mini MK3: 25 keys -> live/step notes, 8 knobs -> global bus, 16 DAW pads -> Jam (default, tracks Launchpad window) / Steps / Global.
     launchkeyController.setContext({
       instruments: () => this._slotEntries().map((e) => e.ctrl),
@@ -506,6 +549,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownHardwareMap?.();
     this._teardownLaunchkeyUi?.();
     this._teardownThemeSync?.();
+    this._teardownUiSoundsSync?.();
     this._loopExporter?.remove?.();
     this._loopExporter = null;
     this._unmountPlayFab?.();
@@ -586,7 +630,8 @@ export default class PlaygroundApp extends HTMLElement {
         background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
         padding: 0 .7rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
       }
-      .wam-launcher:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      .wam-launcher:hover:not(:disabled) { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      .wam-launcher:disabled { opacity: 0.4; cursor: default; }
       .wam-launcher[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       select.wam-launcher.wam-theme-select {
         display: inline-block; max-width: 155px; min-width: 0; width: auto;
@@ -724,6 +769,7 @@ export default class PlaygroundApp extends HTMLElement {
         .wam-footer-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: .78rem; }
         .wam-dock-close { height: 28px; min-height: 28px; padding: 0 10px; }
         .wam-view-chip { height: 32px; min-height: 32px; padding: 0 11px; font-size: .76rem; }
+        .wam-view-chip[data-view-toggle="scenes"] { max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
       }
       /* Evolve & recover panels */
       .wam-evolve-panel {
@@ -799,6 +845,15 @@ export default class PlaygroundApp extends HTMLElement {
       return b;
     };
     mkLauncher("add", "+ Add").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
+    const newSongBtn = document.createElement("button");
+    newSongBtn.type = "button";
+    newSongBtn.className = "wam-launcher";
+    newSongBtn.dataset.newSong = "";
+    newSongBtn.innerHTML = `✦ New<span class="wam-launcher-long"> Song</span>`;
+    newSongBtn.title = "Clear all instruments and start a new song (Ctrl/Cmd+Z to undo)";
+    newSongBtn.addEventListener("click", () => this.newSong());
+    toolbar.appendChild(newSongBtn);
+    this._newSongBtn = newSongBtn;
     mkLauncher("songs", "♪ Songs");
     const themeSel = document.createElement("select");
     themeSel.className = "wam-select wam-launcher wam-theme-select";
@@ -820,6 +875,27 @@ export default class PlaygroundApp extends HTMLElement {
     document.addEventListener(Events.THEME_CHANGE, onThemeSync);
     this._teardownThemeSync = () => document.removeEventListener(Events.THEME_CHANGE, onThemeSync);
     toolbar.appendChild(themeSel);
+    const uiSoundsBtn = document.createElement("button");
+    uiSoundsBtn.type = "button";
+    uiSoundsBtn.className = "wam-launcher wam-ui-sounds-toggle";
+    uiSoundsBtn.dataset.uiSoundsToggle = "";
+    uiSoundsBtn.dataset.uiSound = "off";
+    uiSoundsBtn.title = "Toggle subtle UI click & knob sounds";
+    const syncUiSoundsBtn = (enabled = getUiSoundsEnabled()) => {
+      const on = !!enabled;
+      uiSoundsBtn.textContent = on ? "🔊 UI FX" : "🔇 UI FX";
+      uiSoundsBtn.setAttribute("aria-pressed", String(on));
+      uiSoundsBtn.toggleAttribute("data-active", on);
+    };
+    syncUiSoundsBtn();
+    uiSoundsBtn.addEventListener("click", () => {
+      const next = setUiSoundsEnabled(!getUiSoundsEnabled());
+      if (next) playUiSound("success");
+    });
+    const onUiSoundsSync = (e) => syncUiSoundsBtn(e.detail?.enabled ?? getUiSoundsEnabled());
+    document.addEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
+    this._teardownUiSoundsSync = () => document.removeEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
+    toolbar.appendChild(uiSoundsBtn);
     const shareBtn = document.createElement("button");
     shareBtn.textContent = "⤴ Share";
     shareBtn.title = "Share a link to this song (opens with a big Play button)";
@@ -905,8 +981,18 @@ export default class PlaygroundApp extends HTMLElement {
     this._libraryEl.setSampleSongs(SAMPLE_SONGS);
     const songsPanel = document.createElement("div");
     songsPanel.className = "wam-drawer-stack";
-    songsPanel.appendChild(this._libraryEl);
-    songsPanel.appendChild(this._buildRecoverPanel());
+    const newSongDrawerBtn = document.createElement("button");
+    newSongDrawerBtn.type = "button";
+    newSongDrawerBtn.className = "wam-btn";
+    newSongDrawerBtn.dataset.newSongDrawer = "";
+    newSongDrawerBtn.textContent = "✦ New Song (Clear Instruments)";
+    newSongDrawerBtn.title = "Clear all instruments and start a new blank song (Ctrl/Cmd+Z to undo)";
+    newSongDrawerBtn.addEventListener("click", async () => {
+      await this.newSong();
+      this._drawer.close();
+    });
+    this._newSongDrawerBtn = newSongDrawerBtn;
+    songsPanel.append(newSongDrawerBtn, this._libraryEl, this._buildRecoverPanel());
     // fit: the song lists scroll themselves, so the panel shouldn't scroll too.
     this._drawer.addPanel("songs", songsPanel, "Songs & Saves", { tabLabel: "♪ Songs", fit: true });
 
@@ -1005,11 +1091,19 @@ export default class PlaygroundApp extends HTMLElement {
           title: e.ctrl.trackTitle ?? e.def.label,
           color: e.ctrl.color ?? e.def.color,
           patternNames: e.ctrl.patternNames ?? [],
+          sceneSilent: !!e.ctrl.sceneSilent,
         })),
       launch: (id, opts) => this.launchScene(id, opts),
       capture: () => this.captureScene(),
       captureTrack: (trackId) => this._slotEntries().find((e) => e.instanceId === trackId)?.ctrl.captureSceneCell?.() ?? null,
       recapture: (id) => this.captureScene({ replaceId: id }),
+      exit: () => this.exitSceneMode(),
+      song: {
+        start: (i) => this.startSong(i),
+        stop: () => this.stopSong(),
+        next: (opts) => this.nextSongBlock(opts),
+        record: () => this.toggleSongRecord(),
+      },
     });
     // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
@@ -1103,6 +1197,9 @@ export default class PlaygroundApp extends HTMLElement {
 
     const syncUndoUi = () => {
       this._footerUndoBtn.disabled = !undoHistory.canUndo;
+      this._footerUndoBtn.title = undoHistory.nextUndoLabel
+        ? `Undo: ${undoHistory.nextUndoLabel} (Ctrl/Cmd+Z)`
+        : "Undo (Ctrl/Cmd+Z)";
     };
     document.addEventListener(Events.UNDO_CHANGE, syncUndoUi);
     this._teardownUndoUi = () => document.removeEventListener(Events.UNDO_CHANGE, syncUndoUi);
@@ -1155,6 +1252,7 @@ export default class PlaygroundApp extends HTMLElement {
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
       colLpBtn.toggleAttribute("data-active", colLpOpen);
       colLkBtn.toggleAttribute("data-active", colLkOpen);
+      this._syncNewSongButtons?.();
     };
 
     const applyPlace = () => {
@@ -1370,6 +1468,7 @@ export default class PlaygroundApp extends HTMLElement {
       btn.textContent = `+ ${def.label}`;
       btn.className = "wam-palette-btn";
       btn.style.setProperty("--btn-color", def.color);
+      if (def.guide?.summary) btn.title = def.guide.summary;
       btn.addEventListener("click", () => {
         this._addInstrument(def);
         this._drawer.close();
@@ -1712,6 +1811,11 @@ export default class PlaygroundApp extends HTMLElement {
   launchScene(id, opts = {}) {
     const running = !!this._clock?.running;
     const nextTick = running ? (this._clock.current?.tick ?? -1) + 1 : null;
+    if (this._scenes.song && running) {
+      const idx = this._scenes.indexOf(id);
+      if (idx >= 0) this._scenes.armSong(nextTick, idx, opts);
+      return;
+    }
     const r = this._scenes.queue(id, nextTick, opts);
     if (r === "now") this._applyScene(this._scenes.launchNow(id), 0);
   }
@@ -1723,8 +1827,22 @@ export default class PlaygroundApp extends HTMLElement {
       entry.ctrl.applySceneCell?.(scene.cells[entry.instanceId], tick);
     }
     this._trackerEl?.requestRender?.();
+    this._mixerEl?.render?.();
     performanceSurface.requestRefresh();
     launchpadSequencer.requestRefresh();
+  }
+
+  /** Leave scene / song mode: disarm song, cancel pending launch, clear current scene, and un-silence every track. */
+  exitSceneMode() {
+    this._scenes.exit();
+    for (const entry of this._slotEntries()) {
+      entry.ctrl.clearSceneSilent?.();
+    }
+    this._trackerEl?.requestRender?.();
+    this._mixerEl?.render?.();
+    performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+    toast("Free jam — all tracks active");
   }
 
   /** New scene from what every track is doing now (or overwrite `replaceId`). It becomes the current scene. */
@@ -1736,15 +1854,87 @@ export default class PlaygroundApp extends HTMLElement {
     }
     let scene = replaceId ? this._scenes.get(replaceId) : null;
     if (scene) {
-      for (const id of Object.keys(scene.cells)) this._scenes.setCell(scene.id, id, null);
-      for (const [id, cell] of Object.entries(cells)) this._scenes.setCell(scene.id, id, cell);
+      this._scenes.replaceCells(scene.id, cells);
     } else {
       scene = this._scenes.add({ cells });
     }
     this._scenes.currentId = scene.id;
     toast(`${replaceId ? "Updated" : "Captured"} ${scene.name}`);
     this._sceneGridEl?.requestRender?.();
+    this._updateSceneStatus();
     return scene;
+  }
+
+  /** Launch the scene that was current before the last launch. */
+  launchPreviousScene(opts = {}) {
+    const id = this._scenes.previousId;
+    if (id) this.launchScene(id, opts);
+  }
+
+  /**
+   * Scene status for the view-bar chip and the grid header: current scene, and the queued one with a
+   * bar countdown. Cheap; called on scene changes and once per bar.
+   */
+  _updateSceneStatus(tick = this._clock?.current?.tick ?? 0) {
+    const bank = this._scenes;
+    const cur = bank.get(bank.currentId);
+    const pend = bank.pending ? bank.get(bank.pending.id) : null;
+    let text = "▤ Scenes";
+    if (cur) text += ` · ${cur.name}`;
+    let bars = null;
+    if (pend) {
+      bars = Math.max(1, Math.ceil((bank.pending.tick - tick) / STEPS));
+      text += ` → ${pend.name} (${bars})`;
+    }
+    const songLeft = bank.songBarsLeft(tick);
+    const songProgress = bank.songProgress(tick);
+    const songHolding = bank.songHolding;
+    const songAdvancing = bank.songAdvancing;
+    if (bank.song) {
+      if (bank.song.index < 0) text += " · ♪ armed";
+      else if (songAdvancing) text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length} → (${songLeft ?? 1})`;
+      else if (songHolding) text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length} ⏸`;
+      else text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length}`;
+    }
+    if (bank.recording) text += " · ⏺";
+    if (this._scenesToggleBtn && this._scenesToggleBtn.textContent !== text) this._scenesToggleBtn.textContent = text;
+    this._sceneGridEl?.setStatus?.({ bars, songLeft, songProgress, songHolding, songAdvancing });
+  }
+
+  // ---- Song mode ----
+
+  /** Play the scene list from row `from`: next quantize boundary while playing, else start the transport. */
+  startSong(from = 0) {
+    const bank = this._scenes;
+    if (!bank.scenes.length) return toast("Capture a scene first");
+    const running = !!this._clock?.running;
+    bank.armSong(running ? (this._clock.current?.tick ?? -1) + 1 : null, from);
+    if (!running) this._transportEl.play();
+  }
+
+  /** Advance the playing song scene at the next quantize boundary (opts.bars overrides, e.g. 1 = next bar). */
+  nextSongBlock(opts = {}) {
+    const running = !!this._clock?.running;
+    const nextTick = running ? (this._clock.current?.tick ?? -1) + 1 : null;
+    return this._scenes.songNext(nextTick, opts);
+  }
+
+  stopSong() {
+    this._scenes.disarmSong();
+  }
+
+  /** Start / stop recording scene launches into the song list. */
+  toggleSongRecord() {
+    const bank = this._scenes;
+    const tick = this._clock?.running ? (this._clock.current?.tick ?? 0) + 1 : null;
+    if (bank.recording) return this._finishSongRecord(tick ?? 0);
+    bank.startRecording(tick == null ? null : nextLaunchTick(tick, 1));
+    toast("Recording scene launches… press ⏺ again (or Stop) to keep them");
+  }
+
+  _finishSongRecord(endTick) {
+    const n = this._scenes.stopRecording(endTick);
+    toast(n ? `Song recorded: ${n} scene${n === 1 ? "" : "s"}` : "Nothing recorded — launch a scene while recording");
   }
 
   /** Toggle the embedded Visuals iframe panel (`#hud-visuals-app` or `#visuals-app`). */
@@ -1901,6 +2091,7 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._media.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
     this._transportEl.connect(this._media.input);
+    setUiSoundContext(this._ctx, this._media.input);
 
     // Health monitor: wraps this context's source factories to count live voices,
     // reads the scheduler's stats and the post-FX master analyser once a second.
@@ -1946,6 +2137,8 @@ export default class PlaygroundApp extends HTMLElement {
         performanceStream.transportState({ playing: false, bpm: this._transportEl.bpm }, { echoLocal: false });
       }
       this._scenes.stop(); // a queued scene launch doesn't survive Stop
+      this._sceneGridEl?.setClock?.(null);
+      if (this._scenes.recording) this._finishSongRecord((this._clock?.current?.tick ?? 0) + 1);
       // Clear any queued song so we don't accidentally load it on next play
       if (this._queuedState) {
         this._queuedState = null;
@@ -1968,8 +2161,18 @@ export default class PlaygroundApp extends HTMLElement {
       // Evolve runs at each bar start, before that bar's steps are scheduled.
       if (pos.downbeat) this._conductor.onBar(bar, pos.tick);
       // Scene launch lands on its quantize boundary, before this tick's steps are scheduled.
-      const dueScene = this._scenes.due(pos.tick);
+      const dueScene = this._scenes.due(pos.tick) ?? this._scenes.songTick(pos.tick);
       if (dueScene) this._applyScene(dueScene, pos.tick);
+      if (
+        (pos.downbeat && (this._scenes.pending || this._scenes.song)) ||
+        (pos.step % 4 === 0 && this._scenes.song && this._scenes.song.index >= 0)
+      ) {
+        this._updateSceneStatus(pos.tick);
+      }
+      if (pos.step % 4 === 0) {
+        this._transportEl?.setPosition?.(pos);
+        this._sceneGridEl?.setClock?.(pos);
+      }
       // Process DJ style arrangement chaining over measure boundary
       if (step === 0 && this._queuedState) {
         this._applyState(this._queuedState);
@@ -2504,7 +2707,9 @@ export default class PlaygroundApp extends HTMLElement {
     // Lock screen shows the playing song, not the "(Next: …)" queue label.
     this._media?.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
     if (this._currentSongName) this._libraryEl?.syncSongName?.(this._currentSongName);
+    else this._libraryEl?.clearSongName?.();
     this._syncSongLabel();
+    this._syncNewSongButtons?.();
   }
 
   _syncSongLabel() {
@@ -2530,6 +2735,44 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncFooterState?.();
     this._instrumentBus.clear();
     this._dispatchBusUpdate();
+    this._syncNewSongButtons?.();
+  }
+
+  _syncNewSongButtons() {
+    const hasContent =
+      this._instruments.length > 0 ||
+      this._pendingInstruments.length > 0 ||
+      this._scenes.scenes.length > 0 ||
+      !!this._currentSongName;
+    if (this._newSongBtn) this._newSongBtn.disabled = !hasContent;
+    if (this._newSongDrawerBtn) this._newSongDrawerBtn.disabled = !hasContent;
+  }
+
+  /** Clear all instruments, scenes, and song title to start a blank song (undoable via Ctrl+Z). */
+  async newSong() {
+    const hadContent =
+      this._instruments.length > 0 ||
+      this._pendingInstruments.length > 0 ||
+      this._scenes.scenes.length > 0 ||
+      !!this._currentSongName;
+    if (!hadContent) return false;
+    this._queuedState = null;
+    this._queuedSongName = null;
+    if (this._transportEl?.playing) this._transportEl.stop?.();
+    const emptyState = {
+      v: 1,
+      songName: null,
+      created: null,
+      instruments: [],
+      scenes: null,
+    };
+    await this._applyState(emptyState, {
+      save: true,
+      recordUndo: true,
+      undoLabel: "New song",
+      undoDisplay: "Cleared",
+    });
+    return true;
   }
 
   _waitForNextBarDownbeat(epoch) {
@@ -2552,14 +2795,14 @@ export default class PlaygroundApp extends HTMLElement {
    * frame slices while existing tracks keep playing, then swaps cleanly on the next
    * bar downbeat. When stopped, swaps synchronously via one DocumentFragment.
    */
-  async _applyState(state, { save = true, recordUndo = true } = {}) {
+  async _applyState(state, { save = true, recordUndo = true, undoLabel = "Load song", undoDisplay = null } = {}) {
     const epoch = ++this._loadEpoch;
     const failures = [];
     const shouldRecordUndo =
       save &&
       recordUndo &&
       !undoHistory.suspended &&
-      (this._instruments.length > 0 || this._pendingInstruments.length > 0);
+      (this._instruments.length > 0 || this._pendingInstruments.length > 0 || this._scenes.scenes.length > 0 || !!this._currentSongName);
     const beforeState = shouldRecordUndo ? this._getState() : null;
     const liveSwap =
       !!this._transportEl?.playing &&
@@ -2729,6 +2972,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
     }
 
+    this._syncNewSongButtons?.();
     if (failures.length) {
       // Keep the original intact (backup) and tell the user; don't overwrite their save with a partial load.
       this._showSaveStatus({ ok: false, label: "⚠ Restore problem", error: `Some instruments couldn't be restored (${failures.join("; ")}). The full saved state is kept as a backup — see Songs → Recover.` });
@@ -2736,8 +2980,8 @@ export default class PlaygroundApp extends HTMLElement {
     }
     if (beforeState) {
       recordAction({
-        label: "Load song",
-        display: state.songName || "Song",
+        label: undoLabel,
+        display: undoDisplay ?? (state.songName || "Song"),
         beforeDisplay: beforeState.songName || `${beforeState.instruments.length} tracks`,
         undo: () => this._applyState(beforeState, { save: true, recordUndo: false }),
         redo: () => this._applyState(state, { save: true, recordUndo: false }),

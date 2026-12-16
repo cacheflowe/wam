@@ -14,6 +14,10 @@ import WebAudioSynthMono from "../src/web-audio/instruments/synth-mono.js";
 import WebAudioSynthPad from "../src/web-audio/instruments/synth-pad.js";
 import WebAudioSynthFM from "../src/web-audio/instruments/synth-fm.js";
 import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
+import WebAudioSynthModal from "../src/web-audio/instruments/synth-modal.js";
+import WebAudioSynthWestCoast from "../src/web-audio/instruments/synth-westcoast.js";
+import WebAudioSynthNeuro from "../src/web-audio/instruments/synth-neuro.js";
+import WebAudioSynthGranular from "../src/web-audio/instruments/synth-granular.js";
 import WebAudioPercSnare from "../src/web-audio/instruments/perc-snare.js";
 import WebAudioSynthBlipFX from "../src/web-audio/instruments/synth-blipfx.js";
 import WebAudioSamplePlayer from "../src/web-audio/instruments/sample-player.js";
@@ -27,6 +31,10 @@ const TYPES = [
   ["wam-synth-pad-controls", WebAudioSynthPad],
   ["wam-synth-fm-controls", WebAudioSynthFM],
   ["wam-synth-acid-controls", WebAudioSynthAcid],
+  ["wam-synth-modal-controls", WebAudioSynthModal],
+  ["wam-synth-westcoast-controls", WebAudioSynthWestCoast],
+  ["wam-synth-neuro-controls", WebAudioSynthNeuro],
+  ["wam-synth-granular-controls", WebAudioSynthGranular],
   ["wam-perc-snare-controls", WebAudioPercSnare],
   ["wam-synth-blipfx-controls", WebAudioSynthBlipFX],
   ["wam-sample-player-controls", WebAudioSamplePlayer],

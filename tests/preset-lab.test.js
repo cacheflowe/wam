@@ -19,10 +19,10 @@ describe("<preset-lab> dedicated sound curation app", () => {
     document.location.hash = "";
   });
 
-  it("discovers all 10 synthesized preset-capable instruments and excludes sample/loop players", () => {
+  it("discovers all 13 synthesized preset-capable instruments and excludes sample/loop players", () => {
     const ids = getCuratableInstruments().map((d) => d.id);
-    expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "blipfx"]);
-    expect(app.querySelectorAll(".plab-inst-tab")).toHaveLength(10);
+    expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "modal", "westcoast", "neuro", "blipfx"]);
+    expect(app.querySelectorAll(".plab-inst-tab")).toHaveLength(13);
   });
 
   it("mounts the curator open by default alongside section 🔒 locks on the active instrument", () => {
@@ -102,5 +102,60 @@ describe("<preset-lab> dedicated sound curation app", () => {
     await app.triggerHit();
     expect(triggerSpy).toHaveBeenCalledTimes(1);
     expect(triggerSpy.mock.calls[0][0]).toBe(29);
+  });
+
+  it("displays an interactive How It Works guide that updates per instrument and persists collapse state", () => {
+    const card = app.querySelector(".plab-guide-card");
+    expect(card).toBeTruthy();
+    expect(card.hidden).toBe(false);
+    expect(card.querySelector(".plab-guide-name").textContent).toContain("Acid — How It Works");
+    expect(card.querySelectorAll(".plab-guide-tip")).toHaveLength(3);
+
+    app.selectInstrument("neuro");
+    expect(card.querySelector(".plab-guide-name").textContent).toContain("Neuro Bass — How It Works");
+    expect(card.querySelector(".plab-guide-flow").textContent).toContain("Z-Filter");
+    expect(card.querySelector(".plab-guide-desc").textContent).toContain("Morph");
+
+    app.selectInstrument("westcoast");
+    expect(card.querySelector(".plab-guide-name").textContent).toContain("Wavefolder — How It Works");
+    expect(card.querySelector(".plab-guide-desc").textContent).toContain("Wavefolder");
+
+    app.selectInstrument("modal");
+    expect(card.querySelector(".plab-guide-name").textContent).toContain("Resonator — How It Works");
+    expect(card.querySelector(".plab-guide-desc").textContent).toContain("Tone Lock");
+
+    const toggle = card.querySelector(".plab-guide-head button");
+    const body = card.querySelector(".plab-guide-body");
+    expect(body.hidden).toBe(false);
+    toggle.click();
+    expect(body.hidden).toBe(true);
+    expect(localStorage.getItem("wam_preset_lab_guide_open")).toBe("false");
+    toggle.click();
+    expect(body.hidden).toBe(false);
+    expect(localStorage.getItem("wam_preset_lab_guide_open")).toBe("true");
+  });
+
+  it("sustains notes while holding Space or Hit and supports Long Hold phrase in loop mode", async () => {
+    app.selectInstrument("acid");
+    const noteOnSpy = vi.spyOn(app._instrument, "noteOn");
+    const noteOffSpy = vi.spyOn(app._instrument, "noteOff");
+
+    // Hold Space down (ignores repeat events), release on keyup
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await Promise.resolve();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true }));
+    expect(noteOnSpy).toHaveBeenCalledTimes(1);
+    expect(noteOffSpy).not.toHaveBeenCalled();
+
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    expect(noteOffSpy).toHaveBeenCalledWith(36, expect.any(Number));
+
+    // Switch phrase to "hold" (Long Hold): only triggers once per bar with 12-step duration
+    const trigSpy = vi.spyOn(app._instrument, "trigger");
+    app._phraseSelect.value = "hold";
+    app._phraseSelect.dispatchEvent(new Event("change"));
+    for (let s = 0; s < 16; s++) app._clock.advance(s * 0.125);
+    expect(trigSpy).toHaveBeenCalledTimes(1);
+    expect(trigSpy.mock.calls[0][1]).toBeCloseTo(12 * (60 / app._bpm / 4), 4); // 12-step hold @ 122 BPM
   });
 });

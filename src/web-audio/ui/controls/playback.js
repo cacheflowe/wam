@@ -53,6 +53,7 @@ export class Playback {
   /** UI follow-up once the track has switched to a launched pattern (chain already = [it]). */
   _onPatternLaunched(name) {
     this._seqPanel.onPatternLaunched(name);
+    this.toggleAttribute("data-scene-silent", !!this._track?.silent);
   }
   /** Randomize the step pattern (performance API). */
   randomizePattern() {
@@ -182,6 +183,11 @@ export class Playback {
     return !!this._muteHandle?.isMuted();
   }
   toggleMute() {
+    if (this.sceneSilent) {
+      this.clearSceneSilent();
+      if (this.muted) this._muteHandle?.setMuted(false);
+      return;
+    }
     this._muteHandle?.toggleMuted?.();
   }
   get soloed() {
@@ -256,6 +262,21 @@ export class Playback {
   /** True while the current scene has this track sitting out. */
   get sceneSilent() {
     return !!this._track?.silent;
+  }
+  /** Bring a scene-silenced track back in (live override or leaving scene mode). */
+  clearSceneSilent() {
+    if (!this._track?.silent) return false;
+    this._track.silent = false;
+    this.toggleAttribute("data-scene-silent", false);
+    this._emitChange();
+    return true;
+  }
+  /** Set scene-silent state (used by undo). */
+  setSceneSilent(on) {
+    if (!this._track) return;
+    this._track.silent = !!on;
+    this.toggleAttribute("data-scene-silent", this._track.silent);
+    this._emitChange();
   }
   /** Sound snapshot for a scene: instrument params (no volume) + insert FX (no sidechain source). */
   _sceneSound() {
@@ -371,7 +392,17 @@ export class Playback {
   /** Execute one PatternTrack slot; returns true if the instrument fired. */
   _runStepSlot(slot, _result) {
     this._fxUnit?.chain?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
-    if (!slot.fires) return false;
+    if (!slot.fires) {
+      if (slot.silentFire) {
+        this._silentTrigger = true;
+        try {
+          this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+        } finally {
+          this._silentTrigger = false;
+        }
+      }
+      return false;
+    }
     this._instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
     return true;
   }

@@ -1,5 +1,6 @@
 import { injectThemeCSS } from "./theme-css.js";
 import { installSelectTouchScrub } from "./drag-control.js";
+import { installButtonSounds } from "./ui-sounds.js";
 
 let _controlsCSSInjected = false;
 
@@ -10,6 +11,7 @@ let _controlsCSSInjected = false;
 export function injectControlsCSS() {
   injectThemeCSS();
   installSelectTouchScrub();
+  installButtonSounds();
   if (_controlsCSSInjected) return;
   _controlsCSSInjected = true;
   const s = document.createElement("style");

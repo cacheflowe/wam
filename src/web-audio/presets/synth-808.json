@@ -3,7 +3,10 @@
   "presets": [
     {
       "name": "Default",
-      "tags": ["bass", "sub"],
+      "tags": [
+        "bass",
+        "sub"
+      ],
       "params": {
         "mode": "drum",
         "tone": 3000,
@@ -20,7 +23,10 @@
     },
     {
       "name": "Boom",
-      "tags": ["bass", "sub"],
+      "tags": [
+        "bass",
+        "sub"
+      ],
       "params": {
         "mode": "drum",
         "tone": 2000,
@@ -37,7 +43,10 @@
     },
     {
       "name": "Tight",
-      "tags": ["bass", "bright"],
+      "tags": [
+        "bass",
+        "bright"
+      ],
       "params": {
         "mode": "drum",
         "tone": 4000,
@@ -54,7 +63,10 @@
     },
     {
       "name": "Dirty",
-      "tags": ["bass", "gritty"],
+      "tags": [
+        "bass",
+        "gritty"
+      ],
       "params": {
         "mode": "drum",
         "tone": 2500,
@@ -71,7 +83,11 @@
     },
     {
       "name": "Deep",
-      "tags": ["bass", "sub", "dark"],
+      "tags": [
+        "bass",
+        "sub",
+        "dark"
+      ],
       "params": {
         "mode": "drum",
         "tone": 1500,
@@ -88,7 +104,10 @@
     },
     {
       "name": "Trap",
-      "tags": ["bass", "bright"],
+      "tags": [
+        "bass",
+        "bright"
+      ],
       "params": {
         "mode": "drum",
         "tone": 5000,
@@ -105,7 +124,11 @@
     },
     {
       "name": "Spinz Punch",
-      "tags": ["bass", "sub", "warm"],
+      "tags": [
+        "bass",
+        "sub",
+        "warm"
+      ],
       "params": {
         "mode": "bass",
         "tone": 2800,
@@ -122,7 +145,11 @@
     },
     {
       "name": "Drill Glide",
-      "tags": ["bass", "gritty", "sub"],
+      "tags": [
+        "bass",
+        "gritty",
+        "sub"
+      ],
       "params": {
         "mode": "bass",
         "tone": 2400,
@@ -139,7 +166,11 @@
     },
     {
       "name": "Sub Weight",
-      "tags": ["bass", "sub", "dark"],
+      "tags": [
+        "bass",
+        "sub",
+        "dark"
+      ],
       "params": {
         "mode": "bass",
         "tone": 950,
@@ -156,7 +187,10 @@
     },
     {
       "name": "Electro Sub",
-      "tags": ["bass", "warm"],
+      "tags": [
+        "bass",
+        "warm"
+      ],
       "params": {
         "mode": "drum",
         "tone": 3200,
@@ -173,7 +207,10 @@
     },
     {
       "name": "Distorted Slide",
-      "tags": ["bass", "gritty"],
+      "tags": [
+        "bass",
+        "gritty"
+      ],
       "params": {
         "mode": "bass",
         "tone": 2100,
@@ -190,7 +227,11 @@
     },
     {
       "name": "UK Bass Drop",
-      "tags": ["bass", "sub", "warm"],
+      "tags": [
+        "bass",
+        "sub",
+        "warm"
+      ],
       "params": {
         "mode": "bass",
         "tone": 1800,
@@ -203,6 +244,86 @@
         "click": 0.18,
         "subOscMix": 0.45,
         "volume": 0.9
+      }
+    },
+    {
+      "name": "Soft N Round",
+      "tags": [
+        "bass",
+        "sub"
+      ],
+      "params": {
+        "mode": "drum",
+        "tone": 1162,
+        "decay": 1.11,
+        "punch": 0.48,
+        "pitchSweepSemitones": 6,
+        "pitchDecay": 0.03,
+        "glide": 0,
+        "distortion": 0.04,
+        "click": 0.42,
+        "subOscMix": 0.49,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Decayy",
+      "tags": [
+        "bass",
+        "sub"
+      ],
+      "params": {
+        "mode": "drum",
+        "tone": 781,
+        "decay": 2.05,
+        "punch": 0.27,
+        "pitchSweepSemitones": 11,
+        "pitchDecay": 0.03,
+        "glide": 0.015,
+        "distortion": 0.03,
+        "click": 0.15,
+        "subOscMix": 0.34,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Squat",
+      "tags": [
+        "bass",
+        "sub"
+      ],
+      "params": {
+        "mode": "drum",
+        "tone": 3639,
+        "decay": 0.54,
+        "punch": 0.42,
+        "pitchSweepSemitones": 15,
+        "pitchDecay": 0.13,
+        "glide": 0.05,
+        "distortion": 0.33,
+        "click": 0.28,
+        "subOscMix": 0.49,
+        "volume": 1
+      }
+    },
+    {
+      "name": "Soft Punch",
+      "tags": [
+        "bass",
+        "sub"
+      ],
+      "params": {
+        "mode": "drum",
+        "tone": 2717,
+        "decay": 0.6,
+        "punch": 0.32,
+        "pitchSweepSemitones": 23,
+        "pitchDecay": 0.03,
+        "glide": 0.005,
+        "distortion": 0,
+        "click": 0.06,
+        "subOscMix": 0.44,
+        "volume": 1
       }
     }
   ]

@@ -491,6 +491,15 @@ The second pattern skips the channel strip, so `volume` lands on the instrument'
 - Shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z / Ctrl+Y (ignored in text fields and the Tracker grid, which keeps its own history). ↶ ↷ chips live in the right-column toggle bar; ↶ is in the mobile footer.
 - Not undoable (yet): whole-song load, instrument add/remove.
 
+## UI Sounds (`ui/ui-sounds.js`)
+
+Zero-dependency, Cuelume-inspired Web Audio micro-sounds synthesized live with short oscillator and filtered-noise transients (no asset files). Works across desktop, iOS Safari, and Android:
+
+- **Routing:** `setUiSoundContext(ctx, dest)` registers an existing `AudioContext` and output node (`this._media.input` in Playground, so UI sounds bypass Master FX and the audio recorder while still playing through `MediaSessionBridge` on iOS). Outside Playground, `playUiSound()` falls back to a shared `AudioContext` when available.
+- **Sound palette (`UI_SOUND_PRESETS`):** `tap`, `toggle` (pitch direction reflects `active` state), `select` (pitch-tracked step detent), `notch` (subtle pitch-tracked rotary tick), `edge` (end-stop thump), `center` (bipolar center detent), `press` (hardware pad/transport thump), `open`, `close`, `reset` (double-click / double-tap reset chirp), `success`, and `error`.
+- **Delegated button & drag sounds:** `installButtonSounds()` (installed once on `document` from `injectControlsCSS()` and `src/site/app.js`) triggers on mouse and touch clicks, with `data-ui-sound="preset|off|none"` overrides. `createDragSounds()` drives rate-limited detents for `<wam-knob>`, `<wam-slider>`, `<wam-mixer>` faders/pan bars, and `installSelectTouchScrub()`, while programmatic `.value` updates stay silent.
+- **Preference & toolbar toggle:** `getUiSoundsEnabled()` / `setUiSoundsEnabled()` persist `"1"` / `"0"` under `localStorage` key `wam_ui_sounds` (`UI_SOUNDS_STORAGE_KEY`) and broadcast `Events.UI_SOUNDS_CHANGE`. `<playground-app>` exposes a `🔊 UI FX` / `🔇 UI FX` toggle (`[data-ui-sounds-toggle]`) in the top toolbar for both desktop and mobile. Tests: [tests/ui-sounds.test.js](../tests/ui-sounds.test.js).
+
 ## Related Docs
 
 - [BACKEND.md](BACKEND.md): the audio engine that Controls wraps

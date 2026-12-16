@@ -1,6 +1,7 @@
 import { FINE_DRAG_FACTOR, clamp01, roundToStep, startRelativeDrag } from "./drag-control.js";
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
 import { injectThemeCSS } from "./theme-css.js";
+import { createDragSounds, playUiSound } from "./ui-sounds.js";
 
 /**
  * <wam-knob> — compact rotary knob control for audio parameters.
@@ -212,7 +213,10 @@ export default class WebAudioKnob extends HTMLElement {
       e.preventDefault();
       this._cancelDrag?.();
       // Touch double-tap = reset (mobile browsers don't fire dblclick reliably).
-      if (e.pointerType && e.pointerType !== "mouse" && this._isDoubleTap(e) && this.resetToDefault()) return;
+      if (e.pointerType && e.pointerType !== "mouse" && this._isDoubleTap(e) && this.resetToDefault()) {
+        playUiSound("reset");
+        return;
+      }
 
       const curMin = parseFloat(this.getAttribute("min") || "0");
       const curMax = parseFloat(this.getAttribute("max") || "1");
@@ -222,6 +226,18 @@ export default class WebAudioKnob extends HTMLElement {
       const rawCur = parseFloat(this.getAttribute("value"));
       const startVal = Number.isFinite(rawCur) ? rawCur : curMin;
       let lastEmitted = startVal;
+      const startNorm = this._valueToNorm(startVal);
+      const totalSteps = !this._isLog && curStep > 0 ? Math.round((curMax - curMin) / curStep) : Infinity;
+      const discrete = totalSteps >= 1 && totalSteps <= 24;
+      const centerNorm = !this._isLog && curMin < 0 && curMax > 0 ? (0 - curMin) / (curMax - curMin) : null;
+      const dragSounds = createDragSounds({
+        enabled: true,
+        startNorm,
+        buckets: 12,
+        discrete,
+        startStepKey: startVal,
+        centerNorm,
+      });
 
       try {
         svg.setPointerCapture?.(e.pointerId);
@@ -229,7 +245,7 @@ export default class WebAudioKnob extends HTMLElement {
       this.classList.add("wam-knob-active");
 
       this._cancelDrag = startRelativeDrag(e, {
-        startValue: this._valueToNorm(startVal),
+        startValue: startNorm,
         pixels: WebAudioKnob.DRAG_PIXELS,
         axis: "both",
         onValue: (norm) => {
@@ -237,9 +253,11 @@ export default class WebAudioKnob extends HTMLElement {
           const next = Math.max(curMin, Math.min(curMax, this._snapToStep(raw, curStep, curMin)));
           if (next === lastEmitted) return;
           lastEmitted = next;
+          const nextNorm = this._valueToNorm(next);
+          dragSounds.update(nextNorm, next);
           this.setAttribute("value", next);
           this._setDisplayValue(next);
-          this._renderArc(this._valueToNorm(next));
+          this._renderArc(nextNorm);
           this.dispatchEvent(
             new CustomEvent("knob-input", {
               bubbles: true,
@@ -258,7 +276,9 @@ export default class WebAudioKnob extends HTMLElement {
     });
 
     // Double-click reset (the default is resolved at click time; see defaultValue)
-    svg.addEventListener("dblclick", () => this.resetToDefault());
+    svg.addEventListener("dblclick", () => {
+      if (this.resetToDefault()) playUiSound("reset");
+    });
 
     // Mouse wheel (supports Shift for fine adjustment)
     svg.addEventListener(
@@ -285,6 +305,9 @@ export default class WebAudioKnob extends HTMLElement {
         }
         stepped = Math.max(curMin, Math.min(curMax, stepped));
         this.value = stepped;
+        if (stepped !== currentVal) {
+          playUiSound("notch", { value: this._valueToNorm(stepped) });
+        }
         this.dispatchEvent(
           new CustomEvent("knob-input", {
             bubbles: true,

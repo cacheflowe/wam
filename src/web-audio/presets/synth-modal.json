@@ -1,0 +1,419 @@
+{
+  "instrument": "synth-modal",
+  "presets": [
+    {
+      "name": "Default",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "pluck",
+        "structure": 0.15,
+        "brightness": 0.68,
+        "damping": 1.4,
+        "position": 0.22,
+        "exciterTone": 4200,
+        "sympathetic": 0.22,
+        "attack": 0.001,
+        "release": 0.85,
+        "stereoWidth": 0.45,
+        "drive": 0.05,
+        "volume": 0.8,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Nylon_Pluck",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "pluck",
+        "structure": 0.06,
+        "brightness": 0.52,
+        "damping": 1.1,
+        "position": 0.28,
+        "exciterTone": 2400,
+        "sympathetic": 0.12,
+        "attack": 0.002,
+        "release": 0.75,
+        "stereoWidth": 0.35,
+        "drive": 0.04,
+        "volume": 0.82,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Steel_Guitar",
+      "tags": [
+        "pluck",
+        "bright"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "pluck",
+        "structure": 0.24,
+        "brightness": 0.84,
+        "damping": 1.9,
+        "position": 0.14,
+        "exciterTone": 7200,
+        "sympathetic": 0.32,
+        "attack": 0.001,
+        "release": 1.2,
+        "stereoWidth": 0.52,
+        "drive": 0.1,
+        "volume": 0.78,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Koto",
+      "tags": [
+        "pluck",
+        "bright"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "pluck",
+        "structure": 0.32,
+        "brightness": 0.88,
+        "damping": 0.85,
+        "position": 0.1,
+        "exciterTone": 8400,
+        "sympathetic": 0.18,
+        "attack": 0.001,
+        "release": 0.55,
+        "stereoWidth": 0.42,
+        "drive": 0.12,
+        "volume": 0.8,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Sitar_Twang",
+      "tags": [
+        "pluck",
+        "gritty"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "noise",
+        "structure": 0.62,
+        "brightness": 0.78,
+        "damping": 2.2,
+        "position": 0.09,
+        "exciterTone": 6800,
+        "sympathetic": 0.78,
+        "attack": 0.002,
+        "release": 1.1,
+        "stereoWidth": 0.55,
+        "drive": 0.22,
+        "volume": 0.78,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Marimba",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "structure": 0.58,
+        "brightness": 0.42,
+        "damping": 0.48,
+        "position": 0.25,
+        "exciterTone": 1800,
+        "sympathetic": 0.1,
+        "attack": 0.001,
+        "release": 0.45,
+        "stereoWidth": 0.4,
+        "drive": 0.08,
+        "volume": 0.86,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Kalimba",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "structure": 0.18,
+        "brightness": 0.58,
+        "damping": 0.65,
+        "position": 0.34,
+        "exciterTone": 2800,
+        "sympathetic": 0.25,
+        "attack": 0.001,
+        "release": 0.55,
+        "stereoWidth": 0.35,
+        "drive": 0.06,
+        "volume": 0.85,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Glass_Bowl",
+      "tags": [
+        "keys",
+        "bright"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "structure": 0.94,
+        "brightness": 0.82,
+        "damping": 3.4,
+        "position": 0.3,
+        "exciterTone": 5200,
+        "sympathetic": 0.55,
+        "attack": 0.002,
+        "release": 2.8,
+        "stereoWidth": 0.68,
+        "drive": 0.02,
+        "volume": 0.78,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Church_Bell",
+      "tags": [
+        "keys",
+        "bright"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "structure": 1,
+        "brightness": 0.9,
+        "damping": 4.2,
+        "position": 0.21,
+        "exciterTone": 6400,
+        "sympathetic": 0.6,
+        "attack": 0.001,
+        "release": 3.4,
+        "stereoWidth": 0.75,
+        "drive": 0.06,
+        "volume": 0.74,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Metal_Plate",
+      "tags": [
+        "keys",
+        "gritty"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "noise",
+        "structure": 0.72,
+        "brightness": 0.92,
+        "damping": 2.1,
+        "position": 0.16,
+        "exciterTone": 9500,
+        "sympathetic": 0.4,
+        "attack": 0.001,
+        "release": 1.6,
+        "stereoWidth": 0.8,
+        "drive": 0.18,
+        "volume": 0.76,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Hand_Drum",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "structure": 0.34,
+        "brightness": 0.45,
+        "damping": 0.32,
+        "position": 0.38,
+        "exciterTone": 1400,
+        "sympathetic": 0.08,
+        "attack": 0.001,
+        "release": 0.3,
+        "stereoWidth": 0.22,
+        "drive": 0.16,
+        "volume": 0.88,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Tabla_Perc",
+      "tags": [
+        "drum",
+        "warm"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "pluck",
+        "structure": 0.36,
+        "brightness": 0.68,
+        "damping": 0.44,
+        "position": 0.18,
+        "exciterTone": 3600,
+        "sympathetic": 0.22,
+        "attack": 0.001,
+        "release": 0.38,
+        "stereoWidth": 0.28,
+        "drive": 0.14,
+        "volume": 0.86,
+        "tuned": false
+      }
+    },
+    {
+      "name": "Bowed_Cello",
+      "tags": [
+        "pad",
+        "warm"
+      ],
+      "params": {
+        "model": "bowed",
+        "exciter": "bow",
+        "structure": 0.28,
+        "brightness": 0.54,
+        "damping": 2.4,
+        "position": 0.2,
+        "exciterTone": 2200,
+        "sympathetic": 0.35,
+        "attack": 0.18,
+        "release": 0.65,
+        "stereoWidth": 0.5,
+        "drive": 0.08,
+        "volume": 0.78,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Glass_Armonica",
+      "tags": [
+        "pad",
+        "bright"
+      ],
+      "params": {
+        "model": "bowed",
+        "exciter": "bow",
+        "structure": 0.78,
+        "brightness": 0.86,
+        "damping": 3.5,
+        "position": 0.32,
+        "exciterTone": 5800,
+        "sympathetic": 0.65,
+        "attack": 0.28,
+        "release": 1.4,
+        "stereoWidth": 0.7,
+        "drive": 0.03,
+        "volume": 0.74,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Breath_Tube",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "model": "bowed",
+        "exciter": "noise",
+        "structure": 0.12,
+        "brightness": 0.48,
+        "damping": 1.2,
+        "position": 0.45,
+        "exciterTone": 2800,
+        "sympathetic": 0.18,
+        "attack": 0.08,
+        "release": 0.45,
+        "stereoWidth": 0.4,
+        "drive": 0.06,
+        "volume": 0.8,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Rings_Shimmer",
+      "tags": [
+        "pad",
+        "bright"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "noise",
+        "structure": 0.88,
+        "brightness": 0.84,
+        "damping": 3.2,
+        "position": 0.27,
+        "exciterTone": 6200,
+        "sympathetic": 0.82,
+        "attack": 0.04,
+        "release": 2.4,
+        "stereoWidth": 0.85,
+        "drive": 0.04,
+        "volume": 0.76,
+        "tuned": true
+      }
+    },
+    {
+      "name": "Clean Tone",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "modal",
+        "exciter": "mallet",
+        "tuned": true,
+        "structure": 0.28,
+        "brightness": 0.34,
+        "damping": 0.36,
+        "position": 0.14,
+        "exciterTone": 7530,
+        "sympathetic": 0.62,
+        "attack": 0.002,
+        "release": 1.75,
+        "stereoWidth": 0.48,
+        "drive": 0.03,
+        "volume": 0.8
+      }
+    },
+    {
+      "name": "Deep Pluck",
+      "tags": [
+        "pluck",
+        "warm"
+      ],
+      "params": {
+        "model": "string",
+        "exciter": "mallet",
+        "tuned": true,
+        "structure": 0.22,
+        "brightness": 0.34,
+        "damping": 1.4,
+        "position": 0.21,
+        "exciterTone": 7750,
+        "sympathetic": 0.22,
+        "attack": 0.002,
+        "release": 1,
+        "stereoWidth": 0.63,
+        "drive": 0.05,
+        "volume": 0.8
+      }
+    }
+  ]
+}

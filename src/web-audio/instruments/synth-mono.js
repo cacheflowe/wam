@@ -2,9 +2,9 @@ import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, enumStack } from "../ui/controls-base.js";
-import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
+import { applyADSR, applyFilterEnv, scheduleHoldEnvelope, releaseHeldEnvelope } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
-import { ParamTimeline } from "../global/dsp/param-timeline.js";
+import { ParamTimeline, trackParam } from "../global/dsp/param-timeline.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-mono.json" with { type: "json" };
@@ -126,6 +126,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
     // Glide pitch over time, so portamento starts from where the last note's
     // pitch actually is (it may still be mid-glide), not from its target.
     this._pitch = new ParamTimeline(null, 0);
+    this._heldVoice = null;
     this.oscType = "sawtooth";
     this.attack = 0.02;
     this.decay = 0.2;
@@ -159,6 +160,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
 
   reset() {
     this._pitch.clear(0);
+    this.noteOff(null);
   }
 
   get drive() {
@@ -305,6 +307,165 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
 
   triggerSequenceStep(index, s, subTime, subStepDur) {
     this._triggerRatcheted(s, subTime, subStepDur, (t, dur) => this.trigger(s.note, dur, 0.8, t));
+  }
+
+  noteOn(midiNote, velocity = 0.85, atTime = 0) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
+    const raw = Array.isArray(midiNote) ? midiNote[0] : midiNote;
+    if (this._heldVoice) this._releaseHeldVoice(t, 0.008);
+
+    const shifted = raw + this.octaveOffset * 12;
+    const freq = 440 * Math.pow(2, (shifted - 69) / 12);
+    const prevFreq = this._pitch.holdAt(t);
+    const voices = Math.max(1, Math.round(this.unisonVoices));
+
+    const mixer = ctx.createGain();
+    mixer.gain.value = 1 / Math.sqrt(voices);
+    const filter = ctx.createBiquadFilter();
+    const amp = ctx.createGain();
+    const ampParam = trackParam(amp.gain);
+    const filterParam = trackParam(filter.frequency);
+    const nodes = [mixer, filter, amp];
+
+    const allOscs = createUnisonOscBank(ctx, {
+      voices,
+      type: this.oscType,
+      detune: this.detune,
+      spread: this.unisonDetune,
+      stereoSpread: voices > 1 ? (this.stereoWidth ?? 0) : 0,
+      freq,
+      glideFrom: prevFreq,
+      glideTime: this.portamento,
+      glideCurve: "linear",
+      start: t,
+      stop: Infinity,
+      dest: mixer,
+      nodes,
+    });
+    const sources = [...allOscs];
+
+    if (this.portamento > 0 && prevFreq > 0) this._pitch.linearRampToValueAtTime(freq, t + this.portamento);
+    else this._pitch.setValueAtTime(freq, t);
+
+    if (this.subGain > 0) {
+      const subOsc = ctx.createOscillator();
+      const subGainNode = ctx.createGain();
+      subOsc.type = "sine";
+      const isModernMono = (this.stereoWidth ?? 0) > 0 || (this._drive ?? 0) > 0.005;
+      if (isModernMono && this.portamento > 0 && prevFreq > 0) {
+        subOsc.frequency.setValueAtTime(prevFreq / 2, t);
+        subOsc.frequency.linearRampToValueAtTime(freq / 2, t + this.portamento);
+      } else {
+        subOsc.frequency.value = freq / 2;
+      }
+      subGainNode.gain.value = this.subGain;
+      subOsc.connect(subGainNode);
+      subGainNode.connect(amp);
+      subOsc.start(t);
+      sources.push(subOsc);
+      nodes.push(subOsc, subGainNode);
+    }
+
+    filter.type = this.filterType;
+    filter.Q.value = this.filterQ;
+
+    scheduleHoldEnvelope(ampParam, {
+      start: t,
+      peak: velocity,
+      sustain: velocity * this.sustain,
+      attack: this.attack,
+      decay: this.decay,
+    });
+
+    const filterBase = this.filterFreq;
+    const fltPeak = Math.max(20, Math.min(20000, filterBase * Math.pow(2, this.filterEnvAmt)));
+    const fltSus = filterBase + (fltPeak - filterBase) * this.filterSustain;
+    scheduleHoldEnvelope(filterParam, {
+      start: t,
+      from: filterBase,
+      peak: fltPeak,
+      sustain: fltSus,
+      attack: Math.max(0.001, this.filterAttack),
+      decay: this.filterDecay,
+    });
+
+    mixer.connect(filter);
+    let postFilter = filter;
+    if ((this._drive ?? 0) > 0.005) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this._driveCurve;
+      if (this._drive > 0.2) shaper.oversample = "2x";
+      filter.connect(shaper);
+      postFilter = shaper;
+      nodes.push(shaper);
+    }
+    postFilter.connect(amp);
+    amp.connect(this._out);
+
+    if (this.lfoDepth > 0) {
+      const lfoOsc = ctx.createOscillator();
+      const lfoGainNode = ctx.createGain();
+      lfoOsc.type = this.lfoShape;
+      lfoOsc.frequency.value = this.lfoRate;
+      lfoOsc.connect(lfoGainNode);
+      if (this.lfoDest === "filter") {
+        lfoGainNode.gain.value = this.lfoDepth * 2400;
+        const smoother = ctx.createBiquadFilter();
+        smoother.type = "lowpass";
+        smoother.frequency.value = 300;
+        smoother.Q.value = 0.5;
+        lfoGainNode.connect(smoother);
+        smoother.connect(filter.detune);
+        nodes.push(smoother);
+      } else if (this.lfoDest === "pitch") {
+        lfoGainNode.gain.value = this.lfoDepth * 1200;
+        for (const osc of allOscs) lfoGainNode.connect(osc.detune);
+      } else {
+        const tremoloNode = ctx.createGain();
+        tremoloNode.gain.value = 1.0 - this.lfoDepth * 0.5;
+        postFilter.disconnect(amp);
+        postFilter.connect(tremoloNode);
+        tremoloNode.connect(amp);
+        lfoGainNode.gain.value = Math.min(this.lfoDepth * 0.5, 1.0 - this.lfoDepth * 0.5);
+        lfoGainNode.connect(tremoloNode.gain);
+        nodes.push(tremoloNode);
+      }
+      lfoOsc.start(t);
+      sources.push(lfoOsc);
+      nodes.push(lfoOsc, lfoGainNode);
+    }
+
+    this._heldVoice = { key: raw, ampParam, filterParam, filterBase, sources, nodes };
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._heldVoice) return this;
+    if (midiNotes != null) {
+      const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+      if (!raw.includes(this._heldVoice.key)) return this;
+    }
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    this._releaseHeldVoice(t);
+    return this;
+  }
+
+  _releaseHeldVoice(t, overrideRel = null) {
+    const hv = this._heldVoice;
+    if (!hv) return;
+    this._heldVoice = null;
+    const ampEnd = releaseHeldEnvelope(hv.ampParam, { at: t, release: overrideRel ?? this.release, to: 0 });
+    const fltEnd = releaseHeldEnvelope(hv.filterParam, {
+      at: t,
+      release: overrideRel ?? this.filterRelease,
+      to: hv.filterBase,
+    });
+    const stopAt = Math.max(ampEnd, fltEnd) + 0.05;
+    for (const src of hv.sources) {
+      try { src.stop(stopAt); } catch {}
+    }
+    disconnectOnEnded(hv.sources[0], ...hv.nodes);
   }
 }
 

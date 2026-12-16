@@ -2,7 +2,7 @@ import WebAudioInstrumentBase from "../global/instrument-base.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
-import { applyADSR } from "../global/dsp/envelope.js";
+import { applyADSR, scheduleHoldEnvelope, releaseHeldEnvelope } from "../global/dsp/envelope.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-pad.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -109,6 +109,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   constructor(ctx, preset = "Default") {
     super(ctx, null);
     this._activeVoices = [];
+    this._heldVoices = new Map();
 
     this._filter = ctx.createBiquadFilter();
     this._filter.type = "lowpass";
@@ -163,6 +164,126 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   }
   set filterType(v) {
     this._filter.type = v;
+  }
+
+  reset() {
+    this.noteOff(null);
+  }
+
+  noteOn(midiNotes, velocity = 0.85, atTime = 0) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
+    const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+    const shift = this.octaveOffset * 12;
+    const perVoice = velocity / Math.sqrt(raw.length);
+    const mixerGain = this.detune2 > 0 ? 0.7 : 1;
+    const panAmt = this.detune2 > 0 ? (this.stereoWidth ?? 0) * 0.85 : 0;
+
+    const velShift = velocity * this.velToFilter * 2;
+    const baseFreq = this.filterFreq * Math.pow(2, velShift);
+    if (this.filterEnvAmt !== 0 || velShift !== 0) {
+      const peakFreq = Math.max(20, Math.min(20000, baseFreq * Math.pow(2, this.filterEnvAmt)));
+      const susFreq = baseFreq + (peakFreq - baseFreq) * this.filterSustain;
+      const fAtk = Math.max(0.001, this.filterAttack);
+      const c = this._cutoff;
+      c.holdAt(t);
+      c.linearRampToValueAtTime(baseFreq, t + Math.min(0.005, fAtk / 2));
+      c.linearRampToValueAtTime(peakFreq, t + fAtk);
+      c.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
+    }
+
+    raw.forEach((rawMidi, idx) => {
+      this.noteOff(rawMidi, t);
+      const freq = 440 * Math.pow(2, (rawMidi + shift - 69) / 12);
+      const amps = [];
+      const sources = [];
+      const nodes = [];
+
+      const makeHeldVoice = (detuneOffset, panPos = 0) => {
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        const ampParam = trackParam(amp.gain);
+        osc.type = this.oscType;
+        osc.frequency.value = freq;
+        osc.detune.value = detuneOffset;
+
+        const vol = detuneOffset === 0 ? perVoice * mixerGain : perVoice * 0.6;
+        scheduleHoldEnvelope(ampParam, {
+          start: t,
+          peak: vol,
+          sustain: vol * this.sustain,
+          attack: this.attack,
+          decay: this.decay,
+        });
+        osc.connect(amp);
+        let panner = null;
+        if (panPos !== 0 && typeof ctx.createStereoPanner === "function") {
+          panner = ctx.createStereoPanner();
+          panner.pan.value = panPos;
+          amp.connect(panner);
+          panner.connect(this._filter);
+          nodes.push(panner);
+        } else {
+          amp.connect(this._filter);
+        }
+        osc.start(t);
+        sources.push(osc);
+        nodes.push(osc, amp);
+        amps.push(ampParam);
+      };
+
+      makeHeldVoice(this.detune2 > 0 ? this.detune2 / 2 : 0, panAmt ? -panAmt : 0);
+      if (this.detune2 > 0) makeHeldVoice(-this.detune2 / 2, panAmt ? panAmt : 0);
+
+      if (idx === 0 && (this.subLevel ?? 0) > 0.01) {
+        const subOsc = ctx.createOscillator();
+        const subAmp = ctx.createGain();
+        const subParam = trackParam(subAmp.gain);
+        subOsc.type = "sine";
+        subOsc.frequency.value = freq / 2;
+        scheduleHoldEnvelope(subParam, {
+          start: t,
+          peak: velocity * this.subLevel * 0.55,
+          sustain: velocity * this.subLevel * 0.55 * this.sustain,
+          attack: this.attack,
+          decay: this.decay,
+        });
+        subOsc.connect(subAmp);
+        subAmp.connect(this._filter);
+        subOsc.start(t);
+        sources.push(subOsc);
+        nodes.push(subOsc, subAmp);
+        amps.push(subParam);
+      }
+
+      this._heldVoices.set(rawMidi, { amps, sources, nodes });
+    });
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._heldVoices.size) return this;
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    const keys = midiNotes == null
+      ? [...this._heldVoices.keys()]
+      : (Array.isArray(midiNotes) ? midiNotes : [midiNotes]);
+
+    for (const k of keys) {
+      const hv = this._heldVoices.get(k);
+      if (!hv) continue;
+      this._heldVoices.delete(k);
+      let maxEnd = t;
+      for (const a of hv.amps) {
+        const end = releaseHeldEnvelope(a, { at: t, release: this.release, to: 0 });
+        if (end > maxEnd) maxEnd = end;
+      }
+      const stopAt = maxEnd + 0.05;
+      for (const s of hv.sources) {
+        try { s.stop(stopAt); } catch {}
+      }
+      if (hv.sources[0]) disconnectOnEnded(hv.sources[0], ...hv.nodes);
+    }
+    return this;
   }
 
   trigger(midiNotes, durationSec, velocity = 1, atTime = 0) {

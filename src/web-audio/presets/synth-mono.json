@@ -723,6 +723,74 @@
         "lfoDest": "amp",
         "volume": 0.92
       }
+    },
+    {
+      "name": "Chrome Wire",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "oscType": "triangle",
+        "detune": 0,
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "stereoWidth": 0,
+        "subGain": 0.3,
+        "portamento": 0.13,
+        "attack": 0.002,
+        "decay": 0.95,
+        "sustain": 0.58,
+        "release": 0.96,
+        "filterType": "lowpass",
+        "filterFreq": 2838,
+        "filterQ": 7.6,
+        "drive": 0.3,
+        "filterEnvAmt": 3.1,
+        "filterAttack": 0.217,
+        "filterDecay": 0.47,
+        "filterSustain": 0.59,
+        "filterRelease": 0.92,
+        "lfoRate": 7.15,
+        "lfoDepth": 0.02,
+        "lfoShape": "sine",
+        "lfoDest": "pitch",
+        "volume": 0.88
+      }
+    },
+    {
+      "name": "Clean Sub",
+      "tags": [
+        "lead",
+        "warm"
+      ],
+      "params": {
+        "oscType": "sine",
+        "detune": 0,
+        "unisonVoices": 1,
+        "unisonDetune": 0,
+        "stereoWidth": 0,
+        "subGain": 0.1,
+        "portamento": 0.03,
+        "attack": 0.006,
+        "decay": 0.19,
+        "sustain": 0.72,
+        "release": 0.29,
+        "filterType": "lowpass",
+        "filterFreq": 310,
+        "filterQ": 9.4,
+        "drive": 0.01,
+        "filterEnvAmt": 2.9,
+        "filterAttack": 0.039,
+        "filterDecay": 0.06,
+        "filterSustain": 0.17,
+        "filterRelease": 0.4,
+        "lfoRate": 2.7,
+        "lfoDepth": 0.2,
+        "lfoShape": "triangle",
+        "lfoDest": "filter",
+        "volume": 0.88
+      }
     }
   ]
 }

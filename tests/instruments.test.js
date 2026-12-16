@@ -9,6 +9,10 @@ import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import WebAudioSynthFM from "../src/web-audio/instruments/synth-fm.js";
 import WebAudioSynthBlipFX from "../src/web-audio/instruments/synth-blipfx.js";
 import WebAudioSynthPoly from "../src/web-audio/instruments/synth-poly.js";
+import WebAudioSynthModal from "../src/web-audio/instruments/synth-modal.js";
+import WebAudioSynthWestCoast from "../src/web-audio/instruments/synth-westcoast.js";
+import WebAudioSynthNeuro from "../src/web-audio/instruments/synth-neuro.js";
+import WebAudioSynthGranular from "../src/web-audio/instruments/synth-granular.js";
 import WebAudioSampleSlicer from "../src/web-audio/instruments/sample-slicer.js";
 
 // ---- Instrument registry: [Class, defaultPreset, hasPresets] ----
@@ -21,8 +25,12 @@ const INSTRUMENTS = [
   [WebAudioSynthAcid,   "Default", true],
   [WebAudioSynthFM,     "Default", true],
   [WebAudioSynthBlipFX, "Default", true],
-  [WebAudioSynthPoly,   "Default", true],
-  [WebAudioSampleSlicer, "Default", true],
+  [WebAudioSynthPoly,      "Default", true],
+  [WebAudioSynthModal,     "Default", true],
+  [WebAudioSynthWestCoast, "Default", true],
+  [WebAudioSynthNeuro,     "Default", true],
+  [WebAudioSynthGranular,  "Default", true],
+  [WebAudioSampleSlicer,   "Default", true],
 ];
 
 function makeCtx() {
@@ -217,6 +225,15 @@ describe("WebAudioSynthAcid trigger", () => {
 describe("WebAudioSynthFM trigger", () => {
   it("trigger() does not throw", () => {
     expect(() => new WebAudioSynthFM(makeCtx()).trigger([60], 0.8, 0.5, 0)).not.toThrow();
+  });
+
+  it("keeps the drive waveshaper output within full scale", () => {
+    const fm = new WebAudioSynthFM(makeCtx());
+    for (const amount of [0.01, 0.1, 0.5, 1]) {
+      fm.drive = amount;
+      expect(Math.max(...fm._driveNode.curve)).toBeLessThanOrEqual(1);
+      expect(Math.min(...fm._driveNode.curve)).toBeGreaterThanOrEqual(-1);
+    }
   });
 });
 

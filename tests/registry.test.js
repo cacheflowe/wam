@@ -45,4 +45,15 @@ describe("instrument registry", () => {
       expect(typeof customElements.get(d.controlsTag).prototype.step, d.id).toBe("function");
     }
   });
+
+  it("every visible instrument provides a complete plain-English guide", () => {
+    for (const d of INSTRUMENTS.filter((x) => !x.hidden)) {
+      expect(d.guide, `${d.id} guide`).toBeTruthy();
+      expect(d.guide.summary.length, `${d.id} summary`).toBeGreaterThan(20);
+      expect(d.guide.signalFlow.length, `${d.id} signalFlow`).toBeGreaterThan(10);
+      expect(d.guide.howItWorks.length, `${d.id} howItWorks`).toBeGreaterThan(40);
+      expect(Array.isArray(d.guide.tryFirst), `${d.id} tryFirst`).toBe(true);
+      expect(d.guide.tryFirst.length, `${d.id} tryFirst count`).toBeGreaterThanOrEqual(3);
+    }
+  });
 });

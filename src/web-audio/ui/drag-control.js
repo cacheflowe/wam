@@ -9,6 +9,7 @@
  *   `Shift` is held so fine adjustments never jump to the cursor position.
  */
 import { Events } from "../global/events.js";
+import { playUiSound } from "./ui-sounds.js";
 
 export const FINE_DRAG_FACTOR = 5;
 
@@ -277,6 +278,9 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
       const startDisplay = active.startDisplay;
       target.selectedIndex = nextIdx;
       target.dispatchEvent(new Event("change", { bubbles: true }));
+      playUiSound("select", {
+        value: active.enabled.length > 1 ? nextPos / (active.enabled.length - 1) : 0.5,
+      });
       const display = target.options[nextIdx]?.textContent?.trim() ?? "";
       const reset = () => {
         if (target.selectedIndex === startIdx) return;

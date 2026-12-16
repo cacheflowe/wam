@@ -70,7 +70,7 @@ export function createUnisonOscBank(ctx, {
       osc.connect(dest);
     }
     osc.start(start);
-    osc.stop(stop);
+    if (Number.isFinite(stop)) osc.stop(stop);
     if (nodes) nodes.push(osc);
     oscs.push(osc);
   }

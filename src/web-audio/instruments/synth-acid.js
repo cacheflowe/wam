@@ -4,7 +4,8 @@ import { scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
-import { scheduleEnvelope } from "../global/dsp/envelope.js";
+import { scheduleEnvelope, scheduleHoldEnvelope, releaseHeldEnvelope } from "../global/dsp/envelope.js";
+import { trackParam } from "../global/dsp/param-timeline.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-acid.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -129,6 +130,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
     this._lastScheduledFreq = null;
+    this._heldVoice = null;
     this.unisonVoices = 1;
     this.unisonDetune = 0;
     this.octaveOffset = 0;
@@ -162,6 +164,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
   /** Clear portamento memory — call when stopping/restarting the sequencer. */
   reset() {
     this._lastScheduledFreq = null;
+    this.noteOff(null);
   }
 
   // ---- Playback ----
@@ -287,6 +290,118 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
   /** Trigger the sequence step, delegating to the instrument. */
   triggerSequenceStep(index, s, time, dur) {
     this._seqTriggerStep(s, time, dur);
+  }
+
+  noteOn(midiNote, velocity = 0.85, atTime = 0) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
+    const raw = Array.isArray(midiNote) ? midiNote[0] : midiNote;
+    if (this._heldVoice) this._releaseHeldVoice(t, 0.008);
+
+    const shifted = raw + this.octaveOffset * 12;
+    const freq = WebAudioInstrumentBase._midiToFreq(shifted);
+    const prevFreq = this._lastScheduledFreq;
+    this._lastScheduledFreq = freq;
+
+    const dist = ctx.createWaveShaper();
+    const filter = ctx.createBiquadFilter();
+    const vca = ctx.createGain();
+    const vcaParam = trackParam(vca.gain);
+    const vel = Math.max(0.1, Math.min(1, velocity));
+    const accent = vel >= 0.9;
+
+    dist.curve = this._distortionCurve;
+    filter.type = "lowpass";
+    filter.Q.value = this.resonance;
+    const base = this._effectiveCutoff(this._lfoStepPosition);
+    const peak = Math.min(base + base * this.envMod * 4 * (accent ? 1.5 : 1), 18000);
+    filter.frequency.setValueAtTime(base, t);
+    filter.frequency.linearRampToValueAtTime(peak, t + this.attack);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(base, 30), t + this.attack + this.decay);
+
+    scheduleHoldEnvelope(vcaParam, {
+      start: t,
+      from: 0.0001,
+      peak: vel,
+      sustain: vel,
+      attack: this.attack,
+      decay: 0,
+      curve: "exponential",
+    });
+
+    const numVoices = Math.max(1, Math.round(this.unisonVoices));
+    const voiceGain = 1 / numVoices;
+    const oscs = [];
+    const nodes = [dist, filter, vca];
+
+    for (let v = 0; v < numVoices; v++) {
+      const osc = ctx.createOscillator();
+      osc.type = this.oscType;
+      const detuneOffset = numVoices > 1 ? this.unisonDetune * ((v / (numVoices - 1)) * 2 - 1) : 0;
+      osc.detune.value = detuneOffset;
+
+      if (this.portamento > 0 && prevFreq !== null && prevFreq !== freq) {
+        osc.frequency.setValueAtTime(prevFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + this.portamento);
+      } else {
+        osc.frequency.setValueAtTime(freq, t);
+      }
+
+      if (numVoices > 1) {
+        const vGain = ctx.createGain();
+        vGain.gain.value = voiceGain;
+        osc.connect(vGain);
+        vGain.connect(dist);
+        nodes.push(vGain);
+      } else {
+        osc.connect(dist);
+      }
+      nodes.push(osc);
+      osc.start(t);
+      oscs.push(osc);
+    }
+
+    dist.connect(filter);
+    filter.connect(vca);
+    vca.connect(this._out);
+
+    this._heldVoice = { key: raw, vcaParam, sources: oscs, nodes };
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._heldVoice) return this;
+    if (midiNotes != null) {
+      const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+      if (!raw.includes(this._heldVoice.key)) return this;
+    }
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    this._releaseHeldVoice(t, 0.05);
+    return this;
+  }
+
+  _releaseHeldVoice(t, releaseSec = 0.05) {
+    const hv = this._heldVoice;
+    if (!hv) return;
+    this._heldVoice = null;
+    const endTime = releaseHeldEnvelope(hv.vcaParam, {
+      at: t,
+      release: releaseSec,
+      to: 0.0001,
+      curve: "exponential",
+    });
+    const stopAt = endTime + 0.02;
+    for (const osc of hv.sources) {
+      try { osc.stop(stopAt); } catch {}
+    }
+    const last = hv.sources[hv.sources.length - 1];
+    if (last) {
+      last.addEventListener("ended", () => {
+        for (const n of hv.nodes) {
+          try { n.disconnect(); } catch {}
+        }
+      });
+    }
   }
 
   /** Internal sequencer trigger logic (audio). */

@@ -278,6 +278,16 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     }
   }
 
+  clearSongName() {
+    if (this._nameInput) this._nameInput.value = "";
+    this._activeSampleSlug = "";
+    this._activeSavedId = "";
+    if (this._built) {
+      this._renderSampleSongs();
+      this._renderSaved();
+    }
+  }
+
   _matchesFilter(...texts) {
     if (!this._filter) return true;
     return texts.some((t) => String(t ?? "").toLowerCase().includes(this._filter));

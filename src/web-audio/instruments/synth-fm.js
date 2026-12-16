@@ -4,21 +4,24 @@ import { buildChordFromScale, scaleNotesInRange, scaleNoteOptions } from "../glo
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
 import { applyADSR } from "../global/dsp/envelope.js";
+import { makeSoftClipCurve } from "../global/dsp/distortion.js";
+import { WorkletVoiceHost } from "../global/dsp/worklet-loader.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-fm.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 
 /**
- * WebAudioSynthFM — Modern polyphonic 2-operator + sub FM synthesizer.
+ * WebAudioSynthFM — Polyphonic 4-operator Phase-Modulation (PM) FM synthesizer.
  *
- * Upgrades over the original 2-op voice:
- *   - True gated ADSR on both carrier and modulator (with `gate` step length),
- *     so organs/basses hold sustain properly and pads release on note-off.
- *   - Constant-power chord & unison gain scaling + stereo pan spread on unison.
- *   - Pitch-proportional modulator feedback (`feedback` % of modFreq) so grit
- *     tracks evenly across octaves.
- *   - Selectable carrier waveform (`sine`, `triangle`, `sawtooth`, `square`),
- *     pure sine sub-oscillator (`subLevel`), and post-voice warm saturation (`drive`).
+ * Modern mode (`voicing: "modern"`) runs a sample-accurate AudioWorklet core
+ * (`synth-fm.worklet.js`) with:
+ *   - True audio-rate Phase Modulation (PM) + 1-sample DX-style feedback
+ *   - 4 operator algorithms (`2op`, `stack`, `tine`, `dual`)
+ *   - 7 band-friendly operator waveforms (including TX81Z halfSine / absSine / pulseSine)
+ *   - Optional harmonic ratio snapping + fine detune, velocity-to-mod-index,
+ *     and LFO routing to Filter, FM Mod Index, or Vibrato
+ *
+ * Legacy songs (`voicing: "classic"`) continue using the v1 Web Audio path.
  */
 export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   static PARAM_KEY_MAP = {
@@ -60,6 +63,10 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   /** Musical carrier/modulator ratios randomize/mutate snap to. */
   static CARRIER_RATIOS = [0.5, 1, 2, 3];
   static MOD_RATIOS = [0.5, 1, 1.41, 1.5, 2, 2.5, 3, 3.14, 3.5, 4, 5, 6, 7];
+  static OP3_RATIOS = [1, 1.5, 2, 3, 4, 5, 7, 10, 14];
+
+  static WAVEFORMS = ["sine", "triangle", "sawtooth", "square", "halfSine", "absSine", "pulseSine"];
+  static WAVEFORM_LABELS = ["SIN", "TRI", "SAW", "SQR", "HALF", "ABS", "PLS"];
 
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
@@ -70,26 +77,46 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     { param: "voicing", label: "Mode", type: "enum", options: ["classic", "modern"],
       optionLabels: ["Classic", "Modern"], legacyDefault: "classic",
       group: "osc", role: "tone", priority: 3, rand: { weights: [0, 1] },
-      tooltip: "Classic = v1 one-shot envelope & gain (legacy songs); Modern = gated ADSR, stereo unison & pitch-scaled feedback." },
+      tooltip: "Classic = v1 Web Audio FM (legacy songs); Modern = 4-op Phase Modulation worklet with 1-sample feedback." },
+    { param: "algorithm", label: "Algo", type: "enum", options: ["2op", "stack", "tine", "dual"],
+      optionLabels: ["2-Op", "Stack", "Tine+Body", "Dual Mod"], legacyDefault: "2op",
+      group: "osc", role: "wave", priority: 1, rand: { weights: [2, 3, 3, 2] },
+      tooltip: "Operator routing: 2-Op (2→1), Stack (4→3→2→1), Tine+Body (parallel E-piano pairs), or Dual Mod ((2+3)→1)." },
     { param: "carrierRatio", label: "Carrier", min: 0.5, max: 4, step: 0.01,
       group: "osc", role: "ratio", priority: 2, rand: { min: 0.5, max: 2 },
       tooltip: "Carrier frequency ratio relative to note pitch." },
-    { param: "carrierWaveform", label: "Car Wave", type: "enum", options: ["sine", "triangle", "sawtooth", "square"],
+    { param: "carrierWaveform", label: "Car Wave", type: "enum",
+      options: WebAudioSynthFM.WAVEFORMS, optionLabels: WebAudioSynthFM.WAVEFORM_LABELS,
       legacyDefault: "sine",
-      group: "osc", role: "wave", priority: 2, rand: { weights: [6, 3, 1, 1] },
-      tooltip: "Carrier waveform. Sine = classic DX; Triangle/Saw add modern body." },
+      group: "osc", role: "wave", priority: 2, rand: { weights: [6, 3, 1, 1, 2, 1, 1] },
+      tooltip: "Carrier waveform. Sine = classic DX; Half/Abs/Pulse add TX81Z character." },
+    { param: "ratioMode", label: "Ratio Snap", type: "enum", options: ["harmonic", "free"],
+      optionLabels: ["Harmonic", "Free"], legacyDefault: "free",
+      group: "osc", role: "ratio", priority: 3, rand: { weights: [4, 1] },
+      tooltip: "Harmonic snaps Mod Ratio to musical integer/half-step ratios; Free allows continuous metallic tuning." },
     { param: "modRatio", label: "Mod Ratio", min: 0.5, max: 8, step: 0.01,
       group: "osc", role: "ratio", priority: 1, rand: { min: 0.5, max: 7 },
       tooltip: "Modulator frequency ratio. Shapes harmonic structure." },
+    { param: "modFine", label: "Mod Fine", min: -0.5, max: 0.5, step: 0.005, legacyDefault: 0,
+      group: "osc", role: "detune", priority: 3, rand: { min: -0.04, max: 0.04 },
+      tooltip: "Fine offset added to Mod Ratio for chorus/bell shimmer or metallic beating." },
     { param: "modIndex", label: "Mod Index", min: 0, max: 12, step: 0.1,
       group: "osc", role: "index", priority: 1, rand: { min: 0.5, max: 5.5 },
       tooltip: "FM modulation depth. Higher = brighter, denser harmonics." },
-    { param: "modWaveform", label: "Mod Wave", type: "enum", options: ["sine", "triangle", "sawtooth", "square"],
-      group: "osc", role: "wave", priority: 2, rand: { weights: [6, 2, 1, 1] },
-      tooltip: "Modulator waveform. Sine = classic FM; others add edgy harmonics." },
+    { param: "modWaveform", label: "Mod Wave", type: "enum",
+      options: WebAudioSynthFM.WAVEFORMS, optionLabels: WebAudioSynthFM.WAVEFORM_LABELS,
+      legacyDefault: "sine",
+      group: "osc", role: "wave", priority: 2, rand: { weights: [6, 2, 1, 1, 2, 2, 1] },
+      tooltip: "Modulator waveform. Sine = classic FM; others add rich/edgy sidebands." },
+    { param: "op3Ratio", label: "Op3 Ratio", min: 0.5, max: 14, step: 0.5, legacyDefault: 1,
+      group: "osc", role: "ratio", priority: 2, rand: { min: 1, max: 14 },
+      tooltip: "Operator 3 / Tine frequency ratio (used in Stack, Tine+Body, and Dual Mod algorithms)." },
+    { param: "op3Index", label: "Op3 Depth", min: 0, max: 8, step: 0.1, legacyDefault: 0,
+      group: "osc", role: "index", priority: 2, rand: { min: 0, max: 4.5 },
+      tooltip: "Operator 3 / Tine modulation or mix depth." },
     { param: "feedback", label: "Feedback", min: 0, max: 1000, step: 1,
       group: "osc", role: "feedback", priority: 2, rand: { min: 0, max: 45, bias: 2 },
-      tooltip: "Modulator self-feedback (pitch-proportional % in Modern mode; Hz in Classic mode)." },
+      tooltip: "Modulator self-feedback (smooth sawtooth grit in 0–100, metallic overdrive above 100)." },
     { param: "subLevel", label: "Sub", min: 0, max: 1, step: 0.01, legacyDefault: 0,
       group: "osc", role: "level", priority: 2, rand: { min: 0, max: 0.45, bias: 1.8 },
       tooltip: "Pure sine sub-oscillator (1 octave down) for solid low-end weight." },
@@ -106,6 +133,9 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     { param: "modRelease", label: "M.Rel", min: 0.01, max: 4, step: 0.01,
       group: "filter-env", role: "filterRelease", priority: 3, rand: { min: 0.08, max: 1.4 },
       tooltip: "How quickly FM modulation fades after note-off." },
+    { param: "op3Decay", label: "Op3 Dec", min: 0.01, max: 3, step: 0.01, legacyDefault: 0.2,
+      group: "filter-env", role: "filterDecay", priority: 3, rand: { min: 0.03, max: 0.8 },
+      tooltip: "Operator 3 / Tine decay time." },
     // ---- Unison ----
     { param: "unison", label: "Unison", type: "bool",
       group: "osc", role: "unison", priority: 3,
@@ -139,20 +169,27 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     { param: "drive", label: "Drive", min: 0, max: 1, step: 0.01, legacyDefault: 0,
       group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.35, bias: 2 },
       tooltip: "Warm soft-clip saturation before the filter." },
+    { param: "velToMod", label: "Vel→Mod", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+      group: "character", role: "envAmt", priority: 2, rand: { min: 0, max: 0.65 },
+      tooltip: "Velocity / step accents open up FM modulation index." },
     { param: "detune", label: "Detune", min: -50, max: 50, step: 1,
       group: "pitch", role: "pitch", priority: 3, rand: { min: 0, max: 6 },
       tooltip: "Global pitch detune in cents." },
-    // ---- Filter LFO ----
+    // ---- LFO ----
     { param: "lfoInterval", label: "Rate", type: "enum", options: [0, 16, 8, 4, 2, 1, 0.5, 0.25],
       optionLabels: ["Off", "4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", "1/16"],
       group: "mod", role: "lfoRate", priority: 3, rand: { weights: [6, 1, 1, 2, 1, 1, 0, 0] },
-      tooltip: "Filter LFO cycle length, synced to BPM. Off = no LFO." },
+      tooltip: "LFO cycle length, synced to BPM. Off = no LFO." },
     { param: "lfoShape", label: "Shape", type: "enum", options: ["sine", "triangle", "sawtooth", "square"],
       group: "mod", role: "lfoShape", priority: 3, rand: { weights: [3, 2, 1, 1] },
-      tooltip: "Filter LFO waveform." },
+      tooltip: "LFO waveform." },
+    { param: "lfoDest", label: "Dest", type: "enum", options: ["filter", "modIndex", "pitch"],
+      optionLabels: ["Filter", "FM Index", "Vibrato"], legacyDefault: "filter",
+      group: "mod", role: "lfoTarget", priority: 2, rand: { weights: [3, 3, 1] },
+      tooltip: "LFO target: Filter cutoff, FM Mod Index, or pitch Vibrato." },
     { param: "lfoDepth", label: "LFO Depth", min: 0, max: 4000, step: 10,
       group: "mod", role: "lfoDepth", priority: 3, rand: { min: 0, max: 1400, bias: 1.5 },
-      tooltip: "Filter LFO depth in Hz. 0 = no movement." },
+      tooltip: "LFO modulation depth (Hz for Filter, scaled depth for FM Index / Vibrato)." },
     // ---- Pitch / sequencing (part-level: excluded from randomize) ----
     { param: "octaveOffset", label: "Octave", min: -2, max: 2, step: 1,
       group: "pitch", role: "octave", priority: 3, rand: false,
@@ -167,6 +204,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     const snap = (x, set) => set.reduce((best, r) => (Math.abs(r - x) < Math.abs(best - x) ? r : best), set[0]);
     if (typeof v.carrierRatio === "number") v.carrierRatio = snap(v.carrierRatio, WebAudioSynthFM.CARRIER_RATIOS);
     if (typeof v.modRatio === "number") v.modRatio = snap(v.modRatio, WebAudioSynthFM.MOD_RATIOS);
+    if (typeof v.op3Ratio === "number") v.op3Ratio = snap(v.op3Ratio, WebAudioSynthFM.OP3_RATIOS);
     if (v.modIndex > 3.5 && v.feedback > 30) v.feedback = 30;
     if (v.modWaveform !== "sine" && v.modIndex > 3.2) v.modIndex = 3.2;
     if (v.carrierWaveform !== "sine" && v.modIndex > 4) v.modIndex = 4;
@@ -176,7 +214,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
   static PRESETS = presetMap(presetData);
 
-  static TRIGGER_ARGS = { trigger: ["notes", "duration", "time"] };
+  static TRIGGER_ARGS = { trigger: ["notes", "duration", "time", "velocity"] };
   static PATTERN_ROLE = "keys";
   static NOTE_RANGE = [24, 60];
 
@@ -184,10 +222,16 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     super(ctx, null);
 
     this.voicing = "modern";
+    this.algorithm = "tine";
     this.carrierRatio = 1;
     this.carrierWaveform = "sine";
+    this.ratioMode = "harmonic";
     this.modRatio = 2;
+    this.modFine = 0;
     this.modIndex = 2.5;
+    this.op3Ratio = 14;
+    this.op3Index = 2.2;
+    this.op3Decay = 0.09;
     this.modAttack = 0.002;
     this.modDecay = 0.25;
     this.modSustain = 0.15;
@@ -196,6 +240,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     this.feedback = 0;
     this.subLevel = 0;
     this._drive = 0;
+    this.velToMod = 0.35;
     this.unison = false;
     this.unisonSpread = 10;
     this.attack = 0.005;
@@ -215,7 +260,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     this._filter.connect(this._out);
     this._updateDriveCurve(0);
 
-    // Filter LFO — continuous oscillator modulating filter cutoff
+    // Filter LFO — continuous oscillator modulating filter cutoff when lfoDest === "filter"
     this._lfo = ctx.createOscillator();
     this._lfo.type = "sine";
     this._lfo.frequency.value = 0;
@@ -226,26 +271,29 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     this._lfo.start();
 
     this._lfoInterval = 0;
+    this._lfoDepthVal = 0;
+    this._lfoDest = "filter";
     this._bpm = 120;
     this.octaveOffset = 0;
     this.octaveJumpProb = 0;
     this._scaleName = "Minor";
     this._chordSize = 3;
 
+    // 4-op Phase-Modulation AudioWorklet voice engine (bypasses shared post-chord _driveNode;
+    // applies clean per-voice unity-gain drive inside the worklet instead)
+    this._worklet = new WorkletVoiceHost(
+      ctx,
+      new URL("./synth-fm.worklet.js", import.meta.url).href,
+      "wam-synth-fm",
+    );
+    this._worklet.connect(this._filter);
+
     const initialPreset = preset && WebAudioSynthFM.PRESETS[preset] ? preset : "E_Piano";
     this.applyPreset(initialPreset);
   }
 
   _updateDriveCurve(amount) {
-    const samples = 512;
-    const curve = new Float32Array(samples);
-    const k = 1 + amount * 12;
-    const norm = Math.tanh(k) * (1 + amount * 0.12);
-    for (let i = 0; i < samples; i++) {
-      const x = (i / (samples - 1)) * 2 - 1;
-      curve[i] = Math.tanh(k * x) / norm;
-    }
-    this._driveNode.curve = curve;
+    this._driveNode.curve = makeSoftClipCurve(amount);
     this._driveNode.oversample = amount > 0.2 ? "2x" : "none";
   }
 
@@ -272,10 +320,21 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   }
 
   get lfoDepth() {
-    return this._lfoGain.gain.value;
+    return this._lfoDepthVal;
   }
   set lfoDepth(v) {
-    this._lfoGain.gain.value = v;
+    this._lfoDepthVal = v;
+    this._syncFilterLfo();
+    this._postLiveParams();
+  }
+
+  get lfoDest() {
+    return this._lfoDest;
+  }
+  set lfoDest(v) {
+    this._lfoDest = v;
+    this._syncFilterLfo();
+    this._postLiveParams();
   }
 
   get lfoShape() {
@@ -283,6 +342,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   }
   set lfoShape(v) {
     this._lfo.type = v;
+    this._postLiveParams();
   }
 
   get lfoInterval() {
@@ -291,6 +351,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   set lfoInterval(beats) {
     this._lfoInterval = beats;
     this._updateLfoRate();
+    this._postLiveParams();
   }
 
   get bpm() {
@@ -299,6 +360,12 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   set bpm(v) {
     this._bpm = v;
     this._updateLfoRate();
+    this._postLiveParams();
+  }
+
+  _syncFilterLfo() {
+    if (!this._lfoGain) return;
+    this._lfoGain.gain.value = this._lfoDest === "filter" ? (this._lfoDepthVal ?? 0) : 0;
   }
 
   _updateLfoRate() {
@@ -310,12 +377,55 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     }
   }
 
+  _postLiveParams() {
+    this._worklet?.post({
+      type: "params",
+      params: {
+        lfoInterval: this._lfoInterval,
+        lfoShape: this._lfo.type,
+        lfoDepth: this._lfoDepthVal,
+        lfoDest: this._lfoDest,
+        bpm: this._bpm,
+      },
+    });
+  }
+
+  _voiceParamSnapshot() {
+    return {
+      algorithm: this.algorithm,
+      carrierRatio: this.carrierRatio,
+      carrierWaveform: this.carrierWaveform,
+      ratioMode: this.ratioMode,
+      modRatio: this.modRatio,
+      modFine: this.modFine,
+      modIndex: this.modIndex,
+      modWaveform: this.modWaveform,
+      op3Ratio: this.op3Ratio,
+      op3Index: this.op3Index,
+      op3Decay: this.op3Decay,
+      feedback: this.feedback,
+      subLevel: this.subLevel,
+      modAttack: this.modAttack,
+      modDecay: this.modDecay,
+      modSustain: this.modSustain,
+      modRelease: this.modRelease,
+      attack: this.attack,
+      decay: this.decay,
+      sustain: this.sustain,
+      release: this.release,
+      velToMod: this.velToMod,
+      drive: this.drive,
+      detune: this.detune,
+    };
+  }
+
   /**
    * @param {number|number[]} midiNotes  Single note or chord array
    * @param {number} stepDurSec          Gated note duration in seconds
    * @param {number} atTime              Scheduled AudioContext time
+   * @param {number} velocity            Note velocity (0–1)
    */
-  trigger(midiNotes, stepDurSec = 0.25, atTime = 0) {
+  trigger(midiNotes, stepDurSec = 0.25, atTime = 0, velocity = 0.85) {
     const t = atTime > 0 ? atTime : this.ctx.currentTime;
     const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
     const shift = this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
@@ -349,10 +459,52 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     }
 
     const holdSec = Math.max(0.02, stepDurSec || 0.25);
-
     // Constant-power scaling keeps chords and unison full instead of dropping -19dB
     const noteScale = 1 / Math.sqrt(notes.length);
 
+    if (this._worklet && !this._worklet.failed) {
+      const params = this._voiceParamSnapshot();
+      if (this.unison) {
+        const voices = 3;
+        const spread = this.unisonSpread ?? 10;
+        const voiceScale = noteScale / Math.sqrt(voices);
+        const panWidth = Math.min(0.85, 0.25 + (spread / 50) * 0.6);
+        const pans = [-panWidth, 0, panWidth];
+        for (const midi of notes) {
+          for (let i = 0; i < voices; i++) {
+            const detune = (i - 1) * spread;
+            this._worklet.post({
+              type: "trigger",
+              time: t,
+              midi,
+              holdSec,
+              velocity,
+              gainScale: voiceScale,
+              pan: pans[i],
+              detune,
+              params,
+            });
+          }
+        }
+      } else {
+        for (const midi of notes) {
+          this._worklet.post({
+            type: "trigger",
+            time: t,
+            midi,
+            holdSec,
+            velocity,
+            gainScale: noteScale,
+            pan: 0,
+            detune: 0,
+            params,
+          });
+        }
+      }
+      return this;
+    }
+
+    // Fallback Web Audio path when AudioWorklet is unavailable
     if (this.unison) {
       const voices = 3;
       const spread = this.unisonSpread ?? 10;
@@ -375,6 +527,73 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
           this._subVoice(midi, holdSec, t, noteScale * this.subLevel);
         }
       }
+    }
+    return this;
+  }
+
+  noteOn(midiNotes, velocity = 0.85, atTime = 0) {
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    if (this.voicing === "classic" || !this._worklet || this._worklet.failed) {
+      return this.trigger(midiNotes, 1.5, t, velocity);
+    }
+    const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+    const shift = this.octaveOffset * 12;
+    const noteScale = 1 / Math.sqrt(raw.length);
+    const params = this._voiceParamSnapshot();
+
+    if (this.unison) {
+      const voices = 3;
+      const spread = this.unisonSpread ?? 10;
+      const voiceScale = noteScale / Math.sqrt(voices);
+      const panWidth = Math.min(0.85, 0.25 + (spread / 50) * 0.6);
+      const pans = [-panWidth, 0, panWidth];
+      for (const rawMidi of raw) {
+        for (let i = 0; i < voices; i++) {
+          this._worklet.post({
+            type: "trigger",
+            time: t,
+            midi: rawMidi + shift,
+            noteKey: rawMidi,
+            holdSec: null,
+            sustain: true,
+            velocity,
+            gainScale: voiceScale,
+            pan: pans[i],
+            detune: (i - 1) * spread,
+            params,
+          });
+        }
+      }
+    } else {
+      for (const rawMidi of raw) {
+        this._worklet.post({
+          type: "trigger",
+          time: t,
+          midi: rawMidi + shift,
+          noteKey: rawMidi,
+          holdSec: null,
+          sustain: true,
+          velocity,
+          gainScale: noteScale,
+          pan: 0,
+          detune: 0,
+          params,
+        });
+      }
+    }
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._worklet || this._worklet.failed) return this;
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    if (midiNotes == null) {
+      this._worklet.post({ type: "noteOff", noteKey: null, time: t });
+      return this;
+    }
+    const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+    for (const n of raw) {
+      this._worklet.post({ type: "noteOff", noteKey: n, time: t });
     }
     return this;
   }
@@ -415,11 +634,13 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     const baseFreq = WebAudioInstrumentBase._midiToFreq(midi);
     const carrierFreq = baseFreq * this.carrierRatio;
     const modFreq = baseFreq * this.modRatio;
-    const modDepth = carrierFreq * this.modIndex;
+    const modDepth = modFreq * this.modIndex;
+
+    const toWebAudioWave = (w) => (["sine", "triangle", "sawtooth", "square"].includes(w) ? w : "sine");
 
     // ---- Modulator ----
     const modOsc = ctx.createOscillator();
-    modOsc.type = this.modWaveform || "sine";
+    modOsc.type = toWebAudioWave(this.modWaveform);
     modOsc.frequency.value = modFreq;
     modOsc.detune.value = this.detune + detune;
 
@@ -434,19 +655,9 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
       releaseAt: t + holdSec,
     });
 
-    let feedbackGain = null;
-    if (this.feedback > 0) {
-      feedbackGain = ctx.createGain();
-      // Pitch-proportional feedback so bass & high registers have consistent grit
-      const fbNorm = Math.min(1, this.feedback / 100);
-      feedbackGain.gain.value = fbNorm * modFreq * 1.5;
-      modOsc.connect(feedbackGain);
-      feedbackGain.connect(modOsc.frequency);
-    }
-
     // ---- Carrier ----
     const carrierOsc = ctx.createOscillator();
-    carrierOsc.type = this.carrierWaveform || "sine";
+    carrierOsc.type = toWebAudioWave(this.carrierWaveform);
     carrierOsc.frequency.value = carrierFreq;
     carrierOsc.detune.value = this.detune + detune;
 
@@ -484,7 +695,6 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     carrierOsc.onended = () => {
       modOsc.disconnect();
       modEnv.disconnect();
-      if (feedbackGain) feedbackGain.disconnect();
       carrierOsc.disconnect();
       carrierEnv.disconnect();
       if (panner) panner.disconnect();
@@ -500,7 +710,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     const modDepth = carrierFreq * this.modIndex;
 
     const modOsc = ctx.createOscillator();
-    modOsc.type = this.modWaveform;
+    modOsc.type = ["sine", "triangle", "sawtooth", "square"].includes(this.modWaveform) ? this.modWaveform : "sine";
     modOsc.frequency.value = modFreq;
 
     const modEnv = ctx.createGain();
@@ -522,7 +732,7 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     }
 
     const carrierOsc = ctx.createOscillator();
-    carrierOsc.type = this.carrierWaveform || "sine";
+    carrierOsc.type = ["sine", "triangle", "sawtooth", "square"].includes(this.carrierWaveform) ? this.carrierWaveform : "sine";
     carrierOsc.frequency.value = carrierFreq;
     carrierOsc.detune.value = this.detune + detune;
 
@@ -554,11 +764,19 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
 
   static DEFAULT_EXTRA_PARAMS = {
     voicing: "modern",
+    algorithm: "2op",
     carrierWaveform: "sine",
+    ratioMode: "free",
+    modFine: 0,
+    op3Ratio: 1,
+    op3Index: 0,
+    op3Decay: 0.2,
     subLevel: 0,
     drive: 0,
+    velToMod: 0,
     lfoInterval: 0,
     lfoShape: "sine",
+    lfoDest: "filter",
     modAttack: 0.002,
     modDecay: 0.2,
     modSustain: 0.12,
@@ -578,7 +796,18 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
   triggerSequenceStep(index, s, subTime, subStepDur) {
     const chordSize = this._chordSize ?? 1;
     const chord = chordSize === 1 ? s.note + 24 : buildChordFromScale(s.note + 24, this._scaleName, chordSize);
-    this._triggerRatcheted(s, subTime, subStepDur, (t, dur) => this.trigger(chord, dur, t));
+    const velocity = typeof s.velocity === "number" ? s.velocity : s.accent ? 1.0 : 0.78;
+    this._triggerRatcheted(s, subTime, subStepDur, (t, dur) => this.trigger(chord, dur, t, velocity));
+  }
+
+  destroy() {
+    this._worklet?.destroy();
+    try { this._lfo?.stop(); } catch {}
+    try { this._lfo?.disconnect(); } catch {}
+    try { this._lfoGain?.disconnect(); } catch {}
+    try { this._driveNode?.disconnect(); } catch {}
+    try { this._filter?.disconnect(); } catch {}
+    try { this._out?.disconnect(); } catch {}
   }
 }
 
@@ -626,7 +855,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
       const note = notes[Math.floor(Math.random() * notes.length)];
       const chord =
         this._chordSize === 1 ? note + 24 : buildChordFromScale(note + 24, this._scaleName, this._chordSize);
-      this._instrument.trigger(chord, stepDurationSec, time);
+      this._instrument.trigger(chord, stepDurationSec, time, 0.9);
     }
   }
 
@@ -643,10 +872,14 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
 
     // ---- FM Operators ----
     const { el: fmEl, controls: fmCtrl } = createSection("FM Operators");
-    fmCtrl.appendChild(enumStack(mkSlider("voicing"), mkSlider("carrierWaveform"), mkSlider("modWaveform")));
+    fmCtrl.appendChild(enumStack(mkSlider("voicing"), mkSlider("algorithm"), mkSlider("ratioMode")));
+    fmCtrl.appendChild(enumStack(mkSlider("carrierWaveform"), mkSlider("modWaveform")));
     fmCtrl.appendChild(mkSlider("carrierRatio"));
     fmCtrl.appendChild(mkSlider("modRatio"));
+    fmCtrl.appendChild(mkSlider("modFine"));
     fmCtrl.appendChild(mkSlider("modIndex"));
+    fmCtrl.appendChild(mkSlider("op3Ratio"));
+    fmCtrl.appendChild(mkSlider("op3Index"));
     fmCtrl.appendChild(mkSlider("feedback"));
     fmCtrl.appendChild(mkSlider("subLevel"));
     controls.appendChild(fmEl);
@@ -657,6 +890,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     modEnvCtrl.appendChild(mkSlider("modDecay"));
     modEnvCtrl.appendChild(mkSlider("modSustain"));
     modEnvCtrl.appendChild(mkSlider("modRelease"));
+    modEnvCtrl.appendChild(mkSlider("op3Decay"));
     controls.appendChild(modEnvEl);
 
     // ---- Amp Envelope ----
@@ -675,12 +909,13 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     filtCtrl.appendChild(mkSlider("filterFreq", { label: "Cutoff" }));
     filtCtrl.appendChild(mkSlider("filterQ", { label: "Res" }));
     filtCtrl.appendChild(mkSlider("drive"));
+    filtCtrl.appendChild(mkSlider("velToMod"));
     filtCtrl.appendChild(mkSlider("detune"));
     controls.appendChild(filtEl);
 
     // ---- LFO ----
     const { el: lfoEl, controls: lfoCtrl } = createSection("LFO");
-    lfoCtrl.appendChild(enumStack(mkSlider("lfoInterval"), mkSlider("lfoShape")));
+    lfoCtrl.appendChild(enumStack(mkSlider("lfoInterval"), mkSlider("lfoShape"), mkSlider("lfoDest")));
     lfoCtrl.appendChild(mkSlider("lfoDepth", { label: "Depth" }));
     controls.appendChild(lfoEl);
 
@@ -718,6 +953,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     return {
       steps: WebAudioSynthFMControls.DEFAULT_PATTERN(),
       noteOptions: scaleNoteOptions(this._rootMidi, this._scaleName, 24, 60),
+      accent: true,
       probability: true,
       ratchet: true,
       conditions: true,
@@ -744,6 +980,7 @@ export class WebAudioSynthFMControls extends WebAudioControlsBase {
     if (!inst) return;
     if (obj.lfoInterval != null) inst.lfoInterval = obj.lfoInterval;
     if (obj.lfoShape != null) inst.lfoShape = obj.lfoShape;
+    if (obj.lfoDest != null) inst.lfoDest = obj.lfoDest;
     if (obj.modAttack != null) inst.modAttack = obj.modAttack;
     if (obj.modDecay != null) inst.modDecay = obj.modDecay;
     if (obj.modSustain != null) inst.modSustain = obj.modSustain;

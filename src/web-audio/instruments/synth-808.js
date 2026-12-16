@@ -468,7 +468,7 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
   }
 
   _playFollowNote(note) {
-    if (!note || note.time == null || !this._instrument) return;
+    if (!note || note.time == null || !this._instrument || this.sceneSilent) return;
     // Two 808s following each other would loop forever.
     if (WebAudioSynth808Controls._followDepth > 0) return;
     const src = note.notes.length ? Math.min(...note.notes) : this._rootMidi;

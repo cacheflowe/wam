@@ -63,6 +63,22 @@ function injectTransportCSS() {
     wam-transport .wam-play-btn.wam-playing {
       background: #193824; border-color: #3cb54f; color: #8ef5a2;
     }
+    wam-transport .wam-transport-pos {
+      font-family: var(--wam-font-mono, monospace);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.72rem;
+      min-width: 3.1em;
+      text-align: center;
+      padding: 0 5px;
+      height: 24px;
+      line-height: 24px;
+      border-radius: var(--wam-radius-ctrl, 4px);
+      background: var(--wam-bg-well, #0a0a12);
+      border: 1px solid var(--wam-border-panel, #222236);
+      color: var(--wam-text-secondary, #8f96b8);
+    }
+    wam-transport .wam-transport-pos[data-playing] { color: var(--wam-text-primary, #d8d8f0); }
+    wam-transport .wam-transport-pos[data-downbeat] { color: #8ef5a2; border-color: #3cb54f; }
     /* Labeled controls: label inline before the control. */
     wam-transport .wam-ctrl { display: flex; flex-direction: row; align-items: center; gap: 3px; min-width: 0; }
     wam-transport .wam-ctrl > label { margin: 0; font-size: 0.58rem; color: #7a7a9a; line-height: 1; }
@@ -228,6 +244,11 @@ export class WebAudioTransportControls extends HTMLElement {
     this._playBtn.title = "Play / stop [Space]";
     this._playBtn.addEventListener("click", () => (this._playing ? this._stop() : this._play()));
     strip.jamGroup.appendChild(this._playBtn);
+    this._posEl = document.createElement("span");
+    this._posEl.className = "wam-transport-pos";
+    this._posEl.textContent = "1.1";
+    this._posEl.title = "Measure . Beat";
+    strip.jamGroup.appendChild(this._posEl);
 
     this._recorderEl = document.createElement("wam-recorder");
     // ---- Recorder → optional row below the strip ----
@@ -517,6 +538,20 @@ export class WebAudioTransportControls extends HTMLElement {
     ctrl.setScale?.(parseInt(this._rootSelect.value, 10), this._scaleSelect.value);
   }
 
+  /** Update the Measure.Beat readout (pass `{ bar, beat }` while playing, or `null` when stopped). */
+  setPosition(pos) {
+    if (!this._posEl) return;
+    if (!pos) {
+      this._posEl.textContent = "1.1";
+      this._posEl.removeAttribute("data-playing");
+      this._posEl.removeAttribute("data-downbeat");
+      return;
+    }
+    this._posEl.textContent = `${pos.bar + 1}.${pos.beat + 1}`;
+    this._posEl.toggleAttribute("data-playing", true);
+    this._posEl.toggleAttribute("data-downbeat", pos.beat === 0);
+  }
+
   _play() {
     this._playing = true;
     if (this._playBtn) {
@@ -535,6 +570,7 @@ export class WebAudioTransportControls extends HTMLElement {
       this._playBtn.classList.remove("wam-playing");
     }
     if (this._seq) this._seq.stop();
+    this.setPosition(null);
     window._store?.set(StoreKeys.TRANSPORT_PLAYING, false);
     this.dispatchEvent(new CustomEvent("transport-stop", { bubbles: true }));
   }

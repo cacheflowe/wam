@@ -7,6 +7,14 @@ import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param
 import { recordAction } from "../global/undo-recorder.js";
 export { injectControlsCSS } from "./controls-css.js";
 export { WAM_THEMES, applyTheme, getTheme, initTheme, injectThemeCSS } from "./theme-css.js";
+export {
+  UI_SOUNDS_STORAGE_KEY,
+  UI_SOUND_PRESETS,
+  getUiSoundsEnabled,
+  setUiSoundsEnabled,
+  setUiSoundContext,
+  playUiSound,
+} from "./ui-sounds.js";
 
 // Set to false to start all channel strips expanded by default.
 export const CHANNEL_STRIP_COLLAPSED_DEFAULT = true;
@@ -397,6 +405,26 @@ export function createChannelStrip(
   const soloLabel = title ? `${title} · Solo` : "Solo";
 
   muteBtn?.addEventListener("click", () => {
+    if (parentEl.sceneSilent) {
+      const wasMuted = !!fader.muted;
+      parentEl.clearSceneSilent?.();
+      if (wasMuted) applyMute(false);
+      recordAction({
+        label: muteLabel,
+        display: "On",
+        beforeDisplay: "Scene out",
+        undo: () => {
+          parentEl.setSceneSilent?.(true);
+          if (wasMuted) applyMute(true);
+        },
+        redo: () => {
+          parentEl.clearSceneSilent?.();
+          if (wasMuted) applyMute(false);
+        },
+        valid: () => parentEl.isConnected,
+      });
+      return;
+    }
     const before = !!fader.muted;
     applyMute(!before);
     const nowMuted = !before;

@@ -737,6 +737,7 @@ export class WebAudioSynthBlipFXControls extends WebAudioControlsBase {
       return true;
     }
 
+    if (this.sceneSilent) return false;
     const fires = Math.random() < (this._instrument?.chance ?? 0.15);
     this._setTrailStep(result.patternName, slot.index, fires);
     if (!fires) return false;

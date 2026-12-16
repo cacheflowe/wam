@@ -58,4 +58,5 @@ export const Events = Object.freeze({
   SOURCE_CHANGE: "source-change",
   INSTRUMENT_BUS_UPDATE: "instrument-bus-update",
   THEME_CHANGE: "wam-theme-change",
+  UI_SOUNDS_CHANGE: "wam-ui-sounds-change",
 });

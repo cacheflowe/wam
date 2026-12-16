@@ -17,6 +17,10 @@ import WebAudioPercKick, { WebAudioPercKickControls } from "../src/web-audio/ins
 import WebAudioPercSnare, { WebAudioPercSnareControls } from "../src/web-audio/instruments/perc-snare.js";
 import WebAudioPercHihat, { WebAudioPercHihatControls } from "../src/web-audio/instruments/perc-hihat.js";
 import WebAudioSynthFM, { WebAudioSynthFMControls } from "../src/web-audio/instruments/synth-fm.js";
+import WebAudioSynthModal, { WebAudioSynthModalControls } from "../src/web-audio/instruments/synth-modal.js";
+import WebAudioSynthWestCoast, { WebAudioSynthWestCoastControls } from "../src/web-audio/instruments/synth-westcoast.js";
+import WebAudioSynthNeuro, { WebAudioSynthNeuroControls } from "../src/web-audio/instruments/synth-neuro.js";
+import WebAudioSynthGranular, { WebAudioSynthGranularControls } from "../src/web-audio/instruments/synth-granular.js";
 import WebAudioSynth808, { WebAudioSynth808Controls } from "../src/web-audio/instruments/synth-808.js";
 import WebAudioSynthBlipFX, { WebAudioSynthBlipFXControls } from "../src/web-audio/instruments/synth-blipfx.js";
 import WebAudioSamplePlayer, { WebAudioSamplePlayerControls } from "../src/web-audio/instruments/sample-player.js";
@@ -34,6 +38,10 @@ const MIGRATED = [
   ["WebAudioPercSnare", WebAudioPercSnare, WebAudioPercSnareControls],
   ["WebAudioPercHihat", WebAudioPercHihat, WebAudioPercHihatControls],
   ["WebAudioSynthFM", WebAudioSynthFM, WebAudioSynthFMControls],
+  ["WebAudioSynthModal", WebAudioSynthModal, WebAudioSynthModalControls],
+  ["WebAudioSynthWestCoast", WebAudioSynthWestCoast, WebAudioSynthWestCoastControls],
+  ["WebAudioSynthNeuro", WebAudioSynthNeuro, WebAudioSynthNeuroControls],
+  ["WebAudioSynthGranular", WebAudioSynthGranular, WebAudioSynthGranularControls],
   ["WebAudioSynth808", WebAudioSynth808, WebAudioSynth808Controls],
   ["WebAudioSynthBlipFX", WebAudioSynthBlipFX, WebAudioSynthBlipFXControls],
   ["WebAudioSamplePlayer", WebAudioSamplePlayer, WebAudioSamplePlayerControls],
@@ -65,6 +73,7 @@ describe("param-schema helpers", () => {
       [WebAudioSynthAcid, "portamento"],
       [WebAudioSynthMono, "portamento"],
       [WebAudioSynthPoly, "glide"],
+      [WebAudioSynthWestCoast, "glide"],
       [WebAudioSynth808, "glide"],
     ]) {
       const def = Cls.PARAMS.find((d) => d.param === paramName);

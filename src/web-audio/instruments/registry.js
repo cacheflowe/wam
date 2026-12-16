@@ -26,12 +26,17 @@ import WebAudioSynthFM from "./synth-fm.js";
 import WebAudioSynthMono from "./synth-mono.js";
 import WebAudioSynthPad from "./synth-pad.js";
 import WebAudioSynthPoly from "./synth-poly.js";
+import WebAudioSynthModal from "./synth-modal.js";
+import WebAudioSynthWestCoast from "./synth-westcoast.js";
+import WebAudioSynthNeuro from "./synth-neuro.js";
+import WebAudioSynthGranular from "./synth-granular.js";
 import WebAudioSynthBlipFX from "./synth-blipfx.js";
 import WebAudioLoopPlayer from "./sample-looper.js";
 import WebAudioSamplePlayer from "./sample-player.js";
 import WebAudioSampleSlicer from "./sample-slicer.js";
 import WebAudioVocoderFx from "../fx/fx-vocoder.js";
 import { filterFolders } from "../global/sample-folders.js";
+import { INSTRUMENT_GUIDES } from "./descriptions.js";
 
 const LOOP_OPTIONS = Object.freeze({
   speedMultiplier: 1,
@@ -52,8 +57,7 @@ const SAMPLER_DEF = Object.freeze({
   sequenced: true, samples: { folders: "all", folder: "01-kick" },
 });
 
-/** @type {ReadonlyArray<object>} in palette order */
-export const INSTRUMENTS = Object.freeze([
+const RAW_INSTRUMENTS = [
   { id: "kick", label: "Kick", color: "#f44", Instrument: WebAudioPercKick, controlsTag: "wam-perc-kick-controls", sequenced: true },
   { id: "hihat", label: "Hi-Hat", color: "#ff0", Instrument: WebAudioPercHihat, controlsTag: "wam-perc-hihat-controls", sequenced: true },
   { id: "snare", label: "Snare", color: "#f80", Instrument: WebAudioPercSnare, controlsTag: "wam-perc-snare-controls", sequenced: true },
@@ -74,6 +78,15 @@ export const INSTRUMENTS = Object.freeze([
     id: "poly", label: "Poly Synth", color: "#7cf", Instrument: WebAudioSynthPoly, controlsTag: "wam-synth-poly-controls", sequenced: true,
   },
   {
+    id: "modal", label: "Resonator", color: "#2ec", Instrument: WebAudioSynthModal, controlsTag: "wam-synth-modal-controls", sequenced: true,
+  },
+  {
+    id: "westcoast", label: "Wavefolder", color: "#f92", Instrument: WebAudioSynthWestCoast, controlsTag: "wam-synth-westcoast-controls", sequenced: true,
+  },
+  {
+    id: "neuro", label: "Neuro Bass", color: "#f3a", Instrument: WebAudioSynthNeuro, controlsTag: "wam-synth-neuro-controls", sequenced: true,
+  },
+  {
     id: "blipfx", label: "BlipFX", color: "#fa8", Instrument: WebAudioSynthBlipFX, controlsTag: "wam-synth-blipfx-controls", sequenced: true,
     options: { volume: 0.5 },
   },
@@ -83,6 +96,10 @@ export const INSTRUMENTS = Object.freeze([
     sequenced: true, samples: { folders: "loops", folder: "09-breaks" },
   },
   SAMPLER_DEF,
+  {
+    id: "granular", label: "Granular", color: "#d6f", Instrument: WebAudioSynthGranular, controlsTag: "wam-synth-granular-controls",
+    sequenced: true, samples: { folders: "all", folder: "11-vocals" },
+  },
   // Legacy per-folder ids, kept so saved songs / sessions load (hidden from "+ Add Instrument").
   // `migrateInstrument` turns them into the unified type with the matching folder.
   ...[
@@ -100,7 +117,14 @@ export const INSTRUMENTS = Object.freeze([
     id: "vocoder", label: "Vocoder", color: "#4fd", Instrument: WebAudioVocoderFx, controlsTag: "wam-vocoder-fx-controls",
     sequenced: false, noFx: true,
   },
-]);
+];
+
+/** @type {ReadonlyArray<object>} in palette order */
+export const INSTRUMENTS = Object.freeze(
+  RAW_INSTRUMENTS.map((d) =>
+    Object.freeze({ ...d, guide: INSTRUMENT_GUIDES[d.replacedBy ?? d.id] ?? null }),
+  ),
+);
 
 const byId = new Map(INSTRUMENTS.map((d) => [d.id, d]));
 

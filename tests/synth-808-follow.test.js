@@ -128,4 +128,62 @@ describe("808 Follow (sub layer under another track)", () => {
     expect(() => subCtrl._instrument.trigger(36, 0.5, 1)).not.toThrow();
     expect(n).toBe(1);
   });
+
+  it("follows when the source track is scene-silent (emitting NOTE_OUT without audio), and stays silent when the 808 is scene-silent", () => {
+    const ctx = new AudioContext();
+    const lead = new WebAudioSynthMono(ctx);
+    let leadAudioCalls = 0;
+    const origLeadTrigger = lead.trigger.bind(lead);
+    lead.trigger = (...args) => {
+      leadAudioCalls++;
+      return origLeadTrigger(...args);
+    };
+    const leadCtrl = document.createElement("wam-synth-mono-controls");
+    document.body.appendChild(leadCtrl);
+    leadCtrl.bind(lead, ctx, {});
+
+    const s808 = new WebAudioSynth808(ctx);
+    const played = [];
+    const orig808 = s808.trigger.bind(s808);
+    s808.trigger = (...args) => {
+      played.push(args);
+      return orig808(...args);
+    };
+    const subCtrl = document.createElement("wam-synth-808-controls");
+    document.body.appendChild(subCtrl);
+    subCtrl.bind(s808, ctx, {});
+    subCtrl.setSidechainHostId(2);
+
+    const bus = new Map([
+      [1, { label: "Lead", tapNode: null, ctrl: leadCtrl }],
+      [2, { label: "808", tapNode: null, ctrl: subCtrl }],
+    ]);
+    document.dispatchEvent(new CustomEvent("instrument-bus-update", { detail: { bus } }));
+    pick(subCtrl, 1);
+
+    // Put an active E4 (64) on step 0 of Lead's pattern A
+    const steps = Array.from({ length: 16 }, (_, i) => ({
+      active: i === 0,
+      note: 64,
+      probability: 1,
+      conditions: "off",
+    }));
+    leadCtrl._seqPanel.setPatternSteps("A", steps);
+
+    let triggerUiEvents = 0;
+    leadCtrl.addEventListener("wam-trigger", () => triggerUiEvents++);
+
+    // Scene silences Lead: no audio voice and no wam-trigger, yet 808 Follow still triggers E2 (40)
+    leadCtrl.applySceneCell({ silent: true }, 0);
+    leadCtrl.step(0, 5, 0.25);
+    expect(leadAudioCalls).toBe(0);
+    expect(triggerUiEvents).toBe(0);
+    expect(played).toEqual([[40, 0.25, 5]]);
+
+    // Scene silences the 808 itself: follow notes are suppressed
+    subCtrl.applySceneCell({ silent: true }, 0);
+    leadCtrl.resetSequencer();
+    leadCtrl.step(0, 6, 0.25);
+    expect(played).toHaveLength(1);
+  });
 });

@@ -10,6 +10,7 @@
  * Usage: el.driver = launchpadSequencer;
  */
 import { MODES } from "../midi/launchpad-sequencer.js";
+import { padNumber, SIDE } from "../midi/launchpad-mini-mk3.js";
 import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
 import { injectThemeCSS } from "./theme-css.js";
 
@@ -45,6 +46,7 @@ const CSS = /* css */ `
     border: 1px solid var(--wam-border-ctrl, #333345); opacity: .6; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; touch-action: manipulation; }
   .wam-so-row[data-muted] .wam-so-mute { background: #a22; border-color: #c44; color: #fff; opacity: 1; }
+  .wam-so-row[data-scene-silent]:not([data-muted]) .wam-so-mute { border-style: dashed; border-color: #e8a040; color: #e8a040; opacity: 1; }
   .wam-so-row[data-soloed] .wam-so-mute { background: #c90; border-color: #e6b800; color: #111; opacity: 1; }
 
   /* Jam */
@@ -131,10 +133,14 @@ export class WamSequencerOverview extends HTMLElement {
         <span class="wam-midi-tabs">
           <button type="button" class="wam-midi-tab" data-mode="${MODES.STEPS}" title="Step sequences">Steps</button>
           <button type="button" class="wam-midi-tab" data-mode="${MODES.JAM}" title="Jam pads: tap to play each instrument (Launchpad: Drums button)">Jam</button>
+          <button type="button" class="wam-midi-tab" data-mode="${MODES.SCENES}" data-scenes-tab title="Scene launcher: rows = scenes, columns = tracks (Launchpad: Keys button). Needs at least one scene.">Scenes</button>
         </span>
         <span class="wam-midi-actions">
+          <button type="button" class="wam-midi-chip" data-lp-song hidden title="Launchpad User: start song / advance to next block">⏭ Next</button>
           <button type="button" class="wam-midi-chip" data-lp-swap hidden title="Swap Left (steps 1–8) and Right (steps 9–16) Launchpads">Swap L↔R</button>
           <span class="wam-midi-group">
+            <button type="button" class="wam-midi-chip" data-page="-1" hidden title="Scroll tracks left (Launchpad ◀)">◀</button>
+            <button type="button" class="wam-midi-chip" data-page="1" hidden title="Scroll tracks right (Launchpad ▶)">▶</button>
             <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
             <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
           </span>
@@ -147,10 +153,12 @@ export class WamSequencerOverview extends HTMLElement {
     this._body = this.querySelector(".wam-so-body");
     this._status = this.querySelector(".wam-midi-status");
     this._info = this.querySelector(".wam-midi-info");
+    this._songBtn = this.querySelector("[data-lp-song]");
     this._swapBtn = this.querySelector("[data-lp-swap]");
     this._up = this.querySelector('[data-nav="-1"]');
     this._down = this.querySelector('[data-nav="1"]');
     this._tabs = [...this.querySelectorAll("[data-mode]")];
+    this._pageBtns = [...this.querySelectorAll("[data-page]")];
     // pointerdown, not click: fires on touch contact (jam pads must feel instant)
     // and survives the frequent playhead repaints.
     this.addEventListener("pointerdown", (e) => this._handlePress(e));
@@ -168,13 +176,22 @@ export class WamSequencerOverview extends HTMLElement {
       d.swapUnits?.();
       return;
     }
+    const songBtn = e.target.closest("[data-lp-song]");
+    if (songBtn) {
+      d.songAction?.();
+      return;
+    }
     const nav = e.target.closest("[data-nav]");
     if (nav) {
       if (!nav.disabled) d.scroll(Number(nav.dataset.nav));
       return;
     }
+    const pg = e.target.closest("[data-page]");
+    if (pg) return d.page(Number(pg.dataset.page));
     const tab = e.target.closest("[data-mode]");
-    if (tab) return d.setMode(tab.dataset.mode);
+    if (tab) return tab.dataset.mode === MODES.SCENES ? (d.mode === MODES.SCENES ? undefined : d.toggleScenes()) : d.setMode(tab.dataset.mode);
+    const scn = e.target.closest("[data-scene-row]");
+    if (scn) return d.launchScene(Number(scn.dataset.sceneRow));
     const sub = e.target.closest(".wam-so-subpad");
     if (sub) {
       const pad = sub.closest(".wam-so-pad");
@@ -236,6 +253,7 @@ export class WamSequencerOverview extends HTMLElement {
       return;
     }
     if (mode === MODES.JAM) return this._buildJam(list, seqList);
+    if (mode === MODES.SCENES) return this._buildScenes();
     this._rows = list.map((ctrl, index) => {
       const seqIdx = seqList.indexOf(ctrl);
       const row = document.createElement("div");
@@ -277,6 +295,45 @@ export class WamSequencerOverview extends HTMLElement {
       row.append(name, mid, mute);
       this._body.appendChild(row);
       return { ctrl, seqIdx, row, cells, mute };
+    });
+  }
+
+  /** 8×8 scene pads + side column, painted from the driver's own LED frame so the screen matches the device. */
+  _buildScenes() {
+    const grid = document.createElement("div");
+    grid.className = "wam-so-scenes";
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(8,1fr) 1.4em;gap:3px;max-width:26em";
+    this._scenePads = [];
+    this._sceneSides = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = document.createElement("div");
+        p.dataset.sceneRow = r;
+        p.style.cssText = "aspect-ratio:1;border-radius:3px;cursor:pointer;background:#000";
+        grid.appendChild(p);
+        this._scenePads.push(p);
+      }
+      const s = document.createElement("div");
+      s.dataset.sceneRow = r;
+      s.title = "Launch this scene";
+      s.style.cssText = "border-radius:50%;cursor:pointer;align-self:center;aspect-ratio:1;background:#000";
+      grid.appendChild(s);
+      this._sceneSides.push(s);
+    }
+    this._body.appendChild(grid);
+  }
+
+  _paintScenes(d) {
+    if (!this._scenePads?.length) return;
+    const f = d.frame(0);
+    const css = (rgb) => (rgb ? `rgb(${rgb.map((v) => Math.min(255, v * 2)).join(",")})` : "#000");
+    this._scenePads.forEach((p, i) => {
+      p.style.background = css(f.get(padNumber(Math.floor(i / 8), i % 8)));
+      p.dataset.sceneRow = d.offset + Math.floor(i / 8);
+    });
+    this._sceneSides.forEach((s, r) => {
+      s.style.background = css(f.get(SIDE[r]));
+      s.dataset.sceneRow = d.offset + r;
     });
   }
 
@@ -333,6 +390,31 @@ export class WamSequencerOverview extends HTMLElement {
       this._swapBtn.toggleAttribute("data-active", swapped);
       this._swapBtn.toggleAttribute("data-on", swapped);
     }
+    const scenesMode = mode === MODES.SCENES;
+    if (this._songBtn) {
+      const st = d?.songState;
+      const showSong = (scenesMode && st?.hasBlocks) || (!dual && st?.playing);
+      this._songBtn.hidden = !showSong;
+      this._songBtn.textContent = st?.advancing ? "⏭ Next…" : st?.holding ? "⏭ Next (hold)" : st?.playing ? "⏭ Next" : "▶ Song";
+      this._songBtn.toggleAttribute("data-active", !!(st?.playing || st?.armed));
+      this._songBtn.toggleAttribute("data-on", !!(st?.playing || st?.armed));
+    }
+    for (const b of this._pageBtns) b.hidden = !scenesMode;
+    const sceneTab = this._tabs.find((t) => t.dataset.mode === MODES.SCENES);
+    if (sceneTab) sceneTab.hidden = !scenesMode && !(d?.sceneCount > 0);
+    if (scenesMode) {
+      for (const t of this._tabs) {
+        const active = t.dataset.mode === mode;
+        t.toggleAttribute("data-active", active);
+        t.toggleAttribute("data-on", active);
+      }
+      const n = d.sceneCount;
+      this._up.disabled = offset <= 0;
+      this._down.disabled = offset + size >= n;
+      if (this._info) this._info.innerHTML = `Scenes · <b>${offset + 1}–${Math.max(offset + 1, Math.min(n, offset + size))}</b> of ${n} · click a pad or side dot to launch`;
+      this._paintScenes(d);
+      return;
+    }
     this._up.disabled = offset <= 0;
     this._down.disabled = offset + size >= seqList.length;
     for (const t of this._tabs) {
@@ -379,6 +461,7 @@ export class WamSequencerOverview extends HTMLElement {
       r.row.toggleAttribute("data-focused", !!r.ctrl.focused);
       r.row.toggleAttribute("data-flash", flashing);
       r.row.toggleAttribute("data-muted", !!r.ctrl.muted);
+      r.row.toggleAttribute("data-scene-silent", !!r.ctrl.sceneSilent);
       r.row.toggleAttribute("data-soloed", !!r.ctrl.soloed);
       r.row.toggleAttribute("data-silenced", silenced);
       r.mute.textContent = r.ctrl.soloed ? "S" : "M";

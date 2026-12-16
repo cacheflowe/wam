@@ -12,6 +12,7 @@ import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/ins
 import { initTheme } from "../web-audio/ui/theme-css.js";
 
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
+const STORAGE_GUIDE_KEY = "wam_preset_lab_guide_open";
 
 /** All synthesized instruments that support sound presets. */
 export function getCuratableInstruments() {
@@ -339,6 +340,89 @@ function injectPresetLabCSS() {
       border: 1px solid #2d3852;
       color: #cbd5e1;
     }
+    .plab-guide-card {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--lab-accent, #6366f1) 9%, #121621), #121621 55%);
+      border: 1px solid color-mix(in srgb, var(--lab-accent, #6366f1) 35%, #232a3b);
+      border-radius: 6px;
+      padding: .5rem .7rem;
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+    }
+    .plab-guide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      flex-wrap: wrap;
+    }
+    .plab-guide-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .plab-guide-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--lab-accent, #6366f1);
+      flex-shrink: 0;
+    }
+    .plab-guide-name {
+      font-size: .8rem;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    .plab-guide-summary {
+      font-size: .75rem;
+      color: #cbd5e1;
+    }
+    .plab-guide-flow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: .68rem;
+      color: #a5b4fc;
+      background: rgba(15, 23, 42, .65);
+      border: 1px solid #29334d;
+      border-radius: 4px;
+      padding: .16rem .45rem;
+      align-self: flex-start;
+    }
+    .plab-guide-body {
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+    }
+    .plab-guide-desc {
+      margin: 0;
+      font-size: .76rem;
+      line-height: 1.48;
+      color: #e2e8f0;
+    }
+    .plab-guide-tips {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: .35rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .plab-guide-tip {
+      font-size: .71rem;
+      line-height: 1.38;
+      color: #cbd5e1;
+      background: rgba(15, 20, 32, .68);
+      border: 1px solid #242d42;
+      border-radius: 4px;
+      padding: .32rem .5rem;
+    }
+    .plab-guide-tip strong {
+      color: var(--lab-accent, #93c5fd);
+      font-weight: 600;
+      margin-right: .25rem;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -358,10 +442,12 @@ export default class PresetLabApp extends HTMLElement {
     this._rootMidi = 48;
     this._activeTag = "all";
     this._searchQuery = "";
+    this._guideOpen = localStorage.getItem(STORAGE_GUIDE_KEY) !== "false";
 
     this._activeDef = null;
     this._instrument = null;
     this._ctrl = null;
+    this._heldMidi = null;
 
     this._buildUI();
 
@@ -369,11 +455,18 @@ export default class PresetLabApp extends HTMLElement {
     this.selectInstrument(initialId);
 
     this._onKeyDown = (e) => this._handleKeyDown(e);
+    this._onKeyUp = (e) => this._handleKeyUp(e);
+    this._onBlur = () => this.endHold();
     document.addEventListener("keydown", this._onKeyDown);
+    document.addEventListener("keyup", this._onKeyUp);
+    window.addEventListener("blur", this._onBlur);
   }
 
   disconnectedCallback() {
     if (this._onKeyDown) document.removeEventListener("keydown", this._onKeyDown);
+    if (this._onKeyUp) document.removeEventListener("keyup", this._onKeyUp);
+    if (this._onBlur) window.removeEventListener("blur", this._onBlur);
+    this.endHold();
     this.stopLoop();
     this._teardownInstrument();
     if (this._ctx && typeof this._ctx.close === "function") {
@@ -471,9 +564,19 @@ export default class PresetLabApp extends HTMLElement {
     this._hitBtn = document.createElement("button");
     this._hitBtn.type = "button";
     this._hitBtn.className = "plab-btn";
-    this._hitBtn.textContent = "▶ Hit";
-    this._hitBtn.title = "Trigger a single audition note/hit (Space)";
-    this._hitBtn.addEventListener("click", () => this.triggerHit());
+    this._hitBtn.textContent = "▶ Hit / Hold";
+    this._hitBtn.title = "Hold Space or ▶ Hit to sustain the note until release";
+    this._hitBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.startHold();
+      const onUp = () => {
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        this.endHold();
+      };
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    });
 
     this._loopBtn = document.createElement("button");
     this._loopBtn.type = "button";
@@ -487,6 +590,7 @@ export default class PresetLabApp extends HTMLElement {
     this._phraseSelect.title = "Test phrase used by Loop mode";
     for (const [val, label] of [
       ["groove", "Phrase: Auto Groove"],
+      ["hold", "Phrase: Long Hold"],
       ["pulse", "Phrase: Quarter Pulse"],
       ["arp", "Phrase: Minor Arp"],
       ["seq", "Phrase: Instrument Seq"],
@@ -583,7 +687,7 @@ export default class PresetLabApp extends HTMLElement {
     const shortcuts = document.createElement("div");
     shortcuts.className = "plab-shortcuts";
     shortcuts.innerHTML =
-      `<kbd>Space</kbd> Hit · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Lock sections below with <kbd>🔒</kbd>`;
+      `<kbd>Hold Space / Hit</kbd> Sustain · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Lock sections below with <kbd>🔒</kbd>`;
 
     curateCard.append(curateHead, this._curatorSlot, shortcuts);
 
@@ -618,6 +722,44 @@ export default class PresetLabApp extends HTMLElement {
 
     workbench.append(curateCard, browserCard);
     shell.appendChild(workbench);
+
+    // ---- How It Works Instrument Guide Card ----
+    this._guideCard = document.createElement("section");
+    this._guideCard.className = "plab-guide-card";
+    const guideHead = document.createElement("div");
+    guideHead.className = "plab-guide-head";
+    const guideTitleWrap = document.createElement("div");
+    guideTitleWrap.className = "plab-guide-title-wrap";
+    const guideDot = document.createElement("span");
+    guideDot.className = "plab-guide-dot";
+    this._guideName = document.createElement("span");
+    this._guideName.className = "plab-guide-name";
+    this._guideSummary = document.createElement("span");
+    this._guideSummary.className = "plab-guide-summary";
+    guideTitleWrap.append(guideDot, this._guideName, this._guideSummary);
+
+    this._guideToggleBtn = document.createElement("button");
+    this._guideToggleBtn.type = "button";
+    this._guideToggleBtn.className = "plab-btn";
+    this._guideToggleBtn.addEventListener("click", () => {
+      this._guideOpen = !this._guideOpen;
+      localStorage.setItem(STORAGE_GUIDE_KEY, String(this._guideOpen));
+      this._syncGuideVisibility();
+    });
+    guideHead.append(guideTitleWrap, this._guideToggleBtn);
+
+    this._guideBody = document.createElement("div");
+    this._guideBody.className = "plab-guide-body";
+    this._guideFlow = document.createElement("div");
+    this._guideFlow.className = "plab-guide-flow";
+    this._guideDesc = document.createElement("p");
+    this._guideDesc.className = "plab-guide-desc";
+    this._guideTips = document.createElement("ul");
+    this._guideTips.className = "plab-guide-tips";
+    this._guideBody.append(this._guideFlow, this._guideDesc, this._guideTips);
+
+    this._guideCard.append(guideHead, this._guideBody);
+    shell.appendChild(this._guideCard);
 
     // ---- Active Instrument Controls Host ----
     this._instrumentHost = document.createElement("div");
@@ -655,6 +797,7 @@ export default class PresetLabApp extends HTMLElement {
     if (this._rootSelect) this._rootSelect.value = String(this._rootMidi);
 
     const ctx = this._ensureAudio();
+    this.endHold();
     this._teardownInstrument();
 
     const instrument = createInstrument(def, ctx);
@@ -692,8 +835,40 @@ export default class PresetLabApp extends HTMLElement {
     }
 
     this._renderInstrumentTabs();
+    this._renderGuide();
     this._renderBrowser();
     return ctrl;
+  }
+
+  _syncGuideVisibility() {
+    if (!this._guideBody || !this._guideToggleBtn) return;
+    this._guideBody.hidden = !this._guideOpen;
+    this._guideToggleBtn.textContent = this._guideOpen ? "▾ Hide Guide" : "▸ How It Works";
+  }
+
+  _renderGuide() {
+    if (!this._guideCard) return;
+    const def = this._activeDef;
+    const guide = def?.guide;
+    if (!guide) {
+      this._guideCard.hidden = true;
+      return;
+    }
+    this._guideCard.hidden = false;
+    this._guideName.textContent = `${def.label} — How It Works`;
+    this._guideSummary.textContent = guide.summary;
+    this._guideFlow.textContent = guide.signalFlow;
+    this._guideDesc.textContent = guide.howItWorks;
+    this._guideTips.replaceChildren();
+    (guide.tryFirst || []).forEach((tip, idx) => {
+      const li = document.createElement("li");
+      li.className = "plab-guide-tip";
+      const lead = document.createElement("strong");
+      lead.textContent = `Try ${idx + 1}:`;
+      li.append(lead, document.createTextNode(tip));
+      this._guideTips.appendChild(li);
+    });
+    this._syncGuideVisibility();
   }
 
   _presetEntriesFor(def, ctrl = null) {
@@ -722,6 +897,7 @@ export default class PresetLabApp extends HTMLElement {
       btn.className = "plab-inst-tab";
       btn.dataset.instId = def.id;
       btn.style.setProperty("--inst-color", def.color);
+      if (def.guide?.summary) btn.title = def.guide.summary;
       btn.toggleAttribute("data-active", def.id === this._activeDef?.id);
 
       const count = this._presetEntriesFor(def, def.id === this._activeDef?.id ? this._ctrl : null).length;
@@ -854,6 +1030,27 @@ export default class PresetLabApp extends HTMLElement {
     await this._auditionSingle();
   }
 
+  async startHold() {
+    await this._resumeAudio();
+    const midi = this._rootMidi;
+    if (this._heldMidi != null) this.endHold();
+    if (typeof this._instrument?.noteOn === "function") {
+      this._heldMidi = midi;
+      this._hitBtn?.setAttribute("data-active", "");
+      this._instrument.noteOn(midi, 0.9, (this._ctx?.currentTime ?? 0) + 0.005);
+    } else {
+      await this._auditionSingle();
+    }
+  }
+
+  endHold() {
+    if (this._heldMidi == null) return;
+    const midi = this._heldMidi;
+    this._heldMidi = null;
+    this._hitBtn?.removeAttribute("data-active");
+    this._instrument?.noteOff?.(midi, (this._ctx?.currentTime ?? 0) + 0.005);
+  }
+
   async toggleLoop(force) {
     const next = typeof force === "boolean" ? force : !this._looping;
     if (next) {
@@ -886,6 +1083,11 @@ export default class PresetLabApp extends HTMLElement {
 
     const role = this._patternRole(this._activeDef);
     const root = this._rootMidi;
+
+    if (this._phrase === "hold") {
+      if (step === 0) this._triggerAuditionNote(root, dur * 12, 0.88, time, step);
+      return;
+    }
 
     if (this._phrase === "pulse") {
       if (step % 4 === 0) this._triggerAuditionNote(root, dur * 1.8, 0.88, time);
@@ -967,7 +1169,7 @@ export default class PresetLabApp extends HTMLElement {
     const key = e.key.toLowerCase();
     if (key === " ") {
       e.preventDefault();
-      this.triggerHit();
+      if (!e.repeat) this.startHold();
     } else if (key === "l") {
       e.preventDefault();
       this.toggleLoop();
@@ -983,6 +1185,12 @@ export default class PresetLabApp extends HTMLElement {
       e.preventDefault();
       this._resumeAudio();
       curator.selectCandidate(parseInt(key, 10) - 1);
+    }
+  }
+
+  _handleKeyUp(e) {
+    if (e.key === " ") {
+      this.endHold();
     }
   }
 }

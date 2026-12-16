@@ -2,6 +2,7 @@
  * Pure editing/history helpers for `<wam-tracker>` (`ui/tracker-view.js`):
  * block selection bounds, clipboard snapshots, scale-aware transposition, and undo stack.
  */
+import { undoHistory } from "../global/undo-history.js";
 
 export function selectionRect(anchor, cursorCol, cursorRow) {
   const c0 = anchor ? Math.min(anchor.col, cursorCol) : cursorCol;
@@ -120,13 +121,17 @@ export function handleTrackerKeyDown(tracker, e, lowerPiano, upperPiano) {
   if (mod && key === "z") {
     e.preventDefault();
     e.stopPropagation();
-    e.shiftKey ? tracker.redo() : tracker.undo();
+    if (e.shiftKey) {
+      if (!tracker.redo()) undoHistory.redo();
+    } else {
+      if (!tracker.undo()) undoHistory.undo();
+    }
     return;
   }
   if (mod && key === "y") {
     e.preventDefault();
     e.stopPropagation();
-    tracker.redo();
+    if (!tracker.redo()) undoHistory.redo();
     return;
   }
   if (mod && key === "c") {

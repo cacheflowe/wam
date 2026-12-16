@@ -1,7 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { applyADSR, applyFilterEnv } from "../global/dsp/envelope.js";
+import { applyADSR, applyFilterEnv, scheduleHoldEnvelope, releaseHeldEnvelope } from "../global/dsp/envelope.js";
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
-import { ParamTimeline } from "../global/dsp/param-timeline.js";
+import { ParamTimeline, trackParam } from "../global/dsp/param-timeline.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
@@ -214,6 +214,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     // last chord's pitch actually is (it may still be mid-glide), not its target.
     this._pitch = new ParamTimeline(null, 0);
     this._activeVoices = [];
+    this._heldVoices = new Map();
     this._bpm = 120;
     this._scaleName = "Minor";
     this._chordSize = 1;
@@ -261,6 +262,217 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
 
   reset() {
     this._pitch.clear(0);
+    this.noteOff(null);
+  }
+
+  noteOn(midiNotes, velocity = 0.85, atTime = 0) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
+    const raw = Array.isArray(midiNotes) ? midiNotes : [midiNotes];
+    const shift = this.octaveOffset * 12;
+    const peak = velocity / Math.sqrt(raw.length);
+    const prevFreq = this._pitch.holdAt(t);
+
+    this._steal(raw.length);
+    for (const rawMidi of raw) {
+      this.noteOff(rawMidi, t);
+      const voice = this._spawnHeldVoice(rawMidi + shift, peak, t, prevFreq);
+      this._heldVoices.set(rawMidi, voice);
+    }
+    const glideTo = 440 * Math.pow(2, ((raw[0] + shift) - 69) / 12);
+    if (this.glide > 0 && prevFreq > 0) this._pitch.linearRampToValueAtTime(glideTo, t + this.glide);
+    else this._pitch.setValueAtTime(glideTo, t);
+    return this;
+  }
+
+  noteOff(midiNotes = null, atTime = 0) {
+    if (!this._heldVoices.size) return this;
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    const keys = midiNotes == null
+      ? [...this._heldVoices.keys()]
+      : (Array.isArray(midiNotes) ? midiNotes : [midiNotes]);
+
+    for (const k of keys) {
+      const hv = this._heldVoices.get(k);
+      if (!hv) continue;
+      this._heldVoices.delete(k);
+      const ampEnd = releaseHeldEnvelope(hv.ampParam, { at: t, release: this.release, to: 0 });
+      let maxEnd = ampEnd;
+      for (const flt of hv.filters) {
+        const end = releaseHeldEnvelope(flt.param, { at: t, release: this.filterRelease, to: flt.base });
+        if (end > maxEnd) maxEnd = end;
+      }
+      const stopAt = maxEnd + 0.05;
+      for (const src of hv.sources) {
+        try { src.stop(stopAt); } catch {}
+      }
+      const lastOsc = hv.sources[0];
+      if (lastOsc) {
+        lastOsc.onended = () => {
+          for (const n of hv.nodes) {
+            try { n.disconnect(); } catch {}
+          }
+        };
+      }
+    }
+    return this;
+  }
+
+  _spawnHeldVoice(midi, peak, t, prevFreq) {
+    const ctx = this.ctx;
+    const noteFreq = 440 * Math.pow(2, (midi - 69) / 12);
+    const uni = Math.max(1, Math.round(this.unisonVoices));
+    const uniComp = 1 / Math.sqrt(uni);
+    const width = uni > 1 ? (this.stereoWidth ?? 0) : 0;
+
+    const voiceMixer = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const is24dB = Number(this.filterSlope) === 24;
+    const filter2 = is24dB ? ctx.createBiquadFilter() : null;
+    const amp = ctx.createGain();
+    const ampParam = trackParam(amp.gain);
+    const nodes = [voiceMixer, filter, amp];
+    if (filter2) nodes.push(filter2);
+
+    const aGain = ctx.createGain();
+    aGain.gain.value = this.oscALevel * uniComp;
+    aGain.connect(voiceMixer);
+    nodes.push(aGain);
+    const oscs = [
+      ...createUnisonOscBank(ctx, {
+        voices: uni, type: this.oscAType,
+        detune: this.oscASemi * 100 + this.oscADetune,
+        spread: this.unisonDetune, stereoSpread: width,
+        freq: noteFreq, glideFrom: prevFreq, glideTime: this.glide,
+        start: t, stop: Infinity, dest: aGain, nodes,
+      }),
+    ];
+
+    const bGain = ctx.createGain();
+    bGain.gain.value = this.oscBLevel * uniComp;
+    bGain.connect(voiceMixer);
+    nodes.push(bGain);
+    oscs.push(
+      ...createUnisonOscBank(ctx, {
+        voices: uni, type: this.oscBType,
+        detune: this.oscBSemi * 100 + this.oscBDetune,
+        spread: this.unisonDetune, stereoSpread: width,
+        freq: noteFreq, glideFrom: prevFreq, glideTime: this.glide,
+        start: t, stop: Infinity, dest: bGain, nodes,
+      }),
+    );
+
+    const sources = [...oscs];
+    const pEnv = this.pitchEnvAmt ?? 0;
+    if (pEnv !== 0) {
+      const pDec = Math.max(0.005, this.pitchEnvDecay ?? 0.04);
+      for (const osc of oscs) {
+        const restDetune = osc.detune.value;
+        osc.detune.setValueAtTime(restDetune + pEnv * 100, t);
+        osc.detune.linearRampToValueAtTime(restDetune, t + pDec);
+      }
+    }
+
+    if (this.subLevel > 0) {
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = "sine";
+      const isModernVoice = is24dB || width > 0 || (this._drive ?? 0) > 0.005 || pEnv !== 0;
+      if (isModernVoice && this.glide > 0 && prevFreq > 0) {
+        subOsc.frequency.setValueAtTime(prevFreq / 2, t);
+        subOsc.frequency.linearRampToValueAtTime(noteFreq / 2, t + this.glide);
+      } else {
+        subOsc.frequency.value = noteFreq / 2;
+      }
+      subGain.gain.value = this.subLevel;
+      subOsc.connect(subGain);
+      subGain.connect(voiceMixer);
+      subOsc.start(t);
+      sources.push(subOsc);
+      nodes.push(subOsc, subGain);
+    }
+
+    if (this.noiseLevel > 0) {
+      const noise = ctx.createBufferSource();
+      const noiseGain = ctx.createGain();
+      noise.buffer = this._noiseBuffer;
+      noise.loop = true;
+      noiseGain.gain.value = this.noiseLevel;
+      noise.connect(noiseGain);
+      noiseGain.connect(voiceMixer);
+      noise.start(t);
+      sources.push(noise);
+      nodes.push(noise, noiseGain);
+    }
+
+    const base = Math.max(20, Math.min(20000, this.filterFreq * Math.pow(2, (this.filterKeytrack * (midi - 60)) / 12)));
+    const stageQ = is24dB ? Math.max(0.5, Math.sqrt(Math.max(0.25, this.filterQ)) * 1.15) : this.filterQ;
+    const rawFilters = filter2 ? [filter, filter2] : [filter];
+    const fltPeak = Math.max(20, Math.min(20000, base * Math.pow(2, this.filterEnvAmt)));
+    const fltSus = base + (fltPeak - base) * this.filterSustain;
+    const trackedFilters = [];
+    for (const f of rawFilters) {
+      f.type = this.filterType;
+      f.Q.value = stageQ;
+      const param = trackParam(f.frequency);
+      scheduleHoldEnvelope(param, {
+        start: t, from: base, peak: fltPeak, sustain: fltSus,
+        attack: Math.max(0.001, this.filterAttack), decay: this.filterDecay,
+      });
+      trackedFilters.push({ param, base });
+    }
+
+    scheduleHoldEnvelope(ampParam, {
+      start: t, peak, sustain: peak * this.sustain,
+      attack: this.attack, decay: this.decay,
+    });
+
+    if ((this._drive ?? 0) > 0.005) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this._driveCurve;
+      if (this._drive > 0.2) shaper.oversample = "2x";
+      voiceMixer.connect(shaper);
+      shaper.connect(filter);
+      nodes.push(shaper);
+    } else {
+      voiceMixer.connect(filter);
+    }
+
+    if (filter2) {
+      filter.connect(filter2);
+      filter2.connect(amp);
+    } else {
+      filter.connect(amp);
+    }
+    amp.connect(this._out);
+
+    for (const n of [1, 2]) {
+      const depth = this[`lfo${n}Depth`];
+      const dest = this[`lfo${n}Dest`];
+      if (depth <= 0 || dest === "off") continue;
+      const sync = this[`lfo${n}Sync`];
+      const freq = sync > 0 ? this._bpm / 60 / sync : this[`lfo${n}Rate`];
+      const lfoOsc = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfoOsc.type = this[`lfo${n}Shape`];
+      lfoOsc.frequency.value = freq;
+      lfoOsc.connect(lfoGain);
+      if (dest === "pitch") {
+        lfoGain.gain.value = depth * 1200;
+        for (const o of oscs) lfoGain.connect(o.detune);
+      } else if (dest === "amp") {
+        lfoGain.gain.value = depth * 0.5;
+        lfoGain.connect(amp.gain);
+      } else {
+        lfoGain.gain.value = depth * 2400;
+        for (const f of rawFilters) lfoGain.connect(f.detune);
+      }
+      lfoOsc.start(t);
+      sources.push(lfoOsc);
+      nodes.push(lfoOsc, lfoGain);
+    }
+
+    return { ampParam, filters: trackedFilters, sources, nodes };
   }
 
   trigger(midiNotes, durationSec, velocity = 1, atTime = 0) {

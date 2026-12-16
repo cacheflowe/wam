@@ -57,6 +57,9 @@ export default class WebAudioInstrumentBase extends EventTarget {
    */
   onTick(step) {}
 
+  /** Release any persistent AudioWorklet / oscillator resources on track removal. */
+  destroy() {}
+
   // ---- Musical context (public: set by Controls or a headless song player) ----
 
   /** Key/scale used by sequenced notes and chords. */

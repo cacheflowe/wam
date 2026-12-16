@@ -867,6 +867,7 @@ export class WebAudioControlsBase extends HTMLElement {
 
   disconnect() {
     this._fxUnit?.destroy?.();
+    this._instrument?.destroy?.();
     (this._pan ?? this._out)?.disconnect();
   }
 }
