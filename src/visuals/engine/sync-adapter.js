@@ -30,6 +30,29 @@ function normalizeTransport(value) {
   return value === "broadcast" ? "broadcast" : "distributed";
 }
 
+function isLiveSource(source) {
+  return source === "ws" || source === "bc" || source === "direct";
+}
+
+export function detectDirectStream() {
+  if (typeof globalThis !== "undefined" && typeof globalThis.__wamPerformanceStream?.subscribe === "function") {
+    return globalThis.__wamPerformanceStream;
+  }
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.parent &&
+      window.parent !== window &&
+      typeof window.parent.__wamPerformanceStream?.subscribe === "function"
+    ) {
+      return window.parent.__wamPerformanceStream;
+    }
+  } catch {
+    // Cross-origin parent access denied
+  }
+  return null;
+}
+
 export function loadVisualSyncDefaults(search = typeof location !== "undefined" ? location.search : "") {
   const pg = readJsonStorage(PLAYGROUND_SYNC_KEY) || {};
   const vis = readJsonStorage(VISUALS_SYNC_KEY) || {};
@@ -94,6 +117,7 @@ export class VisualSyncAdapter {
       createBroadcastStore = null,
       createChannel = null,
       broadcastChannel = null,
+      directStream = undefined,
       search = undefined,
     } = {},
   ) {
@@ -107,11 +131,20 @@ export class VisualSyncAdapter {
         new AppStoreBroadcast(channel, senderId, { createChannel: this._createChannel, setGlobal: false }));
     this._createChannel = createChannel;
     this._broadcastChannel = broadcastChannel;
+    this._directStreamOpt = directStream;
+    this._directStream = null;
+    this._unsubDirect = null;
+    let hasExplicitUrlSync = false;
+    try {
+      const s = search !== undefined ? search : (typeof location !== "undefined" ? location.search : "");
+      hasExplicitUrlSync = Boolean(new URLSearchParams(s || "").get("sync"));
+    } catch {}
+    this._hasExplicitUrlSync = hasExplicitUrlSync;
     this._bc = null;
     this._unsubBc = null;
     this.settings = loadVisualSyncDefaults(search);
     this.store = null;
-    this.status = "off"; // "off" | "local" | "connecting" | "connected"
+    this.status = "off"; // "off" | "direct" | "local" | "connecting" | "connected"
     this.messages = [];
     this.logPaused = false;
     this._seq = 0;
@@ -168,12 +201,12 @@ export class VisualSyncAdapter {
     }
 
     if (!bypassBus) {
-      if ((source === "ws" || source === "bc") && (key === StoreKeys.TRIGGER || key === StoreKeys.PARAM_CHANGE)) {
+      if (isLiveSource(source) && (key === StoreKeys.TRIGGER || key === StoreKeys.PARAM_CHANGE)) {
         const added = this.bus.ensureSlotFromPayload(value);
         if (added) this._requestSnapshotThrottled(1000);
       }
       if (
-        (source === "ws" || source === "bc") &&
+        isLiveSource(source) &&
         (key === StoreKeys.TRANSPORT_BEAT || key === StoreKeys.TRANSPORT_PLAYING) &&
         (this.bus._slotsFromSim || this.bus.slots.length === 0)
       ) {
@@ -247,8 +280,52 @@ export class VisualSyncAdapter {
     this._bc = null;
   }
 
-  /** Connect if settings are enabled, otherwise listen locally via window._store + fallback BroadcastChannel. */
+  _hydrateFromDirectStream(stream) {
+    const snap = stream?.getSnapshot?.();
+    if (!snap) return;
+    if (Array.isArray(snap.instruments)) {
+      this._handleMessage(StoreKeys.INSTRUMENTS_LIST, snap.instruments, "direct");
+    }
+    if (snap.songName != null) {
+      this._handleMessage(StoreKeys.SONG_NAME, snap.songName, "direct");
+    }
+    if (typeof snap.bpm === "number") {
+      this._handleMessage(StoreKeys.TRANSPORT_BPM, snap.bpm, "direct");
+    }
+    if (typeof snap.playing === "boolean") {
+      this._handleMessage(StoreKeys.TRANSPORT_PLAYING, snap.playing, "direct");
+    }
+  }
+
+  connectDirect(stream) {
+    if (!stream || typeof stream.subscribe !== "function") return;
+    this.disconnect({ keepEnabled: true });
+    this._disposeFallbackBc();
+    this._disposeDirect();
+    this._directStream = stream;
+    this.status = "direct";
+    this._unsubDirect = stream.subscribe((key, value) => {
+      this._handleMessage(key, value, "direct");
+    });
+    this._hydrateFromDirectStream(stream);
+    this._notify();
+  }
+
+  _disposeDirect() {
+    this._unsubDirect?.();
+    this._unsubDirect = null;
+    this._directStream = null;
+  }
+
+  /** Connect to direct same-page/parent stream if available, else saved/URL transport, else local store + BroadcastChannel. */
   start() {
+    if (!this._hasExplicitUrlSync) {
+      const direct = this._directStreamOpt !== undefined ? this._directStreamOpt : detectDirectStream();
+      if (direct) {
+        this.connectDirect(direct);
+        return;
+      }
+    }
     if (this.settings.enabled && (this.settings.transport === "broadcast" || this.settings.url)) {
       this.connect(this.settings, { save: false });
       return;
@@ -274,6 +351,10 @@ export class VisualSyncAdapter {
   }
 
   requestSnapshot() {
+    if (this._directStream) {
+      this._hydrateFromDirectStream(this._directStream);
+      return;
+    }
     this.store?.requestSnapshot?.();
     this._bc?.requestSnapshot?.();
   }
@@ -303,6 +384,7 @@ export class VisualSyncAdapter {
     if (save) this._saveVisualSettings();
     this.disconnect({ keepEnabled: true });
     this._disposeFallbackBc();
+    this._disposeDirect();
 
     // Force Observer role so #visuals-app never competes with Playground's Host stream
     if (typeof globalThis !== "undefined") {
@@ -337,6 +419,7 @@ export class VisualSyncAdapter {
   }
 
   disconnect({ keepEnabled = false, save = false } = {}) {
+    this._disposeDirect();
     if (!keepEnabled) {
       this.settings.enabled = false;
       if (save) this._saveVisualSettings();
@@ -362,6 +445,7 @@ export class VisualSyncAdapter {
   dispose() {
     this.disconnect({ keepEnabled: false, save: false });
     this._disposeFallbackBc();
+    this._disposeDirect();
     this._listeners.clear();
   }
 }

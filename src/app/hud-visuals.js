@@ -599,7 +599,7 @@ export class HudVisualsApp extends HTMLElement {
       this.sync.onChange((adapter) => {
         const latest = adapter.messages[0];
         if (latest) {
-          if ((latest.source === "ws" || latest.source === "bc") && this.sim.running) {
+          if ((latest.source === "ws" || latest.source === "bc" || latest.source === "direct") && this.sim.running) {
             this.sim.stop({ preserveClock: true });
           }
           if (latest.key === StoreKeys.TRIGGER || latest.key === StoreKeys.PARAM_CHANGE) {

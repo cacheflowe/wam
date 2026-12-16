@@ -52,6 +52,7 @@ export class PerformanceStream {
     this._broadcastChannelName = null;
     this._bridgeWired = false;
     this._unsubStoreSnapshot = null;
+    this._directListeners = new Set();
     this._ctx = null;
     this.enabled = true;
     /** Keys switched off individually (e.g. from the Sync drawer). */
@@ -79,6 +80,26 @@ export class PerformanceStream {
       });
     }
     return this._bridge;
+  }
+
+  /** Subscribe to in-page/same-origin direct stream events (no WebSocket or BroadcastChannel needed). */
+  subscribe(fn) {
+    if (typeof fn !== "function") return () => {};
+    this._directListeners.add(fn);
+    return () => this._directListeners.delete(fn);
+  }
+
+  /** Return a copy of the latest cached structure/song/transport snapshot. */
+  getSnapshot() {
+    return { ...this._snapshot };
+  }
+
+  _notifyDirect(key, value) {
+    for (const fn of this._directListeners) {
+      try {
+        fn(key, value);
+      } catch {}
+    }
   }
 
   /** Listen for snapshot requests on an active AppStoreBroadcast store. */
@@ -236,6 +257,7 @@ export class PerformanceStream {
    */
   publish(key, value, { sendOnly = false, echoLocal = true } = {}) {
     if (!this.enabled || !this._canPublish()) return;
+    this._notifyDirect(key, value);
 
     const store = this._getStore();
     if (!store) {
@@ -252,6 +274,10 @@ export class PerformanceStream {
     }
     store.set(key, value, true, null, sendOnly);
     if (sendOnly && echoLocal) store.set(key, value); // broadcast=false → local listeners only
+    if (!store.isConnected()) {
+      const bridge = this._ensureBridge();
+      bridge?.publish(key, value);
+    }
   }
 }
 

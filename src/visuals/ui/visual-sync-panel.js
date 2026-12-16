@@ -50,7 +50,8 @@ const CSS = /* css */ `
     flex: none;
     background: #64748b;
   }
-  .wvsp-dot[data-status="connected"] {
+  .wvsp-dot[data-status="connected"],
+  .wvsp-dot[data-status="direct"] {
     background: #22c55e;
     box-shadow: 0 0 6px #22c55e;
   }
@@ -167,6 +168,7 @@ function formatStatusLabel(sync, sim) {
   if (sync.status === "connected") {
     return sync.settings?.transport === "broadcast" ? "CONNECTED · BC" : "CONNECTED · WS";
   }
+  if (sync.status === "direct") return "DIRECT · IN-PAGE";
   if (sync.status === "local") return "LOCAL · BC";
   return String(sync.status || "off").toUpperCase();
 }

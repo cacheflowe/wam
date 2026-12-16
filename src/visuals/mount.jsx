@@ -71,7 +71,7 @@ function VisualsAppRoot({ container }) {
     const unsubBus = bus.onStructureChange(() => setSlots([...bus.slots]));
     const unsubSync = sync.onChange((adapter) => {
       const latest = adapter.messages[0];
-      if (latest && (latest.source === "ws" || latest.source === "bc") && sim.running) {
+      if (latest && (latest.source === "ws" || latest.source === "bc" || latest.source === "direct") && sim.running) {
         sim.stop({ preserveClock: true });
       }
     });

@@ -3,7 +3,7 @@ import { BroadcastBridge, SNAPSHOT_REQUEST_KEY } from "../src/web-audio/global/b
 import { PerformanceStream } from "../src/web-audio/global/performance-stream.js";
 import { AppStoreBroadcast } from "../src/site/app-store-broadcast.js";
 import { VisualBus } from "../src/visuals/engine/visual-bus.js";
-import { VisualSyncAdapter } from "../src/visuals/engine/sync-adapter.js";
+import { VisualSyncAdapter, PLAYGROUND_SYNC_KEY } from "../src/visuals/engine/sync-adapter.js";
 import { StoreKeys } from "../src/web-audio/global/store-keys.js";
 import "../src/app/playground.js";
 
@@ -211,5 +211,107 @@ describe("BroadcastBridge & embeddable Visuals iframe panel", () => {
     sync.dispose();
     reloaded.dispose();
     localStorage.clear();
+  });
+
+  it("VisualSyncAdapter connects via directStream without WebSocket even when Playground sync points to an offline WS server", () => {
+    localStorage.setItem(
+      PLAYGROUND_SYNC_KEY,
+      JSON.stringify({ enabled: true, transport: "distributed", url: "wss://dead/ws", channel: "wam" }),
+    );
+    const disconnectedWsStore = {
+      isConnected: () => false,
+      set: vi.fn(),
+    };
+    const stream = new PerformanceStream({ getStore: () => disconnectedWsStore, bridge: null });
+    stream.instruments([{ slot: 1, id: 7, instrument: "kick", name: "Kick", color: "#f44" }]);
+    stream.songName("Direct Jam");
+    stream.transportState({ playing: true, bpm: 128 });
+
+    const createStore = vi.fn();
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, {
+      directStream: stream,
+      createStore,
+      search: "?embed=1",
+    });
+    sync.start();
+
+    expect(createStore).not.toHaveBeenCalled();
+    expect(sync.status).toBe("direct");
+    expect(bus.slots.map((s) => s.name)).toEqual(["Kick"]);
+    expect(bus.songName).toBe("Direct Jam");
+    expect(bus.clock.bpm).toBe(128);
+    expect(bus.clock.playing).toBe(true);
+
+    stream.beat({ bar: 2, beat: 1, step: 4, bpm: 128 }, 0);
+    stream.note({ id: 7, slot: 1, instrument: "kick", velocity: 0.85, note: 36 }, 0);
+    stream.param({ id: 7, slot: 1, instrument: "kick", param: "tune", value: 55 }, { throttleMs: 0 });
+
+    expect(bus.clock.bar).toBe(2);
+    expect(bus.slotEnv.get(7).lastNote).toBe(36);
+    expect(sync.messages[0].source).toBe("direct");
+    expect(sync.messages[0].key).toBe(StoreKeys.PARAM_CHANGE);
+
+    sync.dispose();
+    localStorage.clear();
+  });
+
+  it("unsubscribes cleanly from directStream on connect() switch or dispose() without duplicates", () => {
+    const hub = makeMockChannelHub();
+    const stream = new PerformanceStream({ getStore: () => null, bridge: null });
+    const bus = new VisualBus();
+    const sync = new VisualSyncAdapter(bus, {
+      directStream: stream,
+      createChannel: hub,
+      search: "?embed=1",
+    });
+    sync.start();
+    expect(stream._directListeners.size).toBe(1);
+
+    // Switch to BroadcastChannel transport -> direct listener is removed
+    sync.connect({ transport: "broadcast", channel: "ch-2" }, { save: false });
+    expect(stream._directListeners.size).toBe(0);
+    const msgCountBefore = sync.messages.length;
+    stream.note({ id: 1, slot: 1, instrument: "kick", velocity: 0.9 }, 0);
+    expect(sync.messages).toHaveLength(msgCountBefore);
+
+    // Re-connect direct and verify dispose() also unsubscribes cleanly
+    sync.connectDirect(stream);
+    expect(stream._directListeners.size).toBe(1);
+    sync.dispose();
+    expect(stream._directListeners.size).toBe(0);
+  });
+
+  it("PerformanceStream falls back to BroadcastBridge when AppStoreDistributed is disconnected", () => {
+    const hub = makeMockChannelHub();
+    const bridge = new BroadcastBridge({ channelName: "ws-fallback", createChannel: hub });
+    const viewer = new BroadcastBridge({ channelName: "ws-fallback", createChannel: hub });
+    const seen = [];
+    viewer.subscribe((key, value) => seen.push({ key, value }));
+
+    const disconnectedWsStore = {
+      isConnected: () => false,
+      set: vi.fn(),
+    };
+    const stream = new PerformanceStream({ getStore: () => disconnectedWsStore, bridge });
+    stream.note({ id: 3, slot: 1, instrument: "snare", velocity: 0.8 }, 0);
+
+    expect(disconnectedWsStore.set).toHaveBeenCalledTimes(2); // sendOnly + echoLocal
+    expect(seen).toHaveLength(1);
+    expect(seen[0].key).toBe(StoreKeys.TRIGGER);
+
+    viewer.dispose();
+    bridge.dispose();
+  });
+
+  it("<playground-app> registers globalThis.__wamPerformanceStream on mount and clears it on unmount", () => {
+    delete globalThis.__wamPerformanceStream;
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    expect(globalThis.__wamPerformanceStream).toBeTruthy();
+    expect(typeof globalThis.__wamPerformanceStream.subscribe).toBe("function");
+
+    document.body.removeChild(app);
+    expect(globalThis.__wamPerformanceStream).toBeUndefined();
   });
 });

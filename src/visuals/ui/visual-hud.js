@@ -53,7 +53,8 @@ const CSS = /* css */ `
     flex: none;
     background: #64748b;
   }
-  .vhud-dot[data-status="connected"] {
+  .vhud-dot[data-status="connected"],
+  .vhud-dot[data-status="direct"] {
     background: #22c55e;
     box-shadow: 0 0 6px #22c55e;
   }
@@ -221,6 +222,7 @@ function formatPillTag(sync, sim) {
   if (sync.status === "connected") {
     return sync.settings?.transport === "broadcast" ? "BC" : "WS";
   }
+  if (sync.status === "direct") return "DIRECT";
   if (sync.status === "local") return "LOCAL";
   return String(sync.status || "off").toUpperCase();
 }

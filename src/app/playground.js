@@ -143,6 +143,7 @@ export default class PlaygroundApp extends HTMLElement {
   static STORAGE_KEY = "wam_playground_settings";
 
   connectedCallback() {
+    globalThis.__wamPerformanceStream = performanceStream;
     initTheme();
     this._ctx = null;
     this._transport = null;
@@ -528,6 +529,9 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (globalThis.__wamPerformanceStream === performanceStream) {
+      delete globalThis.__wamPerformanceStream;
+    }
     this._teardownAudioFileDrop?.();
     this._media?.destroy();
     this._media = null;
@@ -2010,6 +2014,9 @@ export default class PlaygroundApp extends HTMLElement {
         if (iframe.getAttribute("src") !== targetSrc) {
           iframe.setAttribute("src", targetSrc);
         }
+        if (!performanceStream.getSnapshot().instruments) {
+          this._publishStreamSnapshot();
+        }
         performanceStream.replaySnapshot();
       } else if (this._visualsBody.childElementCount > 0) {
         // Tear down iframe when hidden so visuals consume zero CPU/GPU while closed.
@@ -2091,7 +2098,9 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._media.setTitle(this._currentSongName?.replace(/ \(Next: .*\)$/, ""));
     this._transportEl.connect(this._media.input);
-    setUiSoundContext(this._ctx, this._media.input);
+    setUiSoundContext(this._ctx, this._media.input, {
+      isPlaying: () => !!(this._transportEl?.playing || this._clock?.running),
+    });
 
     // Health monitor: wraps this context's source factories to count live voices,
     // reads the scheduler's stats and the post-FX master analyser once a second.
