@@ -1,7 +1,7 @@
 /**
  * PresetPanel — self-contained presets + sound-design component (built-in and
  * user presets, ◀ ▶ stepping, save/delete/export, randomize, mutate, undo/redo,
- * and per-section randomize locks).
+ * and per-section randomize buttons).
  *
  * Composed by WebAudioControlsBase (as `this._presetPanel`).
  */
@@ -20,7 +20,9 @@ import {
 import { quantize, scaleFromNormalized } from "../../global/param-schema.js";
 import { createCtrl, createSection } from "../controls-factory.js";
 import { Events } from "../../global/events.js";
+import { recordAction } from "../../global/undo-recorder.js";
 import { PresetCurator } from "./preset-curator.js";
+import { confirmPopover, alertPopover, promptPopover } from "../confirm-popover.js";
 
 export class PresetPanel {
   constructor(host) {
@@ -29,8 +31,6 @@ export class PresetPanel {
     /** Name of the last preset the user loaded (built-in or user), or null. Knob reset targets its values. */
     this.loadedName = null;
     this.history = new SoundHistory();
-    this.soundLocks = new Set();
-    this.lockButtons = [];
     this.undoBtn = null;
     this.redoBtn = null;
     this.mutateAmountSelect = null;
@@ -428,14 +428,27 @@ export class PresetPanel {
     const host = this._host;
     const Cls = host._instrument.constructor;
     const current = this.select?.value ?? "";
-    const name = prompt("Preset name:", current)?.trim();
+    const rawName = await promptPopover("Preset name:", current, { confirmLabel: "Save" });
+    const name = rawName?.trim();
     if (!name) return;
     const params = this.captureSoundPreset();
 
     if (canWritePresets() && Cls.PRESET_DATA) {
       const exists = !!Cls.PRESETS[name];
-      if (exists && !confirm(`Overwrite preset "${name}" in the repo?`)) return;
-      const tagInput = prompt("Tags (comma-separated, optional — e.g. bass, acid):", presetTags(Cls.PRESET_DATA, name).join(", "));
+      if (
+        exists &&
+        !(await confirmPopover(`Overwrite preset "${name}" in the repo?`, {
+          confirmLabel: "Overwrite",
+          tone: "accent",
+        }))
+      ) {
+        return;
+      }
+      const tagInput = await promptPopover(
+        "Tags (comma-separated, optional — e.g. bass, acid):",
+        presetTags(Cls.PRESET_DATA, name).join(", "),
+        { confirmLabel: "Save" },
+      );
       if (tagInput === null) return;
       const tags = tagInput.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
       try {
@@ -447,7 +460,7 @@ export class PresetPanel {
         return;
       } catch (err) {
         console.error(err);
-        alert(`Couldn't write to the repo (${err.message}). Saving as a local user preset instead.`);
+        await alertPopover(`Couldn't write to the repo (${err.message}). Saving as a local user preset instead.`);
       }
     }
     const userPresets = this.loadUserPresets();
@@ -467,14 +480,21 @@ export class PresetPanel {
     if (!userPresets[name]) {
       const Cls = this._host._instrument.constructor;
       if (!canWritePresets() || !Cls.PRESET_DATA) {
-        alert(`"${name}" is a built-in preset. Delete it under the dev server, or edit src/web-audio/presets/.`);
+        await alertPopover(`"${name}" is a built-in preset. Delete it under the dev server, or edit src/web-audio/presets/.`);
         return;
       }
       if (Object.keys(Cls.PRESETS).length <= 1) {
-        alert("Can't delete the last preset.");
+        await alertPopover("Can't delete the last preset.");
         return;
       }
-      if (!confirm(`Delete built-in preset "${name}" from the repo?`)) return;
+      if (
+        !(await confirmPopover(`Delete built-in preset "${name}" from the repo?`, {
+          confirmLabel: "Delete",
+          tone: "danger",
+        }))
+      ) {
+        return;
+      }
       try {
         await deletePresetFromRepo(Cls.PRESET_DATA.instrument, name);
         removePreset(Cls, name);
@@ -482,11 +502,18 @@ export class PresetPanel {
         console.log(`[WAM] Preset "${name}" removed from src/web-audio/presets/${Cls.PRESET_DATA.instrument}.json`);
       } catch (err) {
         console.error(err);
-        alert(`Couldn't delete from the repo: ${err.message}`);
+        await alertPopover(`Couldn't delete from the repo: ${err.message}`, { tone: "danger" });
       }
       return;
     }
-    if (!confirm(`Delete user preset "${name}"?`)) return;
+    if (
+      !(await confirmPopover(`Delete user preset "${name}"?`, {
+        confirmLabel: "Delete",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
     delete userPresets[name];
     this.saveUserPresets(userPresets);
     this.refreshUserOptions();
@@ -497,12 +524,12 @@ export class PresetPanel {
     const userPresets = this.loadUserPresets();
     const names = Object.keys(userPresets);
     if (names.length === 0) {
-      alert("No user presets saved for this instrument.");
+      alertPopover("No user presets saved for this instrument.");
       return;
     }
     const json = JSON.stringify(userPresets, null, 2);
     navigator.clipboard.writeText(json).then(() => {
-      alert(`${names.length} preset(s) copied to clipboard.`);
+      alertPopover(`${names.length} preset(s) copied to clipboard.`);
       console.log(`[WAM] Exported ${names.length} user presets for ${this._host._instrument?.constructor.name}:\n${json}`);
     });
   }
@@ -536,7 +563,7 @@ export class PresetPanel {
     return res;
   }
 
-  // ---- Sound design (randomize / mutate / undo / section locks) ----
+  // ---- Sound design (randomize / mutate / undo / per-section randomize) ----
 
   recordSound() {
     if (!this.hasSchema) return;
@@ -575,13 +602,11 @@ export class PresetPanel {
     host._syncExtraControls();
   }
 
-  attachLocks(root) {
+  attachSectionRandomizers(root) {
     const schema = this._host._instrument?.constructor.PARAMS;
     if (!schema) return;
     const randomizable = new Set(schema.filter((d) => d.rand !== false).map((d) => d.param));
-    this.soundLocks ??= new Set();
-    this.lockButtons = [];
-    for (const section of root.querySelectorAll(".wam-section:not([data-fx-section]):not([data-ctrl-bar])")) {
+    for (const section of root.querySelectorAll(".wam-section:not([data-fx-section]):not([data-ctrl-bar]):not(.wam-preset-section)")) {
       const params = [
         ...Object.entries(this._host._sliders).filter(([, el]) => section.contains(el)).map(([p]) => p),
         ...Object.entries(this._host._selects).filter(([, { el }]) => section.contains(el)).map(([p]) => p),
@@ -589,48 +614,80 @@ export class PresetPanel {
       ].filter((p) => randomizable.has(p));
       if (!params.length) continue;
       const title = section.querySelector(".wam-title");
-      if (!title) continue;
+      if (!title || title.querySelector(".wam-section-rand-btn")) continue;
+      let textEl = title.querySelector(".wam-title-text");
+      if (!textEl) {
+        const labelText = title.textContent.trim();
+        title.textContent = "";
+        textEl = document.createElement("span");
+        textEl.className = "wam-title-text";
+        textEl.textContent = labelText;
+        title.appendChild(textEl);
+      }
+      const sectionLabel = textEl.textContent.trim();
       const btn = document.createElement("button");
-      btn.className = "wam-lock-btn";
+      btn.className = "wam-section-rand-btn";
       btn.type = "button";
-      const paint = () => {
-        const locked = params.every((p) => this.soundLocks.has(p));
-        btn.textContent = locked ? "🔒" : "🔓";
-        btn.title = locked ? "Locked: Rand/Mutate leave this section alone" : "Lock this section from Rand/Mutate";
-        btn.toggleAttribute("data-locked", locked);
-        section.toggleAttribute("data-locked", locked);
-      };
-      btn.addEventListener("click", () => {
-        const lock = !params.every((p) => this.soundLocks.has(p));
-        for (const p of params) lock ? this.soundLocks.add(p) : this.soundLocks.delete(p);
-        paint();
-        this._host._emitChange();
+      btn.textContent = "\u2684";
+      btn.title = `Randomize ${sectionLabel} controls`;
+      btn.setAttribute("aria-label", `Randomize ${sectionLabel}`);
+      btn.dataset.sectionRand = sectionLabel;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.randomizeSection(params, sectionLabel);
       });
-      title.classList.add("wam-title-lockable");
+      title.classList.add("wam-title-row");
       title.appendChild(btn);
-      this.lockButtons.push(paint);
-      paint();
     }
   }
 
-  paintLocks() {
-    for (const paint of this.lockButtons) paint();
+  randomizeSection(params, sectionLabel = null) {
+    if (!this.hasSchema || !params?.length) return;
+    const only = new Set(params);
+    const label = sectionLabel ? `Randomize ${sectionLabel}` : "Randomize section";
+    const display = sectionLabel ? `\u2684 ${sectionLabel}` : "\u2684 Section";
+    this._changeSound((schema, current, opts) => randomizeValues(schema, current, { ...opts, only }), {
+      label,
+      display,
+    });
+    this.audition({ onlyIfRunning: true });
   }
 
-  _changeSound(compute) {
+  _changeSound(compute, { label = "Randomize", display = "\u2684 Sound" } = {}) {
     const host = this._host;
     const Cls = host._instrument.constructor;
-    const current = captureValues(host._instrument);
-    this.history.record(current);
-    const opts = { locks: this.soundLocks ?? null, constrain: Cls.constrain?.bind(Cls) };
-    this._applyParamValues(compute(Cls.PARAMS, current, opts));
+    const before = captureValues(host._instrument);
+    this.history.record(before);
+    const opts = { constrain: Cls.constrain?.bind(Cls) };
+    const next = compute(Cls.PARAMS, before, opts);
+    this._applyParamValues(next);
     this._updateHistoryButtons();
+    const track = host.trackTitle;
+    recordAction({
+      label: track ? `${track} · ${label}` : label,
+      display,
+      beforeDisplay: "previous",
+      valid: () => host.isConnected,
+      undo: () => {
+        this._applyParamValues(before);
+        this._updateHistoryButtons();
+        host._emitChange();
+      },
+      redo: () => {
+        this._applyParamValues(next);
+        this._updateHistoryButtons();
+        host._emitChange();
+      },
+    });
     host._emitChange();
   }
 
   mutate(amount = MUTATE_AMOUNTS.medium) {
     if (!this.hasSchema) return;
-    this._changeSound((params, current, opts) => mutateValues(params, current, amount, opts));
+    this._changeSound((params, current, opts) => mutateValues(params, current, amount, opts), {
+      label: "Mutate",
+      display: "≈ Sound",
+    });
   }
 
   undo() {
@@ -651,7 +708,10 @@ export class PresetPanel {
 
   randomize() {
     if (this.hasSchema) {
-      this._changeSound((params, current, opts) => randomizeValues(params, current, opts));
+      this._changeSound((params, current, opts) => randomizeValues(params, current, opts), {
+        label: "Randomize",
+        display: "\u2684 Sound",
+      });
       return;
     }
     const host = this._host;

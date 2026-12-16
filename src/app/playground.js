@@ -54,6 +54,7 @@ import { StoreKeys } from "../web-audio/global/store-keys.js";
 import { Events } from "../web-audio/global/events.js";
 import "../web-audio/ui/drawer.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
+import { confirmPopover, alertPopover, promptPopover } from "../web-audio/ui/confirm-popover.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
@@ -1493,13 +1494,13 @@ export default class PlaygroundApp extends HTMLElement {
       try {
         if (navigator.clipboard?.readText) text = await navigator.clipboard.readText();
       } catch { /* fall through to prompt */ }
-      if (!text) text = prompt("Paste instrument JSON:") || "";
+      if (!text) text = (await promptPopover("Paste instrument JSON:", "", { confirmLabel: "Paste", multiline: true })) || "";
       if (!text.trim()) return;
       try {
         this.pasteInstrumentJSON(text);
         this._drawer.close();
       } catch (err) {
-        alert(err?.message ?? String(err));
+        await alertPopover(err?.message ?? String(err), { tone: "danger" });
       }
     });
     palette.appendChild(pasteInstBtn);
@@ -2265,8 +2266,8 @@ export default class PlaygroundApp extends HTMLElement {
       ...def.bindOpts(resolvedBpm),
       onMove: (dir) => this._moveInstrument(entry, dir),
       onCopyJson: () => this.copyInstrumentJSON(entry),
-      onRemove: () => {
-        if (!confirm(`Remove ${ctrl.trackTitle}?`)) return;
+      onRemove: async () => {
+        if (!(await confirmPopover(`Remove ${ctrl.trackTitle}?`, { confirmLabel: "Remove", tone: "danger" }))) return;
         this._removeInstrument(entry, row);
       },
     });
@@ -2423,8 +2424,12 @@ export default class PlaygroundApp extends HTMLElement {
     } catch {
       copied = false;
     }
-    if (!copied && typeof prompt === "function") {
-      prompt("Copy instrument JSON:", json);
+    if (!copied) {
+      await promptPopover("Copy instrument JSON:", json, {
+        confirmLabel: "Done",
+        multiline: true,
+        readOnly: true,
+      });
     }
     document.dispatchEvent(
       new CustomEvent(Events.VALUE_HUD, {
@@ -3178,8 +3183,16 @@ export default class PlaygroundApp extends HTMLElement {
     const list = wrap.querySelector(".wam-recover-list");
     const clearOthers = wrap.querySelector('[data-act="clear-others"]');
     clearOthers.title = "Delete every other tab's autosave and the pre-load backup";
-    clearOthers.addEventListener("click", () => {
-      if (!confirm("Delete every other tab's autosave and the pre-load backup? This tab's autosave is kept.")) return;
+    clearOthers.addEventListener("click", async () => {
+      if (
+        !(await confirmPopover("Delete every other tab's autosave and the pre-load backup? This tab's autosave is kept.", {
+          confirmLabel: "Delete",
+          tone: "danger",
+          anchor: clearOthers,
+        }))
+      ) {
+        return;
+      }
       this._autosave.removeOthers();
       this._autosave.clearBackup();
       render();
@@ -3220,7 +3233,15 @@ export default class PlaygroundApp extends HTMLElement {
         btn.textContent = "Load";
         btn.className = "wam-btn wam-recover-load";
         btn.addEventListener("click", async () => {
-          if (!confirm(`Replace the current song with the autosave from ${when}?`)) return;
+          if (
+            !(await confirmPopover(`Replace the current song with the autosave from ${when}?`, {
+              confirmLabel: "Replace",
+              tone: "accent",
+              anchor: btn,
+            }))
+          ) {
+            return;
+          }
           this._autosave.backup(this._getState(), "before-recover");
           await this._applyState(it.state);
           render();
@@ -3234,8 +3255,16 @@ export default class PlaygroundApp extends HTMLElement {
           del.dataset.tone = "danger";
           del.title = it.backup ? "Delete the pre-load backup" : `Delete this autosave (${when})`;
           del.setAttribute("aria-label", del.title);
-          del.addEventListener("click", () => {
-            if (!confirm(`Delete the ${it.backup ? "backup" : "autosave"} from ${when}?`)) return;
+          del.addEventListener("click", async () => {
+            if (
+              !(await confirmPopover(`Delete the ${it.backup ? "backup" : "autosave"} from ${when}?`, {
+                confirmLabel: "Delete",
+                tone: "danger",
+                anchor: del,
+              }))
+            ) {
+              return;
+            }
             if (it.backup) this._autosave.clearBackup();
             else this._autosave.remove(it.tabId);
             render();

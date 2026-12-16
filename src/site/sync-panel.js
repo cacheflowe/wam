@@ -6,6 +6,7 @@
  */
 import { syncManager, ROLES, TRANSPORTS } from "./sync-manager.js";
 import { defaultSyncUrl } from "./sync-url.js";
+import { promptPopover } from "../web-audio/ui/confirm-popover.js";
 
 const CSS = /* css */ `
   wam-sync-panel {
@@ -145,7 +146,7 @@ export class WamSyncPanel extends HTMLElement {
           await navigator.clipboard.writeText(link);
           e.target.textContent = "Copied ✓";
         } catch {
-          prompt("Copy this link:", link);
+          await promptPopover("Copy this link:", link, { confirmLabel: "Done", readOnly: true });
         }
         setTimeout(() => (e.target.textContent = "Copy link for another client"), 1500);
       }

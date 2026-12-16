@@ -11,6 +11,8 @@
  * available, since the transport's button is easy to miss on a phone.
  */
 
+import { promptPopover } from "../web-audio/ui/confirm-popover.js";
+
 /** URL-safe id for a song name: "Electro Break" → "electro-break". */
 export function songId(name) {
   return String(name ?? "")
@@ -96,7 +98,7 @@ export async function shareLink({ url, title }) {
     await navigator.clipboard.writeText(url);
     return "copied";
   } catch {
-    prompt("Copy this link:", url);
+    await promptPopover("Copy this link:", url, { confirmLabel: "Done", readOnly: true });
     return "manual";
   }
 }

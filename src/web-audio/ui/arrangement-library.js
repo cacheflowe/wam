@@ -1,5 +1,6 @@
 import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.js";
 import { injectUiKitCSS } from "./ui-kit-css.js";
+import { confirmPopover, alertPopover, promptPopover } from "./confirm-popover.js";
 
 const DB_NAME = "WamArrangementLibrary";
 const STORE_NAME = "arrangements";
@@ -505,7 +506,12 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
               const existing = items.find((i) => i.name.toLowerCase() === name.toLowerCase());
               let id = generateId();
               if (existing) {
-                if (!confirm(`An arrangement named "${existing.name}" already exists. Do you want to update it?`)) {
+                if (
+                  !(await confirmPopover(`An arrangement named "${existing.name}" already exists. Do you want to update it?`, {
+                    confirmLabel: "Overwrite",
+                    tone: "accent",
+                  }))
+                ) {
                   return; // Cancel save
                 }
                 id = existing.id; // Overwrite the existing entry
@@ -532,7 +538,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   }
 
   async _handleDelete(id) {
-    if (!confirm("Are you sure you want to delete this arrangement?")) return;
+    if (!(await confirmPopover("Are you sure you want to delete this arrangement?", { confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       const db = await openDB();
       const tx = db.transaction(STORE_NAME, "readwrite");
@@ -554,7 +560,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     if (!isError) this._statusTimer = setTimeout(() => (this._statusEl.hidden = true), 4000);
   }
 
-  _handleRepoSave(explicitSlug = null) {
+  async _handleRepoSave(explicitSlug = null) {
     const existingSong = explicitSlug
       ? this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === explicitSlug)
       : null;
@@ -562,13 +568,19 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       existingSong?.state?.songName || existingSong?.name || this._nameInput.value.trim() || this._activeSampleSlug || "";
     const slug = explicitSlug || songSlug(rawName);
     if (!slug) {
-      alert("Enter a song name first to save to src/data/songs/.");
+      await alertPopover("Enter a song name first to save to src/data/songs/.");
       return;
     }
     const displayName =
       rawName || slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const match = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
-    if (match && !confirm(`Overwrite bundled song "src/data/songs/${slug}.json"?`)) {
+    if (
+      match &&
+      !(await confirmPopover(`Overwrite bundled song "src/data/songs/${slug}.json"?`, {
+        confirmLabel: "Overwrite",
+        tone: "accent",
+      }))
+    ) {
       return;
     }
 
@@ -646,11 +658,11 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
             const jsonText = JSON.stringify(state, null, 2);
             if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(jsonText).then(
-                () => alert("JSON copied to clipboard! You can paste it to a friend."),
-                () => prompt("Copy this JSON:", jsonText),
+                () => alertPopover("JSON copied to clipboard! You can paste it to a friend."),
+                () => promptPopover("Copy this JSON:", jsonText, { confirmLabel: "Done", multiline: true, readOnly: true }),
               );
             } else {
-              prompt("Copy this JSON:", jsonText);
+              promptPopover("Copy this JSON:", jsonText, { confirmLabel: "Done", multiline: true, readOnly: true });
             }
           },
         },
@@ -671,7 +683,10 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
 
     // Only prompt if we didn't automatically get JSON from the clipboard
     if (!text || !text.trim().startsWith("{")) {
-      text = prompt("Paste your arrangement JSON here:");
+      text = await promptPopover("Paste your arrangement JSON here:", "", {
+        confirmLabel: "Load",
+        multiline: true,
+      });
     }
 
     if (!text || !text.trim()) return;
@@ -681,7 +696,9 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       const name = state.songName || "Pasted Arrangement";
       this._fireLoad(state, name);
     } catch (err) {
-      alert("Failed to parse the pasted JSON. Ensure you copied the entire configuration correctly.");
+      await alertPopover("Failed to parse the pasted JSON. Ensure you copied the entire configuration correctly.", {
+        tone: "danger",
+      });
     }
   }
 
@@ -695,7 +712,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
         const name = state.songName || file.name.replace(".json", "");
         this._fireLoad(state, name);
       } catch (err) {
-        alert("Failed to parse JSON file.");
+        alertPopover("Failed to parse JSON file.", { tone: "danger" });
       }
     };
     reader.readAsText(file);

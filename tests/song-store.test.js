@@ -12,7 +12,6 @@ describe("wam-song-store dev plugin & repo song overwrite UI", () => {
   let handler;
   let plugin;
   const origFetch = globalThis.fetch;
-  const origConfirm = window.confirm;
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "wam-songs-"));
@@ -28,7 +27,6 @@ describe("wam-song-store dev plugin & repo song overwrite UI", () => {
 
   afterEach(() => {
     globalThis.fetch = origFetch;
-    window.confirm = origConfirm;
     fs.rmSync(root, { recursive: true, force: true });
     document.body.innerHTML = "";
   });
@@ -114,7 +112,6 @@ describe("wam-song-store dev plugin & repo song overwrite UI", () => {
       posted.push({ url, method: opts?.method, body: JSON.parse(opts.body) });
       return { ok: true, status: 200, json: async () => ({ ok: true, replaced: true }) };
     });
-    window.confirm = vi.fn(() => true);
 
     const lib = document.createElement("wam-arrangement-library");
     lib.repoSaveEnabled = true;
@@ -130,9 +127,11 @@ describe("wam-song-store dev plugin & repo song overwrite UI", () => {
     expect(overwriteBtn.hidden).toBe(false);
 
     overwriteBtn.click();
+    const okBtn = document.querySelector(".wam-confirm-popover [data-confirm-ok]");
+    expect(okBtn).toBeTruthy();
+    okBtn.click();
     await new Promise((r) => setTimeout(r, 10));
 
-    expect(window.confirm).toHaveBeenCalled();
     expect(posted).toHaveLength(1);
     expect(posted[0].url).toBe("/__wam/songs/synth-house");
     expect(posted[0].body.state.songName).toBe("Synth House");

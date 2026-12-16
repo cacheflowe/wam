@@ -19,6 +19,7 @@ import { patternIndexForName, patternNameForIndex } from "../global/pattern-trac
 import { injectThemeCSS } from "./theme-css.js";
 import { injectUiKitCSS } from "./ui-kit-css.js";
 import { injectControlsCSS } from "./controls-css.js";
+import { promptPopover } from "./confirm-popover.js";
 
 /** Palette cycling across scenes so blocks & rows share a visual identity. */
 export const SCENE_COLORS = Object.freeze([
@@ -599,9 +600,9 @@ export class WamSceneGrid extends HTMLElement {
       nameText.className = "wam-scn-name-text";
       nameText.textContent = `${row + 1} ${scene.name}`;
       nameText.title = "Double-click to rename";
-      nameText.addEventListener("dblclick", () => {
-        const next = prompt("Scene name", scene.name);
-        if (next) bank.rename(scene.id, next.trim());
+      nameText.addEventListener("dblclick", async () => {
+        const next = await promptPopover("Scene name", scene.name, { confirmLabel: "Rename", anchor: nameText });
+        if (next && next.trim()) bank.rename(scene.id, next.trim());
       });
       const left = document.createElement("span");
       left.className = "wam-scn-left";

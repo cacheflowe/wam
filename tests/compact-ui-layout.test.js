@@ -7,12 +7,10 @@ import "../src/app/playground.js";
 
 describe("Compact UI, inline remove button, sequencer overview & mobile footer bar", () => {
   const origMatchMedia = window.matchMedia;
-  const origConfirm = window.confirm;
 
   afterEach(() => {
     document.body.innerHTML = "";
     window.matchMedia = origMatchMedia;
-    window.confirm = origConfirm;
     vi.restoreAllMocks();
   });
 
@@ -116,7 +114,7 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     expect(loopTrack.muted).toBe(true);
   });
 
-  it("hides LCXL and Seq Grid by default on narrow/mobile screens and toggles them from the slim footer bar", () => {
+  it("hides LCXL and Seq Grid by default on narrow/mobile screens and toggles them from the slim footer bar", async () => {
     const listeners = new Set();
     window.matchMedia = vi.fn((query) => ({
       matches: query.includes("max-width: 1100px"),
@@ -160,8 +158,8 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     lcxlBtn.click();
     expect(sheet.hidden).toBe(true);
 
-    // Add an instrument via the palette and verify inline remove button uses window.confirm
-    const addKickBtn = app.querySelector(".wam-palette-btn");
+    // Add an instrument via the palette and verify inline remove button opens confirm popover
+    const addKickBtn = app.querySelector(".wam-palette .wam-palette-btn");
     expect(addKickBtn).toBeTruthy();
     addKickBtn.click();
 
@@ -172,15 +170,17 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     expect(inlineRemove).toBeTruthy();
 
     const beforeCount = app.querySelectorAll(".wam-instrument-row").length;
-    const confirmSpy = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    window.confirm = confirmSpy;
 
     inlineRemove.click();
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".wam-confirm-popover")).toBeTruthy();
+    document.querySelector("[data-confirm-cancel]").click();
+    await Promise.resolve();
     expect(app.querySelectorAll(".wam-instrument-row").length).toBe(beforeCount);
 
     inlineRemove.click();
-    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    expect(document.querySelector(".wam-confirm-popover")).toBeTruthy();
+    document.querySelector("[data-confirm-ok]").click();
+    await Promise.resolve();
     expect(app.querySelectorAll(".wam-instrument-row").length).toBe(beforeCount - 1);
 
     app.remove();
