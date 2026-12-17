@@ -37,6 +37,7 @@ import "../web-audio/ui/mixer-panel.js";
 import "../web-audio/ui/tracker-view.js";
 import "../web-audio/ui/scene-grid.js";
 import { SceneBank, cellKind, nextLaunchTick } from "../web-audio/global/scene-bank.js";
+import { AutoArranger, AUTO_ARRANGE_BARS } from "../web-audio/global/auto-arrange.js";
 import { STEPS } from "../web-audio/global/pattern-track.js";
 import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
@@ -176,6 +177,13 @@ export default class PlaygroundApp extends HTMLElement {
         redo: () => this._scenes.restore(after),
       });
     };
+    // Auto-arrange: tracks come and go every phrase (global/auto-arrange.js). Screen-only.
+    this._autoArr = new AutoArranger();
+    this._autoPending = null;
+    this._autoArr.addEventListener("change", (e) => {
+      if (!this._isLoadingState && e.detail.key !== "on") this._debouncedSave?.();
+      this._syncAutoArrangeUI();
+    });
     this._isLoadingState = false;
     this._loadEpoch = 0;
     this._activeDock = null; // null | "mix" | "grid" | "lcxl"
@@ -698,6 +706,21 @@ export default class PlaygroundApp extends HTMLElement {
         background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap;
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      .wam-view-chip.wam-auto-gear { padding: 0 6px; margin-left: -3px; }
+      .wam-auto-pop {
+        position: fixed; inset: auto; margin: 0; min-width: 220px; padding: 10px 12px;
+        background: var(--wam-bg-panel, #15151f); color: var(--wam-text-primary, #cfcff0);
+        border: 1px solid var(--wam-ui-accent-border, #9b8dff); border-radius: 6px;
+        font: .8rem/1.3 "IBM Plex Mono", var(--wam-font-mono, monospace);
+      }
+      .wam-auto-pop-title { font-weight: 600; margin-bottom: 8px; }
+      .wam-auto-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+      .wam-auto-help { opacity: .6; font-size: .72rem; max-width: 24em; }
+      /* Auto-arrange: a track about to come in (green) or drop out (amber) blinks on the phrase's last bar. */
+      [data-auto-next] { animation: wam-auto-next .5s steps(2, start) infinite; }
+      [data-auto-next="in"] { box-shadow: inset 3px 0 0 var(--wam-accent-default, #3c6); }
+      [data-auto-next="out"] { box-shadow: inset 3px 0 0 #e8a040; }
+      @keyframes wam-auto-next { to { box-shadow: none; } }
       .wam-view-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600; }
       .wam-main-visuals-slot { margin-bottom: 8px; }
       .wam-vis-panel {
@@ -1536,6 +1559,14 @@ export default class PlaygroundApp extends HTMLElement {
     this._scenesToggleBtn = mkViewToggle("scenes", "▤ Scenes", "Show or hide the Scene launcher (capture & launch song sections)", () =>
       this.toggleScenes(),
     );
+    this._autoToggleBtn = mkViewToggle(
+      "auto",
+      "⚄ Auto",
+      "Auto-arrange: every few bars some tracks drop out and come back, like a song (drums mostly stay)",
+      () => this.toggleAutoArrange(),
+    );
+    this._autoSettingsBtn = mkViewToggle("auto-settings", "⚙", "Auto-arrange settings", () => this._toggleAutoSettings());
+    this._autoSettingsBtn.classList.add("wam-auto-gear");
     this._mixerToggleBtn = mkViewToggle(
       "mixer",
       "🎚 Mixer",
@@ -1816,6 +1847,7 @@ export default class PlaygroundApp extends HTMLElement {
    * Stopped: applies immediately so the next Play starts in it.
    */
   launchScene(id, opts = {}) {
+    if (this._autoArr.on) this.setAutoArrange(false, { restore: false, reason: "scene launched" });
     const running = !!this._clock?.running;
     const nextTick = running ? (this._clock.current?.tick ?? -1) + 1 : null;
     if (this._scenes.song && running) {
@@ -1908,12 +1940,174 @@ export default class PlaygroundApp extends HTMLElement {
     this._sceneGridEl?.setStatus?.({ bars, songLeft, songProgress, songHolding, songAdvancing });
   }
 
+  // ---- Auto-arrange ----
+
+  toggleAutoArrange(force) {
+    return this.setAutoArrange(typeof force === "boolean" ? force : !this._autoArr.on);
+  }
+
+  /**
+   * Auto-arrange on / off. On: leaves scene / song mode and starts from every track in.
+   * Off: every track back in (`restore: false` when a scene is about to take over).
+   */
+  setAutoArrange(on, { restore = true, reason = null } = {}) {
+    const aa = this._autoArr;
+    if (!!on === aa.on) return aa.on;
+    if (on) {
+      const bank = this._scenes;
+      if (bank.currentId || bank.pending || bank.song) bank.exit();
+      aa.on = true;
+      aa.reset();
+      this._setAllAutoIn();
+      toast(`Auto-arrange on: tracks come and go every ${aa.bars} bars`);
+    } else {
+      aa.on = false;
+      if (restore) this._setAllAutoIn();
+      else this._clearAutoNext();
+      toast(reason ? `Auto-arrange off (${reason})` : "Auto-arrange off: all tracks active");
+    }
+    this._autoPending = null;
+    this._debouncedSave?.();
+    return aa.on;
+  }
+
+  /** Tracks as the arranger sees them. */
+  _autoTracks() {
+    return this._slotEntries().map((e) => ({
+      id: e.instanceId,
+      role: e.instrument?.patternRole ?? e.instrument?.constructor?.PATTERN_ROLE ?? null,
+      in: !e.ctrl.sceneSilent,
+      muted: !!e.ctrl.muted,
+    }));
+  }
+
+  /** Last bar of a phrase: plan the next one and flag tracks about to come in / drop out. */
+  _autoPreview() {
+    const plan = this._autoArr.plan(this._autoTracks());
+    this._autoPending = plan;
+    for (const e of this._slotEntries()) {
+      const next = plan.get(e.instanceId);
+      const now = !e.ctrl.sceneSilent;
+      if (next === undefined || next === now) e.ctrl.removeAttribute?.("data-auto-next");
+      else e.ctrl.setAttribute?.("data-auto-next", next ? "in" : "out");
+    }
+  }
+
+  /** Phrase boundary: apply the planned in / out set. */
+  _autoApply() {
+    const plan = this._autoPending ?? this._autoArr.plan(this._autoTracks());
+    this._autoPending = null;
+    for (const e of this._slotEntries()) {
+      const next = plan.get(e.instanceId);
+      if (next !== undefined && next === !!e.ctrl.sceneSilent) e.ctrl.setSceneSilent?.(!next, { quiet: true });
+    }
+    this._clearAutoNext();
+    this._refreshAfterAuto();
+  }
+
+  _setAllAutoIn() {
+    for (const e of this._slotEntries()) {
+      if (e.ctrl.sceneSilent) e.ctrl.setSceneSilent?.(false, { quiet: true });
+    }
+    this._clearAutoNext();
+    this._refreshAfterAuto();
+  }
+
+  _clearAutoNext() {
+    for (const e of this._slotEntries()) e.ctrl.removeAttribute?.("data-auto-next");
+  }
+
+  _refreshAfterAuto() {
+    this._trackerEl?.requestRender?.();
+    this._mixerEl?.render?.();
+    performanceSurface.requestRefresh();
+    launchpadSequencer.requestRefresh();
+    this._publishInstrumentList();
+    this._syncAutoArrangeUI();
+  }
+
+  /** View-bar chip (on / tracks in) and the settings popover values. */
+  _syncAutoArrangeUI() {
+    const aa = this._autoArr;
+    const btn = this._autoToggleBtn;
+    if (btn) {
+      let text = "⚄ Auto";
+      if (aa.on) {
+        const tracks = this._slotEntries();
+        const n = tracks.filter((e) => !e.ctrl.sceneSilent).length;
+        text += ` · ${n}/${tracks.length}`;
+      }
+      if (btn.textContent !== text) btn.textContent = text;
+      btn.toggleAttribute("data-active", aa.on);
+    }
+    const pop = this._autoSettingsPop;
+    if (pop) {
+      pop.querySelector("[data-auto-bars]").value = String(aa.bars);
+      const dens = pop.querySelector("[data-auto-density]");
+      if (dens && dens.value !== aa.density) dens.value = aa.density;
+      pop.querySelector("[data-auto-energy]").checked = aa.energyCurve;
+      pop.querySelector("[data-auto-seed]").textContent = `#${aa.seed}`;
+    }
+  }
+
+  /** Settings popover: phrase length, density, energy curve, seed / reroll. */
+  _toggleAutoSettings() {
+    if (!this._autoSettingsPop) {
+      const aa = this._autoArr;
+      const pop = document.createElement("div");
+      pop.className = "wam-auto-pop";
+      pop.setAttribute("popover", "auto");
+      pop.innerHTML = /* html */ `
+        <div class="wam-auto-pop-title">⚄ Auto-arrange</div>
+        <label class="wam-auto-row">Every
+          <select class="wam-select" data-auto-bars>${AUTO_ARRANGE_BARS.map((b) => `<option value="${b}">${b} bars</option>`).join("")}</select>
+        </label>
+        <div class="wam-auto-row"><wam-slider data-auto-density param="density" label="Density" min="0" max="1" step="0.01" default="0.5"
+          hint="Fewer (left) or more (right) tracks playing"></wam-slider></div>
+        <label class="wam-check wam-auto-row" data-tooltip="A slow drift that builds up, peaks and breaks down over many bars"><input type="checkbox" data-auto-energy> Energy curve</label>
+        <div class="wam-auto-row">Seed <span data-auto-seed></span>
+          <button type="button" class="wam-btn" data-auto-reroll title="New random arrangement">🎲 Reroll</button></div>
+        <div class="wam-auto-help">Drums mostly stay; other tracks come and go. Mute a track to keep it out.</div>`;
+      pop.querySelector("[data-auto-bars]").addEventListener("change", (e) => {
+        aa.bars = e.target.value;
+        this._autoPending = null;
+        this._clearAutoNext();
+      });
+      pop.querySelector("[data-auto-density]").addEventListener("slider-input", (e) => (aa.density = e.detail.value));
+      pop.querySelector("[data-auto-energy]").addEventListener("change", (e) => (aa.energyCurve = e.target.checked));
+      pop.querySelector("[data-auto-reroll]").addEventListener("click", () => {
+        aa.reroll();
+        this._autoPending = null;
+        this._clearAutoNext();
+        toast(`New arrangement #${aa.seed}`);
+      });
+      document.body.appendChild(pop);
+      this._autoSettingsPop = pop;
+    }
+    const pop = this._autoSettingsPop;
+    if (pop.matches?.(":popover-open")) return pop.hidePopover?.();
+    this._syncAutoArrangeUI();
+    pop.showPopover?.();
+    const r = this._autoSettingsBtn.getBoundingClientRect();
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8))}px`;
+    pop.style.top = `${r.bottom + 4}px`;
+  }
+
+  /** Song load: Auto settings come from the song (off when it has none). */
+  _loadAutoArrange(json) {
+    this._autoArr.fromJSON(json);
+    this._autoPending = null;
+    this._clearAutoNext();
+    this._syncAutoArrangeUI();
+  }
+
   // ---- Song mode ----
 
   /** Play the scene list from row `from`: next quantize boundary while playing, else start the transport. */
   startSong(from = 0) {
     const bank = this._scenes;
     if (!bank.scenes.length) return toast("Capture a scene first");
+    if (this._autoArr.on) this.setAutoArrange(false, { restore: false, reason: "song started" });
     const running = !!this._clock?.running;
     bank.armSong(running ? (this._clock.current?.tick ?? -1) + 1 : null, from);
     if (!running) this._transportEl.play();
@@ -2137,6 +2331,12 @@ export default class PlaygroundApp extends HTMLElement {
         entry.ctrl.resetSequencer?.();
         entry.instrument.reset?.();
       }
+      // Auto-arrange restarts its phrase count (same seed → same arrangement) with every track in.
+      if (this._autoArr.on) {
+        this._autoArr.reset();
+        this._autoPending = null;
+        this._setAllAutoIn();
+      }
       this._publishInstrumentList(true);
       if (!syncManager.settings.syncTransport) {
         performanceStream.transportState({ playing: true, bpm: this._transportEl.bpm }, { echoLocal: false });
@@ -2149,6 +2349,8 @@ export default class PlaygroundApp extends HTMLElement {
         performanceStream.transportState({ playing: false, bpm: this._transportEl.bpm }, { echoLocal: false });
       }
       this._scenes.stop(); // a queued scene launch doesn't survive Stop
+      this._autoPending = null;
+      this._clearAutoNext();
       this._sceneGridEl?.setClock?.(null);
       if (this._scenes.recording) this._finishSongRecord((this._clock?.current?.tick ?? 0) + 1);
       // Clear any queued song so we don't accidentally load it on next play
@@ -2176,6 +2378,11 @@ export default class PlaygroundApp extends HTMLElement {
       // Scene launch lands on its quantize boundary, before this tick's steps are scheduled.
       const dueScene = this._scenes.due(pos.tick) ?? this._scenes.songTick(pos.tick);
       if (dueScene) this._applyScene(dueScene, pos.tick);
+      // Auto-arrange: plan on a phrase's last bar (tracks show what's coming), apply on the boundary.
+      if (this._autoArr.on) {
+        if (this._autoArr.isBoundary(pos.tick)) this._autoApply();
+        if (this._autoArr.isPreview(pos.tick)) this._autoPreview();
+      }
       if (
         (pos.downbeat && (this._scenes.pending || this._scenes.song)) ||
         (pos.step % 4 === 0 && this._scenes.song && this._scenes.song.index >= 0)
@@ -2908,6 +3115,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._clearAllInstruments();
         if (state.transport) this._transportEl.fromJSON(state.transport);
         if (state.evolve) this._conductor.fromJSON(state.evolve);
+        this._loadAutoArrange(state.autoArrange);
 
         this._bulkFragment = frag;
         for (const item of staged) {
@@ -2952,6 +3160,7 @@ export default class PlaygroundApp extends HTMLElement {
           this._transportEl.fromJSON(state.transport);
         }
         if (state.evolve) this._conductor.fromJSON(state.evolve);
+        this._loadAutoArrange(state.autoArrange);
 
         // 3. Load instruments — batch DOM & bus/view notifications once across all loaded tracks.
         const loaded = [];
@@ -3061,6 +3270,8 @@ export default class PlaygroundApp extends HTMLElement {
     };
     const scenes = this._scenes.toJSON();
     if (scenes) state.scenes = scenes;
+    const autoArrange = this._autoArr.toJSON();
+    if (autoArrange) state.autoArrange = autoArrange;
     // Save active and pending instruments
     for (const entry of this._instruments.concat(this._pendingInstruments)) {
       state.instruments.push({

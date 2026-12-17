@@ -186,7 +186,7 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     document.body.appendChild(app);
 
     const chips = [...app._viewBar.querySelectorAll(".wam-view-chip")].map((b) => b.textContent);
-    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "▤ Scenes", "🎚 Mixer", "◈ Visuals"]);
+    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "▤ Scenes", "⚄ Auto", "⚙", "🎚 Mixer", "◈ Visuals"]);
     expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
 
     // Scenes launcher toggles into its own slot

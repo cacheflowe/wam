@@ -285,12 +285,15 @@ export class Playback {
     this._emitChange();
     return true;
   }
-  /** Set scene-silent state (used by undo). */
-  setSceneSilent(on) {
+  /**
+   * Set scene-silent state (used by undo and Auto-arrange).
+   * `quiet` skips the change event: Auto-arrange's per-phrase in / out isn't a song edit.
+   */
+  setSceneSilent(on, { quiet = false } = {}) {
     if (!this._track) return;
     this._track.silent = !!on;
     this.toggleAttribute("data-scene-silent", this._track.silent);
-    this._emitChange();
+    if (!quiet) this._emitChange();
   }
   /** Sound snapshot for a scene: instrument params (no volume) + insert FX (no sidechain source). */
   _sceneSound() {
