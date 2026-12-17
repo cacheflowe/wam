@@ -441,6 +441,20 @@ export function injectThemeCSS() {
       pointer-events: none;
       z-index: 999;
     }
+    /* Pico keeps every tooltip laid out (absolute, opacity 0) even when hidden. Near the right edge
+       those invisible boxes widen the scroll area, so on mobile an expanded instrument (lots of
+       tooltipped buttons) made the page scroll sideways. Lay them out only while shown, and not at
+       all on touch screens, where a tap would otherwise focus a button and pop its tooltip. */
+    [data-tooltip]:not(:hover):not(:focus)::before,
+    [data-tooltip]:not(:hover):not(:focus)::after {
+      display: none;
+    }
+    @media (hover: none) {
+      html [data-tooltip][data-tooltip]::before,
+      html [data-tooltip][data-tooltip]::after {
+        display: none;
+      }
+    }
   `;
   (document.head ?? document.documentElement).prepend(s);
 }
