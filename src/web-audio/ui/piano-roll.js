@@ -111,6 +111,18 @@ export default class WebAudioPianoRoll extends HTMLElement {
   }
 
   bind(seq, { color = null, instrument = null, fxChain = null, onAudition = null } = {}) {
+    // Follow every code-side step replacement (randomize, evolve, rotate, undo…), batched to one sync
+    // per task. Hidden: skip it; showing the roll syncs anyway.
+    this._seq?.removeEventListener("steps-replace", this._onStepsReplace);
+    this._onStepsReplace ??= () => {
+      if (this._syncQueued) return;
+      this._syncQueued = true;
+      queueMicrotask(() => {
+        this._syncQueued = false;
+        if (!this.hidden) this.sync();
+      });
+    };
+    seq.addEventListener("steps-replace", this._onStepsReplace);
     this._seq = seq;
     this._instrument = instrument;
     this._fxChainSource = fxChain;

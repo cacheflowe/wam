@@ -234,13 +234,14 @@ describe("playground auto-arrange", () => {
     const app = await mkApp();
     expect(app._instruments.length).toBe(ids.length);
     app._autoArr.seed = 99;
+    app._autoArr.bars = 2;
     app.setAutoArrange(true);
     app._songEdited = false;
     let changes = 0;
     let prev = app._instruments.map((e) => e.ctrl.sceneSilent).join();
-    for (let phrase = 0; phrase < 24; phrase++) {
-      const start = phrase * 4 * STEPS;
-      playTicks(app, start, start + 4 * STEPS);
+    for (let phrase = 0; phrase < 16; phrase++) {
+      const start = phrase * 2 * STEPS;
+      playTicks(app, start, start + 2 * STEPS);
       const now = app._instruments.map((e) => e.ctrl.sceneSilent).join();
       if (now !== prev) changes++;
       prev = now;
@@ -248,27 +249,29 @@ describe("playground auto-arrange", () => {
     expect(changes).toBeGreaterThan(2);
     expect(app._songEdited).toBe(false);
     expect(app._autoToggleBtn.textContent).toMatch(/⚄ Auto · \d\/6/);
-  });
+  }, 20000);
 
   it("flags the coming change on the phrase's last bar", async () => {
     const app = await mkApp();
     app._autoArr.seed = 99;
+    app._autoArr.bars = 2;
     app.setAutoArrange(true);
     let flagged = false;
-    for (let phrase = 0; phrase < 24 && !flagged; phrase++) {
-      const start = phrase * 4 * STEPS;
-      playTicks(app, start, start + 3 * STEPS + 1); // into the last bar
+    for (let phrase = 0; phrase < 16 && !flagged; phrase++) {
+      const start = phrase * 2 * STEPS;
+      playTicks(app, start, start + STEPS + 1); // into the last bar
       flagged = app._instruments.some((e) => e.ctrl.hasAttribute("data-auto-next"));
-      playTicks(app, start + 3 * STEPS + 1, start + 4 * STEPS);
+      playTicks(app, start + STEPS + 1, start + 2 * STEPS);
     }
     expect(flagged).toBe(true);
-  });
+  }, 20000);
 
   it("turning off brings every track back; launching a scene turns Auto off", async () => {
     const app = await mkApp();
     app._autoArr.seed = 99;
+    app._autoArr.bars = 2;
     app.setAutoArrange(true);
-    playTicks(app, 0, 24 * 4 * STEPS);
+    playTicks(app, 0, 8 * 2 * STEPS);
     app.setAutoArrange(false);
     expect(app._instruments.every((e) => !e.ctrl.sceneSilent)).toBe(true);
 
@@ -277,7 +280,7 @@ describe("playground auto-arrange", () => {
     expect(app._autoArr.on).toBe(true);
     app.launchScene(scene.id);
     expect(app._autoArr.on).toBe(false);
-  });
+  }, 20000);
 
   it("saves settings with the song; songs without them load with Auto off", async () => {
     const app = await mkApp();

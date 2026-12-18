@@ -14,6 +14,8 @@ export const Events = Object.freeze({
   // Sequencer / patterns / evolve
   STEP_CHANGE: "step-change",
   STEPS_CHANGED: "steps-changed",
+  /** <wam-step-seq> had all its steps replaced in code (randomize, evolve, rotate, undo, pattern switch); not a user edit. */
+  STEPS_REPLACE: "steps-replace",
   STEP_ACTIVE: "step-active",
   /** <wam-step-seq> shows another bar of a 32/64-step pattern ({ bar, offset }); hardware repaints. */
   STEP_PAGE_CHANGE: "step-page-change",

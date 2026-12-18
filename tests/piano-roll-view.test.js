@@ -73,3 +73,42 @@ describe("piano roll remembers where you left it", () => {
     expect(roll.querySelector(".wam-pr-scroll").scrollTop).toBe(21 * 3);
   });
 });
+
+describe("piano roll follows code-side step changes", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  /** Active cells drawn by the roll vs active steps in the grid, as "step:midi" keys. */
+  const drawn = (roll) =>
+    [...roll.querySelectorAll("[data-pr-step][data-active]")].map((c) => `${c.dataset.prStep}:${c.dataset.prNote}`).sort();
+  const truth = (ctrl) =>
+    ctrl._seqPanel.seq.steps.flatMap((s, i) => (s.active ? [`${i}:${s.note}`] : [])).sort();
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("randomize, notes-only randomize, shift and undo-style replacement all repaint the roll", async () => {
+    const { ctrl, roll } = setup();
+    expect(drawn(roll)).toEqual(truth(ctrl));
+
+    for (const op of [
+      () => ctrl.randomize(),
+      () => ctrl.randomizeNotes(),
+      () => ctrl._seqPanel.shiftActivePattern(1),
+      () => ctrl._seqPanel.setPatternSteps(ctrl._seqPanel.editedPatternName(), ctrl._seqPanel.seq.steps.map((s, i) => ({ ...s, active: i % 3 === 0 }))),
+    ]) {
+      op();
+      await settle();
+      expect(drawn(roll)).toEqual(truth(ctrl));
+    }
+    expect(truth(ctrl).length).toBeGreaterThan(0);
+  });
+
+  it("a hidden roll skips the work and catches up when shown", async () => {
+    const { ctrl, roll, toggle } = setup();
+    toggle(); // hide
+    ctrl.randomize();
+    await settle();
+    toggle(); // show
+    expect(drawn(roll)).toEqual(truth(ctrl));
+  });
+});

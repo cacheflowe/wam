@@ -520,6 +520,8 @@ export default class WebAudioStepSeq extends HTMLElement {
       this._paintBars();
     }
     this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
+    // Views over these steps (piano roll) follow along. Not "step-change": that one means a user edit.
+    this.dispatchEvent(new CustomEvent("steps-replace"));
   }
 
   /**
