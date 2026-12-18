@@ -14,7 +14,7 @@ import "../ui/level-meter.js";
 import "../ui/knob.js";
 import "../ui/slider.js";
 import "../fx/fx-unit.js";
-import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack, wireJamPress } from "../ui/controls-base.js";
 import presetData from "../presets/sample-slicer.json" with { type: "json" };
 
 export const SLICER_BASE_MIDI = 48; // C3: aligns 1:1 with Launchkey Mini MK3 default octave
@@ -762,12 +762,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       btn.type = "button";
       btn.className = "wam-jam-btn";
       btn.textContent = String(i + 1);
-      btn.addEventListener("pointerdown", (e) => {
-        if (e.button === 0) this.jamSlot(i);
-      });
-      btn.addEventListener("click", (e) => {
-        if (e.detail === 0) this.jamSlot(i);
-      });
+      wireJamPress(btn, () => this.jamSlot(i));
       strip.appendChild(btn);
       this._stripJamBtns.push(btn);
     }

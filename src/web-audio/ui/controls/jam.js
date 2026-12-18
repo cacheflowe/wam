@@ -10,6 +10,32 @@ import { InputLearnMixin, INPUT_LEARN_GESTURES_ENABLED, isUnlearnableBinding } f
 import { bindingsEqual, formatBinding } from "../../input/input-bindings.js";
 import { describeTrigger } from "../../global/note-event.js";
 import { Events } from "../../global/events.js";
+import { playUiSound } from "../ui-sounds.js";
+
+/**
+ * Wire a jam-style button to fire `fn` the moment a finger / mouse / pen lands
+ * on it. Each pointer fires on its own, so several jam buttons can be hit at
+ * once (multi-touch). Pair with `touch-action: none` (see .wam-jam-btn CSS) so
+ * a second finger never becomes a pinch-zoom (iOS ignores user-scalable=no).
+ *
+ * The press sound plays here too, and the delegated click sound is turned off:
+ * a click arrives only when the finger lifts, and never for a multi-finger tap.
+ * Keyboard activation (Enter / Space) still arrives as a click with detail 0.
+ */
+export function wireJamPress(btn, fn) {
+  btn.dataset.uiSound = "off";
+  const press = () => {
+    fn();
+    playUiSound("press");
+  };
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.button === 0) press();
+  });
+  btn.addEventListener("click", (e) => {
+    if (e.detail === 0) press();
+  });
+  btn.addEventListener("contextmenu", (e) => e.preventDefault()); // long-press shouldn't open a menu
+}
 
 export class JamControls {
   /** Set the jam trigger binding (any source). */

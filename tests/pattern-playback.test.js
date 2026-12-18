@@ -179,6 +179,18 @@ describe("pattern playback — jam + launch", () => {
     expect(t.jams).toHaveLength(2);
   });
 
+  it("jam button is multi-touch ready: every finger fires, no delegated click sound", () => {
+    const t = mountTrack(trackState({ patterns: { A: [0] } }));
+    t.ctrl.clock = { running: false, current: null };
+    const btn = t.ctrl.querySelector(".wam-jam-btn");
+    // Two fingers down with no lift in between: two hits (no click ever comes for a multi-finger tap).
+    btn.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, button: 0 }), { pointerId: 2 }));
+    btn.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, button: 0 }), { pointerId: 3 }));
+    expect(t.jams).toHaveLength(2);
+    // The press sound plays on contact (wireJamPress), so the late click-time sound is off.
+    expect(btn.dataset.uiSound).toBe("off");
+  });
+
   it("jam still waits for the next free step while the clock runs", () => {
     const t = mountTrack(trackState({ patterns: { A: [0] } }));
     t.ctrl.clock = { running: true, current: null };

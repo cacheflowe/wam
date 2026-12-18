@@ -121,3 +121,9 @@ btn.addEventListener("click", (e) => { if (e.detail === 0) fire(); }); // Enter 
 **Symptom:** with the Piano Roll open, Randomize (and other code-side pattern changes) updated the step grid and the sound, but the roll kept showing the old notes.
 **Root cause:** the roll was synced by hand: each caller had to remember `pianoRoll?.sync()` after assigning `seq.steps`. `setPatternSteps()` (randomize, Evolve), shift, and some undo paths didn't.
 **Fix:** the `<wam-step-seq>` `steps` setter fires `steps-replace` (`Events.STEPS_REPLACE`), and `<wam-piano-roll>.bind()` listens on its grid: one batched sync per microtask, skipped while hidden (opening the roll syncs). It is deliberately not `step-change`, which means "user edit" and drives Evolve's user-edit tracking and the song-edited flag. Rule: **a view over shared data subscribes to the data's owner; don't rely on every writer to notify it.**
+
+## Jam buttons: press feedback late / second finger ignored on touch
+
+**Symptom:** on phones, the jam "press" tick came late, and with two fingers it never played; on iOS a second finger could start a pinch-zoom instead of a second jam.
+**Root cause:** the jam itself already fired on `pointerdown`, but the UI press sound is delegated on `click` (fires only on lift, and never for a multi-finger tap). `touch-action: manipulation` still allows pinch, and iOS ignores `user-scalable=no`.
+**Fix:** `wireJamPress(btn, fn)` (ui/controls/jam.js) fires `fn` and the press sound on each pointer's `pointerdown`, sets `data-ui-sound="off"` so the click doesn't sound again, and keeps keyboard activation (`click` with `detail === 0`). `.wam-jam-btn` uses `touch-action: none`. Use it for any new jam-style button.

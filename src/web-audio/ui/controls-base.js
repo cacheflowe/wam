@@ -8,7 +8,7 @@ import { SequencerUI } from "./controls/sequencer-ui.js";
 import { SequencerPanel } from "./controls/sequencer-panel.js";
 import { Playback } from "./controls/playback.js";
 import { EvolveControls } from "./controls/evolve.js";
-import { JamControls } from "./controls/jam.js";
+import { JamControls, wireJamPress } from "./controls/jam.js";
 import { PresetControls } from "./controls/presets.js";
 import { PresetPanel } from "./controls/preset-panel.js";
 import { SoundDesignControls } from "./controls/sound-design-ui.js";
@@ -594,17 +594,8 @@ export class WebAudioControlsBase extends HTMLElement {
   _buildStripActions(strip, options = {}) {
     const btn = document.createElement("button");
     btn.className = "wam-jam-btn";
-    // Fire on press, not click: on touch screens click waits for the finger to
-    // lift (and can lag), which makes jamming feel late. pointerdown covers
-    // touch, mouse and pen in one event. Keyboard activation (Enter/Space)
-    // still arrives as a click with detail 0.
-    btn.addEventListener("pointerdown", (e) => {
-      if (e.button === 0) this._queueJam();
-    });
-    btn.addEventListener("click", (e) => {
-      if (e.detail === 0) this._queueJam();
-    });
-    btn.addEventListener("contextmenu", (e) => e.preventDefault()); // long-press (hold-to-learn) shouldn't open a menu
+    // Fire on press, not click (multi-touch, no lift delay) — see wireJamPress.
+    wireJamPress(btn, () => this._queueJam());
     strip.appendChild(btn);
     this._jamBtn = btn;
 
@@ -880,4 +871,4 @@ installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, Jam
 applyInputLearnMixin(WebAudioControlsBase);
 
 // Re-export UI helpers for subclass use
-export { createSection, createCtrl, enumStack };
+export { createSection, createCtrl, enumStack, wireJamPress };

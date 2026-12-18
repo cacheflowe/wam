@@ -5,7 +5,7 @@ import "../fx/pitch-shift.js";
 import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
-import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
+import { WebAudioControlsBase, createSection, createCtrl, enumStack, wireJamPress } from "../ui/controls-base.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
@@ -823,12 +823,8 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       btn.textContent = label;
       btn.className = "wam-jam-btn";
       btn.title = key ? `Jump to segment ${label} [${key.toUpperCase()}]` : `Jump to segment ${label}`;
-      // pointerdown: fires on touch contact too (mousedown on mobile waits for the finger to lift).
-      btn.addEventListener("pointerdown", (e) => {
-        if (e.button === 0) this._pendingSegment = seg;
-      });
-      btn.addEventListener("click", (e) => {
-        if (e.detail === 0) this._pendingSegment = seg; // keyboard activation
+      wireJamPress(btn, () => {
+        this._pendingSegment = seg;
       });
       strip.appendChild(btn);
       if (key)
