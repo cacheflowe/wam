@@ -172,7 +172,16 @@ Idea stage: Justin isn't sure yet how it should work. Collected here so the piec
   - `src/audioMix.ts`, `src/audioExtract.ts` (mixing, pulling audio out of video)
   - `src/voiceEnhance.ts` (low-cut, EQ, compressor / gate, loudness, limiter) and `src/neuralDenoise.ts` (ONNX denoiser) for cleaning up mic recordings.
 - **Already in wam to build on:** `<wam-recorder>` (master WAV / tab capture), `PcmLoopTap` + `pcm-capture.worklet.js` (sample-exact capture, `global/loop-exporter.js`), `fx/time-stretch.js` (real-time granular stretch / pitch), sample folders + embedded data-URI samples in songs (`global/sample-folders.js`), and the scope's `RollingPeaks` / waveform drawing.
-- **Open questions:** where recordings are saved (embedded in the song like dropped samples, a local library in IndexedDB, or the dev `_assets/samples/` folder); whether "fit to loop" stretches offline (rendered once) or uses the live time-stretch; how paste works across apps / tabs (clipboard audio support is limited; a shared AppStore / BroadcastChannel handoff may be needed).
+- **Saving (decided 2026-12-19):** recordings are **saved inside the song** as `fileData`, like dropped samples, so a song works anywhere. **On the dev server** they're also written to a local library folder (e.g. `_assets/samples/12-recordings/`, through a dev-only write endpoint like the song and preset stores). The song then references `{ folder, file }`, the dev server loads it from the library, and off-dev it falls back to the embedded copy. That is the same switch `SampleFolderPicker` already makes for library samples, and `wam-song-samples.js` embeds local files at build.
+- **Editing (decided 2026-12-19): non-destructive by default, with a destructive option.**
+  - **Non-destructive:** the original audio is kept and the edits are a small list (trim, fades, gain / normalize, reverse, fit-to-loop stretch) saved with the instrument and applied when it plays or renders. Every edit is undoable through the global undo history, and edits can be changed later.
+  - **Destructive "Apply" / consolidate:** renders the edit list into new audio and replaces the stored file, cutting the excess to save space in the song file (and the library file on dev). It's undoable while the session lasts (the previous audio stays in undo history), but once the song is saved the trimmed audio is gone, so the button says so.
+  - The same model applies when the editor replaces the Break Slicer / Loop Player trim views.
+- **Open questions:**
+  - whether "fit to loop" stretches offline (rendered once) or uses the live time-stretch
+  - how paste works across apps / tabs (clipboard audio support is limited; a shared AppStore / BroadcastChannel handoff may be needed)
+  - library naming / folder for recordings
+  - whether non-destructive edits on an existing library sample stay per-song or can be saved back to the library file.
 
 ### Humanization (remaining)
 
