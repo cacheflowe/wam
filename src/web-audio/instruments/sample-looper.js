@@ -4,11 +4,12 @@ import "../ui/waveform.js";
 import "../fx/pitch-shift.js";
 import "../fx/time-stretch.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, readFileAsDataUri } from "../global/sample-utils.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack, wireJamPress } from "../ui/controls-base.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
+import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { setIcon } from "../ui/icons.js";
 import { perfMonitor } from "../global/perf-monitor.js";
 
@@ -705,6 +706,8 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     if (folders.length) this._picker.setFolders(folders, options.initialFolder ?? null);
 
     controls.appendChild(loopEl);
+    // Audio dropped anywhere on the panel replaces the loop (ui/file-drop.js).
+    wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });
 
     // ---- Chop section ----
     const { el: chopEl, controls: chopCtrl } = createSection("Chop");
@@ -860,6 +863,23 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   }
 
   /** How the shared folder picker reaches this instrument (see ui/sample-folder-picker.js). */
+  /** Load a dropped audio File as the loop (saved with the song as `fileData`). */
+  async loadDroppedFile(file) {
+    try {
+      return await this.loadEmbeddedSample(file.name, await readFileAsDataUri(file));
+    } catch (err) {
+      console.warn("[LoopPlayer] Failed to read audio file:", err);
+      return false;
+    }
+  }
+
+  async loadEmbeddedSample(fileName, dataUri) {
+    const key = await this._picker?.loadEmbedded(fileName, dataUri);
+    if (!key) return false;
+    this._emitChange();
+    return true;
+  }
+
   _pickerBackend() {
     return {
       selectFolder: (folder, selectKey, { user }) => {

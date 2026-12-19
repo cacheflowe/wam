@@ -9,17 +9,12 @@ import { extractHighResPeaks } from "../ui/waveform-trim.js";
 import { createSection, createCtrl } from "../ui/controls-base.js";
 import "../ui/video-surface.js";
 import { setIcon } from "../ui/icons.js";
+import { isVideoFile, wirePanelFileDrop } from "../ui/file-drop.js";
 import presetData from "../presets/video-slicer.json" with { type: "json" };
 
-const VIDEO_EXT_RE = /\.(mp4|m4v|mov|webm)$/i;
 const MIN_GAP = 0.005; // smallest piece, as a fraction of the clip (matches the Break Slicer)
 
-/** True when a File looks like a video clip (by MIME or extension). */
-export function isVideoFile(file) {
-  if (!file) return false;
-  if (typeof file.type === "string" && file.type.toLowerCase().startsWith("video/")) return true;
-  return VIDEO_EXT_RE.test(String(file.name ?? ""));
-}
+export { isVideoFile }; // moved to ui/file-drop.js; re-exported for existing callers
 
 function bufferDuration(buf) {
   if (!buf) return 0;
@@ -74,13 +69,17 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
 
   async loadSample(url, label, key = url) {
     const sampleKey = key || url;
-    this._setClipStatus("loading", "Decoding clip…");
+    this._lastDecodePct = -1;
+    this._setClipStatus("loading", "Decoding clip…", 0);
     try {
       const bytes = await this._fetchClipBytes(url);
       const pre = checkClipLimits({ bytes: bytes.byteLength });
       if (pre.level === "refuse") throw new Error(pre.message);
 
-      const clip = await this.decodeClip(bytes, this.ctx, { frameWidth: VIDEO_LIMITS.frameWidth });
+      const clip = await this.decodeClip(bytes, this.ctx, {
+        frameWidth: VIDEO_LIMITS.frameWidth,
+        onProgress: (p) => this._reportDecodeProgress(p),
+      });
       const check = checkClipLimits({ bytes: bytes.byteLength, seconds: clip.duration });
       if (check.level === "refuse") {
         clip.frames?.close();
@@ -149,9 +148,24 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     }
   }
 
-  _setClipStatus(level, message = "") {
-    this.clipStatus = { level, message };
+  _setClipStatus(level, message = "", progress = null) {
+    this.clipStatus = progress == null ? { level, message } : { level, message, progress };
     this.dispatchEvent(new CustomEvent("clip-status", { detail: this.clipStatus }));
+  }
+
+  /**
+   * Decoder progress → "Decoding clip… 42%". Frames are most of the work, so the
+   * video pass fills 0–90 % and the audio pass the rest. Reported only when the
+   * whole percent changes.
+   */
+  _reportDecodeProgress({ stage, done = 0, total = 0 } = {}) {
+    if (!(total > 0)) return;
+    const f = Math.min(1, Math.max(0, done / total));
+    const progress = stage === "audio" ? 0.9 + 0.1 * f : 0.9 * f;
+    const pct = Math.floor(progress * 100);
+    if (pct === this._lastDecodePct) return;
+    this._lastDecodePct = pct;
+    this._setClipStatus("loading", `Decoding clip… ${pct}%`, progress);
   }
 
   /** The active clip's frame store, or null. */
@@ -408,7 +422,6 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     }
     if (this._waveEmpty) this._waveEmpty.textContent = "No clip (drop or paste a video file, or LOAD)";
     this._buildLoadButton();
-    this._wirePanelDrop();
     if (this._waveWrap) {
       this._waveWrap.title = "Drag [ ] trim handles or piece dividers; click a piece to audition. Cue mode: double-click to add a cue, double-click a cue to remove it.";
     }
@@ -491,33 +504,15 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
   _renderClipStatus(status) {
     const level = status?.level ?? "ok";
     const msg = status?.message ?? "";
-    if (this._surface) this._surface.message = level === "loading" || level === "error" ? msg : "";
+    if (this._surface) {
+      this._surface.message = level === "loading" || level === "error" ? msg : "";
+      this._surface.progress = level === "loading" ? (status?.progress ?? null) : null;
+    }
     if (this._statusEl) {
       this._statusEl.textContent = level === "warn" ? msg : "";
       this._statusEl.hidden = level !== "warn" || !msg;
     }
     if (this._waveEmpty && level === "error") this._waveEmpty.textContent = msg;
-  }
-
-  _wireAudioDrop(targetEl) {
-    if (!targetEl) return;
-    targetEl.addEventListener("dragover", (e) => {
-      const files = [...(e.dataTransfer?.files ?? [])];
-      const items = [...(e.dataTransfer?.items ?? [])];
-      if (!files.some(isVideoFile) && !items.some((it) => it.kind === "file")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      targetEl.setAttribute("data-drop-hover", "");
-    });
-    targetEl.addEventListener("dragleave", () => targetEl.removeAttribute("data-drop-hover"));
-    targetEl.addEventListener("drop", async (e) => {
-      targetEl.removeAttribute("data-drop-hover");
-      const file = [...(e.dataTransfer?.files ?? [])].find(isVideoFile);
-      if (!file) return;
-      e.preventDefault();
-      e.stopPropagation();
-      await this.loadDroppedClip(file);
-    });
   }
 
   /** LOAD: pick a video file from disk (works on phones, where dragging files isn't possible). */
@@ -544,34 +539,13 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     row.append(btn, input);
   }
 
-  /**
-   * The whole panel takes a dropped video (not only the picture / waveform), so
-   * it never falls through to the page's "add a track" drop.
-   */
+  /** A video dropped anywhere on the panel replaces the clip; audio falls through to the page. */
   _wirePanelDrop() {
-    if (this._panelDropWired) return;
-    this._panelDropWired = true;
-    const carriesVideo = (dt) =>
-      [...(dt?.files ?? [])].some(isVideoFile) ||
-      [...(dt?.items ?? [])].some((it) => it.kind === "file" && (!it.type || it.type.startsWith("video/")));
-    this.addEventListener("dragover", (e) => {
-      if (!carriesVideo(e.dataTransfer)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-      this.setAttribute("data-drop-hover", "");
-    });
-    this.addEventListener("dragleave", (e) => {
-      if (!e.relatedTarget || !this.contains(e.relatedTarget)) this.removeAttribute("data-drop-hover");
-    });
-    this.addEventListener("drop", async (e) => {
-      this.removeAttribute("data-drop-hover");
-      const file = [...(e.dataTransfer?.files ?? [])].find(isVideoFile);
-      if (!file) return;
-      e.preventDefault();
-      e.stopPropagation();
-      await this.loadDroppedClip(file);
-    });
+    wirePanelFileDrop(this, { kind: "video", onFile: (file) => this.loadDroppedFile(file) });
+  }
+
+  loadDroppedFile(file) {
+    return this.loadDroppedClip(file);
   }
 
   /** Load a dropped / picked / pasted video File as the active clip (saved with the song as `fileData`). */

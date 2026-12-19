@@ -9,6 +9,7 @@ import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
 import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
+import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { setIcon } from "../ui/icons.js";
 
 /** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
@@ -452,16 +453,8 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     loadBtn.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files?.[0];
-      if (!file) return;
-      try {
-        const dataUri = await readFileAsDataUri(file);
-        const ok = await this.loadEmbeddedSample(file.name, dataUri);
-        if (ok) this._auditionIfRunning(this._instrument?.activeSampleKey);
-      } catch (err) {
-        console.warn("[Sampler] Failed to read selected audio file:", err);
-      } finally {
-        fileInput.value = "";
-      }
+      fileInput.value = "";
+      if (file) await this.loadDroppedFile(file);
     });
     actionRow.append(randBtn, playBtn, loadBtn, fileInput);
     randWrap.appendChild(actionRow);
@@ -485,6 +478,8 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     sampleCtrl.appendChild(mkSlider("choke"));
 
     controls.appendChild(sampleEl);
+    // Audio dropped anywhere on the panel replaces the sample (ui/file-drop.js).
+    wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });
 
     // ---- Envelope ----
     const { el: envEl, controls: envCtrl } = createSection("Envelope");
@@ -539,6 +534,18 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
    * and select it; it is saved with the song as `fileData`.
    * @returns {Promise<boolean>}
    */
+  /** Load a dropped / LOAD-picked audio File as the sample (saved with the song as `fileData`). */
+  async loadDroppedFile(file) {
+    try {
+      const ok = await this.loadEmbeddedSample(file.name, await readFileAsDataUri(file));
+      if (ok) this._auditionIfRunning(this._instrument?.activeSampleKey);
+      return ok;
+    } catch (err) {
+      console.warn("[Sampler] Failed to read audio file:", err);
+      return false;
+    }
+  }
+
   async loadEmbeddedSample(fileName, dataUri) {
     const key = await this._picker?.loadEmbedded(fileName, dataUri);
     if (!key) return false;

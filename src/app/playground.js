@@ -32,7 +32,7 @@ import { PlaygroundAutosave } from "./playground-autosave.js";
 import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
 import { getWamDB } from "../web-audio/global/storage/wam-db.js";
 import { songLibrary } from "../web-audio/global/storage/song-library.js";
-import { isVideoFile } from "../web-audio/instruments/video-slicer.js";
+import { isVideoFile, dragCarries } from "../web-audio/ui/file-drop.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js"; // also registers <wam-step-matrix> + <wam-jam-pads>
 import "../web-audio/ui/launchkey-map.js";
@@ -1998,15 +1998,11 @@ export default class PlaygroundApp extends HTMLElement {
       overlay.hidden = true;
     };
 
-    // Panels that take the drop themselves (Video Slicer, slicer stages) show their own highlight.
-    // Only when they take what's being dragged: a Video Slicer takes video, a Break Slicer stage audio.
-    // Mid-drag the files aren't readable, but each item's MIME type is (empty = unknown, treated as video
-    // like the panel's own check).
+    // Instrument panels that take a file themselves (`data-file-drop="audio|video"`, ui/file-drop.js)
+    // show their own outline, so the overlay hides over them, but only for a file of that kind.
     const ownDropTarget = (el, dt) => {
-      const types = [...(dt?.items ?? [])].filter((it) => it.kind === "file").map((it) => it.type || "");
-      if (el?.closest?.("wam-video-slicer-controls")) return types.some((t) => !t || t.startsWith("video/"));
-      if (el?.closest?.(".wam-slicer-stage")) return types.some((t) => t.startsWith("audio/"));
-      return false;
+      const kind = el?.closest?.("[data-file-drop]")?.getAttribute("data-file-drop");
+      return !!kind && dragCarries(dt, kind);
     };
     const onDragEnter = (e) => {
       if (!hasFiles(e.dataTransfer)) return;
@@ -2038,11 +2034,13 @@ export default class PlaygroundApp extends HTMLElement {
       if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
       const files = Array.from(e.clipboardData?.files || []);
       if (!files.length) return;
+      // The focused track takes a file of its kind (Video Slicer: video; Sampler / Loop Player / Break Slicer: audio).
       const focused = this._slotEntries().find((en) => en.ctrl?.focused)?.ctrl;
-      const video = files.find(isVideoFile);
-      if (video && focused?.loadDroppedClip) {
+      const kind = focused?.getAttribute?.("data-file-drop");
+      const own = kind && focused.loadDroppedFile ? files.find(kind === "video" ? isVideoFile : isAudioFile) : null;
+      if (own) {
         e.preventDefault();
-        focused.loadDroppedClip(video).then((ok) => ok && toast(`Loaded "${video.name}" into ${focused.trackTitle ?? "the Video Slicer"}`));
+        focused.loadDroppedFile(own).then((ok) => ok && toast(`Loaded "${own.name}" into ${focused.trackTitle ?? "the track"}`));
         return;
       }
       if (this._importMediaFiles(files)) e.preventDefault();

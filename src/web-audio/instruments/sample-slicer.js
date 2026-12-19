@@ -1,5 +1,6 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
-import { loadSample, buildReverseBuffer, isAudioFile, readFileAsDataUri } from "../global/sample-utils.js";
+import { loadSample, buildReverseBuffer, readFileAsDataUri } from "../global/sample-utils.js";
+import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
@@ -48,14 +49,6 @@ function injectSlicerCSS() {
       border: 1px solid #222634;
       border-radius: 5px;
       transition: border-color 120ms ease, background 120ms ease;
-    }
-    wam-video-slicer-controls[data-drop-hover] {
-      outline: 2px dashed var(--slider-accent, #4f8);
-      outline-offset: -2px;
-    }
-    .wam-slicer-stage[data-drop-hover] {
-      border-color: var(--slider-accent, #4f8);
-      background: color-mix(in srgb, var(--slider-accent, #4f8) 10%, #0d0f14);
     }
     .wam-slicer-wave-wrap {
       position: relative;
@@ -851,7 +844,6 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._sampleActionRow = actionRow; // subclasses add buttons (Video Slicer: LOAD)
     actionWrap.appendChild(actionRow);
     sampleCtrl.appendChild(actionWrap);
-    this._wireAudioDrop(sampleEl);
     controls.appendChild(sampleEl);
 
     // ---- Slice section ----
@@ -878,7 +870,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     // ---- Interactive Waveform + Slice Pad Stage (above the step grid) ----
     const stage = document.createElement("div");
     stage.className = "wam-slicer-stage";
-    this._wireAudioDrop(stage);
+    this._wirePanelDrop(); // a file dropped anywhere on the panel (ui/file-drop.js)
 
     this._waveWrap = document.createElement("div");
     this._waveWrap.className = "wam-slicer-wave-wrap";
@@ -963,33 +955,19 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._refreshStripJamTooltips();
   }
 
-  _wireAudioDrop(targetEl) {
-    if (!targetEl) return;
-    targetEl.addEventListener("dragover", (e) => {
-      const items = [...(e.dataTransfer?.items ?? [])];
-      const files = [...(e.dataTransfer?.files ?? [])];
-      const hasAudio = files.some(isAudioFile) || items.some((it) => it.kind === "file");
-      if (!hasAudio) return;
-      e.preventDefault();
-      e.stopPropagation();
-      targetEl.setAttribute("data-drop-hover", "");
-    });
-    targetEl.addEventListener("dragleave", () => {
-      targetEl.removeAttribute("data-drop-hover");
-    });
-    targetEl.addEventListener("drop", async (e) => {
-      targetEl.removeAttribute("data-drop-hover");
-      const file = [...(e.dataTransfer?.files ?? [])].find(isAudioFile);
-      if (!file) return;
-      e.preventDefault();
-      e.stopPropagation();
-      try {
-        const dataUri = await readFileAsDataUri(file);
-        await this.loadEmbeddedSample(file.name, dataUri);
-      } catch (err) {
-        console.warn("[BreakSlicer] Failed to read dropped audio file:", err);
-      }
-    });
+  /** Audio dropped anywhere on the panel replaces the loop (the Video Slicer takes video instead). */
+  _wirePanelDrop() {
+    wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });
+  }
+
+  /** Load a dropped audio File as the active loop (saved with the song as `fileData`). */
+  async loadDroppedFile(file) {
+    try {
+      return await this.loadEmbeddedSample(file.name, await readFileAsDataUri(file));
+    } catch (err) {
+      console.warn("[BreakSlicer] Failed to read dropped audio file:", err);
+      return false;
+    }
   }
 
   _sliceNoteOptions(count = this.sliceCount) {

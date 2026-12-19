@@ -68,6 +68,29 @@ describe("WebAudioVideoSlicer", () => {
     expect(slicer.currentFrame(6.1).i).toBe(0);
   });
 
+  it("reports decode progress, and the panel's picture shows it as text and a bar", async () => {
+    const ctx = new AudioContext();
+    const slicer = new WebAudioVideoSlicer(ctx);
+    const ctrl = document.createElement("wam-video-slicer-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(slicer, ctx, {});
+    const seen = [];
+    slicer.addEventListener("clip-status", (e) => seen.push(e.detail));
+    let barMidway = null;
+    slicer.decodeClip = vi.fn(async (_bytes, _ctx, { onProgress }) => {
+      for (const t of [0, 0.5, 0.51, 1, 2]) onProgress({ stage: "video", done: t, total: 2 });
+      barMidway = ctrl.videoSurface.progress;
+      onProgress({ stage: "audio", done: 2, total: 2 });
+      return fakeClip(ctx, 2);
+    });
+    await slicer.registerExternalSample("clip.mp4", "Clip", CLIP_URI);
+    const messages = seen.filter((s) => s.level === "loading").map((s) => s.message);
+    expect(messages).toEqual(["Decoding clip…", "Decoding clip… 0%", "Decoding clip… 22%", "Decoding clip… 45%", "Decoding clip… 90%", "Decoding clip… 100%"]);
+    expect(barMidway).toBeCloseTo(0.9, 5);
+    expect(seen.at(-1).level).toBe("ok");
+    expect(ctrl.videoSurface.progress).toBe(null); // bar hidden once loaded
+  });
+
   it("refuses clips over the hard length limit and reports why", async () => {
     const ctx = new AudioContext();
     const slicer = new WebAudioVideoSlicer(ctx);

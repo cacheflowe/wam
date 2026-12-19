@@ -160,7 +160,7 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 
 LOAD button, drop anywhere on the panel, page drop (adds a Video Slicer), paste (into the focused Video Slicer, else a new one). How it works: [references/loading-media.md](../../references/loading-media.md). Manual checks still to do: [testing/media-loading-walkthrough.md](../../testing/media-loading-walkthrough.md) (real file-manager drags, Firefox / Safari, phones, share links with clips).
 
-**Possible improvements:**
+**Possible improvements** (the ones Justin picked are now steps in [media-tools.md](media-tools.md): progress (done), convert / shrink, panel drop for every sample instrument (done), save to the dev library):
 - **Undo for a clip replacement.** Loading a clip into an existing Video Slicer (drop, LOAD, paste) isn't an undo step yet; adding a track by page drop is.
 - **Share links with big clips.** The whole song, media included, goes into the URL, so a long clip likely makes the link too long to use. Options: warn above a size, or share without media / point at a hosted file.
 - **Progress while decoding.** A long clip shows "loading" with no progress; Mediabunny can report it.

@@ -6,25 +6,26 @@ How sounds and video clips get into wam's sample instruments, where they're stor
 
 | Instrument | Library folders | Its own drop / load | Page drop / paste |
 |---|---|---|---|
-| Sampler | every audio folder | — (pick from the dropdowns) | an audio file adds a new Sampler |
-| Break Slicer | loop folders (`loop`/`break`/`vocal` ids) | drop audio on the waveform or the Loop section | — |
-| Loop Player | loop folders | — | — |
-| Granular | every audio folder | — | — |
-| Video Slicer | video folders only | **LOAD** button, or drop a video anywhere on the panel | a video file adds a new Video Slicer; paste loads into the focused one |
+| Sampler | every audio folder | drop audio anywhere on the panel; **LOAD** button | an audio file adds a new Sampler; paste loads into the focused one |
+| Break Slicer | loop folders (`loop`/`break`/`vocal` ids) | drop audio anywhere on the panel | paste loads into the focused one |
+| Loop Player | loop folders | drop audio anywhere on the panel | paste loads into the focused one |
+| Granular | every audio folder | — (pick from the dropdowns) | — |
+| Video Slicer | video folders only | drop a video anywhere on the panel; **LOAD** button | a video file adds a new Video Slicer; paste loads into the focused one |
 
 Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [global/sample-utils.js](../../src/web-audio/global/sample-utils.js)); video is `.mp4 .m4v .mov .webm` or any `video/*` type (`isVideoFile`, [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js)). The Video Slicer decodes with WebCodecs through Mediabunny, so the codec matters too: H.264 / AAC MP4 or VP9 / Opus WebM are safe (see [RELIABILITY.md](../RELIABILITY.md)).
 
 ## The ways in
 
 1. **Library folders (Folder / Sample / Clip dropdowns).** On the dev server, `vite-plugins/wam-sample-library.js` scans the samples library plus `_assets/samples/<folder>/` for audio and `_assets/video/` for video (top-level files form the "Video" folder, each subfolder its own folder). Copy a file into one of those folders and reload. Songs reference library files as `{ folder, file }`; when a song is saved to the repo, `wam-song-samples.js` embeds local files so the song works off the dev server. Off dev, the bundled fallbacks are used.
-2. **Drop on the instrument.** Break Slicer: drop audio on the waveform or Loop section. Video Slicer: drop a video anywhere on its panel (dashed outline while hovering). The file replaces the current sample in that track.
-3. **LOAD (Video Slicer).** A file picker in the waveform's button row. Use it on phones and tablets, where dragging files isn't possible.
+2. **Drop on the instrument.** A file of the right kind dropped anywhere on a sample instrument's panel (audio for the Sampler, Loop Player and Break Slicer; video for the Video Slicer) replaces that track's file. The panel shows a dashed outline while hovering. A file of the other kind falls through to the page drop (step 4).
+3. **LOAD (Sampler, Video Slicer).** A file picker. Use it on phones and tablets, where dragging files isn't possible.
 4. **Drop on the page (playground).** A file dropped anywhere that doesn't take it itself adds a track: audio → a new **Sampler** per file (15 MB limit), video → a new **Video Slicer** per file. The track is named after the file. The full-window overlay shows while dragging, and stays hidden over a panel that will take that kind of file itself (video over a Video Slicer, audio over a Break Slicer stage).
-5. **Paste (playground, Ctrl+V / ⌘V).** Copy a file in the file manager and paste into the page (not into a text field). A video goes into the focused Video Slicer, or a new one if no Video Slicer is focused; audio adds a new Sampler. Browsers only expose copied *files* this way; copied audio or video *data* from another app (not a file) isn't supported.
+5. **Paste (playground, Ctrl+V / ⌘V).** Copy a file in the file manager and paste into the page (not into a text field). If the focused track takes that kind of file, it loads there; otherwise a video adds a new Video Slicer and audio a new Sampler. Browsers only expose copied *files* this way; copied audio or video *data* from another app (not a file) isn't supported.
 
 ## Limits
 
 - **Audio, page drop:** 15 MB per file (`MAX_DROP_BYTES` in `_importDroppedAudioFiles`).
+- **Video decoding** shows "Decoding clip… N%" and a bar along the bottom of the picture.
 - **Video** (`VIDEO_LIMITS`, [global/video-clip.js](../../src/web-audio/global/video-clip.js)): over 20 s or 8 MB warns, over 30 s or 48 MB is refused with a message over the picture. Decoded frames cost about 6.6 MB of memory per clip second (320 px wide), so the length limit matters more than the file size.
 
 ## Where a loaded file lives
@@ -38,8 +39,8 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 | Piece | Where |
 |---|---|
 | Page drop overlay, page drop, paste routing | `_wireAudioFileDrop`, `_importMediaFiles`, `_importDroppedAudioFiles`, `_importDroppedVideoFiles` in [src/app/playground.js](../../src/app/playground.js) |
-| Break Slicer drop on waveform / Loop section | `_wireAudioDrop` in [instruments/sample-slicer.js](../../src/web-audio/instruments/sample-slicer.js) |
-| Video Slicer LOAD, whole-panel drop, clip load | `_buildLoadButton`, `_wirePanelDrop`, `_wireAudioDrop` (override), `loadDroppedClip` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js) |
+| Panel drop for every sample instrument | `wirePanelFileDrop` / `dragCarries` in [ui/file-drop.js](../../src/web-audio/ui/file-drop.js); each Controls' `loadDroppedFile(file)` (Sampler, Loop Player, Break Slicer `_wirePanelDrop`, Video Slicer override) |
+| Video Slicer LOAD, clip load, decode progress | `_buildLoadButton`, `loadDroppedClip`, `_reportDecodeProgress` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `progress` on [ui/video-surface.js](../../src/web-audio/ui/video-surface.js) |
 | Embedding a file in the picker | `SampleFolderPicker.loadEmbedded` ([ui/sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) → `loadEmbeddedSample` |
 | Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
 | Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
@@ -48,5 +49,7 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 Manual test checklist: [testing/media-loading-walkthrough.md](../testing/media-loading-walkthrough.md).
 
 ## Planned
+
+[exec-plans/active/media-tools.md](../exec-plans/active/media-tools.md): converting / shrinking clips, saving dropped files to the dev library, and a media editor (a Preset Lab mode, also openable in the playground).
 
 The sample recorder & wave editor (record from the mic, trim, fade, fit to the loop, then send to an instrument) is on the [roadmap](../exec-plans/roadmap.md) (*Sample Recorder & Wave Editor Notes*). Where it lives is still open; the Preset Lab is a candidate home, since it already auditions one instrument at a time.

@@ -49,6 +49,16 @@ function injectCSS() {
       color: #6b7280;
       pointer-events: none;
     }
+    wam-video-surface > .wam-video-surface-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      transform-origin: left;
+      background: var(--slider-accent, #f6c);
+      pointer-events: none;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -65,6 +75,8 @@ export class WamVideoSurface extends HTMLElement {
     this._visible = true;
     this._io = null;
     this._message = "";
+    this._bar = null;
+    this._progress = null;
   }
 
   connectedCallback() {
@@ -73,7 +85,9 @@ export class WamVideoSurface extends HTMLElement {
       this._canvas = document.createElement("canvas");
       this._msg = document.createElement("div");
       this._msg.className = "wam-video-surface-msg";
-      this.append(this._canvas, this._msg);
+      this._bar = document.createElement("div");
+      this._bar.className = "wam-video-surface-bar";
+      this.append(this._canvas, this._msg, this._bar);
     }
     this._renderMessage();
     if (typeof IntersectionObserver === "function" && !this._io) {
@@ -119,11 +133,24 @@ export class WamVideoSurface extends HTMLElement {
     return this._message;
   }
 
+  /** Thin bar along the bottom (0..1) while something loads; null hides it. */
+  set progress(value) {
+    this._progress = value == null || !Number.isFinite(value) ? null : Math.min(1, Math.max(0, value));
+    this._renderMessage();
+  }
+  get progress() {
+    return this._progress;
+  }
+
   _renderMessage() {
     if (!this._msg) return;
     const text = this._message || (this._instrument ? "" : "No video");
     this._msg.textContent = text;
     this._msg.hidden = !text;
+    if (this._bar) {
+      this._bar.hidden = this._progress == null;
+      this._bar.style.transform = `scaleX(${this._progress ?? 0})`;
+    }
   }
 
   _start() {
