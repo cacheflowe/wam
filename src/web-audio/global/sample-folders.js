@@ -48,7 +48,8 @@ export function resolveFolder(folders, id) {
 
 /** Folders that hold loops (vs one-shots), judged by folder id. */
 export function isLoopFolder(folder) {
-  return /loop|break|vocal/i.test(folder?.id ?? "");
+  // "dropped" (files saved from a drop, _assets/samples/dropped/) can be loops or one-shots: offer it everywhere.
+  return /loop|break|vocal|^dropped$/i.test(folder?.id ?? "");
 }
 
 /** Folders of video clips (`video: true` in the library manifest) — only the Video Slicer offers them. */

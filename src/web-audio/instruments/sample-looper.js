@@ -10,6 +10,8 @@ import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from ".
 import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
 import { wirePanelFileDrop } from "../ui/file-drop.js";
+import { installLibrarySave } from "../ui/library-save.js";
+import { canWriteMediaLibrary } from "../global/media-library.js";
 import { setIcon } from "../ui/icons.js";
 import { perfMonitor } from "../global/perf-monitor.js";
 
@@ -705,6 +707,13 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     loopCtrl.appendChild(enumStack(...loopSelects));
     if (folders.length) this._picker.setFolders(folders, options.initialFolder ?? null);
 
+    if (canWriteMediaLibrary()) {
+      // TO LIBRARY (dev server, dropped files): ui/library-save.js; the wrap hides with the button.
+      const libWrap = createCtrl("Library", { tooltip: "Save the dropped loop into the dev library." });
+      libWrap.setAttribute("data-library-wrap", "");
+      loopCtrl.appendChild(libWrap);
+      this._buildLibraryButton(libWrap);
+    }
     controls.appendChild(loopEl);
     // Audio dropped anywhere on the panel replaces the loop (ui/file-drop.js).
     wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });
@@ -863,6 +872,18 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   }
 
   /** How the shared folder picker reaches this instrument (see ui/sample-folder-picker.js). */
+  /** TO LIBRARY: the Loop Player keeps one loaded file and its own embedded-file map. */
+  _libraryTarget() {
+    const key = this._loadedFile;
+    const dataUri = key ? this._embeddedFiles.get(key) : null;
+    return key && dataUri ? { key, dataUri } : null;
+  }
+
+  _rekeyToLibrary(oldKey, newKey) {
+    this._embeddedFiles.delete(oldKey);
+    if (this._loadedFile === oldKey) this._loadedFile = newKey; // same audio: no reload
+  }
+
   /** Load a dropped audio File as the loop (saved with the song as `fileData`). */
   async loadDroppedFile(file) {
     try {
@@ -984,6 +1005,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   }
 
   _restoreExtra(obj) {
+    queueMicrotask(() => this._refreshLibraryButton());
     if (this._instrument) {
       this._instrument.resetTrim();
       const s = Number(obj.loopStart);
@@ -1016,5 +1038,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 }
 
 if (!customElements.get("wam-sample-looper-controls")) {
-  customElements.define("wam-sample-looper-controls", WebAudioLoopPlayerControls);
+  WebAudioLoopPlayerControls.LIBRARY_KIND = "audio";
+installLibrarySave(WebAudioLoopPlayerControls.prototype);
+customElements.define("wam-sample-looper-controls", WebAudioLoopPlayerControls);
 }

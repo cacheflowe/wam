@@ -1,6 +1,7 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, readFileAsDataUri } from "../global/sample-utils.js";
 import { wirePanelFileDrop } from "../ui/file-drop.js";
+import { installLibrarySave } from "../ui/library-save.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
@@ -842,6 +843,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     });
     actionRow.append(pickBtn, straightBtn, resetSlicesBtn);
     this._sampleActionRow = actionRow; // subclasses add buttons (Video Slicer: LOAD)
+    this._buildLibraryButton(actionRow); // TO LIBRARY (dev server, dropped files): ui/library-save.js
     actionWrap.appendChild(actionRow);
     sampleCtrl.appendChild(actionWrap);
     controls.appendChild(sampleEl);
@@ -1185,6 +1187,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   }
 
   _restoreExtra(obj) {
+    queueMicrotask(() => this._refreshLibraryButton());
     if (this._instrument) {
       this._instrument.resetSlicePoints();
       const s = Number(obj.loopStart);
@@ -1203,5 +1206,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 }
 
 if (!customElements.get("wam-sample-slicer-controls")) {
-  customElements.define("wam-sample-slicer-controls", WebAudioSampleSlicerControls);
+  WebAudioSampleSlicerControls.LIBRARY_KIND = "audio";
+installLibrarySave(WebAudioSampleSlicerControls.prototype);
+customElements.define("wam-sample-slicer-controls", WebAudioSampleSlicerControls);
 }

@@ -1973,13 +1973,18 @@ export default class PlaygroundApp extends HTMLElement {
     this.addEventListener(Events.SOLO_CHANGE, () => this._publishInstrumentList());
     this._transportEl.addEventListener(Events.TRANSPORT_CHANGE, this._onControlsChange);
     this._wireAudioFileDrop();
-    // A clip saved into the dev library (Video Slicer TO LIBRARY): re-read the library so it's listed.
+    // A dropped file saved into the dev library (TO LIBRARY, ui/library-save.js): re-read the library so it's listed.
     this._onMediaLibraryChanged ??= (e) => {
-      const { name, reused } = e.detail ?? {};
+      const { file, reused } = e.detail ?? {};
       this._loadSamplerLibrary();
-      if (name) toast(reused ? `Already in the library: _assets/video/${name}` : `Saved to the library: _assets/video/${name}`);
+      if (file) {
+        const where = decodeURIComponent(file);
+        toast(reused ? `Already in the library: ${where}` : `Saved to the library: ${where}`);
+      }
     };
+    this._onMediaLibraryError ??= (e) => toast(`Couldn't save to the library: ${e.detail?.message ?? "unknown error"}`, 4000);
     this.addEventListener("wam-media-library-changed", this._onMediaLibraryChanged); // same function: added once
+    this.addEventListener("wam-media-library-error", this._onMediaLibraryError);
   }
 
   _wireAudioFileDrop() {
@@ -2094,7 +2099,7 @@ export default class PlaygroundApp extends HTMLElement {
       const ok = await entry.ctrl.loadDroppedClip(file);
       if (!ok) {
         this._removeInstrument(entry, entry.row);
-        toast(`Couldn't load "${file.name}"`);
+        toast(`Didn't add "${file.name}"`); // cancelled at the convert question, or it could not load
         continue;
       }
       const label = sampleLabelFromFile(file.name.replace(/\.[^.]+$/, ""));

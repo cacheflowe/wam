@@ -10,7 +10,8 @@ import { createSection, createCtrl } from "../ui/controls-base.js";
 import "../ui/video-surface.js";
 import { setIcon } from "../ui/icons.js";
 import { isVideoFile, wirePanelFileDrop } from "../ui/file-drop.js";
-import { canWriteMediaLibrary, saveVideoToLibrary } from "../global/media-library.js";
+import { probeClip, conversionAdvice, convertClip, estimateConvertedBytes, CONVERT } from "../global/video-convert.js";
+import { choicePopover } from "../ui/confirm-popover.js";
 import presetData from "../presets/video-slicer.json" with { type: "json" };
 
 const MIN_GAP = 0.005; // smallest piece, as a fraction of the clip (matches the Break Slicer)
@@ -545,76 +546,14 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
       input.value = "";
       if (file) await this.loadDroppedClip(file);
     });
-    row.append(btn, input);
-    if (canWriteMediaLibrary()) this._buildLibraryButton(row);
+    // LOAD sits before TO LIBRARY (built by the Break Slicer base, ui/library-save.js).
+    row.insertBefore(btn, this._libraryBtn ?? null);
+    row.append(input);
   }
 
-  /**
-   * Dev server only: TO LIBRARY writes the dropped clip into `_assets/video/` and
-   * switches the track to that library file, so the song stops embedding it
-   * (saving a song to the repo or building embeds `_assets/...` files again).
-   * Shown while the active clip is an embedded one.
-   */
-  _buildLibraryButton(row) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "wam-wave-btn";
-    btn.setAttribute("data-video-to-library", "");
-    setIcon(btn, "arrow-down", "TO LIBRARY");
-    btn.setAttribute(
-      "data-tooltip",
-      "Save this clip into _assets/video/ (dev server) and use it from there. The song stops embedding it; saving the song to the repo embeds it again.",
-    );
-    btn.hidden = true;
-    btn.addEventListener("click", () => this.saveClipToLibrary());
-    this._libraryBtn = btn;
-    row.append(btn);
-  }
-
-  _refreshLibraryButton() {
-    const btn = this._libraryBtn;
-    if (!btn) return;
-    const inst = this._instrument;
-    const key = inst?.activeSampleKey;
-    btn.hidden = !(key && inst.getSampleDataUri?.(key) && inst.clipStatus?.level !== "loading");
-  }
-
-  /**
-   * Save the active embedded clip into the dev library and switch the track to it
-   * (no re-decode: the decoded clip moves to the library key). Fires a bubbling
-   * `wam-media-library-changed` `{ file, name, reused }` so the app re-reads the library.
-   * @returns {Promise<{ file: string, name: string, reused: boolean } | null>}
-   */
-  async saveClipToLibrary() {
-    const inst = this._instrument;
-    const oldKey = inst?.activeSampleKey;
-    const dataUri = oldKey ? inst.getSampleDataUri(oldKey) : null;
-    if (!dataUri) return null;
-    let name = sampleBasename(oldKey) || "clip.mp4";
-    if (!isVideoFile({ name })) name += /^data:video\/webm/.test(dataUri) ? ".webm" : /^data:video\/quicktime/.test(dataUri) ? ".mov" : ".mp4";
-    const btn = this._libraryBtn;
-    if (btn) btn.disabled = true;
-    try {
-      const saved = await saveVideoToLibrary(name, decodeDataUri(dataUri));
-      if (inst.activeSampleKey !== oldKey) return null; // the clip changed while saving
-      inst.rekeySample(oldKey, saved.file);
-      const picker = this._picker;
-      if (picker) {
-        picker.pending = { folder: "video", file: saved.file, fileData: null };
-        picker._ensureOption(saved.file);
-        picker.fileSelect.value = saved.file;
-        [...picker.fileSelect.options].filter((o) => o.value === oldKey).forEach((o) => o.remove());
-      }
-      this._emitChange();
-      this.dispatchEvent(new CustomEvent("wam-media-library-changed", { bubbles: true, composed: true, detail: saved }));
-      return saved;
-    } catch (err) {
-      this._renderClipStatus({ level: "warn", message: err?.message || String(err) });
-      return null;
-    } finally {
-      if (btn) btn.disabled = false;
-      this._refreshLibraryButton();
-    }
+  /** TO LIBRARY failures show under the picture, like other clip messages. */
+  _libraryError(message) {
+    this._renderClipStatus({ level: "warn", message });
   }
 
   /** A video dropped anywhere on the panel replaces the clip; audio falls through to the page. */
@@ -628,6 +567,19 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
 
   /** Load a dropped / picked / pasted video File as the active clip (saved with the song as `fileData`). */
   async loadDroppedClip(file) {
+    // Offer a conversion first when it's worth it (can't play here / too long / much bigger than needed).
+    const probe = await this._probeDropped(file);
+    if (probe) {
+      const advice = conversionAdvice(probe);
+      if (advice.reasons.length) {
+        const choice = await this._askConvert(file, probe, advice);
+        if (!choice) return false; // cancelled
+        if (choice.convert) {
+          file = await this._convertDropped(file, choice);
+          if (!file) return false;
+        }
+      }
+    }
     const check = checkClipLimits({ bytes: file.size ?? 0 });
     if (check.level === "refuse") {
       this._renderClipStatus({ level: "error", message: check.message });
@@ -639,6 +591,109 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     } catch (err) {
       console.warn("[VideoSlicer] Failed to read dropped clip:", err);
       return false;
+    }
+  }
+
+  /** What the dropped file is (null when Mediabunny can't read it: the decode then reports why). */
+  _probeDropped(file) {
+    return probeClip(file).catch(() => null);
+  }
+
+  /**
+   * Ask before converting. Resolves `{ convert: true, start, end }`, `{ convert: false }`
+   * (keep the original) or null (cancel).
+   */
+  async _askConvert(file, probe, advice) {
+    const body = document.createElement("div");
+    body.className = "wam-convert-body";
+    body.setAttribute("data-convert-dialog", "");
+    const list = document.createElement("ul");
+    for (const r of advice.reasons) {
+      const li = document.createElement("li");
+      li.textContent = r.text;
+      li.dataset.reason = r.code;
+      list.append(li);
+    }
+    const estimate = document.createElement("p");
+    estimate.className = "wam-convert-estimate";
+    let startIn = null;
+    let lenIn = null;
+    const field = (label, value, max) => {
+      const wrap = document.createElement("label");
+      wrap.textContent = `${label} (s) `;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.className = "wam-input";
+      input.min = "0";
+      input.max = String(max);
+      input.step = "0.1";
+      input.value = String(value);
+      input.style.width = "5.5em";
+      input.addEventListener("keydown", (e) => e.stopPropagation());
+      wrap.append(input);
+      return { wrap, input };
+    };
+    const range = () => {
+      const start = startIn ? Math.max(0, Math.min(probe.seconds, Number(startIn.value) || 0)) : 0;
+      const len = lenIn ? Math.max(0.1, Number(lenIn.value) || 0) : probe.seconds;
+      return { start, end: Math.min(probe.seconds, start + len) };
+    };
+    const updateEstimate = () => {
+      const { start, end } = range();
+      const mb = (n) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      estimate.textContent = `Now ${mb(probe.bytes)}, ${probe.width}×${probe.height}, ${probe.seconds.toFixed(1)} s. Converted: about ${mb(estimateConvertedBytes(end - start, probe))} at up to ${CONVERT.targetWidth} px, ${(end - start).toFixed(1)} s.`;
+    };
+    body.append(list);
+    if (advice.trim) {
+      const row = document.createElement("div");
+      row.className = "wam-convert-trim";
+      const s = field("Start", 0, probe.seconds);
+      const l = field("Length", Math.min(probe.seconds, VIDEO_LIMITS.softSeconds).toFixed(1), probe.seconds);
+      startIn = s.input;
+      lenIn = l.input;
+      startIn.setAttribute("data-convert-start", "");
+      lenIn.setAttribute("data-convert-length", "");
+      startIn.addEventListener("input", updateEstimate);
+      lenIn.addEventListener("input", updateEstimate);
+      row.append(s.wrap, " ", l.wrap);
+      body.append(row);
+    }
+    body.append(estimate);
+    updateEstimate();
+    const choice = await choicePopover(`Convert "${file.name}" before loading?`, {
+      body,
+      dismissValue: null,
+      choices: [
+        { label: "Cancel", value: null, attr: "data-convert-cancel" },
+        { label: "Keep original", value: "keep", attr: "data-convert-keep", disabled: !advice.canKeep },
+        { label: "Convert", value: "convert", attr: "data-convert-ok", tone: "accent" },
+      ],
+    });
+    if (choice === "keep") return { convert: false };
+    if (choice !== "convert") return null;
+    const { start, end } = range();
+    const trimmed = start > 0 || end < probe.seconds;
+    return { convert: true, ...(trimmed ? { start, end } : {}) };
+  }
+
+  /** Convert with progress over the picture; resolves the converted File, or null on failure. */
+  async _convertDropped(file, { start, end } = {}) {
+    let lastPct = -1;
+    const show = (p) => {
+      const pct = Math.floor(p * 100);
+      if (pct === lastPct) return; // one update per whole percent
+      lastPct = pct;
+      this._renderClipStatus({ level: "loading", message: `Converting… ${pct}%`, progress: p });
+    };
+    show(0);
+    try {
+      const out = await convertClip(file, { start, end, onProgress: show });
+      const stem = String(file.name || "clip").replace(/\.[a-z0-9]{1,5}$/i, "");
+      return new File([out.bytes], stem + out.ext, { type: out.mime });
+    } catch (err) {
+      console.warn("[VideoSlicer] Conversion failed:", err);
+      this._renderClipStatus({ level: "error", message: `Couldn't convert: ${err?.message || err}` });
+      return null;
     }
   }
 
@@ -676,6 +731,7 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
   }
 }
 
+WebAudioVideoSlicerControls.LIBRARY_KIND = "video";
 if (!customElements.get("wam-video-slicer-controls")) {
   customElements.define("wam-video-slicer-controls", WebAudioVideoSlicerControls);
 }

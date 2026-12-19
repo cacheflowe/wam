@@ -66,6 +66,10 @@ function injectConfirmPopoverCSS() {
       font-size: 0.72rem;
       line-height: 1.35;
     }
+    .wam-convert-body ul { margin: 0; padding-left: 1.1em; }
+    .wam-convert-body li { margin: 0 0 4px; }
+    .wam-convert-trim { display: flex; gap: 10px; margin-top: 6px; }
+    .wam-convert-estimate { margin: 6px 0 0; color: var(--wam-text-secondary, #9aa3b8); }
     .wam-confirm-actions {
       display: flex;
       justify-content: flex-end;
@@ -313,6 +317,33 @@ export function promptPopover(
           input.removeEventListener("keydown", onInputKey);
         },
       };
+    },
+  });
+}
+
+/**
+ * Show a non-blocking popover with several choices and optional body content.
+ * Resolves the chosen `value`, or `dismissValue` on Escape / light-dismiss.
+ * @param {string} message
+ * @param {{ body?: HTMLElement, choices: { label: string, value: any, tone?: string, attr?: string, disabled?: boolean }[],
+ *   dismissValue?: any, anchor?: Element, focusIndex?: number }} opts
+ */
+export function choicePopover(message, { body = null, choices = [], dismissValue = null, anchor = null, focusIndex = choices.length - 1 } = {}) {
+  return openPopover({
+    role: "dialog",
+    message,
+    bodyEl: body,
+    anchor,
+    dismissValue,
+    setup: ({ actions, finish }) => {
+      const buttons = choices.map((c) => {
+        const btn = makeButton(c.label, { attr: c.attr, tone: c.tone ?? null });
+        btn.disabled = !!c.disabled;
+        btn.addEventListener("click", () => finish(c.value));
+        actions.append(btn);
+        return btn;
+      });
+      return { focusEl: () => buttons[focusIndex]?.focus({ preventScroll: true }) };
     },
   });
 }

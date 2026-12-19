@@ -6,7 +6,7 @@ How sounds and video clips get into wam's sample instruments, where they're stor
 
 | Instrument | Library folders | Its own drop / load | Page drop / paste |
 |---|---|---|---|
-| Sampler | every audio folder | drop audio anywhere on the panel; **LOAD** button | an audio file adds a new Sampler; paste loads into the focused one |
+| Sampler | every audio folder (incl. Dropped) | drop audio anywhere on the panel; **LOAD** button | an audio file adds a new Sampler; paste loads into the focused one |
 | Break Slicer | loop folders (`loop`/`break`/`vocal` ids) | drop audio anywhere on the panel | paste loads into the focused one |
 | Loop Player | loop folders | drop audio anywhere on the panel | paste loads into the focused one |
 | Granular | every audio folder | — (pick from the dropdowns) | — |
@@ -22,6 +22,16 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 4. **Drop on the page (playground).** A file dropped anywhere that doesn't take it itself adds a track: audio → a new **Sampler** per file (15 MB limit), video → a new **Video Slicer** per file. The track is named after the file. The full-window overlay shows while dragging, and stays hidden over a panel that will take that kind of file itself (video over a Video Slicer, audio over a Break Slicer stage).
 5. **Paste (playground, Ctrl+V / ⌘V).** Copy a file in the file manager and paste into the page (not into a text field). If the focused track takes that kind of file, it loads there; otherwise a video adds a new Video Slicer and audio a new Sampler. Browsers only expose copied *files* this way; copied audio or video *data* from another app (not a file) isn't supported.
 
+## Converting video (asks first)
+
+Before a dropped / LOAD-picked / pasted clip is embedded, the Video Slicer looks at it (no decoding) and asks whether to convert it when:
+
+- **this browser can't play it** (often HEVC from phones; "Keep original" is then disabled),
+- **it's over 20 s or 8 MB** (Start / Length fields let you trim a long clip; clips over the hard limit can come in this way), or
+- **it's much bigger than needed:** wider than 640 px or over ~400 KB per second, and the copy would be clearly smaller.
+
+The dialog shows why, the current size and the estimated result; **Cancel**, **Keep original**, or **Convert**. Converting makes an MP4 (H.264 + AAC) at most 640 px wide (WebM VP9 + Opus where MP4 can't be encoded), never above the source's own bitrate; progress shows over the picture. Audio samples are never converted (they stay WAV, see [media-tools.md](../exec-plans/active/media-tools.md)).
+
 ## Limits
 
 - **Audio, page drop:** 15 MB per file (`MAX_DROP_BYTES` in `_importDroppedAudioFiles`).
@@ -30,7 +40,7 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 
 ## Where a loaded file lives
 
-- **In the dev library (Video Slicer, dev server):** **TO LIBRARY** (shown while the clip is embedded) writes the clip into `_assets/video/` and switches the track to that library file, so the song stops embedding it. Saving the song to the repo or building embeds it again (`wam-song-samples.js`), like any library sample. Same name and bytes reuse the file; a different file gets `-2`, `-3`, …
+- **In the dev library (dev server):** **TO LIBRARY** (shown while a dropped file is embedded) writes it into the library and switches the track to the library file, so the song stops embedding it: video → `_assets/video/`, audio (Sampler, Break Slicer, Loop Player; `.wav .mp3 .ogg .flac` only) → `_assets/samples/dropped/` (the "Dropped" folder, offered to every audio instrument). Saving the song to the repo or building embeds it again (`wam-song-samples.js`), like any library sample. Same name and bytes reuse the file; a different file gets `-2`, `-3`, …
 - **In the song.** A dropped / pasted / LOAD-picked file is embedded in the instrument's state as `fileData` (a base64 `data:` URL) next to `{ folder, file }`. Song downloads and share links come from the live state, so they carry the file inline and open anywhere.
 - **In the browser.** The autosave and saved songs keep each embedded file once in the `wam` IndexedDB (`media` store, keyed by content hash) and store only a `wam-media:<hash>` reference, so big clips don't bloat every save. Loading inlines the references again. The Songs panel shows how much browser storage is used.
 - Frames and decoded audio are never saved; they're rebuilt when the clip loads.
@@ -43,7 +53,8 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 | Panel drop for every sample instrument | `wirePanelFileDrop` / `dragCarries` in [ui/file-drop.js](../../src/web-audio/ui/file-drop.js); each Controls' `loadDroppedFile(file)` (Sampler, Loop Player, Break Slicer `_wirePanelDrop`, Video Slicer override) |
 | Video Slicer LOAD, clip load, decode progress | `_buildLoadButton`, `loadDroppedClip`, `_reportDecodeProgress` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `progress` on [ui/video-surface.js](../../src/web-audio/ui/video-surface.js) |
 | Embedding a file in the picker | `SampleFolderPicker.loadEmbedded` ([ui/sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) → `loadEmbeddedSample` |
-| Save a dropped clip to the dev library | `saveClipToLibrary` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js), [global/media-library.js](../../src/web-audio/global/media-library.js), [vite-plugins/wam-media-store.js](../../vite-plugins/wam-media-store.js); `rekeySample` in [global/sample-folders.js](../../src/web-audio/global/sample-folders.js) |
+| Save a dropped file to the dev library | [ui/library-save.js](../../src/web-audio/ui/library-save.js) (`installLibrarySave`: TO LIBRARY on every sample instrument), [global/media-library.js](../../src/web-audio/global/media-library.js), [vite-plugins/wam-media-store.js](../../vite-plugins/wam-media-store.js); `rekeySample` in [global/sample-folders.js](../../src/web-audio/global/sample-folders.js) |
+| Convert / shrink before loading | [global/video-convert.js](../../src/web-audio/global/video-convert.js) (`probeClip`, `conversionAdvice`, `convertClip`); `_askConvert` / `_convertDropped` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `choicePopover` in [ui/confirm-popover.js](../../src/web-audio/ui/confirm-popover.js) |
 | Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
 | Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
 | Media references in browser storage | [global/storage/media-store.js](../../src/web-audio/global/storage/media-store.js) |
