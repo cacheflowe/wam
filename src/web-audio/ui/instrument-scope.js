@@ -2,6 +2,7 @@
  * <wam-instrument-scope> — a visualization band for one instrument panel:
  * what the sound is doing and why. Views (scope-views/views.js):
  *   Scope  — the wave, held still by locking to the played note
+ *   Wave   — a scrolling waveform, like looking at the sample
  *   Filter — live spectrum + the filter's response curve
  *   Env    — the envelope from the current settings, a dot per heard note
  *
@@ -11,10 +12,13 @@
  *   panel.prepend(scope);
  *   scope.bind(controls);   // reads controls._instrument / _ctx / _channel / _color
  *
- * Audio comes from a dry tap (`channel.input`, before the FX), made only while
- * the band is open. Notes come from the panel's NOTE_OUT events. It draws on
+ * Audio comes from a tap made only while the band is open: **Post** (default) after
+ * the FX chain and before the fader (`channel.preFader`, what you hear at any
+ * volume), or **Pre** on the dry instrument (`channel.input`). Notes come from the panel's NOTE_OUT events. It draws on
  * the shared frame loop only while open, connected, laid out and on screen.
- * Open / closed and the chosen view are remembered per device (localStorage).
+ * Open / closed is the panel's Scope toggle (saved per track with the song, like
+ * Ctrl / FX / Seq); closed hides the band. The chosen view is remembered per device
+ * (localStorage).
  */
 import { Events } from "../global/events.js";
 import { addFrameClient } from "./frame-loop.js";
@@ -28,9 +32,9 @@ const MAX_DPR = 2;
 function loadPrefs() {
   try {
     const p = JSON.parse(globalThis.localStorage?.getItem?.(SCOPE_STORAGE_KEY) ?? "null");
-    if (p && typeof p === "object") return { open: p.open !== false, view: String(p.view ?? "scope") };
+    if (p && typeof p === "object") return { view: String(p.view ?? "scope"), tap: p.tap === "pre" ? "pre" : "post" };
   } catch {}
-  return { open: true, view: "scope" };
+  return { view: "scope", tap: "post" };
 }
 
 function savePrefs(prefs) {
@@ -46,7 +50,7 @@ const CSS = /* css */ `
     border-radius: var(--wam-radius-section, 5px);
     background: var(--wam-bg-section, rgba(255, 255, 255, 0.02));
   }
-  .wam-section-top[data-hide-ctrl] > wam-instrument-scope { display: none; }
+  wam-instrument-scope[data-closed] { display: none; }
   wam-instrument-scope .wam-scope-head {
     display: flex; align-items: center; gap: 6px; padding: 3px 6px;
   }
@@ -55,8 +59,8 @@ const CSS = /* css */ `
     color: var(--wam-text-muted, rgba(255, 255, 255, 0.5)); flex: 1 1 auto;
   }
   wam-instrument-scope .wam-scope-chips { display: inline-flex; }
-  wam-instrument-scope .wam-scope-chips button,
-  wam-instrument-scope .wam-scope-toggle {
+  wam-instrument-scope .wam-scope-tap { margin-left: 4px; }
+  wam-instrument-scope .wam-scope-chips button {
     all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
     height: var(--wam-btn-h-xs, 20px); padding: 0 7px; font-size: 0.66rem; line-height: 18px;
     border: 1px solid var(--wam-border-ctrl, #333); color: var(--wam-text-pill, #7c8499);
@@ -70,10 +74,7 @@ const CSS = /* css */ `
     border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
     position: relative; z-index: 1;
   }
-  wam-instrument-scope .wam-scope-toggle { border-radius: var(--wam-radius-ctrl, 4px); }
-  wam-instrument-scope[data-closed] .wam-scope-chips { display: none; }
   wam-instrument-scope canvas { display: block; width: 100%; height: 96px; }
-  wam-instrument-scope[data-closed] canvas { display: none; }
   @media (max-width: 600px) { wam-instrument-scope canvas { height: 72px; } }
 `;
 
@@ -102,7 +103,8 @@ export default class WebAudioInstrumentScope extends HTMLElement {
   constructor() {
     super();
     this._ctrl = null;
-    this._dry = null;
+    this._an = null; // the analyser on the tapped node
+    this._tapNode = null;
     this._time = null;
     this._freq = null;
     this._notes = [];
@@ -111,8 +113,9 @@ export default class WebAudioInstrumentScope extends HTMLElement {
     this._inViewport = true;
     this._built = false;
     const prefs = loadPrefs();
-    this._open = prefs.open;
+    this._open = true; // panels drive this through their Scope toggle (saved per track)
     this._viewId = prefs.view;
+    this._tapPoint = prefs.tap;
   }
 
   connectedCallback() {
@@ -154,7 +157,20 @@ export default class WebAudioInstrumentScope extends HTMLElement {
 
   set view(id) {
     this._viewId = id;
-    savePrefs({ open: this._open, view: id });
+    savePrefs({ view: id, tap: this._tapPoint });
+    this._renderChips();
+  }
+
+  /** Where the audio views listen: "post" (after FX, before the fader) or "pre" (dry). */
+  get tap() {
+    return this._tapPoint;
+  }
+
+  set tap(point) {
+    this._tapPoint = point === "pre" ? "pre" : "post";
+    savePrefs({ view: this._viewId, tap: this._tapPoint });
+    this._releaseTap(); // re-tapped on the next frame
+    this._memo = {};
     this._renderChips();
   }
 
@@ -164,7 +180,6 @@ export default class WebAudioInstrumentScope extends HTMLElement {
 
   set open(on) {
     this._open = !!on;
-    savePrefs({ open: this._open, view: this._viewId });
     this._sync();
   }
 
@@ -191,11 +206,9 @@ export default class WebAudioInstrumentScope extends HTMLElement {
     title.textContent = "Scope";
     this._chips = document.createElement("span");
     this._chips.className = "wam-scope-chips";
-    this._toggle = document.createElement("button");
-    this._toggle.type = "button";
-    this._toggle.className = "wam-scope-toggle";
-    this._toggle.addEventListener("click", () => (this.open = !this.open));
-    head.append(title, this._chips, this._toggle);
+    this._tapChips = document.createElement("span");
+    this._tapChips.className = "wam-scope-chips wam-scope-tap";
+    head.append(title, this._chips, this._tapChips);
     this._canvas = document.createElement("canvas");
     this.append(head, this._canvas);
     this._renderChips();
@@ -203,6 +216,21 @@ export default class WebAudioInstrumentScope extends HTMLElement {
 
   _renderChips() {
     if (!this._chips) return;
+    this._tapChips.replaceChildren(
+      ...[
+        ["pre", "Pre", "Dry instrument, before the FX"],
+        ["post", "Post", "After the FX, before the volume fader (what you hear)"],
+      ].map(([id, label, title]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.title = title;
+        b.dataset.scopeTap = id;
+        b.toggleAttribute("data-active", id === this._tapPoint);
+        b.addEventListener("click", () => (this.tap = id));
+        return b;
+      }),
+    );
     const current = this.view;
     this._chips.replaceChildren(
       ...this.views.map((v) => {
@@ -221,8 +249,6 @@ export default class WebAudioInstrumentScope extends HTMLElement {
   _sync() {
     if (!this._built) return;
     this.toggleAttribute("data-closed", !this._open);
-    this._toggle.textContent = this._open ? "▾" : "▸";
-    this._toggle.title = this._open ? "Hide the scope" : "Show the scope";
     if (this._open && this.isConnected && this._ctrl?._instrument) this._start();
     else {
       this._stop();
@@ -245,28 +271,31 @@ export default class WebAudioInstrumentScope extends HTMLElement {
     this._stopFrames = null;
   }
 
-  /** Dry (pre-FX) analyser on the channel input, made on first use. */
+  /** Analyser on the tap point (post-FX pre-fader, or the dry channel input), made on first use. */
   _tap() {
-    if (this._dry) return this._dry;
+    if (this._an) return this._an;
     const ctx = this._ctrl?._ctx;
-    const input = this._ctrl?._channel?.input;
-    if (!ctx || !input) return null;
+    const ch = this._ctrl?._channel;
+    const node = this._tapPoint === "pre" ? ch?.input : (ch?.preFader ?? ch?.input);
+    if (!ctx || !node) return null;
     const an = ctx.createAnalyser();
     an.fftSize = FFT_SIZE;
     an.smoothingTimeConstant = 0.75;
-    input.connect(an);
-    this._dry = an;
+    node.connect(an);
+    this._an = an;
+    this._tapNode = node;
     this._time = new Float32Array(an.fftSize);
     this._freq = new Float32Array(an.frequencyBinCount || an.fftSize / 2);
     return an;
   }
 
   _releaseTap() {
-    if (!this._dry) return;
+    if (!this._an) return;
     try {
-      this._ctrl?._channel?.input?.disconnect(this._dry);
+      this._tapNode?.disconnect(this._an);
     } catch {}
-    this._dry = null;
+    this._an = null;
+    this._tapNode = null;
   }
 
   _fit() {

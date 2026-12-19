@@ -48,6 +48,7 @@ export class SerializationControls {
         ctrl: !this._topSection?.hasAttribute("data-hide-ctrl"),
         fx: !this._topSection?.hasAttribute("data-hide-fx"),
         seq: !this._seqSection?.hasAttribute("data-hidden"),
+        ...(this._scope ? { scope: !!this._scope.open } : {}),
       },
     };
     this._serializeSequencer(obj);
@@ -140,6 +141,8 @@ export class SerializationControls {
       this._applyTopSectionPart("ctrl", ctrlVisible);
       this._applyTopSectionPart("fx", fxVisible);
       this._applyPanel(this._seqSection, this._seqBtn, obj.sections.seq ?? true);
+      // Saves from before the Scope toggle showed the scope whenever Ctrl was open.
+      if (this._scope) this._applyTopSectionPart("scope", obj.sections.scope ?? ctrlVisible);
     }
   }
   /** Restore a single param. Override for special handling (e.g. oscType → wave buttons). */

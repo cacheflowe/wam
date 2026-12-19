@@ -666,7 +666,7 @@ export function injectControlsCSS() {
       min-width: 38px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px; font-size: 0.64rem; text-align: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
-      flex: 0 0 128px; min-width: 128px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
+      flex: 0 0 172px; min-width: 172px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn {
       height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: 0.64rem;
@@ -674,7 +674,9 @@ export function injectControlsCSS() {
     .wam-channel-strip[data-instrument-strip] .wam-strip-remove-btn {
       flex: 0 0 20px; width: 20px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0; margin: 0; text-align: center;
     }
-    [data-no-sequencer] .wam-strip-nav-group .wam-toggle-btn:nth-child(2) { display: none; }
+    [data-no-sequencer] .wam-strip-nav-group .wam-toggle-btn[data-panel="seq"] { display: none; }
+    /* Instruments without a scope keep an invisible Scope slot so the toggle columns line up. */
+    .wam-strip-nav-group .wam-toggle-btn[data-placeholder] { visibility: hidden; pointer-events: none; }
     @media (pointer: coarse), (max-width: 640px) {
       .wam-channel-strip[data-instrument-strip] { min-height: 36px; padding: 3px 8px; }
       .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 64px; width: auto; }
@@ -716,6 +718,7 @@ export function injectControlsCSS() {
       }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] { flex-wrap: wrap; }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; margin-left: auto; }
+      .wam-strip-nav-group .wam-toggle-btn[data-placeholder] { display: none; }
     }
     /* ---- Expanded / collapsed ---- */
     /* Sections are hidden via data-hidden (setAllPanels). data-collapsed only

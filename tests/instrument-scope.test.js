@@ -150,7 +150,7 @@ describe("scope math", () => {
 
 describe("<wam-instrument-scope> in a panel", () => {
   let n = 0;
-  const mount = (Instrument, Controls) => {
+  const mount = (Instrument, Controls, { open = true } = {}) => {
     const tag = `scope-test-${++n}`;
     customElements.define(tag, class extends Controls {
       _createFxUnit() {
@@ -161,6 +161,7 @@ describe("<wam-instrument-scope> in a panel", () => {
     const ctrl = document.createElement(tag);
     document.body.appendChild(ctrl);
     ctrl.bind(new Instrument(ctx), ctx, {});
+    if (open) ctrl.setAllPanels(true); // opening a track opens its scope too
     return ctrl;
   };
 
@@ -179,20 +180,75 @@ describe("<wam-instrument-scope> in a panel", () => {
     expect(mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope")).toBeNull();
   });
 
-  it("taps the dry channel input only while open; closing stops drawing and remembers the choice", () => {
+  it("header toggles follow the panel order: Ctrl, FX, Seq, then Scope (a hidden slot without a scope)", () => {
+    const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
+    const order = (ctrl) => [...ctrl.querySelectorAll(".wam-strip-nav-group .wam-toggle-btn")].map((b) => b.dataset.panel);
+    expect(order(acid)).toEqual(["ctrl", "fx", "seq", "scope"]);
+    expect(acid._scopeBtn.hasAttribute("data-active")).toBe(true);
+    const kick = mount(WebAudioPercKick, WebAudioPercKickControls);
+    expect(order(kick)).toEqual(["ctrl", "fx", "seq", "scope"]);
+    expect(kick._scopeBtn).toBeNull();
+    expect(kick.querySelector('[data-panel="scope"]').hasAttribute("data-placeholder")).toBe(true);
+  });
+
+  it("starts closed with the rest of the panel and follows expand / collapse", () => {
+    const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls, { open: false });
+    const scope = acid.querySelector("wam-instrument-scope");
+    expect(scope.open).toBe(false);
+    expect(scope.running).toBe(false);
+    acid.setAllPanels(true);
+    expect(scope.running).toBe(true);
+    acid.setAllPanels(false);
+    expect(scope.open).toBe(false);
+    expect(acid._topSection.hasAttribute("data-hidden")).toBe(true);
+  });
+
+  it("taps the dry channel input only while open; the Scope toggle closes it and saves with the track", () => {
     const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
     const scope = acid.querySelector("wam-instrument-scope");
     expect(scope.running).toBe(true);
     const before = frameClientCount();
     scope._source.timeData(); // first read makes the tap
-    expect(scope._dry).toBeTruthy();
-    scope.querySelector(".wam-scope-toggle").click();
+    expect(scope._an).toBeTruthy();
+    acid._scopeBtn.click();
     expect(scope.open).toBe(false);
+    expect(scope.hasAttribute("data-closed")).toBe(true);
+    expect(acid._scopeBtn.hasAttribute("data-active")).toBe(false);
     expect(scope.running).toBe(false);
-    expect(scope._dry).toBeNull();
+    expect(scope._an).toBeNull();
     expect(frameClientCount()).toBe(before - 1);
-    expect(JSON.parse(localStorage.getItem(SCOPE_STORAGE_KEY)).open).toBe(false);
-    expect(mount(WebAudioSynthAcid, WebAudioSynthAcidControls).querySelector("wam-instrument-scope").open).toBe(false);
+    // Ctrl / FX still open, so the row stays; the choice is per track, saved with the song.
+    expect(acid._topSection.hasAttribute("data-hidden")).toBe(false);
+    const saved = acid.toJSON();
+    expect(saved.sections.scope).toBe(false);
+    const other = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
+    expect(other.querySelector("wam-instrument-scope").open).toBe(true);
+    other.fromJSON(saved);
+    expect(other.querySelector("wam-instrument-scope").open).toBe(false);
+    // Older saves without the flag: the scope follows Ctrl.
+    other.fromJSON({ ...saved, sections: { ctrl: true, fx: false, seq: true } });
+    expect(other.querySelector("wam-instrument-scope").open).toBe(true);
+    // Only Scope open: the row stays visible.
+    acid._ctrlBtn.click();
+    acid._fxBtn?.click();
+    acid._scopeBtn.click();
+    expect(acid._topSection.hasAttribute("data-hide-ctrl")).toBe(true);
+    expect(acid._topSection.hasAttribute("data-hidden")).toBe(false);
+  });
+
+  it("listens after the FX (pre-fader) by default; Pre switches to the dry input and is remembered", () => {
+    const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
+    const scope = acid.querySelector("wam-instrument-scope");
+    expect(scope.tap).toBe("post");
+    scope._source.timeData();
+    expect(scope._tapNode).toBe(acid._channel.preFader);
+    scope.querySelector('[data-scope-tap="pre"]').click();
+    expect(scope.tap).toBe("pre");
+    expect(scope._an).toBeNull(); // re-tapped on the next read
+    scope._source.timeData();
+    expect(scope._tapNode).toBe(acid._channel.input);
+    expect(JSON.parse(localStorage.getItem(SCOPE_STORAGE_KEY)).tap).toBe("pre");
+    expect(mount(WebAudioSynthAcid, WebAudioSynthAcidControls).querySelector("wam-instrument-scope").tap).toBe("pre");
   });
 
   it("picks a view, keeps notes from the panel, and survives being moved", () => {

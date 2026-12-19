@@ -60,6 +60,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlBtn = null;
     this._seqBtn = null;
     this._fxBtn = null;
+    this._scopeBtn = null;
     this._seqSection = null;
     this._seqControls = null;
     // Jam button and bound key
@@ -197,6 +198,8 @@ export class WebAudioControlsBase extends HTMLElement {
     this._scope ??= document.createElement("wam-instrument-scope");
     this._topSection.insertBefore(this._scope, this._topControls);
     this._scope.bind(this);
+    // Starts with the rest of the panel: hidden until the track is opened.
+    this._applyTopSectionPart("scope", !this._topSection.hasAttribute("data-hidden"));
   }
 
   _initChannelStrip(instrument, ctx, options) {
@@ -267,17 +270,31 @@ export class WebAudioControlsBase extends HTMLElement {
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
 
-    const mkToggle = (label, tooltip) => {
+    const mkToggle = (label, tooltip, panel) => {
       const btn = document.createElement("button");
       btn.className = "wam-toggle-btn";
       btn.textContent = label;
+      btn.dataset.panel = panel;
       btn.setAttribute("data-tooltip", tooltip);
       return btn;
     };
-    this._ctrlBtn = mkToggle("Ctrl", "Show/hide instrument parameters");
-    this._seqBtn = mkToggle("Seq", "Show/hide step sequencer");
-    this._fxBtn = mkToggle("FX", "Show/hide effects chain");
-    strip.navGroup.append(this._ctrlBtn, this._seqBtn, this._fxBtn);
+    // Same order as the panel: Ctrl sections, FX, Seq; then the scope band.
+    this._ctrlBtn = mkToggle("Ctrl", "Show/hide instrument parameters", "ctrl");
+    this._fxBtn = mkToggle("FX", "Show/hide effects chain", "fx");
+    this._seqBtn = mkToggle("Seq", "Show/hide step sequencer", "seq");
+    const scopeBtn = mkToggle("Scope", "Show/hide the instrument scope", "scope");
+    if (this.constructor.SCOPE) {
+      this._scopeBtn = scopeBtn;
+    } else {
+      // Invisible placeholder: keeps the toggle columns lined up down the rack.
+      this._scopeBtn = null;
+      scopeBtn.dataset.placeholder = "";
+      scopeBtn.disabled = true;
+      scopeBtn.tabIndex = -1;
+      scopeBtn.setAttribute("aria-hidden", "true");
+      scopeBtn.removeAttribute("data-tooltip");
+    }
+    strip.navGroup.append(this._ctrlBtn, this._fxBtn, this._seqBtn, scopeBtn);
 
     const waveform = document.createElement("wam-waveform");
     strip.vizGroup.appendChild(waveform);
@@ -331,6 +348,14 @@ export class WebAudioControlsBase extends HTMLElement {
     this._fxBtn.addEventListener("click", () => {
       const opening = this._topSection.hasAttribute("data-hide-fx");
       this._applyTopSectionPart("fx", opening);
+      if (opening) focusIfOpening();
+      syncCollapsed();
+      this._emitChange();
+    });
+    this._scopeBtn?.addEventListener("click", () => {
+      if (!this._scope) return;
+      const opening = !this._scope.open;
+      this._applyTopSectionPart("scope", opening);
       if (opening) focusIfOpening();
       syncCollapsed();
       this._emitChange();
@@ -767,31 +792,39 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   /**
-   * Show/hide the Ctrl or FX subset of the shared top section and sync its
-   * toggle button. data-hidden on the row itself is derived from both flags —
-   * the row (border/padding) only fully collapses once both are hidden.
-   * @param {"ctrl"|"fx"} kind
+   * Show/hide one part of the shared top section (the Ctrl sections, the FX
+   * unit, or the scope band) and sync its toggle button. data-hidden on the row
+   * itself is derived: the row (border/padding) only fully collapses once every
+   * part is hidden.
+   * @param {"ctrl"|"fx"|"scope"} kind
    * @param {boolean} visible
    */
   _applyTopSectionPart(kind, visible) {
     if (!this._topSection) return;
-    const attr = kind === "ctrl" ? "data-hide-ctrl" : "data-hide-fx";
-    const btn = kind === "ctrl" ? this._ctrlBtn : this._fxBtn;
-    this._topSection.toggleAttribute(attr, !visible);
-    btn?.toggleAttribute("data-active", visible);
-    const bothHidden = this._topSection.hasAttribute("data-hide-ctrl") && this._topSection.hasAttribute("data-hide-fx");
-    this._topSection.toggleAttribute("data-hidden", bothHidden);
+    if (kind === "scope") {
+      if (!this._scope) return;
+      this._scope.open = visible;
+      this._scopeBtn?.toggleAttribute("data-active", visible);
+    } else {
+      const attr = kind === "ctrl" ? "data-hide-ctrl" : "data-hide-fx";
+      const btn = kind === "ctrl" ? this._ctrlBtn : this._fxBtn;
+      this._topSection.toggleAttribute(attr, !visible);
+      btn?.toggleAttribute("data-active", visible);
+    }
+    const allHidden = this._topSection.hasAttribute("data-hide-ctrl") && this._topSection.hasAttribute("data-hide-fx") && !this._scope?.open;
+    this._topSection.toggleAttribute("data-hidden", allHidden);
     this._masonry.schedule();
   }
 
   /**
-   * Show or hide all sections (Ctrl+FX row, Seq) at once. Used to emphasize
+   * Show or hide all sections (Ctrl + FX + scope row, Seq) at once. Used to emphasize
    * the focused instrument (expand all) and de-emphasize the rest (collapse
    * all) so the active one stands out.
    */
   setAllPanels(visible) {
     this._applyTopSectionPart("ctrl", visible);
     this._applyTopSectionPart("fx", visible);
+    this._applyTopSectionPart("scope", visible);
     this._applyPanel(this._seqSection, this._seqBtn, visible);
   }
 
