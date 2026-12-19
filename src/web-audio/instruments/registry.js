@@ -10,7 +10,7 @@
  *   options       constructor options (2nd arg) — omit for the class default
  *   fx            default FX settings for the controls' FX unit (bpm is added at bind)
  *   sequenced     true → driven by Controls.step() (pattern tracks); false → owns its timing
- *   samples       sample-based types: { folders: "all" | "loops", folder } — which library folders
+ *   samples       sample-based types: { folders: "all" | "loops" | "video", folder } — which library folders
  *                 the Folder dropdown offers, and the folder a new track starts in
  *   hidden        kept so old songs load, not shown in "+ Add Instrument"
  *   replacedBy    hidden legacy id → the type it loads as (`migrateInstrument`)
@@ -34,6 +34,7 @@ import WebAudioSynthBlipFX from "./synth-blipfx.js";
 import WebAudioLoopPlayer from "./sample-looper.js";
 import WebAudioSamplePlayer from "./sample-player.js";
 import WebAudioSampleSlicer from "./sample-slicer.js";
+import WebAudioVideoSlicer from "./video-slicer.js";
 import WebAudioVocoderFx from "../fx/fx-vocoder.js";
 import { filterFolders } from "../global/sample-folders.js";
 import { INSTRUMENT_GUIDES } from "./descriptions.js";
@@ -94,6 +95,10 @@ const RAW_INSTRUMENTS = [
   {
     id: "slicer", label: "Break Slicer", color: "#4f8", Instrument: WebAudioSampleSlicer, controlsTag: "wam-sample-slicer-controls",
     sequenced: true, samples: { folders: "loops", folder: "09-breaks" },
+  },
+  {
+    id: "video-slicer", label: "Video Slicer", color: "#f6c", Instrument: WebAudioVideoSlicer, controlsTag: "wam-video-slicer-controls",
+    sequenced: true, samples: { folders: "video", folder: "video" },
   },
   SAMPLER_DEF,
   {

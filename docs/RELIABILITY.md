@@ -17,6 +17,11 @@
 **Cause:** a missing file or a suspended context. The playground globs local `/_assets/samples/...` (git-ignored) when present, and otherwise falls back to the files in `public/audio/samples/{breaks,perc-loops,kicks,snares,hits,vocals}` (`samplesConfig` in `src/app/playground.js`).
 **Surfacing:** a failed file load in the looper dispatches a bubbling `controls-error` event.
 
+### 3b. Video clip won't load (Video Slicer)
+**Symptom:** the picture says "This browser can't decode this video (…)", "Clip too big", or "No video track".
+**Cause:** the browser has no WebCodecs decoder for the clip's codec (HEVC phone clips are the usual case; WebCodecs itself is missing in older Safari), or the clip is over the hard limit (30 s / 48 MB). Decoded frames cost ~6.6 MB per clip second at 320 px, so the limits are about memory, not file size alone.
+**Fix:** re-encode to H.264 / AAC MP4 (or VP9 / Opus WebM) and keep clips under ~20 s. Dropped clips are embedded in the song; one over ~3 MB is too big for the playground's localStorage autosave (the panel warns), so save the song to a file. Browsers checked so far: Chrome desktop only ([video-slicer.md](exec-plans/active/video-slicer.md)).
+
 ### 4. Visual step indicator lags under load
 The sequencer's `setInterval` lookahead has a few ms of jitter, and UI updates are timed against `ctx.currentTime`. Audio is unaffected, since everything is scheduled on the audio timeline; only the indicator can drift. This is acceptable at normal tempos.
 
@@ -100,4 +105,4 @@ To reinstate offline support, restore the caching worker from git history, but u
 - **Status:** tested in desktop Chrome with `?mediaRoute=element`. Behavior on an actual iPhone (locked screen, background, Control Center) is [UNVERIFIED]. If timers stall completely in the background, the next step is driving the sequencer tick from a Web Worker.
 
 ## Browser support
-Needs Web Audio with AudioWorklet, Custom Elements, and ES2022 class features (private fields). Hardware features also need Web MIDI with sysex. Tested versions: [UNVERIFIED] (the old doc claimed Chrome 120+, Firefox 120+, Safari 17+).
+Needs Web Audio with AudioWorklet, Custom Elements, and ES2022 class features (private fields). Hardware features also need Web MIDI with sysex. The Video Slicer also needs WebCodecs (`VideoDecoder` / `AudioDecoder`); without it the instrument loads but can't decode clips. Tested versions: [UNVERIFIED] (the old doc claimed Chrome 120+, Firefox 120+, Safari 17+).

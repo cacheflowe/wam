@@ -122,6 +122,8 @@ const FALLBACK_FOLDERS = [
   ["10-perc-loops", "Perc Loops", "audio/samples/perc-loops/", ["FX_Loops_058_loop_4_.wav", "FX_Loops_068_loop_4_.wav"]],
   ["11-vocals", "Vocals", "audio/samples/vocals/", ["eek-a-mouse-loop-8.wav"]],
 ].map(([id, label, dir, files]) => ({ id, label, melodic: false, files: buildFallbackSamples(dir, files) }));
+// Video Slicer clips (only the Video Slicer offers `video: true` folders).
+FALLBACK_FOLDERS.push({ id: "video", label: "Video", melodic: false, video: true, files: [{ label: "Beat Pattern", file: "video/beat-pattern-loop-8.mp4" }] });
 
 /** The sample folder library every sample instrument picks from; replaced by the dev manifest when available. */
 let sampleFolders = FALLBACK_FOLDERS;

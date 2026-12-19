@@ -14,6 +14,7 @@ import WebAudioSynthWestCoast from "../src/web-audio/instruments/synth-westcoast
 import WebAudioSynthNeuro from "../src/web-audio/instruments/synth-neuro.js";
 import WebAudioSynthGranular from "../src/web-audio/instruments/synth-granular.js";
 import WebAudioSampleSlicer from "../src/web-audio/instruments/sample-slicer.js";
+import WebAudioVideoSlicer from "../src/web-audio/instruments/video-slicer.js";
 
 // ---- Instrument registry: [Class, defaultPreset, hasPresets] ----
 const INSTRUMENTS = [
@@ -31,6 +32,7 @@ const INSTRUMENTS = [
   [WebAudioSynthNeuro,     "Default", true],
   [WebAudioSynthGranular,  "Default", true],
   [WebAudioSampleSlicer,   "Default", true],
+  [WebAudioVideoSlicer,    "Default", true],
 ];
 
 function makeCtx() {

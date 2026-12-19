@@ -25,6 +25,7 @@ import WebAudioSynth808, { WebAudioSynth808Controls } from "../src/web-audio/ins
 import WebAudioSynthBlipFX, { WebAudioSynthBlipFXControls } from "../src/web-audio/instruments/synth-blipfx.js";
 import WebAudioSamplePlayer, { WebAudioSamplePlayerControls } from "../src/web-audio/instruments/sample-player.js";
 import WebAudioSampleSlicer, { WebAudioSampleSlicerControls } from "../src/web-audio/instruments/sample-slicer.js";
+import WebAudioVideoSlicer, { WebAudioVideoSlicerControls } from "../src/web-audio/instruments/video-slicer.js";
 import WebAudioLoopPlayer, { WebAudioLoopPlayerControls } from "../src/web-audio/instruments/sample-looper.js";
 import WebAudioVocoderFx from "../src/web-audio/fx/fx-vocoder.js";
 
@@ -46,6 +47,7 @@ const MIGRATED = [
   ["WebAudioSynthBlipFX", WebAudioSynthBlipFX, WebAudioSynthBlipFXControls],
   ["WebAudioSamplePlayer", WebAudioSamplePlayer, WebAudioSamplePlayerControls],
   ["WebAudioSampleSlicer", WebAudioSampleSlicer, WebAudioSampleSlicerControls],
+  ["WebAudioVideoSlicer", WebAudioVideoSlicer, WebAudioVideoSlicerControls],
   ["WebAudioLoopPlayer", WebAudioLoopPlayer, WebAudioLoopPlayerControls],
   ["WebAudioVocoderFx", WebAudioVocoderFx, customElements.get("wam-vocoder-fx-controls")],
 ];

@@ -185,6 +185,18 @@ export const INSTRUMENT_GUIDES = Object.freeze({
     ],
   }),
 
+  "video-slicer": Object.freeze({
+    summary: "The Break Slicer with a picture: chops a short video clip's audio and jumps the picture to each piece as it plays.",
+    signalFlow: "Video Clip → Audio Track Slices / Cue Points (Pitch + Choke + Micro-Fade) → Out; Picture follows each piece",
+    howItWorks:
+      "Decodes a short clip once (audio plus every frame, kept small), then plays pieces like the Break Slicer. The picture is drawn from the piece playing right now, so ratchets stutter it, reverse plays it backwards and pitch speeds it up. Pieces are equal slices or your own cue points.",
+    tryFirst: [
+      "Drop a short phone clip (under 20 s) onto the picture and press play: the 1→N pattern plays it straight.",
+      "Shuffle step notes or add ratchets and watch the picture stutter with the beat.",
+      "Turn on Cues, then double-click the waveform where things happen (a hit, a word, a cut) to make pieces of your own.",
+    ],
+  }),
+
   sampler: Object.freeze({
     summary: "Versatile one-shot and chromatic melodic sample player drawing from the shared sample folders.",
     signalFlow: "Loaded Sample Buffer → Chromatic Pitch/Root + Start/Reverse + Env → Out",

@@ -14,6 +14,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16/32/64-step pattern grid (one bar of 16 shown at a time, with bar tabs + Follow) with note select and accent toggles |
 | `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
 | `WebAudioInstrumentScope` | `<wam-instrument-scope>` | `instrument-scope.js` | Per-instrument visualization band at the top of the Ctrl area (opt-in `static SCOPE = true`): pitch-locked Scope, scrolling Wave, spectrum + filter curve, envelope with note dots. See [Instrument Scope](#instrument-scope-instrument-scopejs) |
+| `WamVideoSurface` | `<wam-video-surface>` | `video-surface.js` | Canvas that draws a Video Slicer's current frame; bind with `surface.bind(instrument)`, move it anywhere, several can show one instrument. See [Video Slicer picture](#video-slicer-picture-video-surfacejs) |
 | `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` with collapsible FX stage pills + `All` toggle, per-stage undoable `Reset` buttons, a `Limit` normalization stage (`Limit` toggle + `Thresh dB` + `Gain dB`), and an optional `stages` allowlist (used by Transport Master FX to show only `eq`, `filter`, `delay`, `reverb`, `limiter`) |
 | `WamDrawer` | `<wam-drawer>` | `drawer.js` | Shared slide-out tool panel; one panel open at a time, dismissed via close/backdrop/Escape |
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
@@ -341,7 +342,7 @@ Each track has **one** pattern length, set with the **Length** select in the Ste
 
 ### Sample folder picker
 
-`SampleFolderPicker` ([ui/sample-folder-picker.js](../src/web-audio/ui/sample-folder-picker.js)) is the **Folder** + **Sample/Loop** dropdowns (with ◀ ▶) shared by the Sampler, Break Slicer and Loop Player. The host places `picker.folderWrap` / `picker.fileWrap` (the Folder row hides when there's only one folder) and passes a backend for how a selection reaches audio: `catalogBackend(() => instrument)` for catalog instruments, a small custom one in the Loop Player. The picker owns `setFolders(folders, preferredId)` (re-callable when the dev library arrives late; keeps the current or restored selection), `step(dir)` (also the hardware Preset ◀ ▶), `pickRandom()`, `loadEmbedded(name, dataUri)` (dropped files), `toJSON()` → `{ folder, file, fileData? }` and `restore(obj)` (reads legacy `category` / `pool`). A user folder switch selects that folder's first file; the Loop Player starts on "— None —". Model and legacy handling: [BACKEND.md](BACKEND.md#sample-folders-globalsample-foldersjs).
+`SampleFolderPicker` ([ui/sample-folder-picker.js](../src/web-audio/ui/sample-folder-picker.js)) is the **Folder** + **Sample/Loop** dropdowns (with ◀ ▶) shared by the Sampler, Break Slicer, Video Slicer and Loop Player. The host places `picker.folderWrap` / `picker.fileWrap` (the Folder row hides when there's only one folder) and passes a backend for how a selection reaches audio: `catalogBackend(() => instrument)` for catalog instruments, a small custom one in the Loop Player. The picker owns `setFolders(folders, preferredId)` (re-callable when the dev library arrives late; keeps the current or restored selection), `step(dir)` (also the hardware Preset ◀ ▶), `pickRandom()`, `loadEmbedded(name, dataUri)` (dropped files), `toJSON()` → `{ folder, file, fileData? }` and `restore(obj)` (reads legacy `category` / `pool`). A user folder switch selects that folder's first file; the Loop Player starts on "— None —". Model and legacy handling: [BACKEND.md](BACKEND.md#sample-folders-globalsample-foldersjs).
 
 ## Waveform Visualizer
 
@@ -520,6 +521,15 @@ While the clock runs, a jam (button, key, MIDI, hardware pad) waits for the next
 - **Audio** comes from a dry analyser on `channel.input` (before the FX), created on first draw and disconnected when the band closes or leaves the DOM. Notes come from the panel's `Events.NOTE_OUT`.
 - **Cost**: draws on the shared [ui/frame-loop.js](../src/web-audio/ui/frame-loop.js) only while open, connected, laid out (Ctrl shown) and on screen. Open / closed and the chosen view persist per device under `localStorage` key `wam_instrument_scope`. The element can be moved (re-parented) and resumes.
 - Tests: [tests/instrument-scope.test.js](../tests/instrument-scope.test.js).
+
+## Video Slicer picture (`video-surface.js`)
+
+`<wam-video-surface>` draws `instrument.currentFrame()` (the frame for what's being heard right now, see [BACKEND.md](BACKEND.md#video-slicer-instrumentsvideo-slicerjs)) on a canvas. It holds no video state: `surface.bind(instrument)` / `unbind()`, `surface.message = "…"` for loading / error text.
+
+- **Movable.** Re-parent it anywhere and it keeps its binding; several surfaces can bind one instrument and each draws the same frame. The Video Slicer panel's surface is `ctrl.videoSurface`, placed above the waveform and capped at 420 px wide. Picture-in-picture later is `canvas.captureStream()` into a hidden `<video>`.
+- **Cost:** draws on the shared [ui/frame-loop.js](../src/web-audio/ui/frame-loop.js) only while connected and on screen (IntersectionObserver), and skips the draw when the frame hasn't changed. The canvas is the decoded frame size (320 px wide); CSS scales it, and the element takes the clip's aspect ratio.
+- **Cue editing** lives in the Video Slicer Controls: the **Cues** section (`Cues` toggle, **+ CUE** at the current picture position, **CLEAR**); on the waveform, double-click empty space to add a cue, drag a cue to move it, double-click a cue to remove it. Pads and step notes read `C1…` in cue mode.
+- Tests: [tests/video-slicer.test.js](../tests/video-slicer.test.js), [tests/video-playhead.test.js](../tests/video-playhead.test.js).
 
 ## Related Docs
 

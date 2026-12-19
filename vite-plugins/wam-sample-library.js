@@ -147,8 +147,52 @@ export async function scanSampleLibrary(rootDir, projectRoot) {
       }
     }
   }
-  const folders = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const audioFolders = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const folders = [...audioFolders, ...(await scanVideoLibrary(projectRoot))];
   return { available: folders.length > 0, folders, categories: folders };
+}
+
+const VIDEO_EXT_RE = /\.(mp4|m4v|mov|webm)$/i;
+
+/**
+ * Video Slicer clips: `<projectRoot>/_assets/video/` — files at the top level form
+ * the "Video" folder, each subfolder its own folder. Folders carry `video: true`
+ * so audio instruments never offer them (`filterFolders`). Served by Vite as-is.
+ * @returns {Promise<object[]>}
+ */
+export async function scanVideoLibrary(projectRoot) {
+  const base = path.resolve(projectRoot, "_assets", "video");
+  let entries;
+  try {
+    entries = await fsp.readdir(base, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const isClip = (e) => e.isFile() && VIDEO_EXT_RE.test(e.name) && isSafeSegment(e.name) && !e.name.startsWith(".");
+  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+  const toFiles = (names, rel) =>
+    names.sort(byName).map((name) => ({
+      label: name.replace(VIDEO_EXT_RE, "").replace(/[-_]+/g, " ").trim(),
+      file: `_assets/video/${rel.map((s) => encodeURIComponent(s) + "/").join("")}${encodeURIComponent(name)}`,
+    }));
+
+  const folders = [];
+  const top = entries.filter(isClip).map((e) => e.name);
+  if (top.length) folders.push({ id: "video", label: "Video", melodic: false, video: true, files: toFiles(top, []) });
+  const dirs = entries.filter((e) => e.isDirectory() && isSafeSegment(e.name) && !e.name.startsWith(".")).map((e) => e.name).sort(byName);
+  for (const dir of dirs) {
+    let sub;
+    try {
+      sub = await fsp.readdir(path.join(base, dir), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    const clips = sub.filter(isClip).map((e) => e.name);
+    if (clips.length) {
+      folders.push({ id: `video-${dir}`, label: `Video: ${categoryLabelFromDir(dir)}`, melodic: false, video: true, files: toFiles(clips, [dir]) });
+    }
+  }
+  return folders;
 }
 
 /**

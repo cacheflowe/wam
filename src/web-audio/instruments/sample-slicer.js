@@ -245,7 +245,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   }
 
   get noteRange() {
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     return [SLICER_BASE_MIDI, SLICER_BASE_MIDI + n - 1];
   }
 
@@ -310,6 +310,10 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
       this._slices = next;
       this._slicePoints = null;
     }
+  }
+  /** Number of playable pieces (MIDI / steps / pads address these). The Video Slicer's cue mode overrides it. */
+  get pieceCount() {
+    return Math.max(1, Number(this.slices) || 16);
   }
   get loopStart() {
     return this._loopStart;
@@ -434,7 +438,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this._slicePoints = null;
   }
   getSliceBounds(sliceIdx) {
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     const idx = (((sliceIdx | 0) % n) + n) % n;
     const pts = this.slicePoints;
     const startNorm = pts[idx];
@@ -475,20 +479,20 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   // ---- Slice Mapping & Bounded Trigger ----
 
   midiToSlice(midi) {
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     if (!Number.isFinite(midi)) return 0;
     const raw = Math.round(midi) - SLICER_BASE_MIDI;
     return ((raw % n) + n) % n;
   }
 
   sliceToMidi(sliceIdx) {
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     const idx = (((sliceIdx | 0) % n) + n) % n;
     return SLICER_BASE_MIDI + idx;
   }
 
   quarterSliceIndex(slot) {
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     const s = ((slot | 0) % 4 + 4) % 4;
     return Math.floor((s * n) / 4);
   }
@@ -527,7 +531,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     const bufDur = bufferDuration(entry.buffer);
     if (bufDur <= 0) return this;
 
-    const n = Math.max(1, Number(this.slices) || 16);
+    const n = Math.max(1, this.pieceCount);
     const sliceIdx = sliceIndex != null
       ? (((sliceIndex | 0) % n) + n) % n
       : this.midiToSlice(note);
@@ -586,9 +590,14 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     };
 
     this.lastTriggeredSlice = sliceIdx;
+    // offset: where playback starts on the sample's forward timeline (seconds);
+    // reversed pieces play from there toward 0. rate: buffer seconds per second.
     this.dispatchEvent(
       new CustomEvent("slice-trigger", {
-        detail: { slice: sliceIdx, time: t, duration: realDur, reverse: isRev },
+        detail: {
+          slice: sliceIdx, time: t, duration: realDur, reverse: isRev,
+          offset: isRev ? bufDur - offset : offset, rate,
+        },
       }),
     );
     return this;
@@ -673,7 +682,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
   // ---- Public capabilities for Launchpad / Launchkey / Tracker ----
 
   get sliceCount() {
-    return Math.max(1, Number(this._instrument?.slices) || 16);
+    return Math.max(1, Number(this._instrument?.pieceCount) || 16);
   }
 
   get jamSlotCount() {

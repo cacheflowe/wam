@@ -38,4 +38,7 @@ export default {
   ],
   server: lanServer,
   preview: lanServer,
+  // Pre-bundle lazily imported deps so the first dynamic import() mid-session
+  // doesn't make Vite re-optimize and reload the page (Video Slicer → mediabunny).
+  optimizeDeps: { include: ["mediabunny"] },
 };

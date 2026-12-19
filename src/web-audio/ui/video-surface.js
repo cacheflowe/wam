@@ -1,0 +1,169 @@
+/**
+ * <wam-video-surface> — draws a Video Slicer's picture on a canvas.
+ *
+ * Owns no video state: bind it to an instrument with `surface.bind(videoSlicer)`
+ * and it draws `instrument.currentFrame()` on the shared frame loop while it's
+ * connected and on screen. So it can be moved anywhere in the DOM (re-parent
+ * it; it keeps its binding) and several surfaces can show one instrument.
+ *
+ *   const surface = document.createElement("wam-video-surface");
+ *   surface.bind(videoSlicer);
+ *   panel.append(surface);
+ *
+ * The element takes the clip's aspect ratio; size it with CSS width.
+ * Plan: docs/exec-plans/active/video-slicer.md
+ */
+import { addFrameClient } from "./frame-loop.js";
+
+let cssInjected = false;
+function injectCSS() {
+  if (cssInjected || typeof document === "undefined") return;
+  cssInjected = true;
+  const style = document.createElement("style");
+  style.id = "wam-video-surface-css";
+  style.textContent = /* css */ `
+    wam-video-surface {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: var(--wam-radius-ctrl, 4px);
+      overflow: hidden;
+    }
+    wam-video-surface > canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    wam-video-surface > .wam-video-surface-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 1em;
+      text-align: center;
+      font-family: monospace;
+      font-size: 0.7rem;
+      color: #6b7280;
+      pointer-events: none;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+export class WamVideoSurface extends HTMLElement {
+  constructor() {
+    super();
+    this._instrument = null;
+    this._canvas = null;
+    this._msg = null;
+    this._stop = null;
+    this._lastImage = null;
+    this._lastAspect = 0;
+    this._visible = true;
+    this._io = null;
+    this._message = "";
+  }
+
+  connectedCallback() {
+    injectCSS();
+    if (!this._canvas) {
+      this._canvas = document.createElement("canvas");
+      this._msg = document.createElement("div");
+      this._msg.className = "wam-video-surface-msg";
+      this.append(this._canvas, this._msg);
+    }
+    this._renderMessage();
+    if (typeof IntersectionObserver === "function" && !this._io) {
+      this._io = new IntersectionObserver((entries) => {
+        this._visible = entries.some((e) => e.isIntersecting);
+      });
+      this._io.observe(this);
+    }
+    this._start();
+  }
+
+  disconnectedCallback() {
+    this._stop?.();
+    this._stop = null;
+    this._io?.disconnect();
+    this._io = null;
+    this._lastImage = null;
+  }
+
+  /** Show an instrument's picture (anything with `currentFrame()`); null unbinds. */
+  bind(instrument) {
+    this._instrument = instrument ?? null;
+    this._lastImage = null;
+    this._renderMessage();
+    if (this.isConnected) this._start();
+    return this;
+  }
+
+  unbind() {
+    return this.bind(null);
+  }
+
+  get instrument() {
+    return this._instrument;
+  }
+
+  /** Text shown over the picture (loading, errors); "" clears it. */
+  set message(text) {
+    this._message = String(text ?? "");
+    this._renderMessage();
+  }
+  get message() {
+    return this._message;
+  }
+
+  _renderMessage() {
+    if (!this._msg) return;
+    const text = this._message || (this._instrument ? "" : "No video");
+    this._msg.textContent = text;
+    this._msg.hidden = !text;
+  }
+
+  _start() {
+    if (this._stop || !this._instrument) return;
+    this._stop = addFrameClient(() => this.draw());
+  }
+
+  /** Draw the current frame (called by the frame loop; public for tests). */
+  draw() {
+    if (!this._instrument) {
+      this._stop?.();
+      this._stop = null;
+      return;
+    }
+    if (!this._visible || !this._canvas) return;
+    const image = this._instrument.currentFrame?.() ?? null;
+    if (image === this._lastImage) return;
+    this._lastImage = image;
+    const canvas = this._canvas;
+    const g = canvas.getContext?.("2d");
+    if (!g) return;
+    if (!image) {
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const iw = image.width || 1;
+    const ih = image.height || 1;
+    if (canvas.width !== iw || canvas.height !== ih) {
+      canvas.width = iw;
+      canvas.height = ih;
+    }
+    const aspect = iw / ih;
+    if (aspect !== this._lastAspect) {
+      this._lastAspect = aspect;
+      this.style.aspectRatio = `${iw} / ${ih}`;
+    }
+    g.drawImage(image, 0, 0, iw, ih);
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("wam-video-surface")) {
+  customElements.define("wam-video-surface", WamVideoSurface);
+}

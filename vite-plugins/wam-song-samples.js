@@ -148,6 +148,10 @@ const AUDIO_MIME_BY_EXT = {
   ".flac": "audio/flac",
   ".m4a": "audio/mp4",
   ".webm": "audio/webm",
+  // Video Slicer clips (`_assets/video/…`) embed the same way; Mediabunny sniffs the container.
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/quicktime",
 };
 
 /**

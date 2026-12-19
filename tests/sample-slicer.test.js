@@ -102,6 +102,21 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(sources[2].node.buffer).toBe(slicer.activeEntry.reverseBuffer);
     });
 
+    it("slice-trigger reports the forward-timeline offset and playback rate (video playhead)", () => {
+      slicer.bars = 1;
+      slicer.pitch = 12;
+      const events = [];
+      slicer.addEventListener("slice-trigger", (e) => events.push(e.detail));
+      slicer.trigger(52, null, 0.9, 1.0, { reverse: false });
+      slicer.trigger(48, null, 0.9, 2.0, { reverse: true });
+      expect(events[0]).toMatchObject({ slice: 4, time: 1, reverse: false });
+      expect(events[0].offset).toBeCloseTo(0.5, 5);
+      expect(events[0].rate).toBeCloseTo(2, 3);
+      // Reversed slice 0 plays from its end (0.125 s) back toward 0.
+      expect(events[1].offset).toBeCloseTo(0.125, 5);
+      expect(events[1].reverse).toBe(true);
+    });
+
     it("chokes prior voices when choke=true and layers when choke=false", () => {
       slicer.bars = 1;
       slicer.choke = true;

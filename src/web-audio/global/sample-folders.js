@@ -51,15 +51,23 @@ export function isLoopFolder(folder) {
   return /loop|break|vocal/i.test(folder?.id ?? "");
 }
 
+/** Folders of video clips (`video: true` in the library manifest) — only the Video Slicer offers them. */
+export function isVideoFolder(folder) {
+  return folder?.video === true;
+}
+
 /**
- * Folders an instrument offers: "all", or "loops" (loop players & slicer).
- * Falls back to every folder when the filter would leave none.
+ * Folders an instrument offers: "all", "loops" (loop players & slicer), or
+ * "video" (Video Slicer). Audio kinds never include video folders; "loops"
+ * falls back to every audio folder when the filter would leave none.
  */
 export function filterFolders(folders, kind = "all") {
   const list = Array.isArray(folders) ? folders : [];
-  if (kind !== "loops") return list;
-  const loops = list.filter(isLoopFolder);
-  return loops.length ? loops : list;
+  if (kind === "video") return list.filter(isVideoFolder);
+  const audio = list.some(isVideoFolder) ? list.filter((f) => !isVideoFolder(f)) : list;
+  if (kind !== "loops") return audio;
+  const loops = audio.filter(isLoopFolder);
+  return loops.length ? loops : audio;
 }
 
 /** Decoded filename of a sample URL ("a/b/Kick%201.wav" → "Kick 1.wav"). */

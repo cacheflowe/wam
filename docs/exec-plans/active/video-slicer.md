@@ -1,6 +1,6 @@
 # Plan: Video Slicer (Beat Slicer With a Picture)
 
-Status: Planned (2026-12-19), not started
+Status: First version built (2026-12-19). Chrome only so far; Firefox / Safari / iOS and a by-ear sync check are still open (Step 8).
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -62,11 +62,13 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 
 **Shared slice-playback core.** `sample-slicer.js` `trigger()` will be extracted (or subclassed) so both instruments compute `offset` / `rate` / `duration` the same way. Whether to share by subclass or by a helper module is decided in Step 3, after reading the current code closely. Either way, the Break Slicer's behavior and tests must not change.
 
-**Event.** Each played piece emits `slice-trigger` with `{ slice, time, duration, reverse, offset, rate }`. `offset` and `rate` are new and additive.
+**Event.** Each played piece emits `slice-trigger` with `{ slice, time, duration, reverse, offset, rate }`. `offset` and `rate` are new and additive. `offset` is on the sample's *forward* timeline: a reversed piece plays from `offset` back toward 0.
+
+**How it's shared (built).** `WebAudioVideoSlicer extends WebAudioSampleSlicer`. The Break Slicer gained one getter, `pieceCount` (defaults to `slices`), which the piece geometry reads (MIDI mapping, bounds, jams, pads, `sliceCount`). The Video Slicer overrides `pieceCount` / `slicePoints` in cue mode, so `slices` always stays the slice-mode setting (and round-trips as a normal param). Clip decoding is the subclass's `loadSample`, so the sample catalog, folder picker and embedding work unchanged.
 
 ### Picture
 
-- **Frame store** (`VideoFrameStore`, headless). It holds the decoded `ImageBitmap`s and their timestamps; `frameAt(sourceSeconds)` returns the nearest frame.
+- **Frame store** (`VideoFrameStore`, headless). It holds the decoded `ImageBitmap`s and their timestamps; `frameAt(sourceSeconds)` returns the frame *showing* at that time (the last one starting at or before it).
 - **Playhead model** (`VideoPlayhead`, headless, pure). It takes `slice-trigger` events and `ctx.currentTime − outputLatency`, and returns the source time to show right now:
   - Forward: `offset + (now − time) · rate`.
   - Reversed: counts backwards from the piece end.
@@ -92,43 +94,72 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 
 ## Steps
 
-- [ ] **1. Spike** in Chrome, Firefox, Safari (desktop + iOS). Record results here:
+- [~] **1. Spike** in Chrome, Firefox, Safari (desktop + iOS). Record results here:
   - Mediabunny reads MP4 / H.264+AAC, WebM / VP9+Opus and a phone MOV.
   - Decode-all-frames time and memory for a 10 s 1080p clip downscaled to 320 px wide.
   - Audio decode to `AudioBuffer`.
   - Bundled size of the dynamic import chunk.
   - Which browsers lack the needed WebCodecs support, and the fallback (a "not supported in this browser" state is acceptable).
-- [ ] **2. Headless pieces.**
+
+  **Results, Chrome desktop (2026-12-19)**, test clips made with ffmpeg `testsrc`, decoded to 320 px wide:
+
+  | Clip | Codecs | Decode (video + audio) | Frames | Frame memory | Audio |
+  |---|---|---|---|---|---|
+  | MP4 640×360, 8 s | H.264 / AAC | 500 ms (incl. 110 ms first import) | 240 | 52.7 MB | 8.02 s, 48 kHz |
+  | WebM 640×360, 8 s | VP9 / Opus | 247 ms | 240 | 52.7 MB | yes |
+  | MOV 640×360, 8 s | H.264 / AAC | 207 ms | 240 | 52.7 MB | yes |
+  | MP4 1920×1080, 10 s | H.264 / AAC | 477 ms | 300 | 65.9 MB | yes |
+
+  - Frame timestamps land exactly on the 1/30 s grid.
+  - Frames cost ~6.6 MB per second of clip (320×180 RGBA, 30 fps), so the **hard cap is 30 s** (~200 MB) and the soft cap 20 s.
+  - Bundled Mediabunny chunk: **771 KB raw / 196 KB gzip**, in its own chunk, loaded only by the dynamic import.
+  - In the playground: click to decoded picture ~0.8 s for the 10 s 1080p clip; drawing a frame costs a few µs.
+  - **Not done:** Firefox, Safari, iOS Safari, a real phone MOV (HEVC on iPhones may not decode in every browser). Without WebCodecs the clip load fails with the decoder's message in the panel.
+- [x] **2. Headless pieces.**
   - `VideoPlayhead`, tested with a fake clock: forward, reversed, pitched, ratcheted, newest-wins, hold after end.
-  - `VideoFrameStore.frameAt` (nearest frame, edges).
+  - `VideoFrameStore.frameAt` (frame showing at a time, edges).
   - Piece list from slices vs cues.
-- [ ] **3. Shared slice core.** Extract or subclass the Break Slicer's `trigger()` math. Add `offset` / `rate` to `slice-trigger`. Break Slicer tests stay green unchanged.
-- [ ] **4. `WebAudioVideoSlicer` instrument.**
+- [x] **3. Shared slice core.** Extract or subclass the Break Slicer's `trigger()` math. Add `offset` / `rate` to `slice-trigger`. Break Slicer tests stay green unchanged.
+- [x] **4. `WebAudioVideoSlicer` instrument.**
   - Lazy-loaded Mediabunny.
   - Load from the library or a dropped file into an `AudioBuffer` + frame store.
   - Pieces from slices or cues.
   - `toJSON` / `fromJSON` with the clip, trim, mode, cues and params.
   - Size limits.
-- [ ] **5. `<wam-video-surface>`.** Canvas, bind / unbind, shared frame loop, draws only when visible, survives re-parenting.
+- [x] **5. `<wam-video-surface>`.** Canvas, bind / unbind, shared frame loop, draws only when visible, survives re-parenting.
   - Test: moving the element keeps drawing; two surfaces bound to one instrument.
-- [ ] **6. Controls.**
+- [x] **6. Controls.**
   - Clip picker (library + drop).
   - The surface in the panel.
-  - A filmstrip / waveform piece strip with trim handles and cue editing (add, drag, delete, cue at playhead).
+  - A waveform piece strip with trim handles and cue editing (add, drag, delete, cue at playhead). Filmstrip thumbnails under the waveform are not built yet.
   - Slices / Cues toggle.
   - The Break Slicer's knobs.
   - Jam buttons (`wireJamPress`).
   - Registry entry `video-slicer`, role `slicer`.
-- [ ] **7. Instrument checklist.** Follow [.ai/skills/wam-add-instrument.md](../../../.ai/skills/wam-add-instrument.md): presets, performance-stream and test lists, playground picker.
-- [ ] **8. Browser check.** 16 pieces at 120–170 BPM with ratchets and reverse: picture and sound line up by eye; cue editing; save → reload restores clip and cues; dropped clip round-trips.
-- [ ] **9. Docs.**
+- [x] **7. Instrument checklist.** Follow [.ai/skills/wam-add-instrument.md](../../../.ai/skills/wam-add-instrument.md): presets, performance-stream and test lists, playground picker.
+- [~] **8. Browser check.** 16 pieces at 120–170 BPM with ratchets and reverse: picture and sound line up by eye; cue editing; save → reload restores clip and cues; dropped clip round-trips.
+  - Done (Chrome, headless, 2026-12-19): the picture position follows each piece forward and backward (reverse) while playing; + CUE / cue mode / C-pads; autosave → reload restores clip, cue mode, cues and pads; a dropped WebM loads and saves as `fileData`; the committed demo clip loads.
+  - Open: **watch and listen** at 120–170 BPM with ratchets (latency compensation uses `getOutputTimestamp()`); Firefox / Safari / iOS.
+- [x] **9. Docs.**
   - `docs/BACKEND.md`: the instrument.
   - `docs/FRONTEND.md`: `<wam-video-surface>` and cue editing.
   - `docs/RELIABILITY.md`: WebCodecs support, memory limits.
   - The design note about the Mediabunny dependency in `docs/DESIGN.md`.
   - `npm run ai-sync`.
 
+### What the first version does (2026-12-19)
+
+- **Library:** `_assets/video/` (top level → "Video" folder, subfolders → "Video: …"), flagged `video: true` so only the Video Slicer offers them (`filterFolders(…, "video")`). Production fallback: `public/video/beat-pattern-loop-8.mp4` (a 4 s ffmpeg test pattern with a beep per beat, 217 KB).
+- **Clip load:** decode once; only the active clip's frames are kept; clips without audio get a silent buffer (warning); over the soft cap → warning, over the hard cap → refused with a message over the picture.
+- **Cue mode** (`cueMode` toggle in the Cues section): turning it on seeds one cue per current slice. Double-click the waveform to add a cue, drag to move, double-click a cue to remove it; **+ CUE** adds one where the picture is now. Pads and step notes read `C1…`. Cues belong to the clip they were set on: loading a different clip starts fresh. Cues past the trim end are kept and come back when the end moves back.
+- **Saved state:** `{ folder, file, fileData?, loopStart?, loopEnd?, slicePoints?, cues? }` plus params (`cueMode`, `slices`, …). Frames are never saved.
+- **Picture:** `<wam-video-surface>` above the waveform (capped at 420 px wide); `ctrl.videoSurface` can be re-parented anywhere.
+- **Known limit:** a dropped clip over ~3 MB is too big for the playground's localStorage autosave (the clip status says so). Songs saved to a file keep it. Follow-up: keep large embedded clips in IndexedDB.
+
 ## Later
+
+- Large dropped clips in IndexedDB (so autosave keeps working), see "Known limit" above.
+- Tap-to-cue while auditioning (keyboard / pad), and cue editing on phones.
 
 - Picture-in-picture and a full-screen / stage placement for `<wam-video-surface>`.
 - Showing the picture in the visuals apps or on synced devices (they'd need the clip too).

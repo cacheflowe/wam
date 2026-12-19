@@ -69,7 +69,7 @@ src/web-audio/
   instruments/                 Audio class + *Controls element per file
     registry.js                INSTRUMENTS catalog (ids stored in songs), createInstrument()
     synth-{acid,808,fm,mono,pad,poly,blipfx}.js, perc-{kick,hihat,snare}.js
-    sample-player.js, sample-looper.js, sample-slicer.js, vocoder.js
+    sample-player.js, sample-looper.js, sample-slicer.js, video-slicer.js, vocoder.js
 
   presets/                     <instrument>.json preset files
 

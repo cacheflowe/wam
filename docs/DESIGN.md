@@ -13,6 +13,8 @@ Use the Web Audio API, Web Components, and standard DOM directly; don't wrap the
 
 **Dependencies:** the audio engine (`src/web-audio/global`, `instruments`, `fx`) has no runtime packages. Two optional layers do: the p5 visualizer (`src/web-audio/ui/visualizer.js` imports `p5`) and multi-client sync (`src/site/sync-manager.js` imports `oversite`). Keep it that way: new runtime dependencies stay out of the engine.
 
+**One exception, loaded on demand:** the Video Slicer decodes clips with [Mediabunny](https://mediabunny.dev) (MPL-2.0, no dependencies of its own) through a dynamic `import("mediabunny")` in `global/video-clip.js`. Reading MP4 / WebM / MOV containers for WebCodecs is a large, specialized job, and the alternative (seeking a `<video>` element) can't land on a beat or play backwards. Nobody downloads it (196 KB gzip, its own chunk) until a Video Slicer loads a clip, and nothing else in the engine imports it. Decision record: [video-slicer.md](exec-plans/active/video-slicer.md#why-webcodecs--mediabunny).
+
 ### 2. Instruments first, UI second
 Audio classes have no DOM dependency. `new WebAudioSynthAcid(ctx)` works in a headless pipeline, the generative apps, or the `SongPlayer`. The `*Controls` Web Component is additive.
 

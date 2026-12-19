@@ -34,6 +34,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 
 ## Learnings (debugging log)
 [learnings/](learnings/) records hard-won fixes as Symptom → Root cause → Fix. **Read it before debugging; add to it after solving anything non-obvious.**
+- [learnings/build-and-tooling.md](learnings/build-and-tooling.md)
 - [learnings/testing.md](learnings/testing.md)
 - [learnings/web-audio-dsp.md](learnings/web-audio-dsp.md)
 - [learnings/web-component-controls.md](learnings/web-component-controls.md)

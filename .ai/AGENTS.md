@@ -1,6 +1,6 @@
 # wam — Web Audio Instrument Library
 
-Browser-based synthesizer toolkit: instruments, effects, and UI controls built on the Web Audio API and Web Components. The audio engine has no runtime dependencies; the visualizer uses p5 and multi-client sync uses oversite.
+Browser-based synthesizer toolkit: instruments, effects, and UI controls built on the Web Audio API and Web Components. The audio engine has no runtime dependencies (except Mediabunny, imported on demand by the Video Slicer to decode clips); the visualizer uses p5 and multi-client sync uses oversite.
 
 ## Quick Start
 
