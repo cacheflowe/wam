@@ -57,6 +57,16 @@ export function collectMediaRefs(value, out = new Set()) {
   return out;
 }
 
+/** True when a value holds any embedded media big enough to keep out of line. */
+export function hasExternalizable(value) {
+  let found = false;
+  mapStrings(value, (v) => {
+    if (!found && isExternalizable(v)) found = true;
+    return v;
+  });
+  return found;
+}
+
 export function hasMediaRefs(value) {
   return collectMediaRefs(value).size > 0;
 }

@@ -19,10 +19,20 @@
  *   back from here may contain references; the playground inlines them in
  *   _applyState. afterStartup() sweeps media no save references any more.
  *
+ * - Storage: with `db` (the wam IndexedDB), saves live in its `autosave` store
+ *   and an in-memory copy keeps reads (load / recent / loadBackup) synchronous;
+ *   call `await ready()` before reading. Writes go to IndexedDB in the
+ *   background. When the page hides or closes (flush), a synchronous
+ *   localStorage copy is written too, since an async write may not finish as
+ *   the tab closes. ready() / refresh() merge those copies back (newest
+ *   `savedAt` wins) and remove them, which also migrates saves from before
+ *   IndexedDB. Without `db`, or if IndexedDB won't open, everything stays in
+ *   localStorage as before.
+ *
  * Migrates the legacy single-key save (`wam_playground_settings`) on first load.
  */
 
-import { collectMediaRefs } from "../web-audio/global/storage/media-store.js";
+import { collectMediaRefs, hasExternalizable } from "../web-audio/global/storage/media-store.js";
 
 const LEGACY_KEY = "wam_playground_settings";
 const KEEP_TABS = 6;
@@ -42,9 +52,13 @@ export class PlaygroundAutosave {
    * @param {Storage} [o.session]          sessionStorage
    * @param {EventTarget} [o.win]          window (pagehide/visibilitychange)
    * @param {import("../web-audio/global/storage/media-store.js").MediaStore} [o.media] keeps embedded media out of the save
+   * @param {() => Promise<import("../web-audio/global/storage/wam-db.js").WamDB>} [o.db] IndexedDB (else localStorage only)
    */
-  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window, media = null } = {}) {
+  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window, media = null, db = null } = {}) {
     this._media = media;
+    this._getDB = db;
+    this._mirror = new Map(); // IndexedDB mode: key → record, kept in step with the autosave store
+    this._readyPromise = null;
     this._waitingMedia = false;
     this._getState = getState;
     this._prefix = prefix;
@@ -128,7 +142,7 @@ export class PlaygroundAutosave {
     } catch (err) {
       return this._fail("Couldn't serialize the song", err);
     }
-    const ok = this._write(json);
+    const ok = this._idb ? this._writeIdb(this._key, json, final) : this._write(json);
     if (ok && refs.length && this._media?.ensure) {
       this._media
         .ensure(refs)
@@ -136,6 +150,160 @@ export class PlaygroundAutosave {
         .catch(() => {});
     }
     return ok;
+  }
+
+  /** True while saves go to IndexedDB. */
+  get _idb() {
+    return !!this._getDB;
+  }
+
+  /**
+   * IndexedDB mode: update the in-memory copy now, write to IndexedDB in the
+   * background, and (at page close, or if IndexedDB fails) a localStorage copy.
+   */
+  _writeIdb(key, json, final) {
+    const rec = JSON.parse(json);
+    this._mirror.set(key, rec);
+    if (final) this._writeLocalCopy(key, json);
+    this._dbPut(key, rec).then(
+      () => {
+        if (this._mirror.get(key) === rec) this._onStatus({ ok: true, savedAt: rec.savedAt });
+      },
+      (err) => {
+        this._fail("Couldn't write to browser storage", err);
+        if (!final) this._writeLocalCopy(key, json);
+      },
+    );
+    return true;
+  }
+
+  _writeLocalCopy(key, json) {
+    try {
+      this._ls?.setItem(key, json);
+    } catch (err) {
+      console.warn("[WAM autosave] localStorage copy failed (the IndexedDB save still runs):", err);
+    }
+  }
+
+  async _dbPut(key, rec) {
+    const db = await this._getDB();
+    await db.put("autosave", key, rec);
+  }
+
+  _dbDelete(key) {
+    Promise.resolve()
+      .then(() => this._getDB())
+      .then((db) => db.delete("autosave", key))
+      .catch((err) => console.warn("[WAM autosave] delete failed:", err));
+  }
+
+  /** Our keys in localStorage: tab saves, the backup, the legacy single key. */
+  _localKeys() {
+    const tabPrefix = `${this._prefix}:tab:`;
+    const out = [];
+    for (let i = 0; i < (this._ls?.length ?? 0); i++) {
+      const key = this._ls.key(i);
+      if (key?.startsWith(tabPrefix) || key === this._backupKey || key === LEGACY_KEY) out.push(key);
+    }
+    return out;
+  }
+
+  get _backupKey() {
+    return `${this._prefix}:backup`;
+  }
+
+  get _legacyKey() {
+    return `${this._prefix}:legacy`;
+  }
+
+  /**
+   * Load the autosave store into memory and fold in localStorage copies
+   * (close-time copies, or saves from before IndexedDB), newest wins. Safe to
+   * call more than once (resolves once). Falls back to localStorage-only if
+   * IndexedDB won't open.
+   */
+  ready() {
+    if (!this._idb) return Promise.resolve();
+    this._readyPromise ??= this._sync().catch((err) => {
+      console.warn("[WAM autosave] IndexedDB unavailable; autosave stays in localStorage:", err);
+      // Keep anything saved since startup.
+      for (const [key, rec] of this._mirror) this._writeLocalCopy(key, JSON.stringify(rec));
+      this._getDB = null;
+      this._mirror.clear();
+    });
+    return this._readyPromise;
+  }
+
+  /** Re-read the store (other tabs write to it too), e.g. before listing saves to recover. */
+  async refresh() {
+    if (!this._idb) return;
+    await this.ready();
+    if (this._idb) await this._sync().catch((err) => console.warn("[WAM autosave] refresh failed:", err));
+  }
+
+  async _sync() {
+    const db = await this._getDB();
+    const stored = new Map(await db.entries("autosave"));
+    // Fold in localStorage copies.
+    const moved = [];
+    for (const key of this._localKeys()) {
+      let rec;
+      try {
+        const raw = JSON.parse(this._ls.getItem(key));
+        rec = key === LEGACY_KEY ? (raw ? { savedAt: 0, state: raw } : null) : raw;
+      } catch {
+        rec = null;
+      }
+      const target = key === LEGACY_KEY ? this._legacyKey : key;
+      if (rec?.state && !((stored.get(target)?.savedAt ?? -1) >= (rec.savedAt ?? 0))) {
+        await db.put("autosave", target, rec);
+        stored.set(target, rec);
+      }
+      moved.push(key);
+    }
+    // Media written inline at page close (before it was stored) goes out of line now.
+    if (this._media?.externalizeAll) {
+      for (const [key, rec] of stored) {
+        if (!rec?.state || !hasExternalizable(rec.state)) continue;
+        const slim = { ...rec, state: await this._media.externalizeAll(rec.state) };
+        // Another tab may have saved over it meanwhile: only replace the same save.
+        if ((await db.get("autosave", key))?.savedAt !== rec.savedAt) continue;
+        await db.put("autosave", key, slim);
+        stored.set(key, slim);
+      }
+    }
+    for (const key of moved) {
+      try {
+        this._ls.removeItem(key);
+      } catch {}
+    }
+    // Rebuild the in-memory copy from the store, keeping anything newer saved meanwhile in this tab.
+    const own = this._mirror.get(this._key);
+    this._mirror = stored;
+    if (own && (stored.get(this._key)?.savedAt ?? -1) < own.savedAt) {
+      this._mirror.set(this._key, own);
+      await db.put("autosave", this._key, own);
+    }
+  }
+
+  /** One record by key ({ savedAt, state, ... }), from IndexedDB's in-memory copy or localStorage. */
+  _getRec(key) {
+    if (this._idb) return this._mirror.get(key) ?? null;
+    try {
+      return JSON.parse(this._ls.getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  }
+
+  _delRec(key) {
+    if (this._idb) {
+      this._mirror.delete(key);
+      this._dbDelete(key);
+    }
+    try {
+      this._ls?.removeItem(key);
+    } catch {}
   }
 
   _write(json) {
@@ -152,7 +320,7 @@ export class PlaygroundAutosave {
         if (this._isQuota(err) && attempt === 1) {
           this._prune(0); // drop all other-tab saves + startup backup if embedded audio is large
           try {
-            this._ls.removeItem(`${this._prefix}:backup`);
+            this._ls.removeItem(this._backupKey);
           } catch {}
           continue;
         }
@@ -176,6 +344,12 @@ export class PlaygroundAutosave {
   _all() {
     const out = [];
     const prefix = `${this._prefix}:tab:`;
+    if (this._idb) {
+      for (const [key, rec] of this._mirror) {
+        if (key.startsWith(prefix) && rec?.state) out.push({ key, tabId: rec.tabId ?? key.slice(prefix.length), savedAt: rec.savedAt ?? 0, state: rec.state });
+      }
+      return out.sort((a, b) => b.savedAt - a.savedAt);
+    }
     for (let i = 0; i < (this._ls?.length ?? 0); i++) {
       const key = this._ls.key(i);
       if (!key?.startsWith(prefix)) continue;
@@ -190,11 +364,7 @@ export class PlaygroundAutosave {
   /** Keep this tab's save plus the newest `keep` others. */
   _prune(keep = KEEP_TABS) {
     const others = this._all().filter((r) => r.tabId !== this.tabId);
-    for (const r of others.slice(keep)) {
-      try {
-        this._ls.removeItem(r.key);
-      } catch {}
-    }
+    for (const r of others.slice(keep)) this._delRec(r.key);
   }
 
   /**
@@ -207,6 +377,10 @@ export class PlaygroundAutosave {
     const own = all.find((r) => r.tabId === this.tabId);
     if (own) return { state: own.state, source: "tab" };
     if (all.length) return { state: all[0].state, source: "newest" };
+    if (this._idb) {
+      const legacy = this._mirror.get(this._legacyKey);
+      return legacy?.state ? { state: legacy.state, source: "legacy" } : null;
+    }
     try {
       const raw = this._ls.getItem(LEGACY_KEY);
       if (raw) return { state: JSON.parse(raw), source: "legacy" };
@@ -232,7 +406,14 @@ export class PlaygroundAutosave {
   backup(state, label = "before-load") {
     try {
       if (this._media) state = this._media.externalize(state).state;
-      this._ls.setItem(`${this._prefix}:backup`, JSON.stringify({ savedAt: Date.now(), label, state }));
+      const json = JSON.stringify({ savedAt: Date.now(), label, state });
+      if (this._idb) {
+        const rec = JSON.parse(json);
+        this._mirror.set(this._backupKey, rec);
+        this._dbPut(this._backupKey, rec).catch((err) => console.warn("[WAM autosave] backup failed:", err));
+      } else {
+        this._ls.setItem(this._backupKey, json);
+      }
     } catch (err) {
       console.warn("[WAM autosave] backup failed:", err);
     }
@@ -240,11 +421,7 @@ export class PlaygroundAutosave {
 
   /** The last backup, if any. */
   loadBackup() {
-    try {
-      return JSON.parse(this._ls.getItem(`${this._prefix}:backup`) ?? "null");
-    } catch {
-      return null;
-    }
+    return this._getRec(this._backupKey);
   }
 
   /**
@@ -256,12 +433,8 @@ export class PlaygroundAutosave {
     if (!tabId || tabId === this.tabId) return false;
     const rec = this._all().find((r) => r.tabId === tabId);
     if (!rec) return false;
-    try {
-      this._ls.removeItem(rec.key);
-      return true;
-    } catch {
-      return false;
-    }
+    this._delRec(rec.key);
+    return true;
   }
 
   /** Delete every other tab's autosave (keeps this tab's). @returns {number} how many were removed */
@@ -273,21 +446,14 @@ export class PlaygroundAutosave {
 
   /** Delete the pre-load backup. */
   clearBackup() {
-    try {
-      this._ls.removeItem(`${this._prefix}:backup`);
-    } catch {}
+    this._delRec(this._backupKey);
   }
 
   /** Every media hash referenced by any save here (tab saves, backup, legacy). */
   referencedMedia() {
     const out = new Set();
-    const tabPrefix = `${this._prefix}:tab:`;
-    const keys = [];
-    for (let i = 0; i < (this._ls?.length ?? 0); i++) {
-      const key = this._ls.key(i);
-      if (key?.startsWith(tabPrefix) || key === `${this._prefix}:backup` || key === LEGACY_KEY) keys.push(key);
-    }
-    for (const key of keys) {
+    if (this._idb) for (const rec of this._mirror.values()) collectMediaRefs(rec, out);
+    for (const key of this._localKeys()) {
       try {
         collectMediaRefs(this._ls.getItem(key) ?? "", out);
       } catch {}
@@ -301,6 +467,7 @@ export class PlaygroundAutosave {
    * @returns {Promise<number>} media items deleted
    */
   async afterStartup() {
+    await this.refresh(); // another tab may have saved since startup; don't prune or sweep from a stale list
     this._prune();
     if (!this._media) return 0;
     try {
