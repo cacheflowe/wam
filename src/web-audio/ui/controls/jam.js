@@ -11,6 +11,7 @@ import { bindingsEqual, formatBinding } from "../../input/input-bindings.js";
 import { describeTrigger } from "../../global/note-event.js";
 import { Events } from "../../global/events.js";
 import { playUiSound } from "../ui-sounds.js";
+import { getJamMode } from "../../global/jam-mode.js";
 
 /**
  * Wire a jam-style button to fire `fn` the moment a finger / mouse / pen lands
@@ -83,12 +84,13 @@ export class JamControls {
   /**
    * Queue a jam trigger for the next sequencer step. While the global clock is
    * stopped there is no next step, so play it right away instead (audition an
-   * instrument in isolation). Panels without a clock (standalone apps driving
-   * step() themselves) keep the queued behavior.
+   * instrument in isolation). With jam timing "now" (global/jam-mode.js) it
+   * plays right away while the clock runs too. Panels without a clock
+   * (standalone apps driving step() themselves) keep the queued behavior.
    */
   _queueJam() {
     if (this._ctx?.state === "suspended") this._ctx.resume();
-    if (this.clock && !this.clock.running && this._ctx) {
+    if (this.clock && this._ctx && (!this.clock.running || getJamMode() === "now")) {
       this._jamPending = false;
       const stepDur = 60 / (this._instrument?.bpm || 120) / 4; // one 16th
       this._triggerJam(this._ctx.currentTime + 0.01, stepDur);

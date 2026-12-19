@@ -37,7 +37,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `controls/sequencer-ui.js` | thin prototype facade delegating to `this._seqPanel` |
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |
-| `controls/jam.js` | jam binding / keys / trigger notification, jam-learn input interception |
+| `controls/jam.js` | jam binding / keys / trigger notification, jam-learn input interception, `wireJamPress()` (fire on each pointer's press for multi-touch), jam timing via `global/jam-mode.js` |
 | `controls/preset-panel.js` | standalone `PresetPanel` — slim live performance controls by default (`◀ ▶` steppers, `⚄ Rand`, `≈ Mutate`, `↶`/`↷`, `💾 Save`) plus per-section `⚄` selective randomize buttons on every randomizable Ctrl section; opt-in `options.curationMode` enables full curation management |
 | `controls/preset-curator.js` | `PresetCurator` workbench (`🎲 Gen 8` / `≈ Breed 8` candidate pills, 1-click tag pills, modal-free `💾 Save`, 1-click `✕ Toss` + `↶ Restore`), hosted by `#preset-lab` (`src/app/preset-lab.js`) or inline when `curationMode: true` |
 | `controls/presets.js` | thin prototype facade delegating to `this._presetPanel` |
@@ -501,6 +501,10 @@ Zero-dependency, Cuelume-inspired Web Audio micro-sounds synthesized live with s
 - **Sound palette (`UI_SOUND_PRESETS`):** `tap`, `toggle` (pitch direction reflects `active` state), `select` (pitch-tracked step detent), `notch` (subtle pitch-tracked rotary tick), `edge` (end-stop thump), `center` (bipolar center detent), `press` (hardware pad/transport thump), `open`, `close`, `reset` (double-click / double-tap reset chirp), `success`, and `error`.
 - **Delegated button & drag sounds:** `installButtonSounds()` (installed once on `document` from `injectControlsCSS()` and `src/site/app.js`) triggers on mouse and touch clicks, with `data-ui-sound="preset|off|none"` overrides. `createDragSounds()` drives rate-limited detents for `<wam-knob>`, `<wam-slider>`, `<wam-bpm>`, `<wam-mixer>` faders/pan bars, and `installSelectTouchScrub()`, while programmatic `.value` updates stay silent.
 - **Preference & toolbar toggle:** `getUiSoundsEnabled()` / `setUiSoundsEnabled()` persist `"1"` / `"0"` under `localStorage` key `wam_ui_sounds` (`UI_SOUNDS_STORAGE_KEY`) and broadcast `Events.UI_SOUNDS_CHANGE`. `<playground-app>` exposes a `🔊 UI FX` / `🔇 UI FX` toggle (`[data-ui-sounds-toggle]`) in the top toolbar for both desktop and mobile. Tests: [tests/ui-sounds.test.js](../tests/ui-sounds.test.js).
+
+## Jam Timing (`global/jam-mode.js`)
+
+While the clock runs, a jam (button, key, MIDI, hardware pad) waits for the next free 16th step by default (`"beat"`), which lands 100–225 ms after the press at 120 BPM because the scheduler works ~100 ms ahead of the audio. `"now"` plays it right away instead, like a pad. While stopped, a jam always plays right away. `getJamMode()` / `setJamMode()` persist under `localStorage` key `wam_jam_mode` (per device, not per song) and broadcast `Events.JAM_MODE_CHANGE`; `JamControls._queueJam()` reads it. `<playground-app>` exposes a `♩ Jam: Beat` / `⚡ Jam: Now` toggle (`[data-jam-mode-toggle]`) in the top toolbar. The Loop Player's K/S segment buttons are loop jumps and stay on the beat. Tests: [tests/pattern-playback.test.js](../tests/pattern-playback.test.js), [tests/ui-sounds.test.js](../tests/ui-sounds.test.js).
 
 ## Related Docs
 

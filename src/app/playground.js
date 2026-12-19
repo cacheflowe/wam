@@ -38,6 +38,7 @@ import "../web-audio/ui/tracker-view.js";
 import "../web-audio/ui/scene-grid.js";
 import { SceneBank, cellKind, nextLaunchTick } from "../web-audio/global/scene-bank.js";
 import { AutoArranger, AUTO_ARRANGE_BARS } from "../web-audio/global/auto-arrange.js";
+import { getJamMode, setJamMode } from "../web-audio/global/jam-mode.js";
 import { STEPS } from "../web-audio/global/pattern-track.js";
 import { scaleTrackVolumes } from "../web-audio/ui/mixer-panel.js";
 import { launchpadSequencer } from "../web-audio/midi/launchpad-sequencer.js";
@@ -563,6 +564,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownLaunchkeyUi?.();
     this._teardownThemeSync?.();
     this._teardownUiSoundsSync?.();
+    this._teardownJamModeSync?.();
     this._loopExporter?.remove?.();
     this._loopExporter = null;
     this._unmountPlayFab?.();
@@ -925,6 +927,26 @@ export default class PlaygroundApp extends HTMLElement {
     document.addEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
     this._teardownUiSoundsSync = () => document.removeEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
     toolbar.appendChild(uiSoundsBtn);
+    // Jam timing (global/jam-mode.js): on the next beat (default) or right away.
+    const jamModeBtn = document.createElement("button");
+    jamModeBtn.type = "button";
+    jamModeBtn.className = "wam-launcher wam-jam-mode-toggle";
+    jamModeBtn.dataset.jamModeToggle = "";
+    const syncJamModeBtn = (mode = getJamMode()) => {
+      const now = mode === "now";
+      jamModeBtn.textContent = now ? "⚡ Jam: Now" : "♩ Jam: Beat";
+      jamModeBtn.title = now
+        ? "Jams play the moment you press (you supply the timing). Click for: on the next beat"
+        : "Jams snap to the next beat while playing (a short delay). Click for: right away";
+      jamModeBtn.setAttribute("aria-pressed", String(now));
+      jamModeBtn.toggleAttribute("data-active", now);
+    };
+    syncJamModeBtn();
+    jamModeBtn.addEventListener("click", () => setJamMode(getJamMode() === "now" ? "beat" : "now"));
+    const onJamModeSync = (e) => syncJamModeBtn(e.detail?.mode ?? getJamMode());
+    document.addEventListener(Events.JAM_MODE_CHANGE, onJamModeSync);
+    this._teardownJamModeSync = () => document.removeEventListener(Events.JAM_MODE_CHANGE, onJamModeSync);
+    toolbar.appendChild(jamModeBtn);
     const shareBtn = document.createElement("button");
     shareBtn.textContent = "⤴ Share";
     shareBtn.title = "Share a link to this song (opens with a big Play button)";

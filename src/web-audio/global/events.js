@@ -61,4 +61,6 @@ export const Events = Object.freeze({
   INSTRUMENT_BUS_UPDATE: "instrument-bus-update",
   THEME_CHANGE: "wam-theme-change",
   UI_SOUNDS_CHANGE: "wam-ui-sounds-change",
+  /** Jam timing preference changed (global/jam-mode.js). detail: { mode: "beat" | "now" }. On document. */
+  JAM_MODE_CHANGE: "wam-jam-mode-change",
 });

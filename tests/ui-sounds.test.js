@@ -340,6 +340,26 @@ describe("Web Audio UI sounds (ui/ui-sounds.js)", () => {
     expect(oscSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("<playground-app> mounts a jam timing toggle that flips beat ↔ now and follows outside changes", async () => {
+    const { getJamMode, setJamMode, _resetJamModeForTests, JAM_MODE_STORAGE_KEY } = await import(
+      "../src/web-audio/global/jam-mode.js"
+    );
+    const pg = document.createElement("playground-app");
+    document.body.appendChild(pg);
+    const btn = pg.querySelector("[data-jam-mode-toggle]");
+    expect(btn).toBeTruthy();
+    expect(btn.textContent).toContain("Beat");
+    btn.click();
+    expect(getJamMode()).toBe("now");
+    expect(btn.textContent).toContain("Now");
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    setJamMode("beat");
+    expect(btn.textContent).toContain("Beat");
+    expect(btn.hasAttribute("data-active")).toBe(false);
+    _resetJamModeForTests();
+    localStorage.removeItem(JAM_MODE_STORAGE_KEY);
+  });
+
   it("suppresses UI sounds while the transport is playing (via events or isPlaying callback)", () => {
     const ctx = new AudioContext();
     let playingFlag = false;

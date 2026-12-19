@@ -7,6 +7,8 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountTrack, trackState, steps } from "./helpers/track-harness.js";
+import { getJamMode, setJamMode, JAM_MODE_STORAGE_KEY, _resetJamModeForTests } from "../src/web-audio/global/jam-mode.js";
+import { Events } from "../src/web-audio/global/events.js";
 import WebAudioSynthBlipFX, { WebAudioSynthBlipFXControls } from "../src/web-audio/instruments/synth-blipfx.js";
 
 const BAR = 16;
@@ -197,6 +199,39 @@ describe("pattern playback — jam + launch", () => {
     t.ctrl._queueJam();
     expect(t.jams).toHaveLength(0);
     expect(t.ctrl._jamPending).toBe(true);
+  });
+
+  describe("jam timing 'now'", () => {
+    afterEach(() => {
+      setJamMode("beat", { persist: false });
+      _resetJamModeForTests();
+      localStorage.removeItem(JAM_MODE_STORAGE_KEY);
+    });
+
+    it("plays right away while the clock runs, and doesn't play again on the next step", () => {
+      const t = mountTrack(trackState({ patterns: { A: [0] } }));
+      t.ctrl.clock = { running: true, current: null };
+      setJamMode("now");
+      t.ctrl._queueJam();
+      expect(t.jams).toHaveLength(1);
+      expect(t.ctrl._jamPending).toBe(false);
+      t.run(2); // step 1 is empty: a queued jam would have played here
+      expect(t.jams).toHaveLength(1);
+    });
+
+    it("persists, falls back to 'beat' for junk, and broadcasts the change", () => {
+      const seen = [];
+      const on = (e) => seen.push(e.detail.mode);
+      document.addEventListener(Events.JAM_MODE_CHANGE, on);
+      setJamMode("now");
+      expect(localStorage.getItem(JAM_MODE_STORAGE_KEY)).toBe("now");
+      _resetJamModeForTests();
+      expect(getJamMode()).toBe("now"); // read back from storage
+      setJamMode("sideways");
+      expect(getJamMode()).toBe("beat");
+      document.removeEventListener(Events.JAM_MODE_CHANGE, on);
+      expect(seen).toEqual(["now", "beat"]);
+    });
   });
 
   it("launchPattern mid-bar queues until the next bar, then loops alone", () => {
