@@ -10,6 +10,7 @@ import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from ".
 import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
 import { setIcon } from "../ui/icons.js";
+import { perfMonitor } from "../global/perf-monitor.js";
 
 const LOOPER_MIN_TRIM_SPAN = 0.02;
 
@@ -927,12 +928,14 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
   step(globalStep, bpm, time) {
     if (!this._instrument?.loaded) return;
     this._globalStep = globalStep;
-    if (this._pendingSegment >= 0) {
-      this._instrument.jumpToSegment(this._pendingSegment, 4, bpm, time, globalStep);
-      this._pendingSegment = -1;
-    } else {
-      this._instrument.trigger(globalStep, bpm, time);
-    }
+    perfMonitor.withOwner(this.trackTitle, () => {
+      if (this._pendingSegment >= 0) {
+        this._instrument.jumpToSegment(this._pendingSegment, 4, bpm, time, globalStep);
+        this._pendingSegment = -1;
+      } else {
+        this._instrument.trigger(globalStep, bpm, time);
+      }
+    });
   }
 
   /** Queue a segment jump for the next step (for keyboard shortcuts). */

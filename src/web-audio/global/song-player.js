@@ -20,6 +20,7 @@ import { PatternTrack } from "./pattern-track.js";
 import { Channel, gainFaderState } from "./channel.js";
 import { FxChain } from "../fx/fx-chain.js";
 import { instrumentDef, createInstrument } from "../instruments/registry.js";
+import { perfMonitor } from "./perf-monitor.js";
 
 /** Instrument types the headless player can't run yet (need files / live input via their UI). */
 const UNSUPPORTED = (def) => !def.sequenced || !!def.samples || def.id === "vocoder";
@@ -192,12 +193,14 @@ export class SongPlayer {
   /** Advance every track to this clock position and trigger what fires. */
   _advance({ tick, step, time, dur }) {
     for (const tr of this.tracks) {
-      tr.instrument.onTick(step);
-      const r = tr.track.tick(tick, time, dur);
-      for (const slot of r.slots) {
-        tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
-        if (slot.fires) tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
-      }
+      perfMonitor.withOwner(tr.title, () => {
+        tr.instrument.onTick(step);
+        const r = tr.track.tick(tick, time, dur);
+        for (const slot of r.slots) {
+          tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
+          if (slot.fires) tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+        }
+      });
     }
   }
 

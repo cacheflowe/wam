@@ -142,6 +142,9 @@ export class PerfMonitor {
     // Running totals
     this.totals = { late: 0, longTasks: 0, errors: 0, midiIn: 0, midiOut: 0, sysex: 0, midiErrors: 0, sourcesCreated: 0 };
     this.liveSources = 0;
+    // Per-owner source counts: who is creating voices (see withOwner()).
+    this._owner = null;
+    this._owners = new Map(); // label → { created, live, peakLive, prevCreated }
     this.peakLiveSources = 0;
 
     this._lastSampleWall = 0;
@@ -236,9 +239,32 @@ export class PerfMonitor {
     }
   }
 
+  /**
+   * Attribute every source node created while `fn` runs to `label` (e.g. the
+   * track title). Synchronous only: grains/timers scheduled later fall under
+   * "other". Nested calls restore the outer owner.
+   */
+  withOwner(label, fn) {
+    const prev = this._owner;
+    this._owner = label || null;
+    try {
+      return fn();
+    } finally {
+      this._owner = prev;
+    }
+  }
+
+  _ownerStats(label) {
+    let o = this._owners.get(label);
+    if (!o) this._owners.set(label, (o = { created: 0, live: 0, peakLive: 0, prevCreated: 0 }));
+    return o;
+  }
+
   _trackSource(node) {
     if (!node) return;
     this.totals.sourcesCreated++;
+    const own = this._ownerStats(this._owner ?? "other");
+    own.created++;
     const start = node.start;
     if (typeof start !== "function") return;
     const mon = this;
@@ -248,8 +274,17 @@ export class PerfMonitor {
       if (!counted) {
         counted = true;
         mon.liveSources++;
+        own.live++;
+        if (own.live > own.peakLive) own.peakLive = own.live;
         if (mon.liveSources > mon.peakLiveSources) mon.peakLiveSources = mon.liveSources;
-        node.addEventListener?.("ended", () => mon.liveSources--, { once: true });
+        node.addEventListener?.(
+          "ended",
+          () => {
+            mon.liveSources--;
+            own.live--;
+          },
+          { once: true },
+        );
       }
       return r;
     };
@@ -451,6 +486,10 @@ export class PerfMonitor {
     this.incidents = [];
     for (const k of Object.keys(this.totals)) this.totals[k] = 0;
     this.peakLiveSources = this.liveSources;
+    for (const o of this._owners.values()) {
+      o.created = o.prevCreated = 0;
+      o.peakLive = o.live;
+    }
     this._baselineHeap = null;
     this._baselineDom = null;
     this._nanReported = false;
@@ -559,6 +598,7 @@ export class PerfMonitor {
       page: this._pageStats(),
     };
     snap.audio.sourcesCreatedPerSec = this._sourcesCreatedRate(dtSec);
+    snap.audio.sourcesByOwner = this._ownerRates(dtSec);
 
     snap.issues = this._assess(snap, expected);
     snap.health = snap.issues.some((i) => i.level === HEALTH.BAD)
@@ -593,6 +633,17 @@ export class PerfMonitor {
     const prev = this._prevSourcesCreated ?? total;
     this._prevSourcesCreated = total;
     return (total - prev) / dtSec;
+  }
+
+  /** Per-owner breakdown, busiest first: created/s, live, peak live, total created. */
+  _ownerRates(dtSec) {
+    const out = [];
+    for (const [owner, o] of this._owners) {
+      const perSec = (o.created - o.prevCreated) / dtSec;
+      o.prevCreated = o.created;
+      out.push({ owner, perSec, live: o.live, peakLive: o.peakLive, created: o.created });
+    }
+    return out.sort((a, b) => b.perSec - a.perSec || b.live - a.live);
   }
 
   _readMaster() {

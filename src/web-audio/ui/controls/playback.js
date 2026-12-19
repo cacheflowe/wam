@@ -12,6 +12,7 @@ import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
 import { markUserGesture } from "../../global/user-gesture.js";
 import { recordAction } from "../../global/undo-recorder.js";
+import { perfMonitor } from "../../global/perf-monitor.js";
 
 export class Playback {
   /** Update playing indicator on pattern tabs. */
@@ -370,6 +371,11 @@ export class Playback {
    */
   step(index, time, stepDurationSec, isManual = false) {
     if (!this._instrument || !this._seqPanel.seq) return;
+    // Attribute the voices this step creates to this track (health panel breakdown).
+    perfMonitor.withOwner(this.trackTitle, () => this._stepInner(index, time, stepDurationSec, isManual));
+  }
+
+  _stepInner(index, time, stepDurationSec, isManual) {
 
     // Manual trigger: bypass playback, fire immediately.
     if (isManual) {

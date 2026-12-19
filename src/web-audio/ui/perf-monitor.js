@@ -374,6 +374,12 @@ ${bits.join(" · ")}`;
           : [["Status", "stopped"], ["Instruments", String(s.instruments)]],
       ],
       [
+        "Voices by track",
+        (a.sourcesByOwner ?? []).length
+          ? a.sourcesByOwner.map((o) => [o.owner, `${fmt(o.perSec, 0, "/s")} · ${o.live} live (peak ${o.peakLive})`, lvl(false, o.perSec > 20 || o.live > 60)])
+          : [["–", "no voices yet"]],
+      ],
+      [
         "Main thread",
         [
           [m.longTaskType === "long-animation-frame" ? "Long frames" : "Long tasks", m.longTaskType ? `${m.longTasks} · ${fmt(m.longTaskMs, 0, " ms")}` : "n/a", lvl(false, m.longTaskMs > 150)],

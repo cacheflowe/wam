@@ -44,6 +44,22 @@ describe("PerfMonitor", () => {
     expect(m.peakLiveSources).toBe(2);
   });
 
+  it("attributes voices to the owner active when they were created (withOwner)", () => {
+    const ctx = fakeCtx();
+    const m = new PerfMonitor().attach({ ctx });
+    const kick = m.withOwner("Kick", () => [ctx.createOscillator(), ctx.createOscillator()]);
+    const pad = m.withOwner("Pad", () => m.withOwner("Inner", () => ctx.createOscillator()) && ctx.createOscillator());
+    const loose = ctx.createOscillator();
+    for (const n of [...kick, pad, loose]) n.start();
+    kick[0].end();
+    const rows = Object.fromEntries(m._ownerRates(1).map((r) => [r.owner, r]));
+    expect(rows.Kick).toMatchObject({ created: 2, live: 1, peakLive: 2 });
+    expect(rows.Pad).toMatchObject({ created: 1, live: 1 }); // outer owner restored after nesting
+    expect(rows.Inner.created).toBe(1);
+    expect(rows.other.created).toBe(1);
+    expect(m._ownerRates(1)[0].owner).toBe("Kick"); // busiest first
+  });
+
   it("wraps the context only once when attached again", () => {
     const ctx = fakeCtx();
     const m = new PerfMonitor().attach({ ctx });
