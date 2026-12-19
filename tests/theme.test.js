@@ -92,7 +92,7 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     expect(css).toContain("var(--seq-color");
   });
 
-  it("<playground-app> mounts [data-theme-select] switcher after Songs and styles Share like other launchers", () => {
+  it("<playground-app> mounts [data-theme-select] switcher in the Setup group and styles Share like other launchers", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "slate");
     const pg = document.createElement("playground-app");
     document.body.appendChild(pg);
@@ -101,7 +101,9 @@ describe("Global theming & theme switcher (theme-css.js)", () => {
     const songsBtn = toolbar?.querySelector('[data-drawer-launcher="songs"]');
     const sel = toolbar?.querySelector("[data-theme-select]");
     expect(sel).toBeTruthy();
-    expect(songsBtn?.nextElementSibling).toBe(sel);
+    // Launchers are grouped: Songs under "song", the theme switcher under "setup".
+    expect(songsBtn?.parentElement?.dataset.toolGroup).toBe("song");
+    expect(sel.parentElement?.dataset.toolGroup).toBe("setup");
     expect([...sel.options].map((o) => o.value)).toEqual(WAM_THEMES.map((t) => t.id));
     expect(sel.value).toBe("slate");
     expect(getTheme()).toBe("slate");

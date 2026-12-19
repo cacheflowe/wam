@@ -233,7 +233,8 @@ describe("HTML Data HUD Visuals & Param Stream (#hud-visuals)", () => {
     const hudLink = pg.querySelector('.wam-topbar-tools a.wam-launcher[href="#hud-visuals-app"][target="_blank"]');
     expect(viz3dLink).toBeTruthy();
     expect(hudLink).toBeTruthy();
-    expect(recordBtn?.nextElementSibling).toBe(viz3dLink);
+    expect(recordBtn?.closest("[data-tool-group]")?.dataset.toolGroup).toBe("song");
+    expect(viz3dLink?.parentElement?.dataset.toolGroup).toBe("open");
     expect(viz3dLink?.nextElementSibling).toBe(hudLink);
     pg.remove();
   });

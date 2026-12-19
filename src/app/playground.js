@@ -639,6 +639,12 @@ export default class PlaygroundApp extends HTMLElement {
         width: 100%; max-width: none; padding: 0 18px 0 6px;
       }
       .wam-topbar-tools .wam-launcher-long { display: none; }
+      .wam-topbar-tools { grid-template-columns: 1fr; gap: 0.5rem; }
+      .wam-tool-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: inherit; align-items: center; }
+      .wam-tool-group-label {
+        grid-column: 1 / -1; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--wam-text-muted, #8a8ab0); margin-bottom: -0.2rem;
+      }
       .wam-topbar-tools > span { grid-column: 1 / -1; margin: 0; font-size: .72rem; }
       .wam-topbar-tools > span:empty { display: none; }
       .wam-launcher {
@@ -869,16 +875,17 @@ export default class PlaygroundApp extends HTMLElement {
 
     const toolbar = document.createElement("div");
     toolbar.className = "wam-topbar-tools";
-    const mkLauncher = (id, label) => {
+    const mkLauncher = (id, label, tip) => {
       const b = document.createElement("button");
       b.innerHTML = label;
+      if (tip) b.title = tip;
       b.className = "wam-launcher";
       b.dataset.drawerLauncher = id;
       b.addEventListener("click", () => this._drawer.toggle(id));
       toolbar.appendChild(b);
       return b;
     };
-    mkLauncher("add", "+ Add").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
+    mkLauncher("add", "+ Add", "Add an instrument to this song").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
     const newSongBtn = document.createElement("button");
     newSongBtn.type = "button";
     newSongBtn.className = "wam-launcher";
@@ -888,7 +895,7 @@ export default class PlaygroundApp extends HTMLElement {
     newSongBtn.addEventListener("click", () => this.newSong({ anchor: newSongBtn }));
     toolbar.appendChild(newSongBtn);
     this._newSongBtn = newSongBtn;
-    mkLauncher("songs", iconLabel("music", "Songs"));
+    mkLauncher("songs", iconLabel("music", "Songs"), "Load, save, import & export songs");
     const themeSel = document.createElement("select");
     themeSel.className = "wam-select wam-launcher wam-theme-select";
     themeSel.dataset.themeSelect = "";
@@ -956,10 +963,10 @@ export default class PlaygroundApp extends HTMLElement {
     shareBtn.className = "wam-launcher";
     shareBtn.addEventListener("click", () => this._share());
     toolbar.appendChild(shareBtn);
-    mkLauncher("midi", iconLabel("sliders-vertical", "MIDI"));
-    mkLauncher("sync", iconLabel("arrow-left-right", "Sync"));
-    mkLauncher("evolve", iconLabel("activity", "Evolve"));
-    mkLauncher("record", iconLabel("circle-dot", "Record"));
+    mkLauncher("midi", iconLabel("sliders-vertical", "MIDI"), "MIDI devices, controller mapping & learn");
+    mkLauncher("sync", iconLabel("arrow-left-right", "Sync"), "Sync with other devices / visualizers over the network");
+    mkLauncher("evolve", iconLabel("activity", "Evolve"), "Let the song slowly mutate its patterns over time");
+    mkLauncher("record", iconLabel("circle-dot", "Record"), "Record the master output to an audio file");
     const mkVisualsLink = (href, text, title, kind) => {
       const a = document.createElement("a");
       a.href = href;
@@ -997,6 +1004,26 @@ export default class PlaygroundApp extends HTMLElement {
     this._saveStatusEl.className = "wam-save-status";
     this._saveStatusEl.hidden = true;
     toolbar.appendChild(this._saveStatusEl);
+
+    // Group the launchers by purpose: song work, performance toggles, setup,
+    // and other apps. Elements keep their data-* hooks; only their parent moves.
+    const q = (sel) => toolbar.querySelector(sel);
+    const groups = [
+      ["Song", "song", [q('[data-drawer-launcher="add"]'), newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
+      ["Perform", "perform", [jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
+      ["Setup", "setup", [q('[data-drawer-launcher="midi"]'), q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
+      ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
+    ];
+    for (const [label, key, items] of groups) {
+      const g = document.createElement("div");
+      g.className = "wam-tool-group";
+      g.dataset.toolGroup = key;
+      const h = document.createElement("span");
+      h.className = "wam-tool-group-label";
+      h.textContent = label;
+      g.append(h, ...items.filter(Boolean));
+      toolbar.insertBefore(g, this._currentSongLabel);
+    }
 
     topBar.appendChild(toolbar);
     main.appendChild(topBar);
