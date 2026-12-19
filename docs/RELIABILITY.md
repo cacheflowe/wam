@@ -20,7 +20,7 @@
 ### 3b. Video clip won't load (Video Slicer)
 **Symptom:** the picture says "This browser can't decode this video (…)", "Clip too big", or "No video track".
 **Cause:** the browser has no WebCodecs decoder for the clip's codec (HEVC phone clips are the usual case; WebCodecs itself is missing in older Safari), or the clip is over the hard limit (30 s / 48 MB). Decoded frames cost ~6.6 MB per clip second at 320 px, so the limits are about memory, not file size alone.
-**Fix:** re-encode to H.264 / AAC MP4 (or VP9 / Opus WebM) and keep clips under ~20 s. Dropped clips are embedded in the song; one over ~3 MB is too big for the playground's localStorage autosave (the panel warns), so save the song to a file. Browsers checked so far: Chrome desktop only ([video-slicer.md](exec-plans/active/video-slicer.md)).
+**Fix:** re-encode to H.264 / AAC MP4 (or VP9 / Opus WebM) and keep clips under ~20 s. Dropped clips are embedded in the song; the autosave keeps them in IndexedDB (see *Browser storage* below), so size is limited only by the browser's quota. Browsers checked so far: Chrome desktop only ([video-slicer.md](exec-plans/active/video-slicer.md)).
 
 ### 4. Visual step indicator lags under load
 The sequencer's `setInterval` lookahead has a few ms of jitter, and UI updates are timed against `ctx.currentTime`. Audio is unaffected, since everything is scheduled on the audio timeline; only the indicator can drift. This is acceptable at normal tempos.
@@ -81,6 +81,16 @@ All sample-based instruments (`sample-player.js`, `sample-looper.js`, and `sampl
 1. **Instrument serialization (`_extendJSON` / `_restoreExtra`)**: Controls save `state.file` (URL or sample key) and, when available, `state.fileData` (inline base64 `data:` URI from `getSampleDataUri()`). On load, `_restoreExtra()` reads `state.fileData` and calls `setSampleDataUri()` / `registerExternalSample()` so Web Audio decodes straight from the embedded data URI instead of fetching over HTTP.
 2. **Automatic base64 embedding (`vite-plugins/wam-song-samples.js`)**: `embedLocalSongSamples()` scans `song.instruments[*].state.file` generically for any local path (`/__wam/samples/...`, `samples2/...`, or `_assets/...`) and writes the base64 `data:` URI into `state.fileData`. This runs automatically when saving a song in dev ([`vite-plugins/wam-song-store.js`](../vite-plugins/wam-song-store.js)), manually via `npm run embed-song-samples`, and as a build fallback during `vite build`. Public files under `public/audio/samples/...` remain ordinary static URLs.
 3. **Scope note**: Playground/Controls `fromJSON()` handles `state.file` / `state.fileData`; headless `SongPlayer` ([`src/web-audio/global/song-player.js`](../src/web-audio/global/song-player.js)) does not currently load sample files.
+
+### Browser storage (embedded media in IndexedDB)
+
+Plan: [exec-plans/active/indexeddb-storage.md](exec-plans/active/indexeddb-storage.md). Step 2 built; songs and presets still move in later steps.
+
+- **The live song keeps its `data:` URLs.** Share links, downloaded song files and repo saves are built from the live state, so they always carry media inline and never contain a reference.
+- **Only the autosave swaps media for references.** `PlaygroundAutosave` runs each save through `mediaStore.externalize()` ([`global/storage/media-store.js`](../src/web-audio/global/storage/media-store.js)): a base64 `data:` URL of 16 K characters or more becomes `wam-media:<sha-256>`, and its bytes go once into the `media` store of the `wam` IndexedDB ([`wam-db.js`](../src/web-audio/global/storage/wam-db.js)). New media is stored first and the save waits for it, except when the page is hiding or closing (`flush()`), which writes it inline rather than lose the save. If storing fails (quota, private mode), that media just stays inline.
+- **Loading:** `_applyState()` in the playground inlines references back (`mediaStore.inline()`); one that is gone becomes `null` (the instrument falls back to its library file, if any) and a toast says how many were missing.
+- **Clean-up:** after a startup restore, `afterStartup()` deletes media that no autosave, backup or legacy save references, sparing anything stored in the last 10 minutes (another tab may be about to save a reference). After each save, `mediaStore.ensure()` checks that every reference it wrote still exists and stores it again from the live copy if another tab swept it.
+- **Eviction:** browser storage can be cleared by the user or under disk pressure; a downloaded song file is the real backup.
 
 ## PWA / service worker
 

@@ -13,8 +13,16 @@
  *   destroy it.
  * - recent(): recent autosaves from any tab, for a "Recover" list.
  *
+ * - Embedded media (big `data:` URLs) is kept out of the save when a media
+ *   store is given: it's stored once in IndexedDB and the save holds a
+ *   `wam-media:<hash>` reference (global/storage/media-store.js). States read
+ *   back from here may contain references; the playground inlines them in
+ *   _applyState. afterStartup() sweeps media no save references any more.
+ *
  * Migrates the legacy single-key save (`wam_playground_settings`) on first load.
  */
+
+import { collectMediaRefs } from "../web-audio/global/storage/media-store.js";
 
 const LEGACY_KEY = "wam_playground_settings";
 const KEEP_TABS = 6;
@@ -33,8 +41,11 @@ export class PlaygroundAutosave {
    * @param {Storage} [o.storage]          localStorage (injectable for tests)
    * @param {Storage} [o.session]          sessionStorage
    * @param {EventTarget} [o.win]          window (pagehide/visibilitychange)
+   * @param {import("../web-audio/global/storage/media-store.js").MediaStore} [o.media] keeps embedded media out of the save
    */
-  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window } = {}) {
+  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window, media = null } = {}) {
+    this._media = media;
+    this._waitingMedia = false;
     this._getState = getState;
     this._prefix = prefix;
     this._debounceMs = debounceMs;
@@ -80,21 +91,54 @@ export class PlaygroundAutosave {
     this._timer = setTimeout(() => this.save(), this._debounceMs);
   }
 
-  /** Save now if a save is pending. */
+  /** Save now if a save is pending (page hiding / closing: doesn't wait for media to be stored). */
   flush() {
-    if (this._pending) this.save();
+    if (this._pending) this.save({ final: true });
   }
 
-  /** Serialize + write now. Returns true on success. */
-  save() {
+  /**
+   * Serialize + write now. Returns true on success (or when the write is
+   * deferred until new embedded media is stored, which keeps it out of this save).
+   * @param {{ final?: boolean }} [o] final: write now, with any not-yet-stored media inline
+   */
+  save({ final = false } = {}) {
     clearTimeout(this._timer);
     this._pending = false;
     let json;
+    let refs = [];
     try {
-      json = JSON.stringify({ savedAt: Date.now(), tabId: this.tabId, state: this._getState() });
+      let state = this._getState();
+      if (this._media) {
+        const out = this._media.externalize(state);
+        if (out.pending && !final) {
+          this._pending = true;
+          if (!this._waitingMedia) {
+            this._waitingMedia = true;
+            out.pending.finally(() => {
+              this._waitingMedia = false;
+              if (this._pending && !this.suspended) this.save();
+            });
+          }
+          return true;
+        }
+        state = out.state;
+        refs = out.refs;
+      }
+      json = JSON.stringify({ savedAt: Date.now(), tabId: this.tabId, state });
     } catch (err) {
       return this._fail("Couldn't serialize the song", err);
     }
+    const ok = this._write(json);
+    if (ok && refs.length && this._media?.ensure) {
+      this._media
+        .ensure(refs)
+        .then((again) => again && this.schedule())
+        .catch(() => {});
+    }
+    return ok;
+  }
+
+  _write(json) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         this._ls.setItem(this._key, json);
@@ -187,6 +231,7 @@ export class PlaygroundAutosave {
   /** Keep a copy of a state we're about to load, so a failed load can't lose it. */
   backup(state, label = "before-load") {
     try {
+      if (this._media) state = this._media.externalize(state).state;
       this._ls.setItem(`${this._prefix}:backup`, JSON.stringify({ savedAt: Date.now(), label, state }));
     } catch (err) {
       console.warn("[WAM autosave] backup failed:", err);
@@ -233,8 +278,36 @@ export class PlaygroundAutosave {
     } catch {}
   }
 
-  /** Housekeeping after a successful startup load. */
-  afterStartup() {
+  /** Every media hash referenced by any save here (tab saves, backup, legacy). */
+  referencedMedia() {
+    const out = new Set();
+    const tabPrefix = `${this._prefix}:tab:`;
+    const keys = [];
+    for (let i = 0; i < (this._ls?.length ?? 0); i++) {
+      const key = this._ls.key(i);
+      if (key?.startsWith(tabPrefix) || key === `${this._prefix}:backup` || key === LEGACY_KEY) keys.push(key);
+    }
+    for (const key of keys) {
+      try {
+        collectMediaRefs(this._ls.getItem(key) ?? "", out);
+      } catch {}
+    }
+    return out;
+  }
+
+  /**
+   * Housekeeping after a successful startup load: prune old tab saves, then
+   * drop stored media no save references any more.
+   * @returns {Promise<number>} media items deleted
+   */
+  async afterStartup() {
     this._prune();
+    if (!this._media) return 0;
+    try {
+      return await this._media.sweep(this.referencedMedia());
+    } catch (err) {
+      console.warn("[WAM autosave] media sweep failed:", err);
+      return 0;
+    }
   }
 }

@@ -28,6 +28,7 @@ import "../site/sync-panel.js";
 import { startSyncBridge } from "../site/sync-bridge.js";
 import { syncManager } from "../site/sync-manager.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
+import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js";
 import "../web-audio/ui/launchkey-map.js";
@@ -208,6 +209,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._autosave = new PlaygroundAutosave({
       getState: () => this._getState(),
       onStatus: (status) => this._showSaveStatus(status),
+      media: mediaStore,
     });
 
     this._addCSS();
@@ -3094,6 +3096,12 @@ export default class PlaygroundApp extends HTMLElement {
    * bar downbeat. When stopped, swaps synchronously via one DocumentFragment.
    */
   async _applyState(state, { save = true, recordUndo = true, undoLabel = "Load song", undoDisplay = null } = {}) {
+    // States from the autosave hold `wam-media:` references to embedded media in IndexedDB.
+    if (hasMediaRefs(state)) {
+      const { state: inlined, missing } = await mediaStore.inline(state);
+      state = inlined;
+      if (missing.length) toast(`${missing.length} embedded sample${missing.length === 1 ? " was" : "s were"} missing from browser storage`, 4000);
+    }
     const epoch = ++this._loadEpoch;
     const failures = [];
     const shouldRecordUndo =

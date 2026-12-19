@@ -12,8 +12,6 @@ import presetData from "../presets/video-slicer.json" with { type: "json" };
 
 const VIDEO_EXT_RE = /\.(mp4|m4v|mov|webm)$/i;
 const MIN_GAP = 0.005; // smallest piece, as a fraction of the clip (matches the Break Slicer)
-/** Embedded clips over this many bytes are too big for the playground's localStorage autosave. */
-export const AUTOSAVE_EMBED_LIMIT = 3 * 1024 * 1024;
 
 /** True when a File looks like a video clip (by MIME or extension). */
 export function isVideoFile(file) {
@@ -123,10 +121,8 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
       this._cuesKey = sampleKey;
       if (this._cueMode && this._cues.length === 0) this.seedCuesFromSlices();
 
-      const embedded = url.startsWith("data:") && url.length * 0.75 > AUTOSAVE_EMBED_LIMIT;
-      const notes = [check.message, !clip.audioBuffer ? "This clip has no audio track." : "",
-        embedded ? "Dropped clips this big are saved with the song file but are too big for the browser autosave." : ""]
-        .filter(Boolean);
+      // Big dropped clips are fine for the autosave: it keeps embedded media in IndexedDB (global/storage/media-store.js).
+      const notes = [check.message, !clip.audioBuffer ? "This clip has no audio track." : ""].filter(Boolean);
       this._setClipStatus(notes.length ? "warn" : "ok", notes.join(" "));
       this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key: sampleKey } }));
       return sampleKey;

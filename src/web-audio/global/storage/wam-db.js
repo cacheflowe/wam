@@ -129,6 +129,15 @@ export class WamDB {
     });
   }
 
+  /** True when `key` exists, without reading its value. */
+  async has(store, key) {
+    let req;
+    await this.tx(store, "readonly", (s) => {
+      req = s[store].count(key);
+    });
+    return req.result > 0;
+  }
+
   /** Every key in a store, optionally only those starting with `prefix` (string keys). */
   async keys(store, prefix = "") {
     let req;

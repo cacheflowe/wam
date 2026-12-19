@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Decisions made (2026-12-19). Step 1 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js`, tests in `tests/wam-db.test.js`; nothing uses them yet. Next: step 2 (media store)
+Status: Decisions made (2026-12-19). Steps 1–2 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`), and the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`). Next: step 3 (autosave state into IndexedDB)
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -41,6 +41,8 @@ Put everything **big or valuable** the browser keeps for wam in one IndexedDB da
 
 ### Media by reference inside the browser, inline outside it
 
+*As built (step 2):* the **live song keeps its `data:` URLs**; references exist only in browser storage. `mediaStore.externalize(state)` (sync) runs inside each autosave write and `_applyState()` inlines references back, so share links, downloads and repo saves, all built from the live state, can't contain a reference. The autosave waits for new media to be stored (except at page close, when it writes it inline). After each save `ensure()` re-stores any reference another tab's sweep removed. Checked in Chrome: an 11.9 MB dropped clip left a 1.5 K-character autosave and came back after a reload with all frames.
+
 - When a sample / clip / recording is loaded or dropped, its bytes go into `media` once, and the in-browser song state carries a reference, e.g. `fileData: "wam-media:<hash>"`, instead of a `data:` URL.
 - **Anything that leaves the browser is inlined back**: downloaded song files, share links, repo song save (dev), the preset bundle export. So song JSON on disk keeps today's portable format, and older songs load unchanged.
 - Loading a `data:` URL (old songs, files dropped on the page) stores it into `media` and swaps in the reference.
@@ -73,7 +75,7 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 ## Steps
 
 1. *(Built 2026-12-19)* **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest: each test passes a fresh `IDBFactory` from it, so nothing global changes for other tests. *(decided: yes)*
-2. **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
+2. *(Built 2026-12-19)* **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
 3. **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
 4. **Presets move** with migration and the BroadcastChannel message.
 5. **Saved songs move** from `WamArrangementLibrary`, media pulled out.
