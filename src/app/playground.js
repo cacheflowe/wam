@@ -195,7 +195,7 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._isLoadingState = false;
     this._loadEpoch = 0;
-    this._activeDock = null; // null | "mix" | "grid" | "lcxl" | "pads" | "steps"
+    this._activeDock = null; // null | "mix" | "grid" | "lcxl" | "pads" | "keys" | "steps"
     this._mixerOpen = false;
     this._dragEntry = null;
 
@@ -1074,10 +1074,13 @@ export default class PlaygroundApp extends HTMLElement {
     this._stepsDockBtn = mkDockLauncher("steps", iconLabel("grid-3x3", "Steps"), "Every track's steps at once (32/64-step patterns show all bars)", () =>
       this.toggleDock("steps"),
     );
+    this._keysDockBtn = mkDockLauncher("keys", iconLabel("piano", "Keys"), "Piano keyboard: play the focused track (scale snap & octave follow the Launchkey)", () =>
+      this.toggleDock("keys"),
+    );
     this._mixDockBtn = mkDockLauncher("mix", iconLabel("sliders-horizontal", "Mixer"), "Volume, pan, mute & solo for every track", () => this.toggleMixer());
     const groups = [
       ["Song", "song", [q('[data-drawer-launcher="add"]'), newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
-      ["Perform", "perform", [this._padsDockBtn, this._stepsDockBtn, this._mixDockBtn, jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
+      ["Perform", "perform", [this._padsDockBtn, this._keysDockBtn, this._stepsDockBtn, this._mixDockBtn, jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
       ["Setup", "setup", [q('[data-drawer-launcher="midi"]'), q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
@@ -1283,6 +1286,9 @@ export default class PlaygroundApp extends HTMLElement {
       } catch {}
     });
     this._jamPadsEl.driver = launchpadSequencer;
+    this._pianoKeysEl = document.createElement("wam-piano-keys");
+    this._pianoKeysEl.setAttribute("toolbar", "");
+    this._pianoKeysEl.controller = launchkeyController;
     this._stepMatrixEl = document.createElement("wam-step-matrix");
     this._stepMatrixEl.driver = launchpadSequencer;
     // Launchkey Mini MK3 map: mirrors the 8 global knobs, 16 Jam/Steps/Global pads, and 25 mini-keys below Launchpad.
@@ -1367,6 +1373,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
     this._footerMixBtn = mkFooterBtn("wam-footer-mix", iconLabel("sliders-horizontal", "Mix"), "Show / hide Mixer & All-Tracks Level Trim");
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", iconLabel("grid-3x3", "Grid"), "Show / hide Sequencer & Jam Grid");
+    this._footerKeysBtn = mkFooterBtn("wam-footer-keys", iconLabel("piano", "Keys"), "Show / hide piano keys");
     this._footerPadsBtn = mkFooterBtn("wam-footer-pads", iconLabel("layout-grid", "Pads"), "Show / hide Jam Pads");
     this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", iconLabel("sliders-vertical", "LCXL"), "Show / hide Launch Control XL");
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
@@ -1429,6 +1436,8 @@ export default class PlaygroundApp extends HTMLElement {
       this._footerPadsBtn?.toggleAttribute("data-active", this._activeDock === "pads");
       this._padsDockBtn?.toggleAttribute("data-active", this._activeDock === "pads");
       this._stepsDockBtn?.toggleAttribute("data-active", this._activeDock === "steps");
+      this._keysDockBtn?.toggleAttribute("data-active", this._activeDock === "keys");
+      this._footerKeysBtn?.toggleAttribute("data-active", this._activeDock === "keys");
       this._mixDockBtn?.toggleAttribute("data-active", this._activeDock === "mix");
       this._footerLcxlBtn.toggleAttribute("data-active", this._activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
@@ -1500,9 +1509,10 @@ export default class PlaygroundApp extends HTMLElement {
           dockBody.replaceChildren(this._mixerEl);
         }
         this._mixerEl.render();
-      } else if (this._activeDock === "pads" || this._activeDock === "steps") {
-        const el = this._activeDock === "pads" ? this._jamPadsEl : this._stepMatrixEl;
-        dockTitle.textContent = this._activeDock === "pads" ? "Jam Pads" : "All Steps";
+      } else if (this._activeDock === "pads" || this._activeDock === "steps" || this._activeDock === "keys") {
+        const surfaces = { pads: [this._jamPadsEl, "Jam Pads"], steps: [this._stepMatrixEl, "All Steps"], keys: [this._pianoKeysEl, "Keys"] };
+        const [el, title] = surfaces[this._activeDock];
+        dockTitle.textContent = title;
         if (dockBody.firstElementChild !== el || dockBody.children.length !== 1) dockBody.replaceChildren(el);
         this._dockSheet.hidden = false;
       } else if (showGrid) {
@@ -1558,6 +1568,7 @@ export default class PlaygroundApp extends HTMLElement {
       applyPlace();
     });
     this._footerPadsBtn.addEventListener("click", () => this.toggleDock("pads"));
+    this._footerKeysBtn.addEventListener("click", () => this.toggleDock("keys"));
     this._footerLcxlBtn.addEventListener("click", () => {
       this._activeDock = this._activeDock === "lcxl" ? null : "lcxl";
       applyPlace();
@@ -2344,7 +2355,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncWorkspaceViews();
   }
 
-  /** Show or hide a dock-sheet surface: "pads" (jam pads), "steps" (all-tracks step matrix). */
+  /** Show or hide a dock-sheet surface: "pads" (jam pads), "keys" (piano keys), "steps" (all-tracks step matrix). */
   toggleDock(name, force) {
     const open = typeof force === "boolean" ? force : this._activeDock !== name;
     if (open) this._activeDock = name;

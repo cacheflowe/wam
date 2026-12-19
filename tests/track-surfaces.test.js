@@ -144,6 +144,13 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     stepsBtn.click();
     expect(app._dockSheet.hidden).toBe(true);
 
+    const keysBtn = perform.querySelector('[data-dock-toggle="keys"]');
+    keysBtn.click();
+    expect(app._dockSheet.querySelector("wam-piano-keys")).toBe(app._pianoKeysEl);
+    expect(app._pianoKeysEl.querySelectorAll("[data-lk-key]")).toHaveLength(25);
+    keysBtn.click();
+    expect(app._dockSheet.hidden).toBe(true);
+
     // Auto: full launcher cell in Perform; settings panel shows under the group only while on.
     const pop = perform.querySelector(".wam-auto-pop");
     expect(perform.contains(app._autoToggleBtn)).toBe(true);
@@ -152,5 +159,47 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     expect(pop.hidden).toBe(false);
     app._autoToggleBtn.click();
     expect(pop.hidden).toBe(true);
+  });
+
+  it("piano keys: each finger holds its own key (chords) and Oct buttons shift the range", async () => {
+    await import("../src/web-audio/ui/piano-keys.js");
+    let base = 48;
+    const fake = {
+      get baseMidi() {
+        return base;
+      },
+      get state() {
+        return { baseMidi: base, octaveOffset: (base - 48) / 12, focusedTitle: "Keys", focusedColor: "#0af" };
+      },
+      pressKey: vi.fn(),
+      releaseKey: vi.fn(),
+      shiftOctave: vi.fn((d) => (base += 12 * d)),
+    };
+    const el = document.createElement("wam-piano-keys");
+    el.setAttribute("toolbar", "");
+    el.controller = fake;
+    document.body.appendChild(el);
+    const key = (semi) => el.querySelector(`[data-lk-key="${semi}"]`);
+    const down = (semi, pointerId) => key(semi).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId }));
+    const up = (pointerId) => window.dispatchEvent(new PointerEvent("pointerup", { pointerId }));
+
+    down(0, 1);
+    down(4, 2);
+    down(7, 3);
+    expect(fake.pressKey.mock.calls.map((c) => c[0])).toEqual([48, 52, 55]);
+    up(2); // lift only the E
+    expect(fake.releaseKey.mock.calls.map((c) => c[0])).toEqual([52]);
+    expect(key(0).hasAttribute("data-pressed")).toBe(true);
+    expect(key(4).hasAttribute("data-pressed")).toBe(false);
+    up(1);
+    up(3);
+    expect(fake.releaseKey).toHaveBeenCalledTimes(3);
+
+    el.querySelector('[data-oct="1"]').click();
+    expect(fake.shiftOctave).toHaveBeenCalledWith(1);
+    el.render();
+    down(0, 4);
+    expect(fake.pressKey).toHaveBeenLastCalledWith(60, 0.85);
+    expect(el.querySelector(".wam-pk-target").textContent).toContain("Keys");
   });
 });

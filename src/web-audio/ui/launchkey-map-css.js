@@ -54,27 +54,10 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   .wam-lk-btn[data-lit="red"] { background: #6b1d1d; border-color: #ef4444; color: #fff; }
   .wam-lk-btn[data-lit="cyan"] { background: #164e63; border-color: #38bdf8; color: #fff; }
 
-  /* 25-key 2-octave mini-keyboard */
-  .wam-lk-keys { position: relative; height: 48px; margin-top: 2px; border-radius: var(--wam-radius-ctrl, 4px); overflow: hidden; }
-  .wam-lk-whites { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 2px; height: 100%; }
-  .wam-lk-wkey {
-    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    height: 100%; background: #d6d9e6; color: #222; border-radius: 0 0 var(--wam-radius-ctrl, 3px) var(--wam-radius-ctrl, 3px);
-    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px;
-    font-size: 0.5rem; font-weight: 600;
-  }
-  .wam-lk-wkey[data-c] { background: #eef1fa; }
-  .wam-lk-wkey[data-pressed] { background: #38bdf8; color: #111; }
-  .wam-lk-bkey {
-    all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation;
-    position: absolute; top: 0; height: 60%; width: 4.5%; transform: translateX(-50%);
-    background: #14151e; border: 1px solid #2d3042; border-radius: 0 0 var(--wam-radius-ctrl, 3px) var(--wam-radius-ctrl, 3px); z-index: 2;
-  }
-  .wam-lk-bkey[data-pressed] { background: #38bdf8; border-color: #fff; }
+  /* 25-key mini-keyboard styles live in ui/piano-keys.js (<wam-piano-keys>). */
 
   @media (max-width: 640px) {
     .wam-lk-pad { min-height: 36px; }
-    .wam-lk-keys { height: 54px; }
   }
 `;
 

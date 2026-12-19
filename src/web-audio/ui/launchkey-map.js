@@ -10,24 +10,11 @@
 import { LK_KNOBS, LK_MODES, midiToNoteLabel, launchkeyController } from "../midi/launchkey-controller.js";
 import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
+import "./piano-keys.js";
 import "./knob.js";
 import { setMidiStatus } from "./midi-head.js";
 import { icon, iconLabel, setIcon } from "./icons.js";
 import { startRelativeDrag } from "./drag-control.js";
-
-const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
-const BLACK_KEYS = [
-  [1, 1],
-  [3, 2],
-  [6, 4],
-  [8, 5],
-  [10, 6],
-  [13, 8],
-  [15, 9],
-  [18, 11],
-  [20, 12],
-  [22, 13],
-];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -40,13 +27,13 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._lastKey = "";
     this._knobEls = [];
     this._padEls = [];
-    this._keyEls = new Map();
     this._modeBtns = [];
     this._onState = (e) => this.render(e.detail);
   }
 
   set controller(ctrl) {
     this._controller = ctrl ?? launchkeyController;
+    if (this._pianoKeys) this._pianoKeys.controller = this._controller;
     if (this.isConnected) this.render(this._controller?.state ?? null);
   }
 
@@ -226,35 +213,10 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       grid.appendChild(sideRow);
     }
 
-    // Bottom row: 25-key 2-octave mini-keyboard
-    const keys = document.createElement("div");
-    keys.className = "wam-lk-keys";
-    const whites = document.createElement("div");
-    whites.className = "wam-lk-whites";
-    this._keyEls.clear();
-
-    for (const semi of WHITE_SEMITONES) {
-      const k = document.createElement("button");
-      k.type = "button";
-      k.className = "wam-lk-wkey";
-      k.dataset.lkKey = String(semi);
-      if (semi % 12 === 0) k.setAttribute("data-c", "");
-      this._wireKey(k, semi);
-      whites.appendChild(k);
-      this._keyEls.set(semi, k);
-    }
-    keys.appendChild(whites);
-
-    for (const [semi, wBoundary] of BLACK_KEYS) {
-      const k = document.createElement("button");
-      k.type = "button";
-      k.className = "wam-lk-bkey";
-      k.dataset.lkKey = String(semi);
-      k.style.left = `${(wBoundary / 15) * 100}%`;
-      this._wireKey(k, semi);
-      keys.appendChild(k);
-      this._keyEls.set(semi, k);
-    }
+    // Bottom row: 25-key 2-octave mini-keyboard (shared with the playground's Keys sheet).
+    const keys = document.createElement("wam-piano-keys");
+    keys.controller = this._controller;
+    this._pianoKeys = keys;
 
     device.append(grid, keys);
     this.append(head, toolbar, sub, device);
@@ -309,24 +271,6 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       if (this._state?.mode !== LK_MODES.STEPS) return;
       e.preventDefault();
       this._controller?.toggleLatchStep(idx);
-    });
-  }
-
-  _wireKey(el, semi) {
-    el.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      const base = this._state?.baseMidi ?? 48;
-      const midi = base + semi;
-      el.setAttribute("data-pressed", "");
-      this._controller?.pressKey(midi, 0.85);
-      const onUp = () => {
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        el.removeAttribute("data-pressed");
-        this._controller?.releaseKey?.(midi);
-      };
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
     });
   }
 
@@ -399,10 +343,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._muteSideBtn.setAttribute("data-lit", state.focusedMuted ? "red" : "");
     this._modeSideBtn.setAttribute("data-lit", "cyan");
 
-    for (const semi of WHITE_SEMITONES) {
-      const k = this._keyEls.get(semi);
-      if (k) k.textContent = semi % 12 === 0 ? midiToNoteLabel(state.baseMidi + semi) : "";
-    }
+    this._pianoKeys?.render(state);
   }
 }
 
