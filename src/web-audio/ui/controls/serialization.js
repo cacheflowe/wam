@@ -143,6 +143,9 @@ export class SerializationControls {
       this._applyPanel(this._seqSection, this._seqBtn, obj.sections.seq ?? true);
       // Saves from before the Scope toggle showed the scope whenever Ctrl was open.
       if (this._scope) this._applyTopSectionPart("scope", obj.sections.scope ?? ctrlVisible);
+      // Keep the strip's collapse state in step with what's showing, so a restored-open
+      // track doesn't look open while still counted (and styled) as collapsed.
+      this.collapsed = !this.hasOpenSections;
     }
   }
   /** Restore a single param. Override for special handling (e.g. oscType → wave buttons). */

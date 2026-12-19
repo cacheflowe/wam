@@ -332,6 +332,10 @@ export default class PlaygroundApp extends HTMLElement {
           ctrl.revealMappedControls?.(mapped, { scope: autoMap.pageKind });
         }
         if (idx >= 0 && !keepCollapsed) this._scrollInstrumentIntoView(this._instruments[idx].row);
+      } else {
+        // Keep the focused track's open sections as they are, but close every other
+        // track: an open panel always means the focused (active) one.
+        for (const entry of this._instruments) if (entry.ctrl !== ctrl) this._collapseEntry(entry);
       }
       this._syncFooterState?.();
 
@@ -3132,6 +3136,27 @@ export default class PlaygroundApp extends HTMLElement {
       : "";
   }
 
+  _collapseEntry(entry) {
+    const c = entry?.ctrl;
+    if (!c || c.collapsed) return;
+    c.setAllPanels?.(false);
+    c.collapsed = true;
+  }
+
+  /**
+   * After a load, panels restore their saved open sections, which can leave tracks
+   * open that aren't focused. Keep at most one open track, and make it the focused one.
+   */
+  _reconcileOpenPanels() {
+    const focused = focusManager.focused;
+    const open = this._instruments.filter((e) => e.ctrl && !e.ctrl.collapsed);
+    const keep = open.find((e) => e.ctrl === focused) ?? open[0];
+    for (const e of open) if (e !== keep) this._collapseEntry(e);
+    if (keep && keep.ctrl !== focused) {
+      keep.ctrl.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: keep.ctrl, preserveLayout: true } }));
+    }
+  }
+
   _clearAllInstruments() {
     focusManager.focus(null);
     for (const entry of [...this._instruments, ...this._pendingInstruments]) {
@@ -3405,6 +3430,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
     }
 
+    this._reconcileOpenPanels();
     this._syncNewSongButtons?.();
     if (failures.length) {
       // Keep the original intact (backup) and tell the user; don't overwrite their save with a partial load.

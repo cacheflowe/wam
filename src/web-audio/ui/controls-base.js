@@ -239,7 +239,9 @@ export class WebAudioControlsBase extends HTMLElement {
       this._collapseWired = true;
       this.addEventListener(Events.STRIP_COLLAPSE_TOGGLE, (e) => {
         if (!this.hasAttribute("data-collapsed") && e.detail?.onWaveform) return;
-        if (this.hasAttribute("data-collapsed")) {
+        // Open but not focused (e.g. restored open from a song): a click activates it
+        // instead of collapsing what looks like the current track.
+        if (this.hasAttribute("data-collapsed") || !this.focused) {
           this.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: this } }));
           this.removeAttribute("data-collapsed");
           this.setAllPanels(true);
@@ -927,6 +929,16 @@ export class WebAudioControlsBase extends HTMLElement {
    * (`data-collapsed`) in sync with focus-driven expansion, so the strip click
    * and the app's focus handler never disagree about whether a panel is open.
    */
+  /** True when any of Ctrl / FX / Seq / Scope is showing. */
+  get hasOpenSections() {
+    const top = this._topSection;
+    return !!(
+      (top && (!top.hasAttribute("data-hide-ctrl") || !top.hasAttribute("data-hide-fx"))) ||
+      (this._seqSection && !this._seqSection.hasAttribute("data-hidden")) ||
+      this._scope?.open
+    );
+  }
+
   get collapsed() {
     return this.hasAttribute("data-collapsed");
   }

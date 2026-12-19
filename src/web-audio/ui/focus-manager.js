@@ -58,7 +58,9 @@ export class FocusManager {
    *   event's detail (e.g. { keepCollapsed: true } for newly-added instruments).
    */
   focus(controls, extra = {}) {
-    if (controls === this._focused) return;
+    // Re-focusing the focused panel still re-broadcasts a full focus (it may be
+    // collapsed, e.g. after a Launchpad focus), so a click always fully activates it.
+    if (controls === this._focused && (extra.preserveLayout || extra.keepCollapsed || !controls)) return;
     this._focused?.classList.remove("wam-focused");
     this._focused = controls || null;
     this._focused?.classList.add("wam-focused");

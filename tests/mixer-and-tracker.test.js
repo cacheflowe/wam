@@ -186,7 +186,9 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     document.body.appendChild(app);
 
     const chipBtns = [...app._viewBar.querySelectorAll(".wam-view-chip")];
-    expect(chipBtns.map((b) => b.textContent.trim())).toEqual(["Rack", "Tracker", "Scenes", "Auto", "", "Mixer", "Visuals"]);
+    expect(chipBtns.map((b) => b.textContent.trim())).toEqual(["Rack", "Tracker", "Scenes", "Mixer", "Visuals"]);
+    // Auto-arrange moved to the toolbar Perform group.
+    expect(app.querySelector('[data-tool-group="perform"]').contains(app._autoToggleBtn)).toBe(true);
     expect(chipBtns.every((b) => !!b.querySelector("svg.wam-icon"))).toBe(true);
     expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
 
