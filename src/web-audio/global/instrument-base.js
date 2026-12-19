@@ -1,4 +1,5 @@
 import { lockableParams } from "./param-schema.js";
+import { defaultEnvelope, defaultFilter } from "./instrument-shapes.js";
 
 /**
  * WebAudioInstrumentBase — shared foundation for all headless audio instruments.
@@ -91,6 +92,22 @@ export default class WebAudioInstrumentBase extends EventTarget {
   }
   set bpm(v) {
     this._bpm = v;
+  }
+
+  /**
+   * The envelope this instrument plays for a note of `duration` seconds (the
+   * note event's duration), as polylines (see global/instrument-shapes.js).
+   * Default: held for the whole duration, shaped by the attack / decay /
+   * sustain / release (+ filter*) param roles. Override when trigger()
+   * schedules something else (synth-acid.js).
+   */
+  describeEnvelope({ duration = 0.25 } = {}) {
+    return defaultEnvelope(this, { hold: duration });
+  }
+
+  /** The filter as { type, freq, q, peakFreq } from the cutoff / resonance / filterType / envAmt roles; null without one. */
+  describeFilter() {
+    return defaultFilter(this);
   }
 
   /**

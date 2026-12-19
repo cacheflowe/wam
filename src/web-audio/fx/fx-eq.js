@@ -235,6 +235,45 @@ export function computeEqResponseDb(
   return out;
 }
 
+/**
+ * Coefficients [b0, b1, b2, a0, a1, a2] of a BiquadFilterNode-equivalent
+ * lowpass / highpass / bandpass / notch, per the Web Audio spec. Note: for
+ * lowpass / highpass the spec reads `Q` in dB (alpha = sin(w0) / (2·10^(Q/20))),
+ * for bandpass / notch as a plain ratio — so the curve matches what is heard.
+ */
+export function filterCoeffs(type, freq, q, sampleRate = 44100) {
+  const nyquist = sampleRate * 0.5;
+  const f = Math.max(10, Math.min(nyquist * 0.98, freq));
+  const w0 = (2 * Math.PI * f) / sampleRate;
+  const cos = Math.cos(w0);
+  const sin = Math.sin(w0);
+  if (type === "lowpass" || type === "highpass") {
+    const alpha = sin / (2 * Math.pow(10, (Number(q) || 0) / 20));
+    const b = type === "lowpass" ? (1 - cos) / 2 : (1 + cos) / 2;
+    const b1 = type === "lowpass" ? 1 - cos : -(1 + cos);
+    return [b, b1, b, 1 + alpha, -2 * cos, 1 - alpha];
+  }
+  const alpha = sin / (2 * Math.max(1e-4, Number(q) || 1e-4));
+  if (type === "bandpass") return [alpha, 0, -alpha, 1 + alpha, -2 * cos, 1 - alpha];
+  if (type === "notch") return [1, -2 * cos, 1, 1 + alpha, -2 * cos, 1 - alpha];
+  return null; // unknown type → flat
+}
+
+/** Magnitude response in dB of one filter (see filterCoeffs) at each Hz in `freqs`. */
+export function biquadResponseDb(type, freq, q, freqs, sampleRate = 44100) {
+  const sr = sampleRate || 44100;
+  const c = filterCoeffs(type, freq, q, sr);
+  const out = new Float32Array(freqs.length);
+  for (let i = 0; i < freqs.length; i++) {
+    const w = (2 * Math.PI * freqs[i]) / sr;
+    const cos1 = Math.cos(w);
+    const sin1 = Math.sin(w);
+    const magSq = magSquaredAt(c, cos1, sin1, 2 * cos1 * cos1 - 1, 2 * sin1 * cos1);
+    out[i] = 10 * Math.log10(Math.max(1e-12, magSq));
+  }
+  return out;
+}
+
 function clamp(v, min, max) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min;

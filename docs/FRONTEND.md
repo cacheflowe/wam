@@ -13,6 +13,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WebAudioBpm` | `<wam-bpm>` | `bpm.js` | BPM-configured specialization of `<wam-slider>` (used in `<wam-transport>`, `<preset-lab>`, `<wam-visual-hud>`); fires `slider-input` |
 | `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16/32/64-step pattern grid (one bar of 16 shown at a time, with bar tabs + Follow) with note select and accent toggles |
 | `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
+| `WebAudioInstrumentScope` | `<wam-instrument-scope>` | `instrument-scope.js` | Per-instrument visualization band at the top of the Ctrl area (opt-in `static SCOPE = true`): pitch-locked Scope, scrolling Wave, spectrum + filter curve, envelope with note dots. See [Instrument Scope](#instrument-scope-instrument-scopejs) |
 | `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` with collapsible FX stage pills + `All` toggle, per-stage undoable `Reset` buttons, a `Limit` normalization stage (`Limit` toggle + `Thresh dB` + `Gain dB`), and an optional `stages` allowlist (used by Transport Master FX to show only `eq`, `filter`, `delay`, `reverb`, `limiter`) |
 | `WamDrawer` | `<wam-drawer>` | `drawer.js` | Shared slide-out tool panel; one panel open at a time, dismissed via close/backdrop/Escape |
 | `WamMidiInputPicker` | `<wam-midi-input-picker>` | `midi-input-picker.js` | Web MIDI access manager + device dropdown; normalizes note/CC into `wam-midi-message` events |
@@ -505,6 +506,20 @@ Zero-dependency, Cuelume-inspired Web Audio micro-sounds synthesized live with s
 ## Jam Timing (`global/jam-mode.js`)
 
 While the clock runs, a jam (button, key, MIDI, hardware pad) waits for the next free 16th step by default (`"beat"`), which lands 100–225 ms after the press at 120 BPM because the scheduler works ~100 ms ahead of the audio. `"now"` plays it right away instead, like a pad. While stopped, a jam always plays right away. `getJamMode()` / `setJamMode()` persist under `localStorage` key `wam_jam_mode` (per device, not per song) and broadcast `Events.JAM_MODE_CHANGE`; `JamControls._queueJam()` reads it. `<playground-app>` exposes a `♩ Jam: Beat` / `⚡ Jam: Now` toggle (`[data-jam-mode-toggle]`) in the top toolbar. The Loop Player's K/S segment buttons are loop jumps and stay on the beat. Tests: [tests/pattern-playback.test.js](../tests/pattern-playback.test.js), [tests/ui-sounds.test.js](../tests/ui-sounds.test.js).
+
+## Instrument Scope (`instrument-scope.js`)
+
+`<wam-instrument-scope>` shows what an instrument's sound is doing and why, in a band at the top of its expanded Ctrl area. A Controls class opts in with `static SCOPE = true` (Acid, Mono, Pad today); `WebAudioControlsBase._mountScope()` inserts it before the Ctrl sections and calls `scope.bind(controls)`. Plan and next steps: [exec-plans/active/instrument-scope.md](exec-plans/active/instrument-scope.md).
+
+- **Views** ([ui/scope-views/views.js](../src/web-audio/ui/scope-views/views.js)), each `{ id, label, applies(src), draw(g, src, w, h) }`; a chip shows only when `applies()` is true:
+  - **Scope**: the wave locked to the played note. `findPeriod()` searches near the note's period and its octaves (Acid reports notes before its octave shift / jumps) and keeps only correlation peaks; no lock (chords, noise) → free-running. Between notes it holds the last audible wave, dimmed.
+  - **Wave**: a scrolling min / max waveform over the last bar (at the instrument's BPM, clamped 1–6 s), like a sample view, with ticks at note starts. Each frame adds only the samples that are new since the last one (from `ctx.currentTime`), into a `RollingPeaks` column ring (`scope-math.js`); audio missed while hidden scrolls in as silence.
+  - **Filter**: the live spectrum with the instrument's filter response from `describeFilter()`, drawn with `biquadResponseDb()` ([fx/fx-eq.js](../src/web-audio/fx/fx-eq.js)), which mirrors `BiquadFilterNode` (lowpass / highpass `Q` is in dB). Dashed: the curve at the envelope's peak. Drawn at the knob value; per-note envelope / LFO motion shows in the spectrum only.
+  - **Env**: `describeEnvelope({ duration })` lines (amp solid, filter dashed) with a dot per note at `ctx.currentTime − outputLatency − note.time`, so dots move when the note is heard.
+- **Shapes come from the instrument** ([global/instrument-shapes.js](../src/web-audio/global/instrument-shapes.js)): `WebAudioInstrumentBase.describeEnvelope()` / `describeFilter()` default to the param roles (`attack`…`release`, `filterAttack`…, `cutoff`, `resonance`, `filterType`, `envAmt` in octaves). Override where `trigger()` does something else: Acid (VCA hold 0.7 of the step + 50 ms release, exponential filter decay, `peak = base·(1+4·envMod)`, LFO-adjusted cutoff) and Pad (filter env holds at sustain, no release).
+- **Audio** comes from a dry analyser on `channel.input` (before the FX), created on first draw and disconnected when the band closes or leaves the DOM. Notes come from the panel's `Events.NOTE_OUT`.
+- **Cost**: draws on the shared [ui/frame-loop.js](../src/web-audio/ui/frame-loop.js) only while open, connected, laid out (Ctrl shown) and on screen. Open / closed and the chosen view persist per device under `localStorage` key `wam_instrument_scope`. The element can be moved (re-parented) and resumes.
+- Tests: [tests/instrument-scope.test.js](../tests/instrument-scope.test.js).
 
 ## Related Docs
 

@@ -8,6 +8,7 @@ import presetData from "../presets/synth-pad.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
 import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
+import { defaultEnvelope, envelopePolyline, withLength } from "../global/instrument-shapes.js";
 
 export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -164,6 +165,22 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
   }
   set filterType(v) {
     this._filter.type = v;
+  }
+
+  /**
+   * Mirrors noteOn(): the shared filter rises over filterAttack, falls to
+   * filterSustain over filterDecay and stays there (no filter release), so the
+   * filter line runs at sustain to the end of the amp release.
+   */
+  describeEnvelope({ duration = 0.25 } = {}) {
+    const env = defaultEnvelope(this, { hold: duration });
+    const end = duration + Math.max(0, this.release);
+    env.filter = {
+      points: envelopePolyline({ attack: this.filterAttack, decay: this.filterDecay, sustain: this.filterSustain, release: 0, hold: end }),
+      amount: this.filterEnvAmt,
+      unit: "oct",
+    };
+    return withLength(env);
   }
 
   reset() {
@@ -438,6 +455,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
 
 export class WebAudioSynthPadControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthPad.PARAMS);
+  static SCOPE = true; // <wam-instrument-scope> band (ui/instrument-scope.js)
 
   static DEFAULT_PATTERN() {
     const active = new Set([0, 4, 8, 12]);

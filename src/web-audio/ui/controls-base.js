@@ -1,4 +1,5 @@
 import "./slider.js";
+import "./instrument-scope.js";
 import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, enumStack, injectControlsCSS } from "./controls-factory.js";
 import { Channel } from "../global/channel.js";
 import { PatternTrack } from "../global/pattern-track.js";
@@ -182,9 +183,20 @@ export class WebAudioControlsBase extends HTMLElement {
     }
 
     this._setupRouting(instrument, ctx, strip, waveform, color);
+    if (this.constructor.SCOPE) this._mountScope();
     this._wireSequencerSync();
     this._topControls.addEventListener("fx-layout-change", () => this._masonry.schedule());
     this._masonry.observe(this._topControls);
+  }
+
+  /**
+   * Opt-in visualization band (`static SCOPE = true` on the Controls class):
+   * <wam-instrument-scope> at the top of the Ctrl area, above the sections.
+   */
+  _mountScope() {
+    this._scope ??= document.createElement("wam-instrument-scope");
+    this._topSection.insertBefore(this._scope, this._topControls);
+    this._scope.bind(this);
   }
 
   _initChannelStrip(instrument, ctx, options) {

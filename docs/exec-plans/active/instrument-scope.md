@@ -1,6 +1,6 @@
 # Plan: Instrument Scope (Per-Instrument Visualization, First Slice)
 
-Status: Planned (2026-12-18), not started
+Status: First slice built (2026-12-19), pending Justin's testing in a browser. Tests green (`tests/instrument-scope.test.js`)
 Owner: Justin Gitlin
 Created: 2026-12-18
 
@@ -99,26 +99,35 @@ These live on the instrument (headless), so the external visualizer apps / perfo
 
 ## Steps
 
-- [ ] **1. Math helpers.** `biquadResponseDb` for lowpass / highpass / bandpass / notch in `fx/fx-eq.js` (Q-in-dB for LP/HP).
+- [x] **1. Math helpers.** `biquadResponseDb` for lowpass / highpass / bandpass / notch in `fx/fx-eq.js` (Q-in-dB for LP/HP).
   - Tests: response at the cutoff and resonance peak height, checked against known RBJ values.
-- [ ] **2. Shape hooks.** Default `describeEnvelope()` / `describeFilter()` from roles (in `instrument-base.js` or `param-schema.js`), plus the Acid overrides.
+- [x] **2. Shape hooks.** Default `describeEnvelope()` / `describeFilter()` from roles (in `instrument-base.js` or `param-schema.js`), plus the Acid overrides.
   - Tests cover each instrument (Acid / Mono / Pad): segments and filter values follow its params, including a negative `envAmt` and Acid's accent-free peak.
-- [ ] **3. Geometry.**
+- [x] **3. Geometry.**
   - Period search (synthetic sine / saw buffers, with an octave shift, and a chord that should fall back).
   - Envelope polyline and playhead position from `{ currentTime, time, duration }`.
-- [ ] **4. `ui/frame-loop.js`.** Extract the shared rAF + visibility from `WebAudioWaveform`, which then uses it with no behavior change.
+- [~] **4. `ui/frame-loop.js`.** *Partly: the loop exists and the scope uses it; moving `<wam-waveform>` / `<wam-level-meter>` onto it is a follow-up (their tests pin their own pooled rAF).* Extract the shared rAF + visibility from `WebAudioWaveform`, which then uses it with no behavior change.
   - Existing waveform tests stay green.
-- [ ] **5. `<wam-instrument-scope>`.** Element, chips, collapse, per-device memory, lazy dry analyser, NOTE_OUT ring buffer, and the three views.
+- [x] **5. `<wam-instrument-scope>`.** Element, chips, collapse, per-device memory, lazy dry analyser, NOTE_OUT ring buffer, and the three views.
   - Tests: chips match `applies()`, nothing registers while collapsed, and teardown disconnects.
-- [ ] **6. Wire it into Acid / Mono / Pad panels.** Check in the browser with the dev server, desktop and a phone-width viewport:
+- [x] **6. Wire it into Acid / Mono / Pad panels.** Check in the browser with the dev server, desktop and a phone-width viewport:
   - the scope holds still on a held note and on an Acid line with octave jumps
   - the curve moves with Cutoff / Res / Type
   - the dot lines up with what you hear
-- [ ] **7. Docs.**
+- [x] **7. Docs.**
   - `docs/FRONTEND.md`: a component row and a section.
   - `.ai/skills/wam-orientation.md`: a where-to-look row.
   - `.ai/skills/wam-add-instrument.md`: a note to check `describeEnvelope` / `describeFilter`.
   - Roadmap row, then `npm run ai-sync`.
+
+## As built (2026-12-19)
+
+- **Files:** `ui/instrument-scope.js` (element), `ui/scope-views/views.js` (the three views), `ui/scope-views/scope-math.js` (period search, zero crossing, log grid, note ages), `ui/frame-loop.js`, `global/instrument-shapes.js` (role defaults + polyline helpers), `biquadResponseDb()` / `filterCoeffs()` in `fx/fx-eq.js`. Opt-in is `static SCOPE = true` on the Controls class; `WebAudioControlsBase._mountScope()` places it.
+- **Shapes:** `describeEnvelope({ duration })` takes the note event's duration; each instrument decides its hold. Overrides: **Acid** (amp hold 0.7·step + 50 ms release via shared `ACID_HOLD` / `ACID_RELEASE` constants that `trigger()` also uses; exponential filter decay; LFO-adjusted cutoff) and **Pad** (found while building: its shared filter rises, decays to `filterSustain` and stays, no filter release). Mono uses the role defaults.
+- **Period lock:** candidates near the note's period ×2^k (k = −3…3) must be correlation *peaks*. A short lag on a smooth wave also correlates highly, on the slope down from lag 0, and was picked before this check.
+- **Between notes** the Scope holds the last wave whose peak was ≥ 0.02, dimmed and marked "held", instead of a flat line. Sparse patterns are silent much of the time.
+- **Wave view (added 2026-12-19 on request):** a fourth view, a scrolling min / max waveform over the last bar with note-start ticks, fed only the new samples each frame (`RollingPeaks`).
+- **Browser check** (Chrome, dev server, `breakspace` playing): Acid locked at 65 / 130 / 155 / 259 Hz across its notes, Mono at 86–178 Hz; filter curve and envelope dots line up; no page errors; no sideways overflow at 390 px. **Pad not yet seen in a browser** (no bundled song uses it), and Safari / iOS not checked.
 
 ## Out of scope for this slice
 

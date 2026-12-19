@@ -9,6 +9,11 @@ import { trackParam } from "../global/dsp/param-timeline.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-acid.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+import { envelopePolyline, withLength } from "../global/instrument-shapes.js";
+
+/** VCA gate as a fraction of the step, and its release (s). Shared by trigger() and describeEnvelope(). */
+const ACID_HOLD = 0.7;
+const ACID_RELEASE = 0.05;
 
 /**
  * WebAudioSynthAcid — TB-303-style monophonic acid bass synthesizer.
@@ -170,13 +175,27 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
   // ---- Playback ----
 
   /**
-   * Schedule one note.
-   *
-   * @param {number} midi        MIDI note number (24–60 typical for acid bass)
-   * @param {number} stepDurSec  Duration of one sequencer step in seconds
-   * @param {boolean} accent     Accent flag — louder with stronger filter sweep
-   * @param {number} atTime      AudioContext scheduled time
+   * Mirrors trigger(): the VCA holds for 0.7 of the step (`duration` is the
+   * step length) then releases over 50 ms; the filter rises over `attack` and
+   * falls exponentially over `decay`, whatever the gate does.
    */
+  describeEnvelope({ duration = 0.125 } = {}) {
+    return withLength({
+      amp: envelopePolyline({ attack: this.attack, decay: 0, sustain: 1, release: ACID_RELEASE, hold: duration * ACID_HOLD }),
+      filter: {
+        points: envelopePolyline({ attack: this.attack, decay: this.decay, sustain: 0, release: 0, hold: this.attack + this.decay, decayCurve: "exp" }),
+        amount: this.envMod,
+        unit: "mod",
+      },
+    });
+  }
+
+  /** Mirrors trigger(): fixed lowpass at the LFO-adjusted cutoff, Q = resonance, peak = base·(1 + 4·envMod) (unaccented). */
+  describeFilter() {
+    const freq = this._effectiveCutoff(this._lfoStepPosition ?? 0);
+    return { type: "lowpass", freq, q: this.resonance, peakFreq: Math.min(freq + freq * this.envMod * 4, 18000) };
+  }
+
   /** Compute the effective cutoff given a step position, applying LFO if active. */
   _effectiveCutoff(stepPosition) {
     if (!this.filterLfoActive) return this.cutoff;
@@ -190,6 +209,14 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     return Math.exp(logLow + t * (logHigh - logLow));
   }
 
+  /**
+   * Schedule one note.
+   *
+   * @param {number} midi        MIDI note number (24–60 typical for acid bass)
+   * @param {number} stepDurSec  Duration of one sequencer step in seconds
+   * @param {boolean} accent     Accent flag — louder with stronger filter sweep
+   * @param {number} atTime      AudioContext scheduled time
+   */
   trigger(midi, stepDurSec, accent, atTime) {
     const ctx = this.ctx;
     const shifted = midi + this.octaveOffset * 12 + (Math.random() < this.octaveJumpProb ? 12 : 0);
@@ -215,8 +242,8 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
 
     // VCA envelope — attack matches filter attack for a unified feel
     const vel = accent ? 1.0 : 0.65;
-    const hold = stepDurSec * 0.7;
-    const release = 0.05;
+    const hold = stepDurSec * ACID_HOLD;
+    const release = ACID_RELEASE;
     // Attack → hold → release. If the attack outlasts the hold, the release
     // starts from wherever the attack got to (see scheduleEnvelope).
     scheduleEnvelope(vca.gain, {
@@ -438,6 +465,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
  */
 export class WebAudioSynthAcidControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthAcid.PARAMS);
+  static SCOPE = true; // <wam-instrument-scope> band (ui/instrument-scope.js)
 
   static DEFAULT_PATTERN() {
     const notes = [29, 29, 36, 29, 34, 29, 36, 41, 29, 36, 34, 29, 32, 34, 36, 29];
