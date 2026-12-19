@@ -749,13 +749,6 @@ export default class PlaygroundApp extends HTMLElement {
       }
       .wam-instrument-row.wam-row-drop-before::before { top: -3px; }
       .wam-instrument-row.wam-row-drop-after::after { bottom: -3px; }
-      /* Column toggle chip (wide screens) */
-      .wam-col-toggles { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-      .wam-col-chip {
-        font-family: inherit; font-size: .7rem; line-height: 1.3; padding: 2px 8px; margin: 0; width: auto;
-        border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; background: var(--wam-bg-elevated, #181826); border: 1px solid var(--wam-border-ctrl, #33334c); color: var(--wam-text-secondary, #b8b8d8);
-      }
-      .wam-col-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-view-bar {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
         gap: 6px 10px; margin: 4px 0 8px;
@@ -1106,7 +1099,9 @@ export default class PlaygroundApp extends HTMLElement {
     const groups = [
       ["Song", "song", [q('[data-drawer-launcher="add"]'), newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
       ["Perform", "perform", [this._padsDockBtn, this._keysDockBtn, this._stepsDockBtn, this._mixDockBtn, jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
-      ["Setup", "setup", [q('[data-drawer-launcher="midi"]'), q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
+      // MIDI: devices drawer + (wide screens) the LCXL / Launchpad / Launchkey side-column views, added below.
+      ["MIDI", "midi", [q('[data-drawer-launcher="midi"]')]],
+      ["Setup", "setup", [q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
     for (const [label, key, items] of groups) {
@@ -1114,6 +1109,7 @@ export default class PlaygroundApp extends HTMLElement {
       g.className = "wam-tool-group";
       g.dataset.toolGroup = key;
       if (key === "perform") this._performGroup = g;
+      if (key === "midi") this._midiGroup = g;
       const h = document.createElement("span");
       h.className = "wam-tool-group-label";
       h.textContent = label;
@@ -1378,23 +1374,24 @@ export default class PlaygroundApp extends HTMLElement {
     this._sideColumn.className = "wam-side-column";
 
     // Column toggle bar so desktop users can collapse hardware maps to give the sequencer grid full height.
-    const colToggleBar = document.createElement("div");
-    colToggleBar.className = "wam-col-toggles";
+    // Side-column hardware views, toggled from the toolbar's MIDI group (wide screens only).
+    const colToggleBar = this._midiGroup ?? document.createElement("div");
+    colToggleBar.classList.add("wam-col-toggles");
     const colLcxlBtn = document.createElement("button");
     colLcxlBtn.type = "button";
-    colLcxlBtn.className = "wam-col-chip";
+    colLcxlBtn.className = "wam-launcher wam-col-chip";
     colLcxlBtn.dataset.colToggle = "lcxl";
     setIcon(colLcxlBtn, "sliders-vertical", "LCXL");
     colLcxlBtn.title = "Show or hide the Launch Control XL view";
     const colLpBtn = document.createElement("button");
     colLpBtn.type = "button";
-    colLpBtn.className = "wam-col-chip";
+    colLpBtn.className = "wam-launcher wam-col-chip";
     colLpBtn.dataset.colToggle = "launchpad";
     setIcon(colLpBtn, "grid-3x3", "Launchpad");
     colLpBtn.title = "Show or hide the Launchpad Mini MK3 view";
     const colLkBtn = document.createElement("button");
     colLkBtn.type = "button";
-    colLkBtn.className = "wam-col-chip";
+    colLkBtn.className = "wam-launcher wam-col-chip";
     colLkBtn.dataset.colToggle = "launchkey";
     setIcon(colLkBtn, "piano", "Launchkey");
     colLkBtn.title = "Show or hide the Launchkey Mini MK3 view";
@@ -1553,13 +1550,14 @@ export default class PlaygroundApp extends HTMLElement {
       map.removeAttribute("docked");
       if (wide && mapWhere === "column") map.setAttribute("layout", "column");
       else map.removeAttribute("layout");
-      colLcxlBtn.hidden = mapWhere !== "column";
+      colLcxlBtn.hidden = !wide || mapWhere !== "column";
+      colLpBtn.hidden = colLkBtn.hidden = !wide; // these only move views in/out of the wide side column
 
       if (wide) {
         this._drawer.setAttribute("inline", "");
         this._drawer.removeAttribute("tabs");
         if (this._drawer.parentNode !== topBar) topBar.appendChild(this._drawer);
-        const colItems = [topBar, colToggleBar];
+        const colItems = [topBar];
         if (mapWhere === "column" && colLcxlOpen) colItems.push(map);
         else if (map.parentNode === column) map.remove();
         if (colLpOpen) colItems.push(overview);
