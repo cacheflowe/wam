@@ -585,6 +585,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._loopExporter?.remove?.();
     this._loopExporter = null;
     this._unmountPlayFab?.();
+    this._floatTip?.remove();
   }
 
   // ---- UI ----
@@ -653,6 +654,16 @@ export default class PlaygroundApp extends HTMLElement {
         width: 100%; max-width: none; padding: 0 18px 0 6px;
       }
       .wam-topbar-tools .wam-launcher-long { display: none; }
+      /* Toolbar pop-up tooltip: one fixed element on <body>, so the side column can't clip it. */
+      .wam-float-tip {
+        position: fixed; z-index: 1000; pointer-events: none; max-width: 240px; width: max-content;
+        padding: 4px 7px; font-family: var(--wam-font-mono, monospace); font-size: var(--wam-font-size-tooltip, 0.68rem);
+        line-height: 1.3; color: var(--wam-text-primary, #dbe2f4); background: var(--wam-bg-overlay, rgba(22, 22, 36, 0.96));
+        border: 1px solid var(--wam-border-ctrl-hover, #555); border-radius: var(--wam-radius-ctrl, 3px);
+        box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0, 0, 0, 0.45));
+      }
+      .wam-float-tip[hidden] { display: none; }
+      @media (hover: none) { .wam-float-tip { display: none; } }
       .wam-topbar-tools {
         display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-top: 0.4rem; align-items: center;
         padding: 6px 7px; border: 1px solid var(--wam-border-section, #2a2a3a);
@@ -977,7 +988,7 @@ export default class PlaygroundApp extends HTMLElement {
     uiSoundsBtn.title = "Toggle subtle UI click & knob sounds";
     const syncUiSoundsBtn = (enabled = getUiSoundsEnabled()) => {
       const on = !!enabled;
-      setIcon(uiSoundsBtn, on ? "volume-2" : "volume-x", "UI FX");
+      setIcon(uiSoundsBtn, on ? "volume-2" : "volume-x", "UI SFX");
       uiSoundsBtn.setAttribute("aria-pressed", String(on));
       uiSoundsBtn.toggleAttribute("data-active", on);
     };
@@ -1112,6 +1123,60 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._menuToggleBtn = menuToggleBtn;
     this._menuToolbar = toolbar;
+    // Toolbar buttons get an instant pop-up tooltip instead of the slow browser `title` one.
+    // It is a single fixed element on <body> (not Pico's in-button ::before), so the right-hand
+    // side column (overflow-x: hidden) can't clip it. Titles set later (e.g. the Jam-mode and
+    // Auto buttons update theirs) move over via the observer.
+    const toPopupTip = (el) => {
+      if (!el.hasAttribute?.("title") || el.matches("select, input, wam-perf-monitor")) return;
+      el.setAttribute("data-tip", el.getAttribute("title"));
+      el.removeAttribute("title");
+    };
+    const floatTip = document.createElement("div");
+    floatTip.className = "wam-float-tip";
+    floatTip.setAttribute("role", "tooltip");
+    floatTip.hidden = true;
+    this._floatTip = floatTip;
+    const showTip = (el) => {
+      const text = el?.getAttribute("data-tip");
+      if (!text) return;
+      if (!floatTip.isConnected) document.body.appendChild(floatTip);
+      floatTip.textContent = text;
+      floatTip.hidden = false;
+      const r = el.getBoundingClientRect();
+      const w = floatTip.offsetWidth;
+      const h = floatTip.offsetHeight;
+      const left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6));
+      const below = r.bottom + 6;
+      floatTip.style.left = `${left}px`;
+      floatTip.style.top = `${below + h > window.innerHeight - 6 ? r.top - h - 6 : below}px`;
+    };
+    const hideTip = () => (floatTip.hidden = true);
+    toolbar.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const el = e.target.closest?.("[data-tip]");
+      if (el && toolbar.contains(el)) showTip(el);
+      else hideTip();
+    });
+    toolbar.addEventListener("pointerleave", hideTip);
+    toolbar.addEventListener("pointerdown", hideTip);
+    toolbar.addEventListener("focusin", (e) => {
+      if (e.target.matches?.(":focus-visible")) showTip(e.target.closest?.("[data-tip]"));
+    });
+    toolbar.addEventListener("focusout", hideTip);
+    toolbar.querySelectorAll("[title]").forEach(toPopupTip);
+    if (typeof MutationObserver === "function") {
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          if (m.type === "attributes") toPopupTip(m.target);
+          for (const n of m.addedNodes ?? []) {
+            if (n.nodeType !== 1) continue;
+            toPopupTip(n);
+            n.querySelectorAll("[title]").forEach(toPopupTip);
+          }
+        }
+      }).observe(toolbar, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+    }
     let initialMenuOpen = true;
     try {
       if (localStorage.getItem("wam_main_menu_open") === "0") initialMenuOpen = false;

@@ -530,7 +530,7 @@ export default class UiLibraryApp extends HTMLElement {
     this._soundsBtn.dataset.uilSounds = "";
     const syncSoundsBtn = () => {
       const on = getUiSoundsEnabled();
-      this._soundsBtn.textContent = on ? "UI FX: On" : "UI FX: Off";
+      this._soundsBtn.textContent = on ? "UI SFX: On" : "UI SFX: Off";
       this._soundsBtn.toggleAttribute("data-active", on);
     };
     syncSoundsBtn();

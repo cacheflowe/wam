@@ -129,7 +129,15 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     const perform = app.querySelector('[data-tool-group="perform"]');
     const padsBtn = perform.querySelector('[data-dock-toggle="pads"]');
     const stepsBtn = perform.querySelector('[data-dock-toggle="steps"]');
-    expect(padsBtn?.title).toBeTruthy();
+    expect(padsBtn?.getAttribute("data-tip")).toBeTruthy(); // pop-up tooltip, not a browser title
+    expect(padsBtn.hasAttribute("title")).toBe(false);
+    // Hover shows one floating tooltip on <body> (outside the side column, so it isn't clipped).
+    padsBtn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    const tip = document.body.querySelector(":scope > .wam-float-tip");
+    expect(tip?.hidden).toBe(false);
+    expect(tip.textContent).toBe(padsBtn.getAttribute("data-tip"));
+    padsBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(tip.hidden).toBe(true);
     expect(perform.querySelector('[data-dock-toggle="mix"]')).toBeTruthy();
 
     padsBtn.click();
