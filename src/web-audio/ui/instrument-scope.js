@@ -45,7 +45,7 @@ function savePrefs(prefs) {
 
 const CSS = /* css */ `
   wam-instrument-scope {
-    display: block; margin: 6px 8px 0; box-sizing: border-box;
+    display: block; margin: 8px 8px 0; box-sizing: border-box;
     border: 1px solid var(--wam-border-section, #2a2a2a);
     border-radius: var(--wam-radius-section, 5px);
     background: var(--wam-bg-section, rgba(255, 255, 255, 0.02));

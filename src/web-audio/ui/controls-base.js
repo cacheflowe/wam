@@ -62,6 +62,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._fxBtn = null;
     this._scopeBtn = null;
     this._seqSection = null;
+    this._scopeSection = null;
     this._seqControls = null;
     // Jam button and bound key
     this._jamBtn = null;
@@ -192,11 +193,18 @@ export class WebAudioControlsBase extends HTMLElement {
 
   /**
    * Opt-in visualization band (`static SCOPE = true` on the Controls class):
-   * <wam-instrument-scope> at the top of the Ctrl area, above the sections.
+   * <wam-instrument-scope> in its own section after Seq, matching the header's
+   * Ctrl / FX / Seq / Scope toggle order.
    */
   _mountScope() {
     this._scope ??= document.createElement("wam-instrument-scope");
-    this._topSection.insertBefore(this._scope, this._topControls);
+    if (!this._scopeSection) {
+      this._scopeSection = document.createElement("div");
+      this._scopeSection.className = "wam-section-scope";
+      this._scopeSection.addEventListener("pointerdown", () => this._focusPreservingLayout());
+      this._seqSection.after(this._scopeSection);
+    }
+    this._scopeSection.appendChild(this._scope);
     this._scope.bind(this);
     // Starts with the rest of the panel: hidden until the track is opened.
     this._applyTopSectionPart("scope", !this._topSection.hasAttribute("data-hidden"));
@@ -325,7 +333,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._seqSection.appendChild(this._seqControls);
 
     const syncCollapsed = () => {
-      this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden");
+      this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden") && !this._scope?.open;
     };
     const focusIfOpening = () => this._focusPreservingLayout();
     this._topSection.addEventListener("pointerdown", () => focusIfOpening());
@@ -792,10 +800,10 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   /**
-   * Show/hide one part of the shared top section (the Ctrl sections, the FX
-   * unit, or the scope band) and sync its toggle button. data-hidden on the row
-   * itself is derived: the row (border/padding) only fully collapses once every
-   * part is hidden.
+   * Show/hide one part of the panel (the Ctrl sections or the FX unit in the
+   * shared top row, or the scope band in its own section after Seq) and sync
+   * its toggle button. data-hidden on the top row is derived: the row
+   * (border/padding) only fully collapses once Ctrl and FX are both hidden.
    * @param {"ctrl"|"fx"|"scope"} kind
    * @param {boolean} visible
    */
@@ -804,14 +812,15 @@ export class WebAudioControlsBase extends HTMLElement {
     if (kind === "scope") {
       if (!this._scope) return;
       this._scope.open = visible;
+      this._scopeSection?.toggleAttribute("data-hidden", !visible);
       this._scopeBtn?.toggleAttribute("data-active", visible);
-    } else {
-      const attr = kind === "ctrl" ? "data-hide-ctrl" : "data-hide-fx";
-      const btn = kind === "ctrl" ? this._ctrlBtn : this._fxBtn;
-      this._topSection.toggleAttribute(attr, !visible);
-      btn?.toggleAttribute("data-active", visible);
+      return;
     }
-    const allHidden = this._topSection.hasAttribute("data-hide-ctrl") && this._topSection.hasAttribute("data-hide-fx") && !this._scope?.open;
+    const attr = kind === "ctrl" ? "data-hide-ctrl" : "data-hide-fx";
+    const btn = kind === "ctrl" ? this._ctrlBtn : this._fxBtn;
+    this._topSection.toggleAttribute(attr, !visible);
+    btn?.toggleAttribute("data-active", visible);
+    const allHidden = this._topSection.hasAttribute("data-hide-ctrl") && this._topSection.hasAttribute("data-hide-fx");
     this._topSection.toggleAttribute("data-hidden", allHidden);
     this._masonry.schedule();
   }

@@ -171,11 +171,13 @@ describe("<wam-instrument-scope> in a panel", () => {
     localStorage.removeItem(SCOPE_STORAGE_KEY);
   });
 
-  it("mounts on opted-in instruments only, above the Ctrl sections, with the views that apply", () => {
+  it("mounts on opted-in instruments only, in its own section after Seq, with the views that apply", () => {
     const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
     const scope = acid.querySelector("wam-instrument-scope");
     expect(scope).toBeTruthy();
-    expect(scope.nextElementSibling).toBe(acid._topControls);
+    expect(scope.parentElement).toBe(acid._scopeSection);
+    expect(acid._seqSection.nextElementSibling).toBe(acid._scopeSection);
+    expect(acid._scopeSection.hasAttribute("data-hidden")).toBe(false);
     expect([...scope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView)).toEqual(["scope", "wave", "filter", "env"]);
     expect(mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope")).toBeNull();
   });
@@ -228,12 +230,18 @@ describe("<wam-instrument-scope> in a panel", () => {
     // Older saves without the flag: the scope follows Ctrl.
     other.fromJSON({ ...saved, sections: { ctrl: true, fx: false, seq: true } });
     expect(other.querySelector("wam-instrument-scope").open).toBe(true);
-    // Only Scope open: the row stays visible.
+    // Only Scope open: the Ctrl / FX row folds away, the scope section stays, and the panel isn't collapsed.
     acid._ctrlBtn.click();
     acid._fxBtn?.click();
+    acid._seqBtn.click();
     acid._scopeBtn.click();
-    expect(acid._topSection.hasAttribute("data-hide-ctrl")).toBe(true);
-    expect(acid._topSection.hasAttribute("data-hidden")).toBe(false);
+    expect(acid._topSection.hasAttribute("data-hidden")).toBe(true);
+    expect(acid._seqSection.hasAttribute("data-hidden")).toBe(true);
+    expect(acid._scopeSection.hasAttribute("data-hidden")).toBe(false);
+    expect(acid.collapsed).toBe(false);
+    acid._scopeBtn.click();
+    expect(acid._scopeSection.hasAttribute("data-hidden")).toBe(true);
+    expect(acid.collapsed).toBe(true);
   });
 
   it("listens after the FX (pre-fader) by default; Pre switches to the dry input and is remembered", () => {

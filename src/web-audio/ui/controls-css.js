@@ -550,6 +550,9 @@ export function injectControlsCSS() {
       width: 100%;
     }
     .wam-section-top[data-hidden] + .wam-section-seq { border-top: none; }
+    /* Scope band: its own section after Seq (matches the header's Ctrl / FX / Seq / Scope order) */
+    .wam-section-scope { border-top: 1px solid var(--wam-border-divider, #1d1d1d); padding-bottom: 8px; }
+    .wam-section-top[data-hidden] + .wam-section-seq[data-hidden] + .wam-section-scope { border-top: none; }
     /* ---- Channel strip (base used by <wam-transport>; instruments add [data-instrument-strip]) ---- */
     .wam-channel-strip {
       display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; padding: 4px 10px;

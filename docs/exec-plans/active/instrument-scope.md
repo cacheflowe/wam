@@ -138,7 +138,7 @@ These live on the instrument (headless), so the external visualizer apps / perfo
 
 ## Open questions
 
-- **Placement:** decided 2026-12-19 (Justin): the band stays at the top of the panel, shown and hidden by its own `Scope` toggle after `Ctrl / FX / Seq` in the strip (nav group widened to 172 px). The tap is post-FX by default, with a Pre / Post switch.
+- **Placement:** decided 2026-12-19 (Justin): the band has its own `Scope` toggle after `Ctrl / FX / Seq` in the strip (nav group widened to 172 px), and sits in its own section **after the sequencer**, so the panel matches the button order. The tap is post-FX by default, with a Pre / Post switch.
 - **Default state:** start open or collapsed on first use?
 - **Per-note motion in the filter view:** draw the curve at the knob value only (proposed), or animate it with the envelope / LFO? Animating it needs the live cutoff from each voice, which the instruments don't expose today.
 - **Next after this slice:** more instruments, or the full-screen focused view?
