@@ -44,6 +44,39 @@ const MINOR_ARP = [0, 3, 7, 10, 12, 10, 7, 3];
 const BASS_RIFF = [0, null, 0, 12, null, 7, 0, null, 0, null, 3, 5, null, 7, 10, null];
 const KEYS_MOTIF = [0, null, 3, null, 7, null, 10, null, 12, null, 7, null, 5, null, 3, null];
 
+/**
+ * "Samples & video" note: sample instruments aren't curated here (their sound is the
+ * file), so this says how files get into them today. Full guide: docs/references/loading-media.md.
+ */
+export function buildMediaNote() {
+  const details = document.createElement("details");
+  details.className = "plab-media-note";
+  details.setAttribute("data-media-note", "");
+  const summary = document.createElement("summary");
+  setIcon(summary, "folder-open", "Samples & video: loading your own files");
+  const intro = document.createElement("p");
+  intro.textContent =
+    "The Sampler, Break Slicer, Loop Player, Granular and Video Slicer play files, so they aren't curated here. Load files into them in the Playground:";
+  const list = document.createElement("ul");
+  for (const text of [
+    "Drop an audio file anywhere on the page to add a Sampler, or a video file to add a Video Slicer.",
+    "Drop audio on a Break Slicer's waveform, or a video anywhere on a Video Slicer, to replace its file.",
+    "Video Slicer: LOAD picks a file from disk (the way in on phones).",
+    "Paste a copied file (Ctrl+V / ⌘V): video goes to the focused Video Slicer, audio adds a Sampler.",
+    "Dev server: copy files into _assets/samples/<folder>/ or _assets/video/ and reload to see them in the Folder dropdowns.",
+    "Dropped files are saved inside the song, so downloads and share links carry them.",
+  ]) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    list.appendChild(li);
+  }
+  const later = document.createElement("p");
+  later.className = "plab-media-note-later";
+  later.textContent = "Planned: a recorder & wave editor (record, trim, fade, fit to the loop) for these instruments.";
+  details.append(summary, intro, list, later);
+  return details;
+}
+
 let stylesInjected = false;
 function injectPresetLabCSS() {
   if (stylesInjected) return;
@@ -342,6 +375,20 @@ function injectPresetLabCSS() {
       padding: 0 .28rem;
       border-radius: 3px;
     }
+    .plab-media-note {
+      margin-top: .6rem;
+      background: #121621;
+      border: 1px solid #232a3b;
+      border-radius: 6px;
+      padding: .45rem .7rem;
+      font-size: .74rem;
+      color: #94a3b8;
+    }
+    .plab-media-note summary { cursor: pointer; color: #cbd5e1; font-weight: 600; }
+    .plab-media-note p { margin: .45rem 0 .25rem; }
+    .plab-media-note ul { margin: 0 0 .25rem 1.1rem; padding: 0; }
+    .plab-media-note li { margin: .15rem 0; }
+    .plab-media-note-later { color: #64748b; }
     .plab-shortcuts {
       font-size: .67rem;
       color: #64748b;
@@ -770,6 +817,8 @@ export default class PresetLabApp extends HTMLElement {
     this._instrumentHost = document.createElement("div");
     this._instrumentHost.className = "plab-instrument-host";
     shell.appendChild(this._instrumentHost);
+
+    shell.appendChild(buildMediaNote());
 
     this.replaceChildren(shell);
   }

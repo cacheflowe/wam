@@ -160,4 +160,12 @@ describe("<preset-lab> dedicated sound curation app", () => {
     expect(trigSpy).toHaveBeenCalledTimes(1);
     expect(trigSpy.mock.calls[0][1]).toBeCloseTo(12 * (60 / app._bpm / 4), 4); // 12-step hold @ 122 BPM
   });
+  it("has a collapsed Samples & video note on how to load files into sample instruments", () => {
+    const note = app.querySelector("details[data-media-note]");
+    expect(note).toBeTruthy();
+    expect(note.open).toBe(false);
+    expect(note.querySelector("summary").textContent).toContain("Samples & video");
+    expect(note.textContent).toContain("Video Slicer");
+    expect(note.textContent).toContain("Paste");
+  });
 });

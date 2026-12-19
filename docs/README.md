@@ -28,9 +28,11 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 - [references/visualizer.md](references/visualizer.md): visualizer system
 - [references/launch-control-xl.md](references/launch-control-xl.md), [references/launchpad-mini-mk3.md](references/launchpad-mini-mk3.md), [references/launchkey-mini-mk3.md](references/launchkey-mini-mk3.md): hardware maps
 - [references/loop-player.md](references/loop-player.md): loop player behavior
+- [references/loading-media.md](references/loading-media.md): loading audio & video into instruments (library folders, drop, LOAD, paste), limits, where files are stored
 
 ## Testing
 - [testing/midi-input-and-led-testing.md](testing/midi-input-and-led-testing.md), [testing/lcxl-performance-walkthrough.md](testing/lcxl-performance-walkthrough.md): manual hardware checklists
+- [testing/media-loading-walkthrough.md](testing/media-loading-walkthrough.md): manual checklist for loading audio & video files
 - Automated tests: `npm test` (Vitest, `tests/`)
 
 ## Learnings (debugging log)

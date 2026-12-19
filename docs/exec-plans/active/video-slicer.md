@@ -156,9 +156,21 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 - **Picture:** `<wam-video-surface>` above the waveform (capped at 420 px wide); `ctrl.videoSurface` can be re-parented anywhere.
 - **Big dropped clips (fixed 2026-12-19):** the autosave keeps embedded media in IndexedDB by content hash ([indexeddb-storage.md](../completed/indexeddb-storage.md), step 2), so a dropped clip of any size survives a reload, up to the browser's storage quota. The old ~3 MB warning is gone.
 
+### Loading clips (2026-12-19)
+
+LOAD button, drop anywhere on the panel, page drop (adds a Video Slicer), paste (into the focused Video Slicer, else a new one). How it works: [references/loading-media.md](../../references/loading-media.md). Manual checks still to do: [testing/media-loading-walkthrough.md](../../testing/media-loading-walkthrough.md) (real file-manager drags, Firefox / Safari, phones, share links with clips).
+
+**Possible improvements:**
+- **Undo for a clip replacement.** Loading a clip into an existing Video Slicer (drop, LOAD, paste) isn't an undo step yet; adding a track by page drop is.
+- **Share links with big clips.** The whole song, media included, goes into the URL, so a long clip likely makes the link too long to use. Options: warn above a size, or share without media / point at a hosted file.
+- **Progress while decoding.** A long clip shows "loading" with no progress; Mediabunny can report it.
+- **Re-encode on load.** Clips the browser can't decode (HEVC from phones) could be converted with Mediabunny, and long or high-bitrate clips trimmed / downscaled before embedding, to keep songs small.
+- **Drop on a Sampler / Loop Player panel.** Only the Break Slicer and Video Slicer take a file on their own panel; the Sampler and Loop Player could too, in the same way.
+- **Pull audio out of a video** into a Sampler / Break Slicer (`../media-converter` `audioExtract.ts`).
+- **A visible "drop here" hint** on an empty Video Slicer picture, and a folder-write option on the dev server (save a dropped clip into `_assets/video/`, like the planned recorder does for samples).
+
 ## Later
 
-- Large dropped clips in IndexedDB (so autosave keeps working), see "Known limit" above.
 - Tap-to-cue while auditioning (keyboard / pad), and cue editing on phones.
 
 - Picture-in-picture and a full-screen / stage placement for `<wam-video-surface>`.

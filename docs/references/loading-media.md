@@ -1,0 +1,52 @@
+# Loading Audio & Video Into Instruments
+
+How sounds and video clips get into wam's sample instruments, where they're stored, and the code behind each path. For the storage internals see [RELIABILITY.md](../RELIABILITY.md) *Browser storage*; for the Video Slicer itself see [BACKEND.md](../BACKEND.md#video-slicer-instrumentsvideo-slicerjs).
+
+## Which instruments take files
+
+| Instrument | Library folders | Its own drop / load | Page drop / paste |
+|---|---|---|---|
+| Sampler | every audio folder | — (pick from the dropdowns) | an audio file adds a new Sampler |
+| Break Slicer | loop folders (`loop`/`break`/`vocal` ids) | drop audio on the waveform or the Loop section | — |
+| Loop Player | loop folders | — | — |
+| Granular | every audio folder | — | — |
+| Video Slicer | video folders only | **LOAD** button, or drop a video anywhere on the panel | a video file adds a new Video Slicer; paste loads into the focused one |
+
+Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [global/sample-utils.js](../../src/web-audio/global/sample-utils.js)); video is `.mp4 .m4v .mov .webm` or any `video/*` type (`isVideoFile`, [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js)). The Video Slicer decodes with WebCodecs through Mediabunny, so the codec matters too: H.264 / AAC MP4 or VP9 / Opus WebM are safe (see [RELIABILITY.md](../RELIABILITY.md)).
+
+## The ways in
+
+1. **Library folders (Folder / Sample / Clip dropdowns).** On the dev server, `vite-plugins/wam-sample-library.js` scans the samples library plus `_assets/samples/<folder>/` for audio and `_assets/video/` for video (top-level files form the "Video" folder, each subfolder its own folder). Copy a file into one of those folders and reload. Songs reference library files as `{ folder, file }`; when a song is saved to the repo, `wam-song-samples.js` embeds local files so the song works off the dev server. Off dev, the bundled fallbacks are used.
+2. **Drop on the instrument.** Break Slicer: drop audio on the waveform or Loop section. Video Slicer: drop a video anywhere on its panel (dashed outline while hovering). The file replaces the current sample in that track.
+3. **LOAD (Video Slicer).** A file picker in the waveform's button row. Use it on phones and tablets, where dragging files isn't possible.
+4. **Drop on the page (playground).** A file dropped anywhere that doesn't take it itself adds a track: audio → a new **Sampler** per file (15 MB limit), video → a new **Video Slicer** per file. The track is named after the file. The full-window overlay shows while dragging, and stays hidden over a panel that will take that kind of file itself (video over a Video Slicer, audio over a Break Slicer stage).
+5. **Paste (playground, Ctrl+V / ⌘V).** Copy a file in the file manager and paste into the page (not into a text field). A video goes into the focused Video Slicer, or a new one if no Video Slicer is focused; audio adds a new Sampler. Browsers only expose copied *files* this way; copied audio or video *data* from another app (not a file) isn't supported.
+
+## Limits
+
+- **Audio, page drop:** 15 MB per file (`MAX_DROP_BYTES` in `_importDroppedAudioFiles`).
+- **Video** (`VIDEO_LIMITS`, [global/video-clip.js](../../src/web-audio/global/video-clip.js)): over 20 s or 8 MB warns, over 30 s or 48 MB is refused with a message over the picture. Decoded frames cost about 6.6 MB of memory per clip second (320 px wide), so the length limit matters more than the file size.
+
+## Where a loaded file lives
+
+- **In the song.** A dropped / pasted / LOAD-picked file is embedded in the instrument's state as `fileData` (a base64 `data:` URL) next to `{ folder, file }`. Song downloads and share links come from the live state, so they carry the file inline and open anywhere.
+- **In the browser.** The autosave and saved songs keep each embedded file once in the `wam` IndexedDB (`media` store, keyed by content hash) and store only a `wam-media:<hash>` reference, so big clips don't bloat every save. Loading inlines the references again. The Songs panel shows how much browser storage is used.
+- Frames and decoded audio are never saved; they're rebuilt when the clip loads.
+
+## Code map
+
+| Piece | Where |
+|---|---|
+| Page drop overlay, page drop, paste routing | `_wireAudioFileDrop`, `_importMediaFiles`, `_importDroppedAudioFiles`, `_importDroppedVideoFiles` in [src/app/playground.js](../../src/app/playground.js) |
+| Break Slicer drop on waveform / Loop section | `_wireAudioDrop` in [instruments/sample-slicer.js](../../src/web-audio/instruments/sample-slicer.js) |
+| Video Slicer LOAD, whole-panel drop, clip load | `_buildLoadButton`, `_wirePanelDrop`, `_wireAudioDrop` (override), `loadDroppedClip` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js) |
+| Embedding a file in the picker | `SampleFolderPicker.loadEmbedded` ([ui/sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) → `loadEmbeddedSample` |
+| Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
+| Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
+| Media references in browser storage | [global/storage/media-store.js](../../src/web-audio/global/storage/media-store.js) |
+
+Manual test checklist: [testing/media-loading-walkthrough.md](../testing/media-loading-walkthrough.md).
+
+## Planned
+
+The sample recorder & wave editor (record from the mic, trim, fade, fit to the loop, then send to an instrument) is on the [roadmap](../exec-plans/roadmap.md) (*Sample Recorder & Wave Editor Notes*). Where it lives is still open; the Preset Lab is a candidate home, since it already auditions one instrument at a time.
