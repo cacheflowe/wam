@@ -53,8 +53,11 @@ export class PlaygroundAutosave {
    * @param {EventTarget} [o.win]          window (pagehide/visibilitychange)
    * @param {import("../web-audio/global/storage/media-store.js").MediaStore} [o.media] keeps embedded media out of the save
    * @param {() => Promise<import("../web-audio/global/storage/wam-db.js").WamDB>} [o.db] IndexedDB (else localStorage only)
+   * @param {() => Promise<Iterable<string>>} [o.otherMediaRefs] media hashes referenced outside the autosave (saved songs);
+   *   the sweep keeps them. If it fails, nothing is swept.
    */
-  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window, media = null, db = null } = {}) {
+  constructor({ getState, prefix = "wam_playground", debounceMs = 400, onStatus = () => {}, storage = globalThis.localStorage, session = globalThis.sessionStorage, win = globalThis.window, media = null, db = null, otherMediaRefs = null } = {}) {
+    this._otherMediaRefs = otherMediaRefs;
     this._media = media;
     this._getDB = db;
     this._mirror = new Map(); // IndexedDB mode: key → record, kept in step with the autosave store
@@ -463,7 +466,7 @@ export class PlaygroundAutosave {
 
   /**
    * Housekeeping after a successful startup load: prune old tab saves, then
-   * drop stored media no save references any more.
+   * drop stored media that no save (or saved song, via otherMediaRefs) references any more.
    * @returns {Promise<number>} media items deleted
    */
   async afterStartup() {
@@ -471,7 +474,10 @@ export class PlaygroundAutosave {
     this._prune();
     if (!this._media) return 0;
     try {
-      return await this._media.sweep(this.referencedMedia());
+      const keep = this.referencedMedia();
+      // Saved songs (and anything else) share the media store: never sweep what they reference.
+      if (this._otherMediaRefs) for (const h of await this._otherMediaRefs()) keep.add(h);
+      return await this._media.sweep(keep);
     } catch (err) {
       console.warn("[WAM autosave] media sweep failed:", err);
       return 0;

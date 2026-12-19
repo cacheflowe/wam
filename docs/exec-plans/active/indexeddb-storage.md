@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Decisions made (2026-12-19). Steps 1–3 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`); the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`); the autosave itself in IndexedDB with a close-time localStorage copy (`app/playground-autosave.js`, `tests/playground-autosave.test.js`). Step 4 built (2026-12-19): user presets (`global/storage/user-presets.js`, `tests/user-presets-store.test.js`). Next: step 5 (saved songs)
+Status: Decisions made (2026-12-19). Steps 1–3 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`); the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`); the autosave itself in IndexedDB with a close-time localStorage copy (`app/playground-autosave.js`, `tests/playground-autosave.test.js`). Step 4 built (2026-12-19): user presets (`global/storage/user-presets.js`, `tests/user-presets-store.test.js`). Step 5 built (2026-12-19): saved songs (`global/storage/song-library.js`, `tests/song-library.test.js`). Next: step 6 (usage readout in the Songs panel; `persist()` is already asked on first song save)
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -72,6 +72,8 @@ Put everything **big or valuable** the browser keeps for wam in one IndexedDB da
 - Move `WamArrangementLibrary/arrangements` into `wam/songs` once, then delete the old database (`indexedDB.deleteDatabase`). Media inside saved songs is pulled out into `media` during that move.
 - `arrangement-library.js` drops its own `openDB()` and uses `wam-db.js`.
 
+*As built (step 5):* `songLibrary` (`global/storage/song-library.js`) owns the `songs` store: `list()` (newest first), `findByName()`, `save({ id?, name, state })` (media out of line via `externalizeAll`; asks `persist()`), `remove()`, `referencedMedia()`. The migration checks `indexedDB.databases()` first so it never creates the old database just to look; a song already in `songs` with the same id and a newer or equal timestamp is kept. **The startup media sweep now also keeps media referenced by saved songs** (`PlaygroundAutosave` option `otherMediaRefs`); if saved songs can't be read, the sweep is skipped. The Songs panel (`this.library`, swappable) shows an error status if a save fails. Checked in Chrome: two songs seeded in the old database (one with an 11.9 MB clip inline) moved over, the old database was deleted, the clip song became a 213-character record, loading it from the panel restored all 240 frames with the live state inline, and the sweep kept its media.
+
 ### What stays in localStorage
 
 Small prefs that are read while the page draws: theme, UI sounds, jam mode, scope prefs, MIDI input, Launchpad swap, sync settings, panel open / docked states, sort orders, preset-lab picks. They're tiny, and an async read would flash the default state first. sessionStorage keeps the tab id.
@@ -82,7 +84,7 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 2. *(Built 2026-12-19)* **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
 3. *(Built 2026-12-19)* **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
 4. *(Built 2026-12-19)* **Presets move** with migration and the BroadcastChannel message.
-5. **Saved songs move** from `WamArrangementLibrary`, media pulled out.
+5. *(Built 2026-12-19)* **Saved songs move** from `WamArrangementLibrary`, media pulled out.
 6. **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(decided: first save)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
 7. **Docs:** RELIABILITY (storage, quota, eviction, private browsing), FRONTEND (persistence), BACKEND (`fileData` references), INTEGRATION (song file format unchanged), the Video Slicer plan (embed limit gone), and a learnings entry for anything surprising.
 

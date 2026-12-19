@@ -20,7 +20,7 @@ Last reviewed: 2026-12-05
 
 ## Resolved
 
-Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading, AudioWorklet dry-bypass/failure recovery in `pitch-shift.js` & `time-stretch.js` (#2), `<wam-knob>` finite SVG `cx`/`cy` guard (#5), and the autosave (with embedded media) and user presets moved from localStorage to IndexedDB (#6, 2026-12-19; saved songs follow, [active/indexeddb-storage.md](active/indexeddb-storage.md)).
+Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading, AudioWorklet dry-bypass/failure recovery in `pitch-shift.js` & `time-stretch.js` (#2), `<wam-knob>` finite SVG `cx`/`cy` guard (#5), and the autosave (with embedded media) and user presets moved from localStorage to IndexedDB, with saved songs in the same database (#6, 2026-12-19, [active/indexeddb-storage.md](active/indexeddb-storage.md)).
 
 ## Adding items
 

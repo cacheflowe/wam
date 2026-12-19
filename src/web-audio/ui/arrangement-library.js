@@ -2,28 +2,7 @@ import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.j
 import { injectUiKitCSS } from "./ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "./confirm-popover.js";
 import { setIcon, setLabel } from "./icons.js";
-
-const DB_NAME = "WamArrangementLibrary";
-const STORE_NAME = "arrangements";
-const DB_VERSION = 1;
-
-async function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "id" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
-}
+import { songLibrary } from "../global/storage/song-library.js";
 
 const SORT_KEY = "wam_songs_sort_bundled";
 /** Bundled-song sort modes: [id, label, tooltip]. Saved songs are always newest first. */
@@ -113,6 +92,8 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     this._built = false;
     this._sampleSongs = [];
     this._savedItems = [];
+    /** Saved-songs storage (global/storage/song-library.js); swappable for tests. */
+    this.library = songLibrary;
     this._activeSampleSlug = "";
     this._activeSavedId = "";
     this._filter = "";
@@ -422,14 +403,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   async _refreshList() {
     let items = [];
     try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      items = await new Promise((resolve, reject) => {
-        const req = store.getAll();
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
+      items = await this.library.list();
     } catch (e) {
       console.warn("Failed to load library items", e);
       items = [];
@@ -493,44 +467,26 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
           name,
           callback: async (state) => {
             try {
-              const db = await openDB();
-
-              // Check for existing arrangement with the same name
-              const readTx = db.transaction(STORE_NAME, "readonly");
-              const readStore = readTx.objectStore(STORE_NAME);
-              const items = await new Promise((resolve, reject) => {
-                const req = readStore.getAll();
-                req.onsuccess = () => resolve(req.result);
-                req.onerror = () => reject(req.error);
-              });
-
-              const existing = items.find((i) => i.name.toLowerCase() === name.toLowerCase());
-              let id = generateId();
-              if (existing) {
-                if (
-                  !(await confirmPopover(`An arrangement named "${existing.name}" already exists. Do you want to update it?`, {
-                    confirmLabel: "Overwrite",
-                    tone: "accent",
-                  }))
-                ) {
-                  return; // Cancel save
-                }
-                id = existing.id; // Overwrite the existing entry
+              const existing = await this.library.findByName(name);
+              if (
+                existing &&
+                !(await confirmPopover(`An arrangement named "${existing.name}" already exists. Do you want to update it?`, {
+                  confirmLabel: "Overwrite",
+                  tone: "accent",
+                }))
+              ) {
+                return; // Cancel save
               }
-
-              const tx = db.transaction(STORE_NAME, "readwrite");
-              const store = tx.objectStore(STORE_NAME);
-              const savedName = existing ? existing.name : name;
-              store.put({ id, name: savedName, state, timestamp: Date.now() });
-              tx.oncomplete = () => {
-                this._activeSavedId = id;
-                this._activeSampleSlug = "";
-                this._showStatus(`Saved "${savedName}" in this browser`);
-                this._refreshList();
-                this._renderSampleSongs();
-              };
+              // Overwrite keeps the existing entry (and its name's spelling).
+              const saved = await this.library.save({ id: existing?.id, name: existing ? existing.name : name, state });
+              this._activeSavedId = saved.id;
+              this._activeSampleSlug = "";
+              this._showStatus(`Saved "${saved.name}" in this browser`);
+              this._refreshList();
+              this._renderSampleSongs();
             } catch (e) {
               console.error("Failed to save", e);
+              this._showStatus(`Couldn't save in this browser: ${e?.message ?? e}`, true);
             }
           },
         },
@@ -541,11 +497,8 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   async _handleDelete(id) {
     if (!(await confirmPopover("Are you sure you want to delete this arrangement?", { confirmLabel: "Delete", tone: "danger" }))) return;
     try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      store.delete(id);
-      tx.oncomplete = () => this._refreshList();
+      await this.library.remove(id);
+      this._refreshList();
     } catch (e) {
       console.error("Failed to delete", e);
     }

@@ -66,7 +66,8 @@ src/web-audio/
     store-keys.js              AppStore key constants (serializable values only)
     dsp/                       envelope, oscillator, distortion primitives
     storage/                   IndexedDB: wam-db.js (one `wam` DB: autosave, songs, presets, media, meta), media-store.js (embedded media by hash),
-                               user-presets.js (per-class presets, synced across tabs), storage-info.js (quota, persist())
+                               user-presets.js (per-class presets, synced across tabs), song-library.js (saved songs),
+                               storage-info.js (quota, persist())
 
   instruments/                 Audio class + *Controls element per file
     registry.js                INSTRUMENTS catalog (ids stored in songs), createInstrument()

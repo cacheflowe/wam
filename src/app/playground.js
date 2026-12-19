@@ -31,6 +31,7 @@ import { syncManager } from "../site/sync-manager.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
 import { getWamDB } from "../web-audio/global/storage/wam-db.js";
+import { songLibrary } from "../web-audio/global/storage/song-library.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js"; // also registers <wam-step-matrix> + <wam-jam-pads>
 import "../web-audio/ui/launchkey-map.js";
@@ -215,6 +216,7 @@ export default class PlaygroundApp extends HTMLElement {
       onStatus: (status) => this._showSaveStatus(status),
       media: mediaStore,
       db: globalThis.indexedDB ? () => getWamDB() : null, // no IndexedDB: localStorage as before
+      otherMediaRefs: () => songLibrary.referencedMedia(), // saved songs share the media store
     });
 
     this._addCSS();

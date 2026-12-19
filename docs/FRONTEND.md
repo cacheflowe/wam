@@ -428,7 +428,7 @@ The app collects all controls' JSON into one state object. The playground autosa
 
 ### Songs panel (playground)
 
-`<wam-arrangement-library>` ([ui/arrangement-library.js](../src/web-audio/ui/arrangement-library.js)) is the ♪ Songs drawer. From the top: a **Song title** label and field on one row; **Save to browser** (IndexedDB; full width unless the dev-only **💾 Save to repo** sits beside it); a 2 × 2 grid of Copy / Paste JSON and Export / Import .json; a filter box; and two lists. Each list has its title and count on one row, with controls on the row below:
+`<wam-arrangement-library>` ([ui/arrangement-library.js](../src/web-audio/ui/arrangement-library.js)) is the ♪ Songs drawer. From the top: a **Song title** label and field on one row; **Save to browser** (the `songs` store of the `wam` IndexedDB via `songLibrary`, media by reference; full width unless the dev-only **💾 Save to repo** sits beside it); a 2 × 2 grid of Copy / Paste JSON and Export / Import .json; a filter box; and two lists. Each list has its title and count on one row, with controls on the row below:
 
 - **Bundled songs:** click a row to load it. In dev, the active row gets **💾 Overwrite**. A *Sort* row switches A–Z / Newest (newest *created* first), persisted in `localStorage` (`wam_songs_sort_bundled`).
 - **Saved in this browser:** always newest first, with no reordering.
