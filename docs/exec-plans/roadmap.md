@@ -177,11 +177,11 @@ Idea stage: Justin isn't sure yet how it should work. Collected here so the piec
   - **Non-destructive:** the original audio is kept and the edits are a small list (trim, fades, gain / normalize, reverse, fit-to-loop stretch) saved with the instrument and applied when it plays or renders. Every edit is undoable through the global undo history, and edits can be changed later.
   - **Destructive "Apply" / consolidate:** renders the edit list into new audio and replaces the stored file, cutting the excess to save space in the song file (and the library file on dev). It's undoable while the session lasts (the previous audio stays in undo history), but once the song is saved the trimmed audio is gone, so the button says so.
   - The same model applies when the editor replaces the Break Slicer / Loop Player trim views.
+- **Library samples (decided 2026-12-19):** edits to a library sample stay with the song by default. On the dev server there is also **"Save over library file"**, with a warning that other songs or instruments may use the same file, so the audio can be fixed in the library without leaving the project. Before writing, the warning lists the bundled songs that reference the file (where the dev server can scan them).
 - **Open questions:**
   - whether "fit to loop" stretches offline (rendered once) or uses the live time-stretch
   - how paste works across apps / tabs (clipboard audio support is limited; a shared AppStore / BroadcastChannel handoff may be needed)
   - library naming / folder for recordings
-  - whether non-destructive edits on an existing library sample stay per-song or can be saved back to the library file.
 
 ### Humanization (remaining)
 
