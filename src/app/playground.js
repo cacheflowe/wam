@@ -1393,6 +1393,9 @@ export default class PlaygroundApp extends HTMLElement {
     this._footerBar.addEventListener("scroll", syncFooterEdges, { passive: true });
     if (typeof ResizeObserver === "function") new ResizeObserver(syncFooterEdges).observe(this._footerBar);
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
+    // Hidden for now: it took most of the footer's width on phones. The Keys sheet shows the
+    // target track, and a track's title opens it.
+    this._footerFocusBtn.hidden = true;
     this._footerMixBtn = mkFooterBtn("wam-footer-mix", iconLabel("sliders-horizontal", "Mix"), "Show / hide Mixer & All-Tracks Level Trim");
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", iconLabel("grid-3x3", "Grid"), "Show / hide Sequencer & Jam Grid");
     this._footerKeysBtn = mkFooterBtn("wam-footer-keys", iconLabel("piano", "Keys"), "Show / hide piano keys");
