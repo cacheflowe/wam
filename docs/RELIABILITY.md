@@ -84,13 +84,14 @@ All sample-based instruments (`sample-player.js`, `sample-looper.js`, and `sampl
 
 ### Browser storage (embedded media in IndexedDB)
 
-Plan: [exec-plans/active/indexeddb-storage.md](exec-plans/active/indexeddb-storage.md). Steps 1–3 built (the autosave and its media live in IndexedDB); saved songs and presets move in later steps.
+Plan: [exec-plans/active/indexeddb-storage.md](exec-plans/active/indexeddb-storage.md). Steps 1–4 built (the autosave, its media and user presets live in IndexedDB); saved songs move in step 5.
 
 - **The live song keeps its `data:` URLs.** Share links, downloaded song files and repo saves are built from the live state, so they always carry media inline and never contain a reference.
 - **Only the autosave swaps media for references.** `PlaygroundAutosave` runs each save through `mediaStore.externalize()` ([`global/storage/media-store.js`](../src/web-audio/global/storage/media-store.js)): a base64 `data:` URL of 16 K characters or more becomes `wam-media:<sha-256>`, and its bytes go once into the `media` store of the `wam` IndexedDB ([`wam-db.js`](../src/web-audio/global/storage/wam-db.js)). New media is stored first and the save waits for it, except when the page is hiding or closing (`flush()`), which writes it inline rather than lose the save. If storing fails (quota, private mode), that media just stays inline.
 - **Loading:** `_applyState()` in the playground inlines references back (`mediaStore.inline()`); one that is gone becomes `null` (the instrument falls back to its library file, if any) and a toast says how many were missing.
 - **Clean-up:** after a startup restore, `afterStartup()` deletes media that no autosave, backup or legacy save references, sparing anything stored in the last 10 minutes (another tab may be about to save a reference). After each save, `mediaStore.ensure()` checks that every reference it wrote still exists and stores it again from the live copy if another tab swept it.
 - **Autosave in IndexedDB, with a close-time copy:** saves go to the `autosave` store in the background. `flush()` at `pagehide` / hidden also writes a synchronous localStorage copy; the next `ready()` merges it (newest `savedAt` wins), moves any media it holds inline out of line, and removes it. If an IndexedDB write fails, the save is reported ("⚠ Not saving") and written to localStorage instead. If IndexedDB won't open at all, the autosave stays in localStorage.
+- **User presets:** `userPresets` ([`global/storage/user-presets.js`](../src/web-audio/global/storage/user-presets.js)) keeps every class's presets in memory (sync `get` / `set` for the panel and curator) and writes the `presets` store in the background. On first use it merges and removes the old `wam-user-presets-<Class>` localStorage keys. Other tabs hear changes over `BroadcastChannel("wam-storage")` and re-list. A failed write falls back to the localStorage key, which the next load folds back in.
 - **Eviction:** browser storage can be cleared by the user or under disk pressure; a downloaded song file is the real backup.
 
 ## PWA / service worker

@@ -9,7 +9,6 @@ Last reviewed: 2026-12-05
 |---|---|---|---|
 | 1 | Almost no ARIA on controls (only `drawer.js` and `midi-input-picker.js` use `aria-*`) | Keyboard-only and screen-reader users can't use the UI | Medium |
 | 4 | Most effect classes lack JSDoc | Harder to use the FX API | Low |
-| 6 | User presets and autosaved songs live in localStorage (~5 MB per origin). Move them to IndexedDB | A full store makes saves fail | Low |
 | 7 | oversite ≤ 1.0.11 `AppStoreDistributed.set()` labels object/array values `"type": "number"` (upstream bug). wam still sends `trigger` / `transport.beat` / `instruments.list` through `set()` (API-only rule) | Strongly-typed receivers (Java/Arduino) mis-type these keys | Low (upstream) |
 | 8 | oversite `AppStoreDistributed` has no `dispose()`/`close()`. Switching server/channel leaves the old WebSocket open until page unload | A ghost idle client on the old server | Low (upstream) |
 | 10 | Command bindings (play/stop, prev/next instrument) are hard-coded defaults in `playground.js`, not learnable or persisted | Users can't remap transport/navigation | Low |
@@ -21,7 +20,7 @@ Last reviewed: 2026-12-05
 
 ## Resolved
 
-Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading, AudioWorklet dry-bypass/failure recovery in `pitch-shift.js` & `time-stretch.js` (#2), and `<wam-knob>` finite SVG `cx`/`cy` guard (#5).
+Recorded in git history. Recent: test suite (Vitest, `tests/`), `src/site/app.js` harness, loop-player load errors surfaced via `controls-error`, smooth BPM/interval `delayTime` ramps (`fx-delay.js` #3), lazy FX activation + pooled waveform loop + batched song loading, AudioWorklet dry-bypass/failure recovery in `pitch-shift.js` & `time-stretch.js` (#2), `<wam-knob>` finite SVG `cx`/`cy` guard (#5), and the autosave (with embedded media) and user presets moved from localStorage to IndexedDB (#6, 2026-12-19; saved songs follow, [active/indexeddb-storage.md](active/indexeddb-storage.md)).
 
 ## Adding items
 

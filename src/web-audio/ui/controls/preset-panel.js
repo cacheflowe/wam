@@ -24,6 +24,7 @@ import { recordAction } from "../../global/undo-recorder.js";
 import { PresetCurator } from "./preset-curator.js";
 import { confirmPopover, alertPopover, promptPopover } from "../confirm-popover.js";
 import { setIcon, setLabel } from "../icons.js";
+import { userPresets } from "../../global/storage/user-presets.js";
 
 export class PresetPanel {
   constructor(host) {
@@ -55,20 +56,33 @@ export class PresetPanel {
     return this.history.canRedo;
   }
 
-  _userPresetsKey() {
-    return `wam-user-presets-${this._host._instrument?.constructor.name ?? "unknown"}`;
+  /** User presets are stored per instrument class (global/storage/user-presets.js: IndexedDB, else localStorage). */
+  get _presetClass() {
+    return this._host._instrument?.constructor.name ?? "unknown";
   }
 
   loadUserPresets() {
-    try {
-      return JSON.parse(localStorage.getItem(this._userPresetsKey()) || "{}");
-    } catch {
-      return {};
-    }
+    return userPresets.get(this._presetClass);
   }
 
   saveUserPresets(presets) {
-    localStorage.setItem(this._userPresetsKey(), JSON.stringify(presets));
+    userPresets.set(this._presetClass, presets);
+  }
+
+  /** Re-list user presets when they finish loading or change in another tab (or panel). */
+  _watchUserPresets() {
+    if (this._onUserPresets) return;
+    this._onUserPresets = (e) => {
+      if (!this._host.isConnected && this._seenConnected) {
+        userPresets.removeEventListener("change", this._onUserPresets); // panel removed
+        this._onUserPresets = null;
+        return;
+      }
+      if (this._host.isConnected) this._seenConnected = true;
+      const cls = e.detail?.cls;
+      if (cls == null || cls === this._presetClass) this.refreshUserOptions();
+    };
+    userPresets.addEventListener("change", this._onUserPresets);
   }
 
   /**
@@ -99,6 +113,7 @@ export class PresetPanel {
     this.select = document.createElement("select");
     this.select.className = "wam-select";
     this.refreshOptions();
+    this._watchUserPresets();
 
     const presetRow = document.createElement("div");
     presetRow.className = "wam-preset-row";
@@ -319,6 +334,12 @@ export class PresetPanel {
 
   refreshUserOptions() {
     if (!this.select) return;
+    const prev = this.select.value;
+    this._fillUserOptions();
+    if (prev && this.select.value !== prev && [...this.select.options].some((o) => o.value === prev)) this.select.value = prev;
+  }
+
+  _fillUserOptions() {
     this.select.querySelectorAll("option[data-user]").forEach((o) => o.remove());
     const names = Object.keys(this.loadUserPresets());
     if (names.length === 0) return;

@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Decisions made (2026-12-19). Steps 1–3 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`); the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`); the autosave itself in IndexedDB with a close-time localStorage copy (`app/playground-autosave.js`, `tests/playground-autosave.test.js`). Next: step 4 (user presets)
+Status: Decisions made (2026-12-19). Steps 1–3 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`); the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`); the autosave itself in IndexedDB with a close-time localStorage copy (`app/playground-autosave.js`, `tests/playground-autosave.test.js`). Step 4 built (2026-12-19): user presets (`global/storage/user-presets.js`, `tests/user-presets-store.test.js`). Next: step 5 (saved songs)
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -62,7 +62,9 @@ Put everything **big or valuable** the browser keeps for wam in one IndexedDB da
 ### Presets
 
 - `PresetPanel` user presets read from / write to the `presets` store. The panel already re-renders its list after loading, so an async first read is fine; until then it shows the built-in presets.
-- `serializeUserPresetsBundle` / `importUserPresetsBundle` become async; the bundle file format doesn't change.
+- `serializeUserPresetsBundle` / `importUserPresetsBundle` stay synchronous (they read and write the in-memory store); the bundle file format doesn't change.
+
+*As built (step 4):* `userPresets` keeps every class's presets in memory; `get()` returns a copy, `set()` replaces the class (empty map deletes). Loading starts on first use and fires `change` (`cls: null`) when done; before that, `get()` falls back to the old localStorage key so migrating presets still show. Saves made before loading finishes are kept. The panel re-lists on `change` (keeping the selected preset) and stops listening once it's removed from the page. Checked in Chrome: an old localStorage preset migrated and the key was removed; a preset saved in one tab appeared in a second tab's list without a reload.
 - Other tabs learn about changes through a `BroadcastChannel("wam-storage")` message, since IndexedDB has no `storage` event.
 
 ### Saved songs
@@ -79,7 +81,7 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 1. *(Built 2026-12-19)* **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest: each test passes a fresh `IDBFactory` from it, so nothing global changes for other tests. *(decided: yes)*
 2. *(Built 2026-12-19)* **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
 3. *(Built 2026-12-19)* **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
-4. **Presets move** with migration and the BroadcastChannel message.
+4. *(Built 2026-12-19)* **Presets move** with migration and the BroadcastChannel message.
 5. **Saved songs move** from `WamArrangementLibrary`, media pulled out.
 6. **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(decided: first save)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
 7. **Docs:** RELIABILITY (storage, quota, eviction, private browsing), FRONTEND (persistence), BACKEND (`fileData` references), INTEGRATION (song file format unchanged), the Video Slicer plan (embed limit gone), and a learnings entry for anything surprising.

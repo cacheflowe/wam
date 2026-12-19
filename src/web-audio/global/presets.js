@@ -14,6 +14,7 @@
  * In dev, the Vite plugin in vite-plugins/wam-preset-store.js writes new or
  * deleted presets straight back to these files (see savePresetToRepo).
  */
+import { UserPresetStore, userPresets, USER_PRESET_KEY_PREFIX } from "./storage/user-presets.js";
 
 /** Roles/groups that describe the *part*, not the sound. Presets don't reset them. */
 const PART_ROLES = new Set(["octave", "octaveJump", "gate", "voices"]);
@@ -90,29 +91,22 @@ export async function deletePresetFromRepo(instrumentId, name) {
   if (!res.ok) throw new Error(`[WAM] preset delete failed: ${res.status} ${await res.text()}`);
 }
 
-export const USER_PRESET_KEY_PREFIX = "wam-user-presets-";
+export { USER_PRESET_KEY_PREFIX };
 
 /**
- * Collect every instrument's user presets saved in `storage` into one portable JSON bundle.
+ * The store to read / write: a localStorage-only one when a `storage` is passed
+ * (tests, old callers), else the page's shared store (IndexedDB when available).
  */
-export function serializeUserPresetsBundle(storage = globalThis.localStorage) {
-  const instruments = {};
-  if (storage) {
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (!key || !key.startsWith(USER_PRESET_KEY_PREFIX)) continue;
-      const clsName = key.slice(USER_PRESET_KEY_PREFIX.length);
-      if (!clsName) continue;
-      try {
-        const parsed = JSON.parse(storage.getItem(key) || "{}");
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
-          instruments[clsName] = parsed;
-        }
-      } catch {
-        // ignore corrupted entry
-      }
-    }
-  }
+function presetStore(storage) {
+  return storage ? new UserPresetStore({ getDB: null, storage }) : userPresets;
+}
+
+/**
+ * Collect every instrument's user presets into one portable JSON bundle.
+ * @param {Storage} [storage] read this localStorage-like store instead of the shared one
+ */
+export function serializeUserPresetsBundle(storage) {
+  const instruments = presetStore(storage).all();
   return {
     format: "wam-user-presets",
     version: 1,
@@ -126,7 +120,8 @@ export function serializeUserPresetsBundle(storage = globalThis.localStorage) {
  * the multi-instrument `{ format: "wam-user-presets", instruments: {...} }` bundle and
  * single-instrument `{ PresetName: params }` maps when `fallbackInstrument` is supplied).
  */
-export function importUserPresetsBundle(rawJson, { storage = globalThis.localStorage, fallbackInstrument = null } = {}) {
+export function importUserPresetsBundle(rawJson, { storage = null, fallbackInstrument = null } = {}) {
+  const store = presetStore(storage);
   const data = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Preset JSON must be an object");
@@ -145,14 +140,7 @@ export function importUserPresetsBundle(rawJson, { storage = globalThis.localSto
   const instrumentNames = [];
   for (const [clsName, presets] of Object.entries(mapByInstrument)) {
     if (!clsName || !presets || typeof presets !== "object" || Array.isArray(presets)) continue;
-    const key = `${USER_PRESET_KEY_PREFIX}${clsName}`;
-    let existing = {};
-    try {
-      const raw = storage?.getItem?.(key);
-      if (raw) existing = JSON.parse(raw) || {};
-    } catch {
-      existing = {};
-    }
+    const existing = store.get(clsName);
     let addedHere = 0;
     for (const [presetName, params] of Object.entries(presets)) {
       if (!presetName || !params || typeof params !== "object" || Array.isArray(params)) continue;
@@ -161,7 +149,7 @@ export function importUserPresetsBundle(rawJson, { storage = globalThis.localSto
       importedCount += 1;
     }
     if (addedHere > 0) {
-      storage?.setItem?.(key, JSON.stringify(existing));
+      store.set(clsName, existing);
       instrumentNames.push(clsName);
     }
   }
