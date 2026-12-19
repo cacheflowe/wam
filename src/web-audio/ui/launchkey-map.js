@@ -190,6 +190,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
         const pad = document.createElement("button");
         pad.type = "button";
         pad.className = "wam-lk-pad";
+        pad.dataset.uiSound = "off"; // pads play/toggle the instrument; no UI click on top
         pad.dataset.lkPad = String(idx);
         const plabel = document.createElement("span");
         plabel.className = "wam-lk-plabel";

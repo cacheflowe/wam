@@ -653,6 +653,8 @@ export function injectControlsCSS() {
       border-bottom-color: transparent; border-radius: var(--wam-radius-section, 5px); position: relative;
     }
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { display: none; }
+    /* Section toggles (Ctrl / FX / Seq / Scope) only show on the open track; click the title to open one. */
+    [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { display: none; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }

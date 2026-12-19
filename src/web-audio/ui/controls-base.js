@@ -676,6 +676,7 @@ export class WebAudioControlsBase extends HTMLElement {
   _buildStripActions(strip, options = {}) {
     const btn = document.createElement("button");
     btn.className = "wam-jam-btn";
+    btn.dataset.uiSound = "off"; // jamming plays the instrument; no UI click on top
     // Fire on press, not click (multi-touch, no lift delay) — see wireJamPress.
     wireJamPress(btn, () => this._queueJam());
     strip.appendChild(btn);

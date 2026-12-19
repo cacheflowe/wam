@@ -274,6 +274,21 @@ describe("Web Audio UI sounds (ui/ui-sounds.js)", () => {
     expect(srcSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("jamming on piano keys makes no UI click (keys are buttons, but play the instrument)", async () => {
+    await import("../src/web-audio/ui/piano-keys.js");
+    const ctx = new AudioContext();
+    setUiSoundContext(ctx);
+    const oscSpy = vi.spyOn(ctx, "createOscillator");
+    const keys = document.createElement("wam-piano-keys");
+    keys.controller = { baseMidi: 48, state: { baseMidi: 48 }, pressKey() {}, releaseKey() {} };
+    document.body.appendChild(keys);
+    installButtonSounds(document);
+    keys.querySelector('[data-lk-key="0"]').click();
+    keys.querySelector('[data-lk-key="1"]').click();
+    expect(oscSpy).not.toHaveBeenCalled();
+    keys.remove();
+  });
+
   it("installButtonSounds handles mouse + touch clicks, presets, data-ui-sound overrides, and disabled buttons", () => {
     const ctx = new AudioContext();
     setUiSoundContext(ctx);

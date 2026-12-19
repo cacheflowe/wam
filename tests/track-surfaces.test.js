@@ -202,4 +202,35 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     expect(fake.pressKey).toHaveBeenLastCalledWith(60, 0.85);
     expect(el.querySelector(".wam-pk-target").textContent).toContain("Keys");
   });
+
+  it("piano keys: standalone keyboard fits more octaves on wide screens, centred on the Launchkey range", async () => {
+    const { keyLayout } = await import("../src/web-audio/ui/piano-keys.js");
+    expect(keyLayout(2).whites).toHaveLength(15);
+    expect(keyLayout(4).blacks).toHaveLength(20);
+    const fake = {
+      baseMidi: 48,
+      get state() {
+        return { baseMidi: 48, octaveOffset: 0 };
+      },
+      pressKey: vi.fn(),
+      releaseKey: vi.fn(),
+    };
+    const el = document.createElement("wam-piano-keys");
+    el.setAttribute("toolbar", "");
+    el.controller = fake;
+    Object.defineProperty(el, "clientWidth", { configurable: true, get: () => 1200 }); // 35 white keys fit → 4 octaves
+    document.body.appendChild(el);
+    expect(el.octaves).toBe(4);
+    expect(el.querySelectorAll("[data-lk-key]")).toHaveLength(49);
+    el.querySelector('[data-lk-key="0"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 9 }));
+    expect(fake.pressKey).toHaveBeenLastCalledWith(36, 0.85); // one octave added below C3
+    expect(el.querySelector(".wam-pk-range").textContent).toBe("C2–C6");
+
+    // Without the toolbar (inside the Launchkey map) it stays at 2 octaves.
+    const compact = document.createElement("wam-piano-keys");
+    compact.controller = fake;
+    Object.defineProperty(compact, "clientWidth", { configurable: true, get: () => 1200 });
+    document.body.appendChild(compact);
+    expect(compact.querySelectorAll("[data-lk-key]")).toHaveLength(25);
+  });
 });

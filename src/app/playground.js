@@ -800,6 +800,17 @@ export default class PlaygroundApp extends HTMLElement {
         display: flex; align-items: center; gap: 5px; padding: 0 8px;
         background: var(--wam-bg-dock, rgba(13, 13, 22, 0.97)); border-top: 1px solid var(--wam-border-app, #282840);
         backdrop-filter: blur(6px);
+        /* More tool buttons than fit on a phone: scroll sideways (no visible scrollbar). */
+        overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .wam-footer-bar::-webkit-scrollbar { display: none; }
+      /* Fade the edge that has more buttons past it. */
+      .wam-footer-bar[data-more-right] { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+      .wam-footer-bar[data-more-left] { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+      .wam-footer-bar[data-more-left][data-more-right] {
+        mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
       }
       playground-app.wam-side-column-open .wam-footer-bar,
       playground-app.wam-side-column-open .wam-dock-sheet {
@@ -815,7 +826,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-footer-btn[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-footer-play[data-playing] { background: #193824; border-color: #3cb54f; color: #8ef5a2; }
       .wam-footer-focus {
-        flex: 1 1 60px; min-width: 0; overflow: hidden; justify-content: flex-start;
+        flex: 1 0 auto; min-width: 72px; max-width: 40vw; overflow: hidden; justify-content: flex-start;
         background: transparent; border-color: transparent; color: var(--wam-text-secondary, #9a9ab8); padding: 0 4px;
       }
       .wam-footer-focus-dot {
@@ -1370,12 +1381,23 @@ export default class PlaygroundApp extends HTMLElement {
       return b;
     };
     this._footerPlayBtn = mkFooterBtn("wam-footer-play", icon("play", { filled: true }), "Play / Stop");
+    // Footer scrolls sideways when its buttons don't fit; mark which edges have more.
+    const syncFooterEdges = () => {
+      const f = this._footerBar;
+      const max = f.scrollWidth - f.clientWidth;
+      f.toggleAttribute("data-more-left", max > 1 && f.scrollLeft > 1);
+      f.toggleAttribute("data-more-right", max > 1 && f.scrollLeft < max - 1);
+    };
+    this._footerBar.addEventListener("scroll", syncFooterEdges, { passive: true });
+    if (typeof ResizeObserver === "function") new ResizeObserver(syncFooterEdges).observe(this._footerBar);
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
     this._footerMixBtn = mkFooterBtn("wam-footer-mix", iconLabel("sliders-horizontal", "Mix"), "Show / hide Mixer & All-Tracks Level Trim");
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", iconLabel("grid-3x3", "Grid"), "Show / hide Sequencer & Jam Grid");
     this._footerKeysBtn = mkFooterBtn("wam-footer-keys", iconLabel("piano", "Keys"), "Show / hide piano keys");
     this._footerPadsBtn = mkFooterBtn("wam-footer-pads", iconLabel("layout-grid", "Pads"), "Show / hide Jam Pads");
     this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", iconLabel("sliders-vertical", "LCXL"), "Show / hide Launch Control XL");
+    // Hidden for now: the LCXL map lives in the MIDI drawer (or the bottom sheet via its placement setting).
+    this._footerLcxlBtn.hidden = true;
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
     this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", icon("undo-2"), "Undo last knob / step change", () => undoHistory.undo());
     this._footerBar.appendChild(this._footerUndoBtn);

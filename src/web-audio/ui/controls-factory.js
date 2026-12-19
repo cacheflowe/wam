@@ -227,6 +227,7 @@ export function createChannelStrip(
     setIcon(chevron, "chevron-down");
     nameGroup.appendChild(chevron);
     nameGroup.style.cssText += "cursor:pointer;user-select:none;";
+    nameGroup.title = "Open / close this track (shows its Ctrl, FX, Seq and Scope toggles)";
     nameGroup.addEventListener("click", (e) => {
       e.stopPropagation();
       parentEl.dispatchEvent(

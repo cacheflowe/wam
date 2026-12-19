@@ -23,7 +23,7 @@ Make the Launchpad panel's on-screen views (Jam pads and the multi-track step gr
 2. ✅ `<wam-sequencer-overview>` hosts both, toggled by Launchpad mode. Scenes stay in the overview.
 3. ✅ Stacked bars for 32/64-step patterns, with absolute step toggles.
 4. ✅ Playground: Perform-group launchers (Pads / Steps / Mixer), `toggleDock(name)`, dock-sheet panels, and the footer Pads button.
-4b. ✅ Keys: `<wam-piano-keys>` (`ui/piano-keys.js`) is the Launchkey map's key row and a standalone Keys sheet (Perform group + footer). It plays the focused track via `launchkeyController`, so scale snap, octave and Steps-mode pitch entry match the hardware. The standalone version adds a toolbar (target track, Oct −/+) and taller keys, and each finger holds its own key, so chords work.
+4b. ✅ Keys: `<wam-piano-keys>` (`ui/piano-keys.js`) is the Launchkey map's key row and a standalone Keys sheet (Perform group + footer). It plays the focused track via `launchkeyController`, so scale snap, octave and Steps-mode pitch entry match the hardware. The standalone version adds a toolbar (target track, Oct −/+) and taller keys. It fits 2–5 octaves to the width (about 34px per white key), adding octaves around the Launchkey range so Oct −/+ still applies. Each finger holds its own key, so chords work.
 5. ⬜ Try it on a phone:
    - sheet height with many tracks (cap and scroll the step matrix?)
    - pad sizes in landscape
