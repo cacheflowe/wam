@@ -7,6 +7,7 @@ import { recordAction } from "../global/undo-recorder.js";
 import { Events } from "../global/events.js";
 import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
+import { setIcon } from "../ui/icons.js";
 import "../ui/step-seq.js";
 import "../ui/waveform.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
@@ -804,7 +805,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._picker = new SampleFolderPicker({
       backend: catalogBackend(() => this._instrument),
       fileLabel: "Loop",
-      fileTooltip: "Select a breakbeat or loop. ◀ ▶ step through the folder. Drop any audio file onto the waveform.",
+      fileTooltip: "Select a breakbeat or loop. Step through the folder with the prev/next buttons. Drop any audio file onto the waveform.",
       noun: "loop",
       onSelect: (key, { user }) => {
         this._drawWaveform();
@@ -835,7 +836,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     resetSlicesBtn.type = "button";
     resetSlicesBtn.className = "wam-wave-btn";
     resetSlicesBtn.dataset.slicerResetSlices = "";
-    resetSlicesBtn.textContent = "↺ Trim";
+    setIcon(resetSlicesBtn, "rotate-ccw", "Trim");
     resetSlicesBtn.setAttribute("data-tooltip", "Reset start/end trim brackets and slice dividers");
     resetSlicesBtn.addEventListener("click", () => {
       this._instrument?.resetSlicePoints();

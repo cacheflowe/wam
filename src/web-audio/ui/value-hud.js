@@ -13,6 +13,7 @@ import { Events } from "../global/events.js";
 import { undoHistory } from "../global/undo-history.js";
 import { startUndoRecording } from "../global/undo-recorder.js";
 import { injectThemeCSS } from "./theme-css.js";
+import { setIcon } from "./icons.js";
 
 const HIDE_MS = 3000;
 const TUCKED_STORAGE_KEY = "wam-value-hud-tucked";
@@ -169,7 +170,7 @@ export class WamValueHud extends HTMLElement {
     this.toggleAttribute("data-tucked", next);
     if (next) this.dismiss();
     if (this._tuckBtn) {
-      this._tuckBtn.textContent = next ? "▾" : "▴";
+      setIcon(this._tuckBtn, next ? "chevron-down" : "chevron-up");
       this._tuckBtn.title = next ? "Show Undo & Value HUD" : "Hide Undo & Value HUD";
       this._tuckBtn.setAttribute("aria-expanded", String(!next));
     }
@@ -241,8 +242,8 @@ export class WamValueHud extends HTMLElement {
     this._labelEl = Object.assign(document.createElement("span"), { className: "wam-vh-label" });
     this._valueEl = Object.assign(document.createElement("span"), { className: "wam-vh-value" });
     this._wasEl = Object.assign(document.createElement("span"), { className: "wam-vh-was" });
-    this._resetBtn = this._btn("↺ Reset", "Jump back to the value it started at", () => this._session?.reset?.());
-    this._dismissBtn = this._iconBtn("✕", "Dismiss value popup", () => this.dismiss(), "wam-vh-dismiss-btn");
+    this._resetBtn = this._btn("Reset", "Jump back to the value it started at", () => this._session?.reset?.(), "", "rotate-ccw");
+    this._dismissBtn = this._iconBtn("", "Dismiss value popup", () => this.dismiss(), "wam-vh-dismiss-btn", "x");
     this._dismissBtn.setAttribute("data-vh-dismiss", "");
     this._noteEl = Object.assign(document.createElement("span"), { className: "wam-vh-note" });
     this._noteEl.hidden = true;
@@ -254,9 +255,9 @@ export class WamValueHud extends HTMLElement {
 
     const nub = document.createElement("div");
     nub.className = "wam-vh-nub";
-    this._undoBtn = this._btn("↶", "Undo (Ctrl/Cmd+Z)", () => undoHistory.undo(), "wam-vh-nub-btn");
-    this._redoBtn = this._btn("↷", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo(), "wam-vh-nub-btn");
-    this._tuckBtn = this._iconBtn("▴", "Hide Undo & Value HUD", () => this.setTucked(!this._tucked), "wam-vh-tuck-btn");
+    this._undoBtn = this._btn("", "Undo (Ctrl/Cmd+Z)", () => undoHistory.undo(), "wam-vh-nub-btn", "undo-2");
+    this._redoBtn = this._btn("", "Redo (Ctrl/Cmd+Shift+Z)", () => undoHistory.redo(), "wam-vh-nub-btn", "redo-2");
+    this._tuckBtn = this._iconBtn("", "Hide Undo & Value HUD", () => this.setTucked(!this._tucked), "wam-vh-tuck-btn", "chevron-up");
     this._tuckBtn.setAttribute("data-vh-tuck", "");
     nub.append(this._undoBtn, this._redoBtn, this._tuckBtn);
 
@@ -285,11 +286,12 @@ export class WamValueHud extends HTMLElement {
     this.appendChild(shell);
   }
 
-  _iconBtn(text, title, fn, extraClass = "") {
+  _iconBtn(text, title, fn, extraClass = "", iconName = "") {
     const b = document.createElement("button");
     b.type = "button";
     b.className = extraClass ? `wam-vh-icon-btn ${extraClass}` : "wam-vh-icon-btn";
-    b.textContent = text;
+    if (iconName) setIcon(b, iconName, text);
+    else b.textContent = text;
     b.title = title;
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -302,11 +304,12 @@ export class WamValueHud extends HTMLElement {
     return b;
   }
 
-  _btn(text, title, fn, extraClass = "") {
+  _btn(text, title, fn, extraClass = "", iconName = "") {
     const b = document.createElement("button");
     b.type = "button";
     b.className = extraClass ? `wam-vh-btn ${extraClass}` : "wam-vh-btn";
-    b.textContent = text;
+    if (iconName) setIcon(b, iconName, text);
+    else b.textContent = text;
     b.title = title;
     // pointerdown (not click): taps register even if the page repaints while the finger is down.
     b.addEventListener("pointerdown", (e) => {
@@ -344,7 +347,7 @@ export class WamValueHud extends HTMLElement {
     this._syncButtons(d);
     if (!d?.action || !this._built || this._tucked) return;
     this._session = null;
-    this._labelEl.textContent = d.action === "undo" ? "↶ Undid" : "↷ Redid";
+    setIcon(this._labelEl, d.action === "undo" ? "undo-2" : "redo-2", d.action === "undo" ? "Undid" : "Redid");
     this._valueEl.textContent = d.label ?? "";
     this._wasEl.hidden = true;
     this._resetBtn.hidden = true;

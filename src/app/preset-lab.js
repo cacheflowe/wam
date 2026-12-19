@@ -11,6 +11,7 @@ import { canWritePresets, presetTags } from "../web-audio/global/presets.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import "../web-audio/ui/bpm.js";
 
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
@@ -547,28 +548,28 @@ export default class PresetLabApp extends HTMLElement {
     const backLink = document.createElement("a");
     backLink.href = "#";
     backLink.className = "plab-nav-link";
-    backLink.textContent = "← Apps";
+    setIcon(backLink, "arrow-left", "Apps");
 
     const title = document.createElement("h1");
     title.className = "plab-title";
-    title.textContent = "🧪 Preset Lab";
+    setIcon(title, "flask-conical", "Preset Lab");
 
     const storeBadge = document.createElement("span");
     storeBadge.className = "plab-store-badge";
     const repoWritable = canWritePresets();
     if (repoWritable) {
-      storeBadge.textContent = "● Repo JSON (src/web-audio/presets/)";
+      setIcon(storeBadge, "circle", "Repo JSON (src/web-audio/presets/)", { filled: true });
       storeBadge.title = "Saves & Tosses write directly to src/web-audio/presets/*.json";
     } else {
       storeBadge.setAttribute("data-local", "");
-      storeBadge.textContent = "● Browser Storage (use Export JSON)";
+      setIcon(storeBadge, "circle", "Browser Storage (use Export JSON)", { filled: true });
       storeBadge.title = "Run npm run dev to write directly to src/web-audio/presets/*.json";
     }
 
     const pgLink = document.createElement("a");
     pgLink.href = "#playground-app";
     pgLink.className = "plab-nav-link";
-    pgLink.textContent = "♪ Playground →";
+    setIcon(pgLink, "music", "Playground →");
 
     brand.append(backLink, title, storeBadge, pgLink);
 
@@ -579,8 +580,8 @@ export default class PresetLabApp extends HTMLElement {
     this._hitBtn = document.createElement("button");
     this._hitBtn.type = "button";
     this._hitBtn.className = "plab-btn";
-    this._hitBtn.textContent = "▶ Hit / Hold";
-    this._hitBtn.title = "Hold Space or ▶ Hit to sustain the note until release";
+    setIcon(this._hitBtn, "play", "Hit / Hold");
+    this._hitBtn.title = "Hold Space or Hit to sustain the note until release";
     this._hitBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.startHold();
@@ -596,7 +597,7 @@ export default class PresetLabApp extends HTMLElement {
     this._loopBtn = document.createElement("button");
     this._loopBtn.type = "button";
     this._loopBtn.className = "plab-btn";
-    this._loopBtn.textContent = "⟳ Loop";
+    setIcon(this._loopBtn, "repeat", "Loop");
     this._loopBtn.title = "Loop a test phrase hands-free while curating (L)";
     this._loopBtn.addEventListener("click", () => this.toggleLoop());
 
@@ -679,7 +680,7 @@ export default class PresetLabApp extends HTMLElement {
     const exportBtn = document.createElement("button");
     exportBtn.type = "button";
     exportBtn.className = "plab-btn";
-    exportBtn.textContent = "📋 Export User JSON";
+    setIcon(exportBtn, "clipboard", "Export User JSON");
     exportBtn.title = "Copy local user presets for this instrument to clipboard";
     exportBtn.addEventListener("click", () => this._ctrl?._presetPanel?.exportAllUserPresets());
 
@@ -691,7 +692,7 @@ export default class PresetLabApp extends HTMLElement {
     const shortcuts = document.createElement("div");
     shortcuts.className = "plab-shortcuts";
     shortcuts.innerHTML =
-      `<kbd>Hold Space / Hit</kbd> Sustain · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Randomize sections below with <kbd>⚄</kbd>`;
+      `<kbd>Hold Space / Hit</kbd> Sustain · <kbd>L</kbd> Loop · <kbd>G</kbd> Gen 8 · <kbd>B</kbd> Breed 8 · <kbd>1</kbd>–<kbd>8</kbd> Candidate · Randomize sections below with <kbd>${icon("dice-5")}</kbd>`;
 
     curateCard.append(curateHead, this._curatorSlot, shortcuts);
 
@@ -847,7 +848,7 @@ export default class PresetLabApp extends HTMLElement {
   _syncGuideVisibility() {
     if (!this._guideBody || !this._guideToggleBtn) return;
     this._guideBody.hidden = !this._guideOpen;
-    this._guideToggleBtn.textContent = this._guideOpen ? "▾ Hide Guide" : "▸ How It Works";
+    setIcon(this._guideToggleBtn, this._guideOpen ? "chevron-down" : "chevron-right", this._guideOpen ? "Hide Guide" : "How It Works");
   }
 
   _renderGuide() {
@@ -1065,7 +1066,7 @@ export default class PresetLabApp extends HTMLElement {
       this.stopLoop();
     }
     this._loopBtn?.toggleAttribute("data-active", this._looping);
-    if (this._loopBtn) this._loopBtn.textContent = this._looping ? "■ Stop Loop" : "⟳ Loop";
+    if (this._loopBtn) setIcon(this._loopBtn, this._looping ? "square" : "repeat", this._looping ? "Stop Loop" : "Loop");
     return this._looping;
   }
 
@@ -1073,7 +1074,7 @@ export default class PresetLabApp extends HTMLElement {
     this._looping = false;
     this._clock?.stop();
     this._loopBtn?.removeAttribute("data-active");
-    if (this._loopBtn) this._loopBtn.textContent = "⟳ Loop";
+    if (this._loopBtn) setIcon(this._loopBtn, "repeat", "Loop");
   }
 
   _onClockTick(pos) {

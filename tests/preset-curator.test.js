@@ -35,10 +35,12 @@ describe("PresetCurator workbench", () => {
     const stages = [...liveCtrl.querySelectorAll(".wam-ctrl-pill")].map((b) => b.dataset.ctrlStage);
     expect(stages).toEqual(expect.arrayContaining(["preset", "randomize", "save-load"]));
     expect(liveCtrl.querySelectorAll(".wam-preset-selector-section .wam-preset-row .wam-preset-step")).toHaveLength(2);
-    const randLabels = [...liveCtrl.querySelectorAll(".wam-preset-actions button")].map((b) => b.textContent);
-    expect(randLabels).toEqual(["⚄ Rand", "≈ Mutate", "↶", "↷"]);
-    const ioLabels = [...liveCtrl.querySelectorAll(".wam-preset-io-actions button")].map((b) => b.textContent);
-    expect(ioLabels).toEqual(["💾 Save", "⬇", "⬆"]);
+    const randBtns = [...liveCtrl.querySelectorAll(".wam-preset-actions button")];
+    expect(randBtns.map((b) => b.textContent.trim())).toEqual(["Rand", "Mutate", "", ""]);
+    expect(randBtns.every((b) => !!b.querySelector("svg.wam-icon"))).toBe(true);
+    const ioBtns = [...liveCtrl.querySelectorAll(".wam-preset-io-actions button")];
+    expect(ioBtns.map((b) => b.textContent.trim())).toEqual(["Save", "", ""]);
+    expect(ioBtns.every((b) => !!b.querySelector("svg.wam-icon"))).toBe(true);
 
     // Heavy curation UI & legacy lock icons omitted; per-section randomize buttons attached to randomizable sections
     expect(liveCtrl.querySelector(".wam-curate-panel")).toBeNull();

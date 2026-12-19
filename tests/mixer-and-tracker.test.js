@@ -185,8 +185,9 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
 
-    const chips = [...app._viewBar.querySelectorAll(".wam-view-chip")].map((b) => b.textContent);
-    expect(chips).toEqual(["🎛 Rack", "▦ Tracker", "▤ Scenes", "⚄ Auto", "⚙", "🎚 Mixer", "◈ Visuals"]);
+    const chipBtns = [...app._viewBar.querySelectorAll(".wam-view-chip")];
+    expect(chipBtns.map((b) => b.textContent.trim())).toEqual(["Rack", "Tracker", "Scenes", "Auto", "", "Mixer", "Visuals"]);
+    expect(chipBtns.every((b) => !!b.querySelector("svg.wam-icon"))).toBe(true);
     expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
 
     // Scenes launcher toggles into its own slot

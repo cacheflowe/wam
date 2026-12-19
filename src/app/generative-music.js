@@ -10,6 +10,7 @@ import "../web-audio/fx/fx-unit.js";
 import "../web-audio/ui/waveform.js";
 import WebAudioSequencer from "../web-audio/global/sequencer.js";
 import { SCALES_ORDERED as SCALES, buildChordFromScale, LEAD_OSC_TYPES } from "../web-audio/global/scales.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 
 const ROOT_MIDI = 48; // C3
 
@@ -413,15 +414,15 @@ class WebAudioGenerativeMusic extends HTMLElement {
       this._playBtn.textContent = "Loading…";
       this._playBtn.disabled = true;
       this._startAudio();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.disabled = false;
     } else if (this._seq.running) {
       this._seq.stop();
       this._flashBeat(-1);
-      this._playBtn.textContent = "▶ Start";
+      setIcon(this._playBtn, "play", "Start");
     } else {
       this._seq.start();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
     }
   }
 
@@ -430,7 +431,7 @@ class WebAudioGenerativeMusic extends HTMLElement {
   _toggleAutoPilot() {
     this._autoPilot = !this._autoPilot;
     this._autoBtn.classList.toggle("gm-auto-active", this._autoPilot);
-    this._autoBtn.textContent = this._autoPilot ? "◉ Auto" : "○ Auto";
+    setIcon(this._autoBtn, this._autoPilot ? "circle-dot" : "circle", "Auto");
     if (this._autoPilot) {
       this._autoStart = performance.now();
       this._tickAutoPilot();
@@ -479,13 +480,13 @@ class WebAudioGenerativeMusic extends HTMLElement {
 
     this._playBtn = document.createElement("button");
     this._playBtn.className = "gm-play-btn";
-    this._playBtn.textContent = "▶ Start";
+    setIcon(this._playBtn, "play", "Start");
     this._playBtn.addEventListener("click", () => this._toggle());
     header.appendChild(this._playBtn);
 
     this._autoBtn = document.createElement("button");
     this._autoBtn.className = "gm-auto-btn";
-    this._autoBtn.textContent = "○ Auto";
+    setIcon(this._autoBtn, "circle", "Auto");
     this._autoBtn.addEventListener("click", () => this._toggleAutoPilot());
     header.appendChild(this._autoBtn);
 

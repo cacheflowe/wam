@@ -18,6 +18,7 @@
  * — launcher buttons listen to reflect active state.
  */
 import { injectThemeCSS } from "./theme-css.js";
+import { setIcon } from "./icons.js";
 
 let _cssInjected = false;
 
@@ -140,7 +141,7 @@ export default class WamDrawer extends HTMLElement {
    * instead of a 55vh scroll box; use it for panels that scroll their own lists,
    * so there's never a scrollbar inside a scrollbar.
    */
-  addPanel(id, element, title, { tabLabel = null, fit = false } = {}) {
+  addPanel(id, element, title, { tabLabel = null, tabIcon = null, fit = false } = {}) {
     this._titles.set(id, title ?? id);
     this._fit ??= new Set();
     if (fit) this._fit.add(id);
@@ -152,7 +153,8 @@ export default class WamDrawer extends HTMLElement {
       btn.type = "button";
       btn.className = "wam-drawer-tab-btn";
       btn.dataset.drawerTab = id;
-      btn.textContent = tabLabel ?? title ?? id;
+      if (tabIcon) setIcon(btn, tabIcon, tabLabel ?? title ?? id);
+      else btn.textContent = tabLabel ?? title ?? id;
       btn.addEventListener("click", () => this.open(id));
       this._tabsEl.appendChild(btn);
       this._tabs.set(id, btn);

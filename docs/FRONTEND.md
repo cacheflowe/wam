@@ -158,6 +158,14 @@ Drawer panels and other app chrome (not instrument controls) share one compact l
 
 It reads only theme tokens, so every theme restyles it, and touch screens get 32px controls. Current users: the Songs panel (`<wam-arrangement-library>`) and *Recover an autosave*. Candidates to move onto it: the other drawer panels (MIDI, Sync, Evolve, Record) and the near-identical `.wam-view-chip` / `.wam-col-chip` / `.wam-footer-btn` styles.
 
+### SVG Icons (`icons.js`)
+
+UI glyphs and pictographic emoji are replaced by inline Lucide SVGs from [`ui/icons.js`](../src/web-audio/ui/icons.js) (24×24 `viewBox`, 2px round stroke, `currentColor`, `aria-hidden="true"`, no runtime dependency — only used icons are inlined).
+
+- **Helpers**: `icon(name, { size, filled, cls })`, `iconLabel(name, text, opts)` (escapes text), `setIcon(el, name, text, opts)`, `setLabel(el, spec)` (`"icon:play Start"` / `"icon:x"` / plain text), `hasIcon(name)`, `iconNames()`, and the `<wam-icon name="..." size="...">` element.
+- **Plain-text sinks**: `title`, `data-tooltip`, `aria-label`, `<option>`, and toast/HUD strings use plain words instead of emoji glyphs.
+- **Adding an icon**: copy the inner SVG markup from [lucide.dev](https://lucide.dev) (ISC License) into `ICONS` in `src/web-audio/ui/icons.js`. All icons and button alignment tiers are previewed in the **Icons** section of `#ui-library`, and `tests/icons.test.js` checks for missing names and stray pictographic emoji in `src/`.
+
 
 ### Theming & Control Height Tokens (`theme-css.js`)
 

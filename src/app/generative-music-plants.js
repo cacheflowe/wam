@@ -12,6 +12,7 @@ import "../web-audio/ui/plant-visualizer.js";
 import "../web-audio/ui/sequence-grid.js";
 import WebAudioSequencer from "../web-audio/global/sequencer.js";
 import { SCALES_ORDERED as SCALES, buildChordFromScale, LEAD_OSC_TYPES } from "../web-audio/global/scales.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 
 const ROOT_MIDI = 48; // C3
 
@@ -584,15 +585,15 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
       this._playBtn.textContent = "Loading…";
       this._playBtn.disabled = true;
       this._startAudio();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.disabled = false;
     } else if (this._seq.running) {
       this._seq.stop();
       this._flashBeat(-1);
-      this._playBtn.textContent = "▶ Start";
+      setIcon(this._playBtn, "play", "Start");
     } else {
       this._seq.start();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
     }
   }
 
@@ -601,7 +602,7 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
   _toggleAutoPilot() {
     this._autoPilot = !this._autoPilot;
     this._autoBtn.classList.toggle("gm-auto-active", this._autoPilot);
-    this._autoBtn.textContent = this._autoPilot ? "◉ Auto" : "○ Auto";
+    setIcon(this._autoBtn, this._autoPilot ? "circle-dot" : "circle", "Auto");
     if (this._autoPilot) {
       this._pickNewAutoTarget();
       this._tickAutoPilot();
@@ -660,7 +661,7 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
       if (!this._autoPilot) {
         this._autoPilot = true;
         this._autoBtn.classList.add("gm-auto-active");
-        this._autoBtn.textContent = "◉ Auto";
+        setIcon(this._autoBtn, "circle-dot", "Auto");
         this._tickAutoPilot();
       }
     } else {
@@ -676,10 +677,11 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
 
   // ---- UI ----
 
-  _makeEl(tag, cls, text) {
+  _makeEl(tag, cls, text, iconName) {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
-    if (text) el.textContent = text;
+    if (iconName) setIcon(el, iconName, text);
+    else if (text) el.textContent = text;
     return el;
   }
 
@@ -689,7 +691,7 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
     const root = this._makeEl("div", "gm-col");
     if (mobileCollapsed) root.setAttribute("data-collapsed", "");
     const header = this._makeEl("div", "gm-col-header");
-    const chevron = this._makeEl("span", "gm-col-chevron", "▾");
+    const chevron = this._makeEl("span", "gm-col-chevron", "", "chevron-down");
     header.appendChild(chevron);
     header.appendChild(this._makeEl("span", null, title));
     header.addEventListener("click", () => root.toggleAttribute("data-collapsed"));
@@ -719,11 +721,11 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
     const header = this._makeEl("div", "gm-header");
     c1.appendChild(header);
 
-    this._playBtn = this._makeEl("button", "gm-play-btn", "▶ Start");
+    this._playBtn = this._makeEl("button", "gm-play-btn", "Start", "play");
     this._playBtn.addEventListener("click", () => this._toggle());
     header.appendChild(this._playBtn);
 
-    this._autoBtn = this._makeEl("button", "gm-auto-btn", "○ Auto");
+    this._autoBtn = this._makeEl("button", "gm-auto-btn", "Auto", "circle");
     this._autoBtn.addEventListener("click", () => this._toggleAutoPilot());
     header.appendChild(this._autoBtn);
 
@@ -798,7 +800,7 @@ class WebAudioGenerativeMusicPlants extends HTMLElement {
     const root = this._makeEl("div", "gm-collapsible");
     if (defaultCollapsed) root.setAttribute("data-collapsed", "");
     const header = this._makeEl("div", "gm-collapsible-header");
-    const chevron = this._makeEl("span", "gm-collapsible-chevron", "▾");
+    const chevron = this._makeEl("span", "gm-collapsible-chevron", "", "chevron-down");
     const titleSpan = this._makeEl("span", "gm-collapsible-title", title);
     header.appendChild(chevron);
     header.appendChild(titleSpan);

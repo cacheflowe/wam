@@ -12,6 +12,7 @@ import {
   templateFromChannel,
 } from "../web-audio/midi/launch-control-xl.js";
 import MidiOutput from "../web-audio/midi/midi-output.js";
+import { icon } from "../web-audio/ui/icons.js";
 
 const GROUPS = [
   { id: "knobsRow1", label: "Send A" },
@@ -201,7 +202,7 @@ class LaunchControlXlApp extends HTMLElement {
     this.innerHTML = /* html */ `
       <div class="lc-layout">
         <header class="lc-header">
-          <h2>🎛 Launch Control XL — MIDI Map Tester</h2>
+          <h2>${icon("sliders-vertical")} Launch Control XL — MIDI Map Tester</h2>
           <div class="lc-toolbar">
             <wam-midi-input-picker sysex data-log="off"></wam-midi-input-picker>
             <button class="lc-btn" id="enableOut">Enable LED output</button>

@@ -12,6 +12,7 @@ import {
   savePresetToRepo,
   upsertPreset,
 } from "../../global/presets.js";
+import { setIcon, setLabel } from "../icons.js";
 
 const COMMON_TAGS = [
   "bass", "lead", "pad", "pluck", "keys", "acid", "drum",
@@ -74,14 +75,14 @@ export class PresetCurator {
       const genBar = document.createElement("div");
       genBar.className = "wam-curate-row";
 
-      const genBtn = this._mkBtn("🎲 Gen 8", "Generate 8 fresh random patches", () => {
+      const genBtn = this._mkBtn("icon:dice-5 Gen 8", "Generate 8 fresh random patches", () => {
         this.generateCandidates("random", 8);
       });
-      const breedBtn = this._mkBtn("≈ Breed 8", "Generate 8 mutations around the current sound", () => {
+      const breedBtn = this._mkBtn("icon:waves Breed 8", "Generate 8 mutations around the current sound", () => {
         this.generateCandidates("mutate", 8);
       });
-      const stepPrev = this._mkBtn("‹", "Previous candidate", () => this.stepCandidate(-1));
-      const stepNext = this._mkBtn("›", "Next candidate", () => this.stepCandidate(1));
+      const stepPrev = this._mkBtn("icon:chevron-left", "Previous candidate", () => this.stepCandidate(-1));
+      const stepNext = this._mkBtn("icon:chevron-right", "Next candidate", () => this.stepCandidate(1));
 
       this._candRow = document.createElement("div");
       this._candRow.className = "wam-curate-cands";
@@ -107,22 +108,22 @@ export class PresetCurator {
       }
     });
 
-    const autoNameBtn = this._mkBtn("✦ Name", "Suggest a fresh preset name", () => {
+    const autoNameBtn = this._mkBtn("icon:sparkles Name", "Suggest a fresh preset name", () => {
       this._nameInput.value = this.suggestName();
       this._nameInput.focus();
     });
 
-    const saveBtn = this._mkBtn("💾 Save", "Save or update preset directly (no popup dialogs)", () => {
+    const saveBtn = this._mkBtn("icon:save Save", "Save or update preset directly (no popup dialogs)", () => {
       this.quickSave();
     });
     saveBtn.classList.add("wam-curate-primary");
 
-    const tossBtn = this._mkBtn("✕ Toss", "Discard selected preset immediately and advance to next (undoable)", () => {
+    const tossBtn = this._mkBtn("icon:x Toss", "Discard selected preset immediately and advance to next (undoable)", () => {
       this.tossSelectedPreset();
     });
     tossBtn.classList.add("wam-curate-danger");
 
-    this._restoreBtn = this._mkBtn("↶ Restore", "Restore most recently tossed preset", () => {
+    this._restoreBtn = this._mkBtn("icon:undo-2 Restore", "Restore most recently tossed preset", () => {
       this.restoreLastTossed();
     });
     this._restoreBtn.disabled = true;
@@ -177,7 +178,7 @@ export class PresetCurator {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "wam-action-btn wam-curate-btn";
-    b.textContent = label;
+    setLabel(b, label);
     b.title = title;
     b.addEventListener("click", onClick);
     return b;
@@ -333,7 +334,7 @@ export class PresetCurator {
         this._panel.refreshOptions();
         if (this._panel.select) this._panel.select.value = name;
         this._renderTagPills();
-        this._setStatus(`✓ ${existed ? "Updated" : "Saved"} "${name}"`);
+        this._setStatus(`${existed ? "Updated" : "Saved"} "${name}"`);
         this.onChange?.();
         return true;
       } catch (err) {
@@ -347,7 +348,7 @@ export class PresetCurator {
     this._panel.saveUserPresets(userPresets);
     this._panel.refreshUserOptions();
     if (this._panel.select) this._panel.select.value = name;
-    this._setStatus(`✓ Saved local "${name}"`);
+    this._setStatus(`Saved local "${name}"`);
     this.onChange?.();
     return true;
   }
@@ -376,7 +377,7 @@ export class PresetCurator {
       this._updateRestoreButton();
       this._panel.refreshUserOptions();
       this._selectNextAfterToss(nextName);
-      this._setStatus(`✕ Tossed "${name}"`);
+      this._setStatus(`Tossed "${name}"`);
       this.onChange?.();
       return true;
     }
@@ -400,7 +401,7 @@ export class PresetCurator {
       this._updateRestoreButton();
       this._panel.refreshOptions();
       this._selectNextAfterToss(nextName);
-      this._setStatus(`✕ Tossed "${name}"`);
+      this._setStatus(`Tossed "${name}"`);
       this.onChange?.();
       return true;
     } catch (err) {
@@ -440,7 +441,7 @@ export class PresetCurator {
           this._panel.select.value = item.name;
           this._panel.select.dispatchEvent(new Event("change"));
         }
-        this._setStatus(`↶ Restored "${item.name}"`);
+        this._setStatus(`Restored "${item.name}"`);
         this.onChange?.();
         return true;
       } catch (err) {
@@ -459,7 +460,7 @@ export class PresetCurator {
       this._panel.select.value = item.name;
       this._panel.select.dispatchEvent(new Event("change"));
     }
-    this._setStatus(`↶ Restored "${item.name}"`);
+    this._setStatus(`Restored "${item.name}"`);
     this.onChange?.();
     return true;
   }
@@ -467,6 +468,6 @@ export class PresetCurator {
   _updateRestoreButton() {
     if (!this._restoreBtn) return;
     this._restoreBtn.disabled = this.trash.length === 0;
-    this._restoreBtn.textContent = this.trash.length > 0 ? `↶ Restore (${this.trash.length})` : "↶ Restore";
+    setIcon(this._restoreBtn, "undo-2", this.trash.length > 0 ? `Restore (${this.trash.length})` : "Restore");
   }
 }

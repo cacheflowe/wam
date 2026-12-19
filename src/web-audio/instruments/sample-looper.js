@@ -9,6 +9,7 @@ import { WebAudioControlsBase, createSection, createCtrl, enumStack, wireJamPres
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "../ui/waveform-trim.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
+import { setIcon } from "../ui/icons.js";
 
 const LOOPER_MIN_TRIM_SPAN = 0.02;
 
@@ -737,7 +738,7 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     resetTrimBtn.type = "button";
     resetTrimBtn.className = "wam-looper-reset-btn";
     resetTrimBtn.dataset.looperResetTrim = "";
-    resetTrimBtn.textContent = "↺ Trim";
+    setIcon(resetTrimBtn, "rotate-ccw", "Trim");
     resetTrimBtn.title = "Reset loop start and end trim handles";
     resetTrimBtn.addEventListener("click", () => {
       this._instrument?.resetTrim();

@@ -9,6 +9,7 @@ import { injectInputLearnCSS, applyInputLearnMixin } from "./input-learn.js";
 import { migrateLegacyBinding } from "../input/input-bindings.js";
 import { NOTE_NAMES, SCALES } from "../global/scales.js";
 import { StoreKeys } from "../global/store-keys.js";
+import { icon, iconLabel, setIcon } from "./icons.js";
 
 let _transportCssInjected = false;
 function injectTransportCSS() {
@@ -243,7 +244,7 @@ export class WebAudioTransportControls extends HTMLElement {
     // ---- Play/Stop button → jam group ----
     this._playBtn = document.createElement("button");
     this._playBtn.className = "wam-play-btn";
-    this._playBtn.textContent = "▶ Play";
+    setIcon(this._playBtn, "play", "Play");
     this._playBtn.title = "Play / stop [Space]";
     this._playBtn.addEventListener("click", () => (this._playing ? this._stop() : this._play()));
     strip.jamGroup.appendChild(this._playBtn);
@@ -558,7 +559,7 @@ export class WebAudioTransportControls extends HTMLElement {
   _play() {
     this._playing = true;
     if (this._playBtn) {
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.classList.add("wam-playing");
     }
     if (this._seq) this._seq.start();
@@ -569,7 +570,7 @@ export class WebAudioTransportControls extends HTMLElement {
   _stop() {
     this._playing = false;
     if (this._playBtn) {
-      this._playBtn.textContent = "▶ Play";
+      setIcon(this._playBtn, "play", "Play");
       this._playBtn.classList.remove("wam-playing");
     }
     if (this._seq) this._seq.stop();

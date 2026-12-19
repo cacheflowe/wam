@@ -5,6 +5,7 @@ import { buildChordFromScale, scaleNoteOptions, scaleNotesInRange } from "../glo
 import { loadSample, readFileAsDataUri } from "../global/sample-utils.js";
 import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
+import { setIcon } from "../ui/icons.js";
 import { WorkletVoiceHost } from "../global/dsp/worklet-loader.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-granular.json" with { type: "json" };
@@ -555,7 +556,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     const playBtn = document.createElement("button");
     playBtn.type = "button";
     playBtn.className = "wam-wave-btn";
-    playBtn.textContent = "▶ PLAY";
+    setIcon(playBtn, "play", "PLAY");
     playBtn.title = "Audition the granular cloud";
     playBtn.addEventListener("click", async () => {
       if (ctx.state === "suspended") await ctx.resume();
@@ -570,7 +571,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     const loadBtn = document.createElement("button");
     loadBtn.type = "button";
     loadBtn.className = "wam-wave-btn";
-    loadBtn.textContent = "📂 LOAD";
+    setIcon(loadBtn, "folder-open", "LOAD");
     loadBtn.title = "Load an audio file from disk";
     loadBtn.setAttribute("data-sample-file-btn", "");
     loadBtn.addEventListener("click", () => fileInput.click());

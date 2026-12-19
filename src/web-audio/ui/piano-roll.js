@@ -748,7 +748,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
           const parts = [];
           if (step.accent) parts.push("!");
           if ((step.ratchet ?? 1) > 1) parts.push(`${step.ratchet}x`);
-          if (hasLocks) parts.push("◆");
+          if (hasLocks) parts.push("P"); // parameter locks
           const cond = normalizeCondition(step.conditions);
           if (cond && cond !== "off") parts.push(conditionLabel(cond));
           badge.textContent = parts.join(" ");

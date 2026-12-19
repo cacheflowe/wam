@@ -30,6 +30,7 @@
  * `setFolders` until the user picks something.
  */
 import { createCtrl } from "./controls-base.js";
+import { setIcon } from "./icons.js";
 import { findSampleInFolders, labelForSample, resolveFolder } from "../global/sample-folders.js";
 
 export class SampleFolderPicker {
@@ -60,7 +61,7 @@ export class SampleFolderPicker {
     this.folderWrap.appendChild(this.folderSelect);
     this.folderWrap.hidden = true;
 
-    this.fileWrap = createCtrl(fileLabel, { tooltip: fileTooltip ?? `Select a ${noun}. ◀ ▶ step through the folder.` });
+    this.fileWrap = createCtrl(fileLabel, { tooltip: fileTooltip ?? `Select a ${noun}. Use the prev/next buttons to step through the folder.` });
     this.fileSelect = document.createElement("select");
     this.fileSelect.className = "wam-select";
     this.fileSelect.dataset.sampleFile = "";
@@ -69,17 +70,17 @@ export class SampleFolderPicker {
     const row = document.createElement("div");
     row.className = "wam-preset-row";
     row.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
-    const stepBtn = (text, dir) => {
+    const stepBtn = (iconName, dir) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = text;
+      setIcon(b, iconName);
       b.className = "wam-action-btn wam-preset-step";
       b.title = `${dir < 0 ? "Previous" : "Next"} ${noun}`;
       b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
       b.addEventListener("click", () => this.step(dir));
       return b;
     };
-    row.append(stepBtn("◀", -1), this.fileSelect, stepBtn("▶", 1));
+    row.append(stepBtn("chevron-left", -1), this.fileSelect, stepBtn("chevron-right", 1));
     this.fileWrap.appendChild(row);
   }
 

@@ -26,6 +26,7 @@ import { dispatchCommand } from "../input/input-bindings.js";
 import { Events } from "../global/events.js";
 import { ledFeedback } from "../midi/led-feedback.js";
 import { MIDI_HEAD_CSS, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
+import { icon } from "./icons.js";
 import { startRelativeDrag, startTrackDrag } from "./drag-control.js";
 import { injectThemeCSS } from "./theme-css.js";
 import "./knob.js";
@@ -276,12 +277,12 @@ export class WamHardwareMap extends HTMLElement {
       </span>
       <span class="wam-midi-actions">
         <span class="wam-midi-group">
-          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PREV_INSTRUMENT}" title="Previous instrument (LCXL ▲)">▲</button>
-          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.NEXT_INSTRUMENT}" title="Next instrument (LCXL ▼)">▼</button>
+          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PREV_INSTRUMENT}" title="Previous instrument (LCXL up arrow)">${icon("chevron-up")}</button>
+          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.NEXT_INSTRUMENT}" title="Next instrument (LCXL down arrow)">${icon("chevron-down")}</button>
         </span>
         <span class="wam-midi-group">
-          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_PREV}"${pages ? "" : " disabled"} title="Previous knob page (LCXL ◀)">◀</button>
-          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_NEXT}"${pages ? "" : " disabled"} title="Next knob page (LCXL ▶)">▶</button>
+          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_PREV}"${pages ? "" : " disabled"} title="Previous knob page (LCXL left arrow)">${icon("chevron-left")}</button>
+          <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_NEXT}"${pages ? "" : " disabled"} title="Next knob page (LCXL right arrow)">${icon("chevron-right")}</button>
         </span>
       </span>`;
 
@@ -314,7 +315,7 @@ export class WamHardwareMap extends HTMLElement {
         : `<div class="wam-hw-fader" data-fader="${i}" ${cssColor(f.color) ? `style="--c:${cssColor(f.color)}"` : ""} ${f.muted ? "data-muted" : ""} ${f.focused ? "data-focused" : ""} title="${esc(f.title)} volume (${Math.round((f.volume ?? 0) * 100)}%) — drag fader to adjust">
             <span class="wam-hw-track" data-fader-track="${i}"><i style="height:${Math.round((f.volume ?? 0) * 100)}%"></i></span>
             <span class="wam-hw-flabel" data-focus-slot="${i}">${esc(f.title)}</span>
-            ${f.picked ? "" : `<span class="wam-hw-pickup">↕ pick</span>`}
+            ${f.picked ? "" : `<span class="wam-hw-pickup">${icon("arrow-up-down")} pick</span>`}
           </div>`;
 
     const btn = (row, i) => {
@@ -328,10 +329,10 @@ export class WamHardwareMap extends HTMLElement {
     const side = (cmd, label, title, lit) =>
       `<button class="wam-hw-btn" data-cmd="${cmd}" ${lit ? `data-lit="${lit}"` : ""} title="${esc(title)}">${label}</button>`;
     const sideCells = [
-      `<div class="wam-midi-side"><div class="wam-midi-pair">${side(COMMANDS.PREV_INSTRUMENT, "▲", "Previous instrument")}${side(COMMANDS.NEXT_INSTRUMENT, "▼", "Next instrument")}</div></div>`,
-      `<div class="wam-midi-side"><div class="wam-midi-pair">${side(COMMANDS.PAGE_PREV, "◀", "Previous knob page", pages ? "red-low" : null)}${side(COMMANDS.PAGE_NEXT, "▶", "Next knob page", pages ? "red-low" : null)}</div></div>`,
+      `<div class="wam-midi-side"><div class="wam-midi-pair">${side(COMMANDS.PREV_INSTRUMENT, icon("chevron-up"), "Previous instrument")}${side(COMMANDS.NEXT_INSTRUMENT, icon("chevron-down"), "Next instrument")}</div></div>`,
+      `<div class="wam-midi-side"><div class="wam-midi-pair">${side(COMMANDS.PAGE_PREV, icon("chevron-left"), "Previous knob page", pages ? "red-low" : null)}${side(COMMANDS.PAGE_NEXT, icon("chevron-right"), "Next knob page", pages ? "red-low" : null)}</div></div>`,
       `<div class="wam-midi-side"></div>`,
-      `<div class="wam-midi-side">${side(COMMANDS.PLAY_STOP, "Device<br>▶ ■", "Device: play / stop")}${side(COMMANDS.MODE_STEPS, "Mute<br>Steps", "Mute: Steps mode", state.mode === MODES.STEPS ? "yellow" : null)}</div>`,
+      `<div class="wam-midi-side">${side(COMMANDS.PLAY_STOP, `Device<br>${icon("play")} ${icon("square")}`, "Device: play / stop")}${side(COMMANDS.MODE_STEPS, "Mute<br>Steps", "Mute: Steps mode", state.mode === MODES.STEPS ? "yellow" : null)}</div>`,
       `<div class="wam-midi-side">${side(COMMANDS.MODE_MIXER, "Solo<br>Mixer", "Solo: Mixer mode", state.mode === MODES.MIXER ? "yellow" : null)}</div>`,
       `<div class="wam-midi-side">${side(COMMANDS.MODE_PERFORM, "Rec<br>Perform", "Record Arm: Perform mode", state.mode === MODES.PERFORM ? "yellow" : null)}</div>`,
     ];

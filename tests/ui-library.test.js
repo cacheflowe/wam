@@ -26,10 +26,11 @@ describe("<ui-library> UI component showcase & workbench", () => {
     vi.restoreAllMocks();
   });
 
-  it("mounts all 7 showcase sections and core WAM components", () => {
+  it("mounts all 8 showcase sections and core WAM components", () => {
     const sections = [...app.querySelectorAll("[data-uil-section]")].map((s) => s.dataset.uilSection);
     expect(sections).toEqual([
       "tokens",
+      "icons",
       "controls",
       "kit",
       "transport-fx",
@@ -37,6 +38,8 @@ describe("<ui-library> UI component showcase & workbench", () => {
       "instrument",
       "multitouch",
     ]);
+
+    expect(app.querySelector("wam-icon svg.wam-icon")).toBeTruthy();
 
     expect(app.querySelector("wam-knob")).toBeTruthy();
     expect(app.querySelector("wam-bpm")).toBeTruthy();

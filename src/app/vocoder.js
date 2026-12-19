@@ -1,6 +1,7 @@
 import WebAudioVocoder from "../web-audio/instruments/vocoder.js";
 import WebAudioSynthFM from "../web-audio/instruments/synth-fm.js";
 import WebAudioSynthMono from "../web-audio/instruments/synth-mono.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import "../web-audio/ui/waveform.js";
 import "../web-audio/ui/level-meter.js";
 import "../web-audio/ui/slider.js";
@@ -75,7 +76,7 @@ class VocoderApp extends HTMLElement {
     if (!this._vocoder) return;
     if (this._vocoder.micActive) {
       this._vocoder.stopMic();
-      this._micBtn.textContent = "🎤 Connect Mic";
+      setIcon(this._micBtn, "mic", "Connect Mic");
       this._micBtn.classList.remove("vc-active");
       this._micStatus.textContent = "Mic off";
       this._micStatus.classList.remove("vc-mic-on");
@@ -84,13 +85,13 @@ class VocoderApp extends HTMLElement {
       this._micBtn.disabled = true;
       try {
         await this._vocoder.startMic();
-        this._micBtn.textContent = "🎤 Disconnect Mic";
+        setIcon(this._micBtn, "mic", "Disconnect Mic");
         this._micBtn.classList.add("vc-active");
         this._micStatus.textContent = "Mic active";
         this._micStatus.classList.add("vc-mic-on");
         this._connectMicMeter();
       } catch (err) {
-        this._micBtn.textContent = "🎤 Connect Mic";
+        setIcon(this._micBtn, "mic", "Connect Mic");
         this._micStatus.textContent = `Mic error: ${err.message}`;
       }
       this._micBtn.disabled = false;
@@ -110,12 +111,12 @@ class VocoderApp extends HTMLElement {
     if (!this._vocoder) return;
     if (this._vocoder.playing) {
       this._vocoder.stop();
-      this._playBtn.textContent = "▶ Play";
+      setIcon(this._playBtn, "play", "Play");
       this._playBtn.classList.remove("vc-active");
     } else {
       if (this._ctx.state === "suspended") this._ctx.resume();
       this._vocoder.play();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.classList.add("vc-active");
     }
   }
@@ -188,7 +189,7 @@ class VocoderApp extends HTMLElement {
     if (this._ctx.state === "suspended") this._ctx.resume();
     if (!this._vocoder.playing) {
       this._vocoder.play();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.classList.add("vc-active");
     }
     const now = this._ctx.currentTime;
@@ -249,12 +250,12 @@ class VocoderApp extends HTMLElement {
       <div class="vc-layout">
 
         <header class="vc-header">
-          <h2>🎙 Vocoder</h2>
+          <h2>${iconLabel("mic", "Vocoder")}</h2>
           <div class="vc-transport">
-            <button class="vc-btn vc-mic-btn" id="micBtn">🎤 Connect Mic</button>
+            <button class="vc-btn vc-mic-btn" id="micBtn">${iconLabel("mic", "Connect Mic")}</button>
             <wam-level-meter id="micMeter"></level-meter>
             <span class="vc-mic-status" id="micStatus">Mic off</span>
-            <button class="vc-btn vc-play-btn" id="playBtn">▶ Play</button>
+            <button class="vc-btn vc-play-btn" id="playBtn">${iconLabel("play", "Play")}</button>
           </div>
         </header>
 

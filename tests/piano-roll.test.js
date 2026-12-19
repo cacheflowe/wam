@@ -266,7 +266,7 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
       expect(roll.querySelectorAll('input[type="range"]')).toHaveLength(0);
       const lockedCell = roll.querySelector(`.wam-pr-cell[data-pr-step="0"][data-pr-note="${note}"]`);
       expect(lockedCell.hasAttribute("data-locked")).toBe(true);
-      expect(lockedCell.textContent).toContain("◆");
+      expect(lockedCell.textContent).toContain("P");
 
       // Add enum lock directly and update values via updateStep
       ctrl.updateStep(0, { locks: { detune: 35, oscType: "square", volume: 0.1 } });

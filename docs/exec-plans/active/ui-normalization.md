@@ -1,6 +1,6 @@
 # Plan: UI Normalization & Control Consolidation
 
-Status: Active (Packets 1–4 + discrete/checkbox/tooltip normalization built; SVG icons next)
+Status: Done (Packets 1–5 complete including Lucide SVG icon system)
 Created: 2026-12-16
 Owner: Justin Gitlin
 
@@ -30,8 +30,8 @@ Unify WAM's controls, heights, dropdowns, and button styles into a predictable v
 - [x] Collapse the scattered button heights (`15px..32px`) onto 4 height tokens (`20px`, `24px`, `28px`, `32px` coarse touch).
 - [x] Converge shared button tokens and variants (`.wam-btn[data-size="xs" | "md"]`, `[data-tone="instrument"]`, `[data-variant="pill"]`) in `ui-kit-css.js` and align `.wam-ctrl-pill`, `.wam-fx-pill`, `.wam-launcher`, `.plab-btn`, `.wam-mix-trim-btn`, strip nav/action buttons, and step-seq tabs onto them.
 
-### Packet 5 — Remaining Native Inputs, Discrete Sliders, Tooltips & SVG Icons *(In Progress)*
+### Packet 5 — Remaining Native Inputs, Discrete Sliders, Tooltips & SVG Icons *(Done 2026-12-18)*
 - [x] Replace remaining raw `<input type="checkbox">` controls (Evolve, Sync, MIDI, 808 Sync Glide) with shared `.wam-check` styled toggle pills.
 - [x] Add optional `values="4,8,16,32"` discrete-list support on `<wam-slider>` for numeric option params (`Slices`, `Bars`, `Speed`, `Jump Grid`, `Return`).
 - [x] Unify hover tooltips (`[data-tooltip]` shared dark overlay styling across labels, section pills, nav toggles, copy/remove, and slicer/808 controls).
-- [ ] Adopt an existing SVG icon library (see [roadmap.md](../roadmap.md)) to replace UI emoji glyphs and normalize icon alignment inside `#ui-library`.
+- [x] Adopt Lucide SVG icons in [`src/web-audio/ui/icons.js`](../../../src/web-audio/ui/icons.js) (zero runtime dependency, `currentColor`), replace UI emoji/glyphs across apps & controls, add the **Icons** gallery + alignment check in `#ui-library`, and enforce hygiene in `tests/icons.test.js`.

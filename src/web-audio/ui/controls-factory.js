@@ -4,6 +4,7 @@ import "./level-meter.js";
 import { gainFaderState } from "../global/channel.js";
 import "./knob.js";
 import "./slider.js";
+import { setIcon } from "./icons.js";
 import "./value-hud.js"; // live-value popup + undo (replaces the old <wam-param-display>)
 import { recordAction } from "../global/undo-recorder.js";
 export { injectControlsCSS } from "./controls-css.js";
@@ -130,7 +131,7 @@ export function createChannelStrip(
   if (typeof onMove === "function") {
     dragHandle = document.createElement("span");
     dragHandle.className = "wam-strip-drag-handle";
-    dragHandle.textContent = "⋮⋮";
+    setIcon(dragHandle, "grip-vertical");
     dragHandle.title = "Drag to reorder track";
     dragHandle.setAttribute("aria-hidden", "true");
     dragHandle.addEventListener("click", (e) => e.stopPropagation());
@@ -171,7 +172,7 @@ export function createChannelStrip(
     renameBtn = document.createElement("button");
     renameBtn.type = "button";
     renameBtn.className = "wam-strip-rename-btn";
-    renameBtn.textContent = "✎";
+    setIcon(renameBtn, "pencil");
     renameBtn.title = "Rename track (leave blank for default instrument name)";
     renameBtn.setAttribute("aria-label", "Rename track");
     const openRename = (e) => {
@@ -223,7 +224,7 @@ export function createChannelStrip(
 
     const chevron = document.createElement("span");
     chevron.className = "wam-strip-chevron";
-    chevron.textContent = "▾";
+    setIcon(chevron, "chevron-down");
     nameGroup.appendChild(chevron);
     nameGroup.style.cssText += "cursor:pointer;user-select:none;";
     nameGroup.addEventListener("click", (e) => {
@@ -333,7 +334,7 @@ export function createChannelStrip(
       b.type = "button";
       b.className = "wam-strip-move-btn";
       b.dataset.move = String(dir);
-      b.textContent = label;
+      setIcon(b, label);
       b.title = tip;
       b.setAttribute("aria-label", tip);
       b.addEventListener("click", (e) => {
@@ -342,8 +343,8 @@ export function createChannelStrip(
       });
       return b;
     };
-    moveUpBtn = mkMoveBtn("▲", -1, "Move track up");
-    moveDownBtn = mkMoveBtn("▼", 1, "Move track down");
+    moveUpBtn = mkMoveBtn("chevron-up", -1, "Move track up");
+    moveDownBtn = mkMoveBtn("chevron-down", 1, "Move track down");
     moveGroup.append(moveUpBtn, moveDownBtn);
     (extraGroup ?? strip).appendChild(moveGroup);
   }
@@ -352,7 +353,7 @@ export function createChannelStrip(
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "wam-strip-copy-btn";
-    copyBtn.textContent = "⧉";
+    setIcon(copyBtn, "copy");
     copyBtn.setAttribute("data-tooltip", "Copy instrument JSON (paste into another song via + Add)");
     copyBtn.setAttribute("aria-label", "Copy instrument JSON");
     copyBtn.addEventListener("click", (e) => {
@@ -366,7 +367,7 @@ export function createChannelStrip(
     removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = "wam-strip-remove-btn";
-    removeBtn.textContent = "✕";
+    setIcon(removeBtn, "x");
     paintTrackName();
     removeBtn.addEventListener("click", (e) => {
       e.stopPropagation();

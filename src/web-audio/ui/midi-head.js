@@ -271,7 +271,7 @@ export const MIDI_HEAD_CSS = /* css */ `
   }
 `;
 
-export const MIDI_STATUS_ON = "● Connected";
+export const MIDI_STATUS_ON = "Connected";
 export const MIDI_STATUS_OFF = "Virtual";
 
 /**

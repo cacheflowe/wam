@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Proposed (2026-12-19), waiting on Justin's answers to the open decisions below
+Status: Decisions made (2026-12-19); step 1 in progress
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -52,7 +52,7 @@ Put everything **big or valuable** the browser keeps for wam in one IndexedDB da
 - Same behaviour as today (per-tab keys, debounce, backup, recent list for Recover, prune to 6 tabs), now async against the `autosave` store.
 - **Flushing at close:** IndexedDB writes are async, and a transaction started in `pagehide` isn't guaranteed to finish. So:
   - save on `visibilitychange → hidden` (this fires earlier than `pagehide` and is the reliable point on mobile), as well as on the debounce;
-  - **and** in `pagehide` write a synchronous localStorage copy of the latest state. It stays small, because media are references now. On startup, use whichever of the two copies is newer (`savedAt`). *(Decision 1)*
+  - **and** in `pagehide` write a synchronous localStorage copy of the latest state. It stays small, because media are references now. On startup, use whichever of the two copies is newer (`savedAt`). *(decided: yes)*
 - Migration: on first run, move the localStorage tab saves, backup and legacy key into the store, then delete them from localStorage once the write is confirmed.
 
 ### Presets
@@ -72,12 +72,12 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 
 ## Steps
 
-1. **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest (`tests/setup.js` loads `fake-indexeddb/auto`). *(Decision 4)*
+1. **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest: each test passes a fresh `IDBFactory` from it, so nothing global changes for other tests. *(decided: yes)*
 2. **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
 3. **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
 4. **Presets move** with migration and the BroadcastChannel message.
 5. **Saved songs move** from `WamArrangementLibrary`, media pulled out.
-6. **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(Decision 3)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
+6. **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(decided: first save)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
 7. **Docs:** RELIABILITY (storage, quota, eviction, private browsing), FRONTEND (persistence), BACKEND (`fileData` references), INTEGRATION (song file format unchanged), the Video Slicer plan (embed limit gone), and a learnings entry for anything surprising.
 
 ## Risks
@@ -87,10 +87,10 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 - **Multi-tab upgrades:** an open old tab can block a schema upgrade. Handle `onblocked` / `versionchange` by closing the connection and telling the user to reload the other tab.
 - **Blob support** in IndexedDB is solid in current Chrome, Firefox and Safari, but **[UNVERIFIED]** on the iOS versions we target; check on a device in step 2, with an `ArrayBuffer` fallback if needed.
 
-## Open decisions (for Justin)
+## Decisions (Justin, 2026-12-19)
 
-1. **Close-time safety copy:** also write a synchronous localStorage copy of the autosave on `pagehide`? *Recommended: yes.* It costs one small key and covers the case where an async write doesn't finish as the tab closes.
-2. **Media in saved songs:** store by reference (one copy shared by the autosave and every saved song) and inline only on export? *Recommended: yes.* The alternative, keeping saved songs fully self-contained inside the browser, is simpler but stores each clip again in every save.
-3. **When to ask for persistent storage:** on the first saved song or dropped media, rather than at startup? *Recommended: first save.* Chrome decides silently; Firefox shows a prompt, which reads better right after the user saved something.
-4. **`fake-indexeddb` as a dev dependency** for tests? *Recommended: yes* (dev only; nothing ships to the browser).
-5. **Order against the sample recorder:** do this before the recorder, so recordings land in the media store from day one? *Recommended: yes.*
+1. **Close-time safety copy:** yes. Also write a synchronous localStorage copy of the autosave on `pagehide`; startup uses whichever copy is newer.
+2. **Media in saved songs:** by reference (one copy shared by the autosave and every saved song), inlined on export. **Condition:** sharing must keep working unchanged, so share links, downloaded song files and repo saves always carry the media inline; a test pins that no `wam-media:` reference ever leaves the browser.
+3. **Persistent storage:** ask the first time the user saves a song or drops media, not at startup.
+4. **`fake-indexeddb`:** yes, as a dev dependency for tests only.
+5. **Order:** storage goes before the sample recorder, so recordings use the media store from day one.

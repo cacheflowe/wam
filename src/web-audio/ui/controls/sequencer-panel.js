@@ -25,6 +25,7 @@ import {
 } from "../../global/pattern-track.js";
 import { undoHistory } from "../../global/undo-history.js";
 import { flushGestures, recordAction } from "../../global/undo-recorder.js";
+import { setIcon } from "../icons.js";
 
 const MAX_CHAIN_LENGTH = 64;
 
@@ -258,11 +259,11 @@ export class SequencerPanel {
         const showNotesRand = roleHasNotes(role) && typeof this._host.randomizeNotes === "function";
         const randWrap = createCtrl("Rand", {
           tooltip: showNotesRand
-            ? "⚄ Randomize pattern  ·  ♪ Randomize notes only (keep active steps)"
+            ? "Randomize pattern  ·  Randomize notes only (keep active steps)"
             : "Randomize the currently selected pattern tab.",
         });
         const randBtn = this._makeActionBtn();
-        randBtn.textContent = "⚄";
+        setIcon(randBtn, "dice-5");
         randBtn.title = "Randomize the step pattern";
         this.randBtn = randBtn;
         randBtn.addEventListener("click", onRandomize);
@@ -270,7 +271,7 @@ export class SequencerPanel {
           const randRow = document.createElement("div");
           randRow.className = "wam-evolve-row";
           const notesBtn = this._makeActionBtn();
-          notesBtn.textContent = "♪";
+          setIcon(notesBtn, "music");
           notesBtn.title = "Randomize notes only (keep active steps)";
           notesBtn.addEventListener("click", () => this._host.randomizeNotes?.());
           this.randNotesBtn = notesBtn;
@@ -290,7 +291,7 @@ export class SequencerPanel {
           tooltip: "Mutate the currently selected pattern tab (undoable)",
         });
         const evolveBtn = this._makeActionBtn();
-        evolveBtn.textContent = "✨";
+        setIcon(evolveBtn, "sparkles");
         evolveBtn.title = "Evolve the selected pattern (undoable)";
         evolveBtn.addEventListener("click", () => this._host.evolveNow?.(0.5));
         evolveWrap.appendChild(evolveBtn);
@@ -325,16 +326,16 @@ export class SequencerPanel {
   /** Build Left / Right pattern-shift control pair. */
   _buildShiftControls() {
     const shiftWrap = createCtrl("Shift", {
-      tooltip: "← Shift active pattern left  ·  → Shift active pattern right (undoable)",
+      tooltip: "Shift active pattern left  ·  Shift active pattern right (undoable)",
     });
     const row = document.createElement("div");
     row.className = "wam-evolve-row";
     const shiftLeftBtn = this._makeActionBtn();
-    shiftLeftBtn.textContent = "\u2190";
+    setIcon(shiftLeftBtn, "arrow-left");
     shiftLeftBtn.title = "Shift pattern steps left";
     shiftLeftBtn.addEventListener("click", () => this.shiftActivePattern(-1));
     const shiftRightBtn = this._makeActionBtn();
-    shiftRightBtn.textContent = "\u2192";
+    setIcon(shiftRightBtn, "arrow-right");
     shiftRightBtn.title = "Shift pattern steps right";
     shiftRightBtn.addEventListener("click", () => this.shiftActivePattern(1));
     row.append(shiftLeftBtn, shiftRightBtn);
@@ -352,10 +353,10 @@ export class SequencerPanel {
     const row = document.createElement("div");
     row.className = "wam-evolve-row";
     const undoBtn = this._makeActionBtn();
-    undoBtn.textContent = "↶";
+    setIcon(undoBtn, "undo-2");
     undoBtn.addEventListener("click", () => undoHistory.undo({ scope: this }));
     const redoBtn = this._makeActionBtn();
-    redoBtn.textContent = "↷";
+    setIcon(redoBtn, "redo-2");
     redoBtn.addEventListener("click", () => undoHistory.redo({ scope: this }));
     row.append(undoBtn, redoBtn);
     undoWrap.appendChild(row);
@@ -522,18 +523,18 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainWrap);
 
     const patOpsWrap = createCtrl("Pattern", {
-      tooltip: "⧉ Copy active pattern (to next empty or new slot) · ✕ Clear steps · − Remove pattern",
+      tooltip: "Copy active pattern (to next empty or new slot) · Clear steps · Remove pattern",
     });
     patOpsWrap.classList.add("wam-subgroup-sep");
     const patOpsCol = document.createElement("div");
     patOpsCol.className = "wam-pattern-ops";
-    for (const [text, title, extraClass, attr, fn] of [
-      ["\u29c9", "Copy active pattern to next empty tab or new pattern — undoable", null, null, () => this.copyActivePattern()],
-      ["\u2715", "Clear active pattern — undoable", "wam-action-btn-danger", null, () => this.clearActivePattern()],
-      ["\u2212", "Remove active pattern (when > 1 pattern exists) — undoable", "wam-action-btn-danger", "data-pattern-remove", () => this.removePattern()],
+    for (const [iconName, title, extraClass, attr, fn] of [
+      ["copy", "Copy active pattern to next empty tab or new pattern — undoable", null, null, () => this.copyActivePattern()],
+      ["x", "Clear active pattern — undoable", "wam-action-btn-danger", null, () => this.clearActivePattern()],
+      ["minus", "Remove active pattern (when > 1 pattern exists) — undoable", "wam-action-btn-danger", "data-pattern-remove", () => this.removePattern()],
     ]) {
       const btn = this._makeActionBtn();
-      btn.textContent = text;
+      setIcon(btn, iconName);
       btn.title = title;
       if (extraClass) btn.classList.add(extraClass);
       if (attr) {
@@ -548,16 +549,16 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(patOpsWrap);
 
     const chainOpsWrap = createCtrl("Chain Ops", {
-      tooltip: "⇧ Duplicate chain length  ·  ↺ Reset chain to single pattern A",
+      tooltip: "Duplicate chain length  ·  Reset chain to single pattern A",
     });
     const chainOpsCol = document.createElement("div");
     chainOpsCol.className = "wam-pattern-ops";
-    for (const [text, title, fn] of [
-      ["\u21e7", "Duplicate chain", () => this.duplicateChain()],
-      ["↺", "Reset to single pattern", () => this.resetChain()],
+    for (const [iconName, title, fn] of [
+      ["copy-plus", "Duplicate chain", () => this.duplicateChain()],
+      ["rotate-ccw", "Reset to single pattern", () => this.resetChain()],
     ]) {
       const btn = this._makeActionBtn();
-      btn.textContent = text;
+      setIcon(btn, iconName);
       btn.title = title;
       btn.addEventListener("click", fn);
       chainOpsCol.appendChild(btn);

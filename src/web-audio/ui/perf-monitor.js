@@ -19,6 +19,7 @@
  * class (plus `data-active` while open). Pair it with a bodyHost.
  */
 import { perfMonitor as sharedMonitor, HEALTH } from "../global/perf-monitor.js";
+import { icon } from "./icons.js";
 
 const OPEN_KEY = "wam_perf_monitor_open";
 
@@ -207,7 +208,7 @@ export class WamPerfMonitor extends HTMLElement {
     this.innerHTML = `
       <button type="button" class="wpm-head" aria-expanded="false" title="App health: audio, scheduler, main thread, MIDI">
         <span class="wpm-dot"></span><span class="wpm-title">Health</span>
-        <span class="wpm-summary">waiting for audio…</span><span class="wpm-chev">▸</span>
+        <span class="wpm-summary">waiting for audio…</span><span class="wpm-chev">${icon("chevron-right")}</span>
       </button>
       <div class="wpm-body" hidden>
         <div class="wpm-body-head"><strong>App health</strong><button type="button" class="secondary outline" data-act="close">Close</button></div>

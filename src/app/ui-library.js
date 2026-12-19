@@ -24,6 +24,7 @@ import { Events } from "../web-audio/global/events.js";
 import { startUndoRecording } from "../web-audio/global/undo-recorder.js";
 import { undoHistory } from "../web-audio/global/undo-history.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
+import { icon, iconLabel, iconNames, setIcon } from "../web-audio/ui/icons.js";
 
 const ACCENT_SWATCHES = Object.freeze([
   { id: "acid", label: "Acid", color: "#8f0" },
@@ -37,6 +38,7 @@ const ACCENT_SWATCHES = Object.freeze([
 const CATEGORIES = Object.freeze([
   { id: "all", label: "All" },
   { id: "tokens", label: "Tokens" },
+  { id: "icons", label: "Icons" },
   { id: "controls", label: "Controls" },
   { id: "kit", label: "Kit & Overlays" },
   { id: "transport-fx", label: "Transport & FX" },
@@ -347,6 +349,38 @@ function injectUiLibraryCSS() {
       color: var(--wam-text-primary, #fff);
       font-size: 0.65rem;
     }
+    .uil-icon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+    }
+    .uil-icon-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 6px;
+      border-radius: var(--wam-radius-ctrl, 4px);
+      background: var(--wam-bg-surface, #12121e);
+      border: 1px solid var(--wam-border-panel, #242436);
+      color: var(--wam-text-primary, #dbe2f4);
+      font-size: 0.62rem;
+      text-align: center;
+    }
+    .uil-icon-tile wam-icon {
+      color: var(--slider-accent, #8f0);
+    }
+    .uil-icon-name {
+      color: var(--wam-text-secondary, #9aa3c2);
+      word-break: break-word;
+    }
+    .uil-icon-align-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
   `;
   document.head.appendChild(s);
 }
@@ -433,7 +467,7 @@ export default class UiLibraryApp extends HTMLElement {
     const backLink = document.createElement("a");
     backLink.href = "#";
     backLink.className = "wam-btn";
-    backLink.textContent = "← wam";
+    setIcon(backLink, "arrow-left", "wam");
 
     const title = document.createElement("h1");
     title.className = "uil-title";
@@ -509,14 +543,14 @@ export default class UiLibraryApp extends HTMLElement {
     this._undoBtn = document.createElement("button");
     this._undoBtn.type = "button";
     this._undoBtn.className = "wam-btn";
-    this._undoBtn.textContent = "↶";
+    setIcon(this._undoBtn, "undo-2");
     this._undoBtn.title = "Undo (Ctrl/Cmd+Z)";
     this._undoBtn.addEventListener("click", () => undoHistory.undo());
 
     this._redoBtn = document.createElement("button");
     this._redoBtn.type = "button";
     this._redoBtn.className = "wam-btn";
-    this._redoBtn.textContent = "↷";
+    setIcon(this._redoBtn, "redo-2");
     this._redoBtn.title = "Redo (Ctrl/Cmd+Shift+Z)";
     this._redoBtn.addEventListener("click", () => undoHistory.redo());
 
@@ -560,6 +594,7 @@ export default class UiLibraryApp extends HTMLElement {
 
     this._cards = [];
     this._buildTokensSection();
+    this._buildIconsSection();
     this._buildControlsSection();
     this._buildKitSection();
     this._buildTransportFxSection();
@@ -586,6 +621,50 @@ export default class UiLibraryApp extends HTMLElement {
     this._main.appendChild(card);
     this._cards.push(card);
     return card;
+  }
+
+  _buildIconsSection() {
+    const names = iconNames();
+    const card = this._makeCard("icons", "SVG Icons (Lucide)", `${names.length} inline icons · stroke=currentColor`);
+
+    const alignBox = this._makeSubbox("Button alignment check");
+    const alignRow = document.createElement("div");
+    alignRow.className = "uil-icon-align-row";
+    for (const [cls, size, ic, lbl] of [
+      ["wam-btn", "xs", "play", "Play (xs)"],
+      ["wam-btn", "", "save", "Save (sm)"],
+      ["wam-btn", "md", "dice-5", "Rand (md)"],
+      ["wam-action-btn", "", "rotate-ccw", "Reset"],
+      ["wam-action-btn", "", "undo-2", ""],
+    ]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      if (size) b.dataset.size = size;
+      setIcon(b, ic, lbl);
+      if (!lbl) b.setAttribute("aria-label", ic);
+      alignRow.appendChild(b);
+    }
+    alignBox.appendChild(alignRow);
+    card.appendChild(alignBox);
+
+    const gridBox = this._makeSubbox("Icon gallery");
+    const grid = document.createElement("div");
+    grid.className = "uil-icon-grid";
+    for (const name of names) {
+      const tile = document.createElement("div");
+      tile.className = "uil-icon-tile";
+      const el = document.createElement("wam-icon");
+      el.setAttribute("name", name);
+      el.setAttribute("size", "18px");
+      const label = document.createElement("span");
+      label.className = "uil-icon-name";
+      label.textContent = name;
+      tile.append(el, label);
+      grid.appendChild(tile);
+    }
+    gridBox.appendChild(grid);
+    card.appendChild(gridBox);
   }
 
   _makeSubbox(titleText) {
@@ -854,7 +933,7 @@ export default class UiLibraryApp extends HTMLElement {
     const randBtn = document.createElement("button");
     randBtn.type = "button";
     randBtn.className = "wam-section-rand-btn";
-    randBtn.textContent = "\u2684";
+    setIcon(randBtn, "dice-5");
     randBtn.title = "Randomize section demo";
     randBtn.addEventListener("click", () => {
       playUiSound("tap");
@@ -900,7 +979,7 @@ export default class UiLibraryApp extends HTMLElement {
     const actBtn = document.createElement("button");
     actBtn.type = "button";
     actBtn.className = "wam-action-btn";
-    actBtn.textContent = "⚄ Rand";
+    setIcon(actBtn, "dice-5", "Rand");
     actBtn.addEventListener("click", () => this._logEvent("action", "Rand"));
     actCtrl.appendChild(actBtn);
 
@@ -1151,7 +1230,7 @@ export default class UiLibraryApp extends HTMLElement {
     resetTrimBtn.type = "button";
     resetTrimBtn.className = "wam-btn";
     resetTrimBtn.style.marginLeft = "auto";
-    resetTrimBtn.textContent = "↺ Reset Trim";
+    setIcon(resetTrimBtn, "rotate-ccw", "Reset Trim");
 
     const redrawWf = () => {
       wfReadout.textContent = `Start ${(wfState.start * 100).toFixed(0)}% · End ${(wfState.end * 100).toFixed(0)}%`;

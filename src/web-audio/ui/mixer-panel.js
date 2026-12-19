@@ -10,6 +10,7 @@ import { VisibilityGate } from "./visibility-gate.js";
 import { startRelativeDrag } from "./drag-control.js";
 import "./slider.js";
 import { createDragSounds, playUiSound } from "./ui-sounds.js";
+import { setIcon } from "./icons.js";
 
 /**
  * Pixels of pointer travel for the full 0..1 range of a mixer fader or pan bar.
@@ -115,7 +116,7 @@ export class WamMixer extends HTMLElement {
 
     const title = document.createElement("span");
     title.className = "wam-mix-title";
-    title.textContent = `🎚 Mixer (${controls.length})`;
+    setIcon(title, "sliders-horizontal", `Mixer (${controls.length})`);
 
     const trim = document.createElement("div");
     trim.className = "wam-mix-trim";

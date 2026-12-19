@@ -415,6 +415,10 @@ export function injectControlsCSS() {
     .wam-action-btn,
     .wam-jam-btn,
     .wam-play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
       background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 10%, var(--wam-bg-panel, #111));
       color: var(--slider-accent, var(--wam-accent-default, #0f0));
       border: 1px solid var(--slider-accent, var(--wam-accent-default, #0f0));
@@ -580,6 +584,7 @@ export function injectControlsCSS() {
     .wam-strip-nav-group .wam-ctrl { min-width: auto; }
     .wam-strip-nav-group:empty { display: none; }
     .wam-strip-remove-btn {
+      display: inline-flex; align-items: center; justify-content: center;
       font-family: monospace; font-size: 0.72rem; line-height: 1; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px);
       padding: 0 5px; margin: 0 0 0 2px; background: transparent; color: #755;
       border: 1px solid #332426; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer; flex: 0 0 auto;
@@ -635,6 +640,7 @@ export function injectControlsCSS() {
       border-radius: 3px; padding: 0 4px; line-height: 1.35; white-space: nowrap; flex: 0 0 auto;
     }
     .wam-strip-rename-btn {
+      display: inline-flex; align-items: center; justify-content: center;
       font-size: 0.62rem; line-height: 1; height: 17px; min-height: 17px; padding: 0 3px; margin: 0;
       background: transparent; border: 1px solid transparent; border-radius: 3px; color: #667;
       cursor: pointer; opacity: 0.45; flex: 0 0 auto; width: auto;

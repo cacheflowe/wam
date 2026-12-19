@@ -10,6 +10,7 @@ import "../web-audio/ui/waveform.js";
 import "../web-audio/ui/plant-visualizer.js";
 import WebAudioSequencer from "../web-audio/global/sequencer.js";
 import { SCALES_ORDERED as SCALES, buildChordFromScale } from "../web-audio/global/scales.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 
 const ROOT_MIDI = 36; // C2 — lower root for ambient
 
@@ -613,14 +614,14 @@ class WebAudioGenerativeAmbient extends HTMLElement {
       this._playBtn.textContent = "Loading…";
       this._playBtn.disabled = true;
       this._startAudio();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
       this._playBtn.disabled = false;
     } else if (this._seq.running) {
       this._seq.stop();
-      this._playBtn.textContent = "▶ Start";
+      setIcon(this._playBtn, "play", "Start");
     } else {
       this._seq.start();
-      this._playBtn.textContent = "◼ Stop";
+      setIcon(this._playBtn, "square", "Stop");
     }
   }
 
@@ -629,7 +630,7 @@ class WebAudioGenerativeAmbient extends HTMLElement {
   _toggleAutoPilot() {
     this._autoPilot = !this._autoPilot;
     this._autoBtn.classList.toggle("ga-auto-active", this._autoPilot);
-    this._autoBtn.textContent = this._autoPilot ? "◉ Auto" : "○ Auto";
+    setIcon(this._autoBtn, this._autoPilot ? "circle-dot" : "circle", "Auto");
     if (this._autoPilot) {
       this._pickNewAutoTarget();
       this._tickAutoPilot();
@@ -672,7 +673,7 @@ class WebAudioGenerativeAmbient extends HTMLElement {
       if (!this._autoPilot) {
         this._autoPilot = true;
         this._autoBtn.classList.add("ga-auto-active");
-        this._autoBtn.textContent = "◉ Auto";
+        setIcon(this._autoBtn, "circle-dot", "Auto");
         this._tickAutoPilot();
       }
     } else {
@@ -688,10 +689,11 @@ class WebAudioGenerativeAmbient extends HTMLElement {
 
   // ---- UI helpers ----
 
-  _makeEl(tag, cls, text) {
+  _makeEl(tag, cls, text, iconName) {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
-    if (text) el.textContent = text;
+    if (iconName) setIcon(el, iconName, text);
+    else if (text) el.textContent = text;
     return el;
   }
 
@@ -699,7 +701,7 @@ class WebAudioGenerativeAmbient extends HTMLElement {
     const root = this._makeEl("div", "ga-col");
     if (mobileCollapsed) root.setAttribute("data-collapsed", "");
     const header = this._makeEl("div", "ga-col-header");
-    header.appendChild(this._makeEl("span", "ga-col-chevron", "▾"));
+    header.appendChild(this._makeEl("span", "ga-col-chevron", "", "chevron-down"));
     header.appendChild(this._makeEl("span", null, title));
     header.addEventListener("click", () => root.toggleAttribute("data-collapsed"));
     root.appendChild(header);
@@ -727,11 +729,11 @@ class WebAudioGenerativeAmbient extends HTMLElement {
     const header = this._makeEl("div", "ga-header");
     c1.appendChild(header);
 
-    this._playBtn = this._makeEl("button", "ga-play-btn", "▶ Start");
+    this._playBtn = this._makeEl("button", "ga-play-btn", "Start", "play");
     this._playBtn.addEventListener("click", () => this._toggle());
     header.appendChild(this._playBtn);
 
-    this._autoBtn = this._makeEl("button", "ga-auto-btn", "○ Auto");
+    this._autoBtn = this._makeEl("button", "ga-auto-btn", "Auto", "circle");
     this._autoBtn.addEventListener("click", () => this._toggleAutoPilot());
     header.appendChild(this._autoBtn);
 
@@ -836,7 +838,7 @@ class WebAudioGenerativeAmbient extends HTMLElement {
       // Collapsible wrapper
       const wrap = this._makeEl("div", "ga-inst-wrap");
       const hdr = this._makeEl("div", "ga-inst-header");
-      const chevron = this._makeEl("span", "ga-inst-chevron", "▾");
+      const chevron = this._makeEl("span", "ga-inst-chevron", "", "chevron-down");
       hdr.appendChild(chevron);
       hdr.appendChild(this._makeEl("span", "ga-inst-label", label));
       hdr.style.setProperty("--inst-color", color);
@@ -867,7 +869,7 @@ class WebAudioGenerativeAmbient extends HTMLElement {
           console.log(JSON.stringify(clean, null, 2));
           console.groupEnd();
         }
-        logBtn.textContent = "✓ Logged!";
+        setIcon(logBtn, "check", "Logged!");
         setTimeout(() => (logBtn.textContent = "Log Preset"), 2000);
       });
       hdr.appendChild(logBtn);

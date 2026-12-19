@@ -248,7 +248,8 @@ describe("playground auto-arrange", () => {
     }
     expect(changes).toBeGreaterThan(2);
     expect(app._songEdited).toBe(false);
-    expect(app._autoToggleBtn.textContent).toMatch(/⚄ Auto · \d\/6/);
+    expect(app._autoToggleBtn.querySelector("svg.wam-icon")).toBeTruthy();
+    expect(app._autoToggleBtn.textContent.trim()).toMatch(/Auto · \d\/6/);
   }, 20000);
 
   it("flags the coming change on the phrase's last bar", async () => {

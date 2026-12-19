@@ -9,6 +9,7 @@ import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
 import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
+import { setIcon } from "../ui/icons.js";
 
 /** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
 function samplerNoteOptions(rootMidi, scaleName) {
@@ -428,7 +429,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     });
     const playBtn = document.createElement("button");
     playBtn.className = "wam-wave-btn";
-    playBtn.textContent = "▶ HIT";
+    setIcon(playBtn, "play", "HIT");
     playBtn.title = "Audition the selected sample";
     playBtn.addEventListener("click", async () => {
       if (!this._instrument?.loaded) return;
@@ -445,7 +446,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     const loadBtn = document.createElement("button");
     loadBtn.type = "button";
     loadBtn.className = "wam-wave-btn";
-    loadBtn.textContent = "📂 LOAD";
+    setIcon(loadBtn, "folder-open", "LOAD");
     loadBtn.title = "Load an audio file (WAV/MP3/OGG/FLAC) from disk";
     loadBtn.setAttribute("data-sample-file-btn", "");
     loadBtn.addEventListener("click", () => fileInput.click());

@@ -23,6 +23,7 @@ import { Events } from "../../global/events.js";
 import { recordAction } from "../../global/undo-recorder.js";
 import { PresetCurator } from "./preset-curator.js";
 import { confirmPopover, alertPopover, promptPopover } from "../confirm-popover.js";
+import { setIcon, setLabel } from "../icons.js";
 
 export class PresetPanel {
   constructor(host) {
@@ -84,7 +85,7 @@ export class PresetPanel {
 
     const mkBtn = (text, title, onClick) => {
       const b = document.createElement("button");
-      b.textContent = text;
+      setLabel(b, text);
       b.className = "wam-action-btn";
       b.title = title;
       b.addEventListener("click", onClick);
@@ -94,7 +95,7 @@ export class PresetPanel {
     // ---- 1. Preset Selector Section ----
     const { el: selectorEl, controls: selectorCtrl } = createSection("Preset");
     selectorEl.classList.add("wam-preset-section", "wam-preset-selector-section");
-    const wrap = createCtrl("Preset", { tooltip: "Load a sound preset. ◀ ▶ step through them." });
+    const wrap = createCtrl("Preset", { tooltip: "Load a sound preset. Use the prev/next buttons to step through them." });
     this.select = document.createElement("select");
     this.select.className = "wam-select";
     this.refreshOptions();
@@ -102,9 +103,9 @@ export class PresetPanel {
     const presetRow = document.createElement("div");
     presetRow.className = "wam-preset-row";
     presetRow.style.cssText = "display:flex;gap:.25rem;align-items:stretch;";
-    const mkStep = (label, dir, title) => {
+    const mkStep = (iconName, dir, title) => {
       const b = document.createElement("button");
-      b.textContent = label;
+      setIcon(b, iconName);
       b.className = "wam-action-btn wam-preset-step";
       b.title = title;
       b.style.cssText = "flex:0 0 auto;padding:0 .4rem;";
@@ -112,7 +113,7 @@ export class PresetPanel {
       return b;
     };
     this.select.style.cssText = "flex:1 1 auto;min-width:0;";
-    presetRow.append(mkStep("◀", -1, "Previous preset"), this.select, mkStep("▶", 1, "Next preset"));
+    presetRow.append(mkStep("chevron-left", -1, "Previous preset"), this.select, mkStep("chevron-right", 1, "Next preset"));
 
     this.select.addEventListener("change", () => {
       this.recordSound();
@@ -148,11 +149,11 @@ export class PresetPanel {
 
     if (inlineCuration) {
       actionsRow.appendChild(
-        mkBtn("▶ Hit", "Trigger a preview note/hit to audition the current sound", () => this.audition()),
+        mkBtn("icon:play Hit", "Trigger a preview note/hit to audition the current sound", () => this.audition()),
       );
     }
     actionsRow.appendChild(
-      mkBtn("\u2684 Rand", "Randomize the sound within musically useful ranges", () => {
+      mkBtn("icon:dice-5 Rand", "Randomize the sound within musically useful ranges", () => {
         this.randomize();
         this.audition({ onlyIfRunning: true });
         this._host._emitChange();
@@ -163,7 +164,7 @@ export class PresetPanel {
       const mutateRow = document.createElement("div");
       mutateRow.className = "wam-mutate-row";
       mutateRow.style.cssText = "display:inline-flex;gap:.2rem;align-items:stretch;";
-      const mutateBtn = mkBtn("≈ Mutate", "Nudge the current sound. Amount set by the selector.", () =>
+      const mutateBtn = mkBtn("icon:waves Mutate", "Nudge the current sound. Amount set by the selector.", () =>
         this.mutate(parseFloat(this.mutateAmountSelect.value)),
       );
       this.mutateAmountSelect = document.createElement("select");
@@ -181,15 +182,15 @@ export class PresetPanel {
 
       const histRow = document.createElement("div");
       histRow.style.cssText = "display:inline-flex;gap:.2rem;";
-      this.undoBtn = mkBtn("↶", "Undo the last randomize / mutate / preset load", () => this.undo());
-      this.redoBtn = mkBtn("↷", "Redo", () => this.redo());
+      this.undoBtn = mkBtn("icon:undo-2", "Undo the last randomize / mutate / preset load", () => this.undo());
+      this.redoBtn = mkBtn("icon:redo-2", "Redo", () => this.redo());
       histRow.append(this.undoBtn, this.redoBtn);
       actionsRow.appendChild(histRow);
       this._updateHistoryButtons();
     }
 
     if (inlineCuration) {
-      this.curateBtn = mkBtn("✨ Curate", "Open rapid preset curation workbench (Gen 8 / Breed 8, tag pills, 1-click Save & Toss)", () => {
+      this.curateBtn = mkBtn("icon:sparkles Curate", "Open rapid preset curation workbench (Gen 8 / Breed 8, tag pills, 1-click Save & Toss)", () => {
         const open = this.curator.toggle();
         this.curateBtn.toggleAttribute("data-active", open);
         this._host._masonry?.schedule();
@@ -213,11 +214,11 @@ export class PresetPanel {
       ioRow.className = "wam-preset-io-actions";
 
       ioRow.appendChild(
-        mkBtn("\uD83D\uDCBE Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
+        mkBtn("icon:save Save", "Save the current sound as a preset. Under the dev server it is written to src/web-audio/presets/ in the repo.", () =>
           this.saveCurrentAsPreset(),
         ),
       );
-      const exportBtn = mkBtn("⬇", "Download all saved user presets as a .json file", () =>
+      const exportBtn = mkBtn("icon:download", "Download all saved user presets as a .json file", () =>
         this.downloadUserPresetsJson(),
       );
       exportBtn.setAttribute("data-preset-export", "");
@@ -226,7 +227,7 @@ export class PresetPanel {
       importInput.accept = ".json,application/json";
       importInput.hidden = true;
       importInput.setAttribute("data-preset-import-input", "");
-      const importBtn = mkBtn("⬆", "Import user presets from a .json file", () => importInput.click());
+      const importBtn = mkBtn("icon:upload", "Import user presets from a .json file", () => importInput.click());
       importBtn.setAttribute("data-preset-import", "");
       importInput.addEventListener("change", async () => {
         const file = importInput.files?.[0];
@@ -244,12 +245,12 @@ export class PresetPanel {
 
       if (inlineCuration) {
         ioRow.appendChild(
-          mkBtn("\uD83D\uDDD1 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
+          mkBtn("icon:trash-2 Del", "Delete the selected preset (built-ins only under the dev server).", () =>
             this.deleteSelectedPreset(),
           ),
         );
         ioRow.appendChild(
-          mkBtn("\uD83D\uDCCB Export", "Copy all user presets to clipboard as JSON", () =>
+          mkBtn("icon:clipboard Export", "Copy all user presets to clipboard as JSON", () =>
             this.exportAllUserPresets(),
           ),
         );
@@ -628,7 +629,7 @@ export class PresetPanel {
       const btn = document.createElement("button");
       btn.className = "wam-section-rand-btn";
       btn.type = "button";
-      btn.textContent = "\u2684";
+      setIcon(btn, "dice-5");
       btn.title = `Randomize ${sectionLabel} controls`;
       btn.setAttribute("aria-label", `Randomize ${sectionLabel}`);
       btn.dataset.sectionRand = sectionLabel;
@@ -645,7 +646,7 @@ export class PresetPanel {
     if (!this.hasSchema || !params?.length) return;
     const only = new Set(params);
     const label = sectionLabel ? `Randomize ${sectionLabel}` : "Randomize section";
-    const display = sectionLabel ? `\u2684 ${sectionLabel}` : "\u2684 Section";
+    const display = sectionLabel ? `Rand ${sectionLabel}` : "Rand Section";
     this._changeSound((schema, current, opts) => randomizeValues(schema, current, { ...opts, only }), {
       label,
       display,
@@ -653,7 +654,7 @@ export class PresetPanel {
     this.audition({ onlyIfRunning: true });
   }
 
-  _changeSound(compute, { label = "Randomize", display = "\u2684 Sound" } = {}) {
+  _changeSound(compute, { label = "Randomize", display = "Rand Sound" } = {}) {
     const host = this._host;
     const Cls = host._instrument.constructor;
     const before = captureValues(host._instrument);
@@ -710,7 +711,7 @@ export class PresetPanel {
     if (this.hasSchema) {
       this._changeSound((params, current, opts) => randomizeValues(params, current, opts), {
         label: "Randomize",
-        display: "\u2684 Sound",
+        display: "Rand Sound",
       });
       return;
     }

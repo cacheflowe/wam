@@ -126,10 +126,12 @@ describe("on-screen Launchpad mirror: scenes tab", () => {
     expect(lp.mode).toBe(MODES.SCENES);
     el.render();
     expect(songBtn.hidden).toBe(false);
-    expect(songBtn.textContent).toBe("▶ Song");
+    expect(songBtn.querySelector("svg.wam-icon")).toBeTruthy();
+    expect(songBtn.textContent.trim()).toBe("Song");
     songSt = { hasBlocks: true, playing: true, armed: false, holding: true, advancing: false };
     el.render();
-    expect(songBtn.textContent).toBe("⏭ Next (hold)");
+    expect(songBtn.querySelector("svg.wam-icon")).toBeTruthy();
+    expect(songBtn.textContent.trim()).toBe("Next (hold)");
     songBtn.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(songAction).toHaveBeenCalled();
 

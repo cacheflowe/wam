@@ -12,6 +12,7 @@ import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
 import "./knob.js";
 import { setMidiStatus } from "./midi-head.js";
+import { icon, iconLabel, setIcon } from "./icons.js";
 import { startRelativeDrag } from "./drag-control.js";
 
 const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
@@ -112,7 +113,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     this._recBtn.className = "wam-midi-chip";
     this._recBtn.dataset.tone = "rec";
     this._recBtn.setAttribute("data-rec", "");
-    this._recBtn.textContent = "● Rec";
+    setIcon(this._recBtn, "circle", "Rec", { filled: true });
     this._recBtn.title = "Arm / disarm live MIDI step recording";
     this._recBtn.addEventListener("click", () => this._controller?.toggleRecordArm());
 
@@ -187,8 +188,8 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     const trackPair = document.createElement("div");
     trackPair.className = "wam-midi-pair";
     trackPair.append(
-      this._mkSideBtn("trackPrev", "◀", "Previous instrument"),
-      this._mkSideBtn("trackNext", "▶", "Next instrument"),
+      this._mkSideBtn("trackPrev", icon("chevron-left"), "Previous instrument"),
+      this._mkSideBtn("trackNext", icon("chevron-right"), "Next instrument"),
     );
     this._modeSideBtn = this._mkSideBtn("sceneLaunch", "Mode", "Cycle pad mode");
     sideTop.append(trackPair, this._modeSideBtn);
@@ -215,11 +216,11 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
       const sideRow = document.createElement("div");
       sideRow.className = "wam-midi-side";
       if (row === 0) {
-        this._playBtn = this._mkSideBtn("play", "▶", "Play / Stop");
+        this._playBtn = this._mkSideBtn("play", icon("play"), "Play / Stop");
         this._muteSideBtn = this._mkSideBtn("stopSoloMute", "Mute", "Mute / Unmute focused instrument");
         sideRow.append(this._playBtn, this._muteSideBtn);
       } else {
-        this._recSideBtn = this._mkSideBtn("record", "● Rec", "Arm / disarm MIDI recording");
+        this._recSideBtn = this._mkSideBtn("record", iconLabel("circle", "Rec", { filled: true }), "Arm / disarm MIDI recording");
         sideRow.append(this._recSideBtn);
       }
       grid.appendChild(sideRow);
@@ -264,7 +265,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     b.type = "button";
     b.className = "wam-lk-btn";
     b.dataset.lkBtn = id;
-    b.textContent = label;
+    b.innerHTML = label; // trusted constant markup (may contain an icon)
     b.title = title;
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();

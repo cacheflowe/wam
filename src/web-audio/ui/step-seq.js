@@ -37,6 +37,7 @@ import { CONDITION_GROUPS, conditionLabel, normalizeCondition } from "../global/
 import { NOTE_NAMES } from "../global/scales.js";
 import { injectStepSeqCSS } from "./step-seq-css.js";
 import "./slider.js";
+import { icon } from "./icons.js";
 
 /** Steps per bar / editing page. */
 const BAR_STEPS = 16;
@@ -207,7 +208,8 @@ export default class WebAudioStepSeq extends HTMLElement {
       // On/off button
       const onBtn = document.createElement("button");
       onBtn.className = `wass-on${step.active ? " on" : ""}`;
-      onBtn.textContent = step.active ? "●" : "○";
+      onBtn.innerHTML = icon("circle", { filled: !!step.active });
+      onBtn.dataset.ic = step.active ? "1" : "0";
       onBtn.addEventListener("click", () => this.toggleStep(i));
       el.appendChild(onBtn);
       this._onBtns.push(onBtn);
@@ -674,7 +676,11 @@ export default class WebAudioStepSeq extends HTMLElement {
     const btn = this._onBtns[i];
     if (btn) {
       btn.className = `wass-on${step.active ? " on" : ""}`;
-      btn.textContent = step.active ? "●" : "○";
+      const ic = step.active ? "1" : "0";
+      if (btn.dataset.ic !== ic) {
+        btn.dataset.ic = ic;
+        btn.innerHTML = icon("circle", { filled: !!step.active });
+      }
     }
     const sel = this._noteSelects[i];
     if (sel) this._syncNoteSelect(sel, step, i);

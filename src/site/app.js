@@ -106,7 +106,7 @@ class CustomApp extends HTMLElement {
         </section>
       </main>
       <footer class="container">
-        <small>Built by Cacheflowe 🤗</small>
+        <small>Built by Cacheflowe</small>
       </footer>
     `;
     this.innerHTML = markup;

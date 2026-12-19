@@ -1,6 +1,7 @@
 import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.js";
 import { injectUiKitCSS } from "./ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "./confirm-popover.js";
+import { setIcon, setLabel } from "./icons.js";
 
 const DB_NAME = "WamArrangementLibrary";
 const STORE_NAME = "arrangements";
@@ -132,7 +133,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "wam-btn";
-      b.textContent = label;
+      setLabel(b, label);
       if (title) b.title = title;
       if (tone) b.dataset.tone = tone;
       if (onClick) b.addEventListener("click", onClick);
@@ -156,7 +157,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       if (e.key === "Enter") this._handleSave();
     });
     this._saveBtn = mkBtn("Save to browser", { tone: "accent", title: "Save the current song in this browser", onClick: () => this._handleSave() });
-    this._repoSaveBtn = mkBtn("💾 Save to repo", {
+    this._repoSaveBtn = mkBtn("icon:save Save to repo", {
       title: "Write src/data/songs/<slug>.json in the repo (dev server)",
       onClick: () => this._handleRepoSave(),
     });
@@ -333,7 +334,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
         const overwriteBtn = document.createElement("button");
         overwriteBtn.type = "button";
         overwriteBtn.className = "wam-btn wam-repo-overwrite-btn";
-        overwriteBtn.textContent = "💾 Overwrite";
+        setIcon(overwriteBtn, "save", "Overwrite");
         overwriteBtn.title = `Save the current playground state over src/data/songs/${slug}.json`;
         overwriteBtn.addEventListener("click", () => this._handleRepoSave(slug));
         row.querySelector(".wam-list-actions").appendChild(overwriteBtn);
@@ -475,7 +476,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       del.type = "button";
       del.className = "wam-btn";
       del.dataset.tone = "danger";
-      del.textContent = "✕";
+      setIcon(del, "x");
       del.title = `Delete "${item.name || "Untitled"}" from this browser`;
       del.setAttribute("aria-label", del.title);
       del.addEventListener("click", () => this._handleDelete(item.id));
@@ -524,7 +525,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
               tx.oncomplete = () => {
                 this._activeSavedId = id;
                 this._activeSampleSlug = "";
-                this._showStatus(`✓ Saved "${savedName}" in this browser`);
+                this._showStatus(`Saved "${savedName}" in this browser`);
                 this._refreshList();
                 this._renderSampleSongs();
               };
@@ -604,10 +605,10 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
               this._activeSampleSlug = slug;
               this._nameInput.value = displayName;
               this._renderSampleSongs();
-              this._showStatus(`✓ Saved to src/data/songs/${slug}.json`);
+              this._showStatus(`Saved to src/data/songs/${slug}.json`);
             } catch (err) {
               console.error(err);
-              this._showStatus(`⚠ Repo save failed: ${err.message}`, true);
+              this._showStatus(`Repo save failed: ${err.message}`, true);
             }
           },
         },

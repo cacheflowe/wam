@@ -8,6 +8,7 @@ import { syncManager, ROLES, TRANSPORTS } from "./sync-manager.js";
 import { defaultSyncUrl } from "./sync-url.js";
 import { promptPopover } from "../web-audio/ui/confirm-popover.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
+import { setIcon } from "../web-audio/ui/icons.js";
 
 const CSS = /* css */ `
   wam-sync-panel {
@@ -146,7 +147,7 @@ export class WamSyncPanel extends HTMLElement {
         const link = syncManager.shareLink(syncManager.settings.role === "host" ? "control" : syncManager.settings.role);
         try {
           await navigator.clipboard.writeText(link);
-          e.target.textContent = "Copied ✓";
+          setIcon(e.target, "check", "Copied");
         } catch {
           await promptPopover("Copy this link:", link, { confirmLabel: "Done", readOnly: true });
         }

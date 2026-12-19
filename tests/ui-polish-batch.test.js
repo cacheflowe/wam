@@ -91,7 +91,7 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     document.body.appendChild(app);
 
     // Add one instrument so the mixer renders at least one instrument meter + master meter
-    app.querySelector(".wam-palette-btn").click();
+    app.querySelector(".wam-palette-btn[data-inst-id], .wam-palette-btn:not([data-open-loop-exporter])").click();
     expect(app._mixerEl._active).toBe(false);
 
     const mixBtn = document.body.querySelector(".wam-footer-mix");
@@ -161,7 +161,9 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
 
-    const paletteBtns = [...app.querySelectorAll(".wam-palette-btn")];
+    const paletteBtns = [...app.querySelectorAll(".wam-palette-btn")].filter(
+      (b) => !b.hasAttribute("data-open-loop-exporter") && !b.hasAttribute("data-paste-instrument"),
+    );
     paletteBtns[0].click(); // Kick
     paletteBtns[1].click(); // Hi-Hat
     paletteBtns[2].click(); // Snare

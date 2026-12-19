@@ -12,6 +12,7 @@
  */
 
 import { promptPopover } from "../web-audio/ui/confirm-popover.js";
+import { icon, setIcon } from "../web-audio/ui/icons.js";
 
 /** URL-safe id for a song name: "Electro Break" → "electro-break". */
 export function songId(name) {
@@ -168,7 +169,7 @@ export function showPlayOverlay({ title, onPlay }) {
   const el = document.createElement("div");
   el.className = "wam-play-overlay";
   el.innerHTML = `<p>Someone shared a song with you</p><h1></h1>
-    <button class="wam-big-play" disabled aria-label="Play">▶</button>
+    <button class="wam-big-play" disabled aria-label="Play">${icon("play", { filled: true })}</button>
     <p class="wam-overlay-status">Loading…</p>
     <button class="wam-overlay-skip">Just look around</button>`;
   el.querySelector("h1").textContent = title || "Shared song";
@@ -202,7 +203,7 @@ export function mountPlayFab(transport, beforePlay) {
   const fab = document.createElement("button");
   fab.className = "wam-play-fab";
   const sync = () => {
-    fab.textContent = transport.playing ? "■" : "▶";
+    setIcon(fab, transport.playing ? "square" : "play", "", { filled: true });
     fab.toggleAttribute("data-playing", !!transport.playing);
     fab.setAttribute("aria-label", transport.playing ? "Stop" : "Play");
   };

@@ -20,6 +20,7 @@ import { injectThemeCSS } from "./theme-css.js";
 import { injectUiKitCSS } from "./ui-kit-css.js";
 import { injectControlsCSS } from "./controls-css.js";
 import { promptPopover } from "./confirm-popover.js";
+import { icon, iconLabel } from "./icons.js";
 
 /** Palette cycling across scenes so blocks & rows share a visual identity. */
 export const SCENE_COLORS = Object.freeze([
@@ -66,6 +67,7 @@ function injectSceneGridCSS() {
       border-radius: var(--wam-radius-ctrl, 4px);
     }
     .wam-scn-row-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
       font: inherit; font-size: .7rem; margin: 0; width: auto;
       padding: 2px 7px; height: 22px; line-height: 1;
       background: var(--wam-bg-elevated, #1a1b2a); color: var(--wam-text-primary, #dbe2f4);
@@ -194,7 +196,10 @@ const btn = (text, title, onClick, cls = "wam-scn-row-btn") => {
   const b = document.createElement("button");
   b.type = "button";
   b.className = cls;
-  b.textContent = text;
+  // "icon:<name> optional text" renders a Lucide SVG (+ text); anything else is plain text.
+  const m = /^icon:([a-z0-9-]+)(?: (.*))?$/.exec(text);
+  if (m) b.innerHTML = iconLabel(m[1], m[2] ?? "");
+  else b.textContent = text;
   if (title) b.title = title;
   b.addEventListener("click", onClick);
   return b;
@@ -207,12 +212,13 @@ const tipBtn = (text, tip, onClick, cls = "wam-btn", tone = null) => {
   return b;
 };
 
-const lblBtn = (icon, label, tip, onClick, cls = "wam-btn", tone = null) => {
+const lblBtn = (iconName, label, tip, onClick, cls = "wam-btn", tone = null, iconOpts) => {
   const b = tipBtn("", tip, onClick, cls, tone);
   const s = document.createElement("span");
   s.className = "wam-scn-lbl";
   s.textContent = label;
-  b.append(icon, s);
+  b.insertAdjacentHTML("beforeend", icon(iconName, iconOpts));
+  b.append(s);
   return b;
 };
 
@@ -412,7 +418,7 @@ export class WamSceneGrid extends HTMLElement {
     const quant = document.createElement("select");
     quant.className = "wam-select";
     quant.dataset.noScrub = "";
-    quant.title = "Launch quantize: scenes switch on this bar boundary (Shift-click ▶ for the next bar)";
+    quant.title = "Launch quantize: scenes switch on this bar boundary (Shift-click the play button for the next bar)";
     for (const b of SCENE_QUANTIZE_BARS) {
       const o = document.createElement("option");
       o.value = String(b);
@@ -421,7 +427,7 @@ export class WamSceneGrid extends HTMLElement {
     }
     quant.value = String(bank.quantizeBars);
     quant.addEventListener("change", () => bank.setQuantize(Number(quant.value)));
-    const editToggle = tipBtn("✎", "Show or hide scene and block edit buttons on small screens", () => {
+    const editToggle = tipBtn("icon:pencil", "Show or hide scene and block edit buttons on small screens", () => {
       this._editing = !this._editing;
       this.render();
     }, "wam-btn wam-scn-edit-toggle");
@@ -453,12 +459,12 @@ export class WamSceneGrid extends HTMLElement {
     modeSeg.className = "wam-seg";
     const freeBtn = tipBtn("Free", "Free mode: launching a scene loops it until you cue another.", () => song.stop?.());
     freeBtn.toggleAttribute("data-active", !bank.song);
-    const songBtn = tipBtn("Song", "Song mode: plays down the scene list in order (pausing on ∞ Hold rows until Next).", () => song.start?.(0));
+    const songBtn = tipBtn("Song", "Song mode: plays down the scene list in order (pausing on Hold rows until Next).", () => song.start?.(0));
     songBtn.toggleAttribute("data-active", !!bank.song);
     modeSeg.append(freeBtn, songBtn);
 
     const recBtn = lblBtn(
-      "⏺",
+      "circle-dot",
       " Rec",
       "Record: perform scene launches live; stopping turns your run into the scene list (undoable).",
       () => song.record?.(),
@@ -468,37 +474,37 @@ export class WamSceneGrid extends HTMLElement {
 
     head.append(
       title,
-      lblBtn("●", " Capture", "New scene from what every track is playing now (patterns + sound)", () => this._actions.capture?.(), "wam-btn", "accent"),
+      lblBtn("circle", " Capture", "New scene from what every track is playing now (patterns + sound)", () => this._actions.capture?.(), "wam-btn", "accent", { filled: true }),
       modeSeg,
     );
     if (bank.song) {
       const nextBtn = lblBtn(
-        "⏭",
+        "skip-forward",
         " Next",
         "Advance to the next scene on quantize boundary (Shift: next bar)",
         (e) => song.next?.(e.shiftKey ? { bars: 1 } : {}),
         "wam-btn wam-arr-next",
       );
       nextBtn.disabled = bank.song.index < 0;
-      const loopBtn = lblBtn("⟲", " Loop", "Loop back to the first scene at the end (off: last scene keeps playing)", () => bank.setSongLoop(!bank.songLoop));
+      const loopBtn = lblBtn("repeat", " Loop", "Loop back to the first scene at the end (off: last scene keeps playing)", () => bank.setSongLoop(!bank.songLoop));
       loopBtn.toggleAttribute("data-active", !!bank.songLoop);
       head.append(nextBtn, loopBtn);
     }
     head.append(
       recBtn,
-      mkCtl("Quantize", "Launch quantize: queued scenes and Next cues wait for this bar boundary (Shift-click ▶ or Next for next bar).", quant),
+      mkCtl("Quantize", "Launch quantize: queued scenes and Next cues wait for this bar boundary (Shift-click the play button or Next for next bar).", quant),
       mkCtl("Bar", "Current Measure.Beat and phrase progress pips toward the next launch boundary (amber = final bar before trigger).", meter),
       editToggle,
     );
     this._paintClock();
     const inSceneMode = !!(bank.currentId || bank.pending || bank.song || tracks.some((t) => t.sceneSilent));
     if (inSceneMode) {
-      head.append(lblBtn("⏹", " Free Jam", "Exit scene / song mode and un-silence all tracks", () => this._actions.exit?.(), "wam-btn wam-scn-exit"));
+      head.append(lblBtn("square", " Free Jam", "Exit scene / song mode and un-silence all tracks", () => this._actions.exit?.(), "wam-btn wam-scn-exit"));
     }
     if (bank.pending) {
       this._statusEl = document.createElement("span");
       this._statusEl.className = "wam-scn-status";
-      head.append(this._statusEl, tipBtn("✕ Cancel", "Cancel the queued scene launch", () => bank.cancelPending(), "wam-btn", "danger"));
+      head.append(this._statusEl, tipBtn("icon:x Cancel", "Cancel the queued scene launch", () => bank.cancelPending(), "wam-btn", "danger"));
       this.setStatus({ bars: this._bars });
     } else {
       this._statusEl = null;
@@ -509,8 +515,8 @@ export class WamSceneGrid extends HTMLElement {
       const empty = document.createElement("div");
       empty.className = "wam-scn-empty";
       empty.textContent = bank.recording
-        ? "Recording… capture or launch scenes; press ⏺ again or Stop to keep them."
-        : "No scenes yet. Jam a section, then ● Capture it. Launch scenes with ▶ in Free mode or switch to Song mode.";
+        ? "Recording… capture or launch scenes; press Record again or Stop to keep them."
+        : "No scenes yet. Jam a section, then press Capture. Launch scenes with the play button in Free mode or switch to Song mode.";
       frag.appendChild(empty);
       this.replaceChildren(frag);
       return;
@@ -519,7 +525,7 @@ export class WamSceneGrid extends HTMLElement {
     const help = document.createElement("p");
     help.className = "wam-scn-help";
     help.textContent =
-      "Click cell: cycle · Right-click: capture track · — silent (tails ring) · = hold · • sound snap · ∞ wait for Next in Song · Drag rows to reorder";
+      "Click cell: cycle · Right-click: capture track · — silent (tails ring) · = hold · • sound snap · Hold button = wait for Next in Song · Drag rows to reorder";
     frag.appendChild(help);
 
     const scroll = document.createElement("div");
@@ -539,7 +545,7 @@ export class WamSceneGrid extends HTMLElement {
     }
     const toolsTh = document.createElement("th");
     toolsTh.textContent = "Bars / Row";
-    toolsTh.title = "Scene length in song mode (bars), insert at playhead (＋), recapture (●), reorder, delete";
+    toolsTh.title = "Scene length in song mode (bars), insert at playhead, recapture, reorder, delete";
     hr.appendChild(toolsTh);
     const thead = document.createElement("thead");
     thead.appendChild(hr);
@@ -585,11 +591,11 @@ export class WamSceneGrid extends HTMLElement {
       nameWrap.className = "wam-scn-name";
       const grip = document.createElement("span");
       grip.className = "wam-scn-grip";
-      grip.textContent = "⋮⋮";
+      grip.innerHTML = icon("grip-vertical");
       grip.title = "Drag to reorder";
       const dot = document.createElement("span");
       dot.className = "wam-scn-dot";
-      const launchBtn = btn("▶", "Launch at the next quantize boundary (Shift: next bar)", (e) =>
+      const launchBtn = btn("icon:play", "Launch at the next quantize boundary (Shift: next bar)", (e) =>
         this._actions.launch?.(scene.id, e.shiftKey ? { bars: 1 } : {}),
       );
       launchBtn.classList.add("wam-scn-launch");
@@ -643,7 +649,7 @@ export class WamSceneGrid extends HTMLElement {
       lenSel.value = String(scene.bars);
       lenSel.addEventListener("change", () => bank.setSceneBars(scene.id, Number(lenSel.value)));
 
-      const holdBtn = btn("∞", "Hold in Song mode: wait for Next before advancing", () => bank.setSceneHold(scene.id, !scene.hold), "wam-scn-row-btn wam-scn-hold");
+      const holdBtn = btn("icon:infinity", "Hold in Song mode: wait for Next before advancing", () => bank.setSceneHold(scene.id, !scene.hold), "wam-scn-row-btn wam-scn-hold");
       holdBtn.toggleAttribute("data-active", !!scene.hold);
 
       const tools = document.createElement("td");
@@ -651,11 +657,11 @@ export class WamSceneGrid extends HTMLElement {
       tools.append(
         lenSel,
         holdBtn,
-        btn("⧉", "Duplicate scene row below", () => bank.duplicate(scene.id)),
-        btn("●", "Overwrite this scene with what's playing now", () => this._actions.recapture?.(scene.id), "wam-scn-row-btn wam-scn-edit-only"),
-        btn("↑", "Move up", () => bank.move(scene.id, -1), "wam-scn-row-btn wam-scn-edit-only"),
-        btn("↓", "Move down", () => bank.move(scene.id, 1), "wam-scn-row-btn wam-scn-edit-only"),
-        btn("✕", "Delete scene", () => bank.remove(scene.id), "wam-scn-row-btn wam-scn-edit-only"),
+        btn("icon:copy", "Duplicate scene row below", () => bank.duplicate(scene.id)),
+        btn("icon:circle", "Overwrite this scene with what's playing now", () => this._actions.recapture?.(scene.id), "wam-scn-row-btn wam-scn-edit-only"),
+        btn("icon:arrow-up", "Move up", () => bank.move(scene.id, -1), "wam-scn-row-btn wam-scn-edit-only"),
+        btn("icon:arrow-down", "Move down", () => bank.move(scene.id, 1), "wam-scn-row-btn wam-scn-edit-only"),
+        btn("icon:x", "Delete scene", () => bank.remove(scene.id), "wam-scn-row-btn wam-scn-edit-only"),
       );
       tr.appendChild(tools);
       tbody.appendChild(tr);

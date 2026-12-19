@@ -12,6 +12,7 @@
 import "./visual-sync-panel.js";
 import "../../web-audio/ui/bpm.js";
 import { DEFAULT_SIM_SLOTS } from "../engine/mock-simulator.js";
+import { icon, iconLabel, setIcon } from "../../web-audio/ui/icons.js";
 
 const CSS = /* css */ `
   wam-visual-hud {
@@ -348,8 +349,8 @@ export class WamVisualHud extends HTMLElement {
           </div>
           <div class="vhud-row">
             <span class="vhud-clock" data-vhud-head-clock>1:1:01 · 128 BPM</span>
-            <button type="button" class="vhud-btn" data-vhud-fullscreen title="Toggle Fullscreen [F]">⛶</button>
-            <button type="button" class="vhud-btn" data-vhud-close title="Hide HUD [D / H]">✕</button>
+            <button type="button" class="vhud-btn" data-vhud-fullscreen title="Toggle Fullscreen [F]">${icon("maximize")}</button>
+            <button type="button" class="vhud-btn" data-vhud-close title="Hide HUD [D / H]">${icon("x")}</button>
           </div>
         </div>
         <div class="vhud-tabs" data-vhud-tabs></div>
@@ -405,7 +406,7 @@ export class WamVisualHud extends HTMLElement {
     wrap.innerHTML = `
       <div class="vhud-card">
         <span class="vhud-card-label">Offline Groove Simulator [Space]</span>
-        <button type="button" class="vhud-btn" data-vhud-sim-toggle>▶ Start Techno Groove</button>
+        <button type="button" class="vhud-btn" data-vhud-sim-toggle>${iconLabel("play", "Start Techno Groove")}</button>
         <div class="vhud-row" style="justify-content:space-between">
           <wam-bpm param="bpm" label="BPM" min="70" max="175" step="1" value="128" data-vhud-sim-bpm style="width:100%"></wam-bpm>
         </div>
@@ -574,7 +575,7 @@ export class WamVisualHud extends HTMLElement {
     if (songName) this._songEl.textContent = `· ${songName}`;
 
     if (sim) {
-      this._simToggleBtn.textContent = simRunning ? "■ Stop Simulator" : "▶ Start Techno Groove";
+      setIcon(this._simToggleBtn, simRunning ? "square" : "play", simRunning ? "Stop Simulator" : "Start Techno Groove");
       this._simToggleBtn.style.borderColor = simRunning ? "#22c55e" : "#475569";
       if (!this._simBpmInput.editing && !this._simBpmInput.dragging) {
         this._simBpmInput.value = sim.bpm;

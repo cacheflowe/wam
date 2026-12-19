@@ -156,7 +156,7 @@ export const INSTRUMENT_GUIDES = Object.freeze({
       "Designed for zaps, risers, glitches, and arcade percussive hits, it bakes an entire pitch-swept, modulated, bit-crushed buffer from randomized or curated parameters—giving instant sci-fi transitions and weird ear candy.",
     tryFirst: [
       "Click Generate/Breed in Preset Lab (or Randomize) to discover instant arcade zaps and risers.",
-      "Lock sections you like with 🔒 while mutating pitch sweep or crunch for endless variations.",
+      "Lock sections you like while mutating pitch sweep or crunch for endless variations.",
       "Try long decays with Repeat / Tremolo for rhythmic sci-fi textures.",
     ],
   }),

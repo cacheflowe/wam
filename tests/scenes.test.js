@@ -559,7 +559,9 @@ describe("scene grid unified Free / Song UI", () => {
 
     el.querySelector("tbody tr .wam-scn-hold").click();
     expect(a.hold).toBe(true);
-    const dupBtn = [...el.querySelectorAll("tbody tr .wam-scn-tools button")].find((btn) => btn.textContent === "⧉");
+    const dupBtn = [...el.querySelectorAll("tbody tr .wam-scn-tools button")].find((btn) =>
+      btn.title.includes("Duplicate scene row"),
+    );
     dupBtn.click();
     el.render();
     expect(bank.scenes).toHaveLength(3);

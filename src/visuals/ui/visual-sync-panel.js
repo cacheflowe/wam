@@ -8,6 +8,7 @@
  */
 import { StoreKeys } from "../../web-audio/global/store-keys.js";
 import { defaultSyncUrl } from "../../site/sync-url.js";
+import { icon } from "../../web-audio/ui/icons.js";
 
 const CSS = /* css */ `
   wam-visual-sync-panel {
@@ -239,7 +240,7 @@ export class WamVisualSyncPanel extends HTMLElement {
             <span class="wvsp-dot" data-sync-dot></span>
             <span class="wvsp-title" data-sync-title>Sync Observer (off)</span>
           </div>
-          <a href="#playground-app" class="wvsp-link" data-sync-pg-link>Playground ↗</a>
+          <a href="#playground-app" class="wvsp-link" data-sync-pg-link>Playground ${icon("arrow-up-right")}</a>
         </div>
         <div class="wvsp-row">
           <select class="wvsp-select" style="flex:2" data-sync-transport aria-label="Sync Transport">
@@ -254,7 +255,7 @@ export class WamVisualSyncPanel extends HTMLElement {
         <div class="wvsp-row">
           <button type="button" class="wvsp-btn" style="flex:1" data-sync-connect>Connect Observer</button>
           <button type="button" class="wvsp-btn" data-sync-disconnect>Disconnect</button>
-          <button type="button" class="wvsp-btn" data-sync-snapshot title="Request instrument & transport snapshot">↻</button>
+          <button type="button" class="wvsp-btn" data-sync-snapshot title="Request instrument & transport snapshot">${icon("refresh-cw")}</button>
         </div>
       </div>
 

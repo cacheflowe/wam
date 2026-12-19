@@ -17,6 +17,7 @@ import {
 import { INSTRUMENTS, createInstrument, controlsOptions, migrateInstrument } from "../web-audio/instruments/registry.js";
 import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
 import { formatAge } from "../web-audio/ui/arrangement-library.js";
+import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
 import { sequencerHardware } from "../web-audio/midi/sequencer-hardware.js";
 import { ledFeedback } from "../web-audio/midi/led-feedback.js";
@@ -643,7 +644,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-launcher {
         box-sizing: border-box;
         height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px);
-        display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+        display: inline-flex; align-items: center; justify-content: center; text-decoration: none; gap: .35em;
         background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
         padding: 0 .7rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
       }
@@ -707,7 +708,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-view-chip {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
         padding: 0 9px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
-        background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap;
+        background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap; display: inline-flex; align-items: center; gap: .35em;
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-view-chip.wam-auto-gear { padding: 0 6px; margin-left: -3px; }
@@ -870,7 +871,7 @@ export default class PlaygroundApp extends HTMLElement {
     toolbar.className = "wam-topbar-tools";
     const mkLauncher = (id, label) => {
       const b = document.createElement("button");
-      b.textContent = label;
+      b.innerHTML = label;
       b.className = "wam-launcher";
       b.dataset.drawerLauncher = id;
       b.addEventListener("click", () => this._drawer.toggle(id));
@@ -882,12 +883,12 @@ export default class PlaygroundApp extends HTMLElement {
     newSongBtn.type = "button";
     newSongBtn.className = "wam-launcher";
     newSongBtn.dataset.newSong = "";
-    newSongBtn.innerHTML = `✦ New<span class="wam-launcher-long"> Song</span>`;
+    newSongBtn.innerHTML = `${icon("sparkles")} New<span class="wam-launcher-long"> Song</span>`;
     newSongBtn.title = "Clear all instruments and start a new song (Ctrl/Cmd+Z to undo)";
     newSongBtn.addEventListener("click", () => this.newSong({ anchor: newSongBtn }));
     toolbar.appendChild(newSongBtn);
     this._newSongBtn = newSongBtn;
-    mkLauncher("songs", "♪ Songs");
+    mkLauncher("songs", iconLabel("music", "Songs"));
     const themeSel = document.createElement("select");
     themeSel.className = "wam-select wam-launcher wam-theme-select";
     themeSel.dataset.themeSelect = "";
@@ -896,7 +897,7 @@ export default class PlaygroundApp extends HTMLElement {
     for (const t of WAM_THEMES) {
       const opt = document.createElement("option");
       opt.value = t.id;
-      opt.textContent = `🎨 ${t.label}`;
+      opt.textContent = t.label;
       themeSel.appendChild(opt);
     }
     themeSel.value = getTheme();
@@ -916,7 +917,7 @@ export default class PlaygroundApp extends HTMLElement {
     uiSoundsBtn.title = "Toggle subtle UI click & knob sounds";
     const syncUiSoundsBtn = (enabled = getUiSoundsEnabled()) => {
       const on = !!enabled;
-      uiSoundsBtn.textContent = on ? "🔊 UI FX" : "🔇 UI FX";
+      setIcon(uiSoundsBtn, on ? "volume-2" : "volume-x", "UI FX");
       uiSoundsBtn.setAttribute("aria-pressed", String(on));
       uiSoundsBtn.toggleAttribute("data-active", on);
     };
@@ -936,7 +937,7 @@ export default class PlaygroundApp extends HTMLElement {
     jamModeBtn.dataset.jamModeToggle = "";
     const syncJamModeBtn = (mode = getJamMode()) => {
       const now = mode === "now";
-      jamModeBtn.textContent = now ? "⚡ Jam: Now" : "♩ Jam: Beat";
+      setIcon(jamModeBtn, now ? "zap" : "music-2", now ? "Jam: Now" : "Jam: Beat");
       jamModeBtn.title = now
         ? "Jams play the moment you press (you supply the timing). Click for: on the next beat"
         : "Jams snap to the next beat while playing (a short delay). Click for: right away";
@@ -950,15 +951,15 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownJamModeSync = () => document.removeEventListener(Events.JAM_MODE_CHANGE, onJamModeSync);
     toolbar.appendChild(jamModeBtn);
     const shareBtn = document.createElement("button");
-    shareBtn.textContent = "⤴ Share";
+    setIcon(shareBtn, "upload", "Share");
     shareBtn.title = "Share a link to this song (opens with a big Play button)";
     shareBtn.className = "wam-launcher";
     shareBtn.addEventListener("click", () => this._share());
     toolbar.appendChild(shareBtn);
-    mkLauncher("midi", "🎛 MIDI");
-    mkLauncher("sync", "⇄ Sync");
-    mkLauncher("evolve", "∿ Evolve");
-    mkLauncher("record", "⏺ Record");
+    mkLauncher("midi", iconLabel("sliders-vertical", "MIDI"));
+    mkLauncher("sync", iconLabel("arrow-left-right", "Sync"));
+    mkLauncher("evolve", iconLabel("activity", "Evolve"));
+    mkLauncher("record", iconLabel("circle-dot", "Record"));
     const mkVisualsLink = (href, text, title, kind) => {
       const a = document.createElement("a");
       a.href = href;
@@ -966,19 +967,19 @@ export default class PlaygroundApp extends HTMLElement {
       a.rel = "noopener";
       a.className = "wam-launcher";
       a.dataset.vizLink = kind;
-      a.textContent = text;
+      a.innerHTML = text;
       a.title = title;
       toolbar.appendChild(a);
       return a;
     };
-    mkVisualsLink("#visuals-app", "◎ 3D Viz ↗", "Open 3D Visuals stage in a new tab", "3d");
-    mkVisualsLink("#hud-visuals-app", "▦ Data HUD ↗", "Open HTML Glitchy Data HUD visuals in a new tab", "hud");
+    mkVisualsLink("#visuals-app", iconLabel("box", "3D Viz") + " " + icon("arrow-up-right"), "Open 3D Visuals stage in a new tab", "3d");
+    mkVisualsLink("#hud-visuals-app", iconLabel("grid-3x3", "Data HUD") + " " + icon("arrow-up-right"), "Open HTML Glitchy Data HUD visuals in a new tab", "hud");
     const presetLabLink = document.createElement("a");
     presetLabLink.href = "#preset-lab";
     presetLabLink.target = "_blank";
     presetLabLink.rel = "noopener";
     presetLabLink.className = "wam-launcher";
-    presetLabLink.textContent = "🧪 Sounds ↗";
+    presetLabLink.innerHTML = iconLabel("flask-conical", "Sounds") + " " + icon("arrow-up-right");
     presetLabLink.title = "Open Preset Lab in a new tab to generate, curate & save synth presets";
     toolbar.appendChild(presetLabLink);
     // App health (audio / scheduler / main thread / MIDI): a "● Health" launcher whose
@@ -1040,7 +1041,7 @@ export default class PlaygroundApp extends HTMLElement {
     newSongDrawerBtn.type = "button";
     newSongDrawerBtn.className = "wam-btn";
     newSongDrawerBtn.dataset.newSongDrawer = "";
-    newSongDrawerBtn.textContent = "✦ New Song (Clear Instruments)";
+    setIcon(newSongDrawerBtn, "sparkles", "New Song (Clear Instruments)");
     newSongDrawerBtn.title = "Clear all instruments and start a new blank song (Ctrl/Cmd+Z to undo)";
     newSongDrawerBtn.addEventListener("click", async () => {
       if (await this.newSong({ anchor: newSongDrawerBtn })) this._drawer.close();
@@ -1048,7 +1049,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._newSongDrawerBtn = newSongDrawerBtn;
     songsPanel.append(newSongDrawerBtn, this._libraryEl, this._buildRecoverPanel());
     // fit: the song lists scroll themselves, so the panel shouldn't scroll too.
-    this._drawer.addPanel("songs", songsPanel, "Songs & Saves", { tabLabel: "♪ Songs", fit: true });
+    this._drawer.addPanel("songs", songsPanel, "Songs & Saves", { tabIcon: "music", tabLabel: "Songs", fit: true });
 
     // ---- MIDI panel (drawer): input picker + debug monitor ----
     this._midiPanelEl = document.createElement("div");
@@ -1176,19 +1177,19 @@ export default class PlaygroundApp extends HTMLElement {
     colLcxlBtn.type = "button";
     colLcxlBtn.className = "wam-col-chip";
     colLcxlBtn.dataset.colToggle = "lcxl";
-    colLcxlBtn.textContent = "🎛 LCXL";
+    setIcon(colLcxlBtn, "sliders-vertical", "LCXL");
     colLcxlBtn.title = "Show or hide the Launch Control XL view";
     const colLpBtn = document.createElement("button");
     colLpBtn.type = "button";
     colLpBtn.className = "wam-col-chip";
     colLpBtn.dataset.colToggle = "launchpad";
-    colLpBtn.textContent = "▦ Launchpad";
+    setIcon(colLpBtn, "grid-3x3", "Launchpad");
     colLpBtn.title = "Show or hide the Launchpad Mini MK3 view";
     const colLkBtn = document.createElement("button");
     colLkBtn.type = "button";
     colLkBtn.className = "wam-col-chip";
     colLkBtn.dataset.colToggle = "launchkey";
-    colLkBtn.textContent = "🎹 Launchkey";
+    setIcon(colLkBtn, "piano", "Launchkey");
     colLkBtn.title = "Show or hide the Launchkey Mini MK3 view";
     colToggleBar.append(colLcxlBtn, colLpBtn, colLkBtn);
 
@@ -1197,7 +1198,7 @@ export default class PlaygroundApp extends HTMLElement {
       const b = document.createElement("button");
       b.type = "button";
       b.className = cls;
-      b.textContent = text;
+      b.innerHTML = text;
       b.title = title;
       b.disabled = true;
       b.addEventListener("pointerdown", (e) => {
@@ -1221,7 +1222,7 @@ export default class PlaygroundApp extends HTMLElement {
     const dockClose = document.createElement("button");
     dockClose.type = "button";
     dockClose.className = "wam-dock-close";
-    dockClose.textContent = "✕ Hide";
+    setIcon(dockClose, "x", "Hide");
     dockHead.append(dockTitle, dockClose);
     const dockBody = document.createElement("div");
     this._dockSheet.append(dockHead, dockBody);
@@ -1240,13 +1241,13 @@ export default class PlaygroundApp extends HTMLElement {
       this._footerBar.appendChild(b);
       return b;
     };
-    this._footerPlayBtn = mkFooterBtn("wam-footer-play", "▶", "Play / Stop");
+    this._footerPlayBtn = mkFooterBtn("wam-footer-play", icon("play", { filled: true }), "Play / Stop");
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
-    this._footerMixBtn = mkFooterBtn("wam-footer-mix", "🎚 Mix", "Show / hide Mixer & All-Tracks Level Trim");
-    this._footerGridBtn = mkFooterBtn("wam-footer-grid", "▦ Grid", "Show / hide Sequencer & Jam Grid");
-    this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", "🎛 LCXL", "Show / hide Launch Control XL");
+    this._footerMixBtn = mkFooterBtn("wam-footer-mix", iconLabel("sliders-horizontal", "Mix"), "Show / hide Mixer & All-Tracks Level Trim");
+    this._footerGridBtn = mkFooterBtn("wam-footer-grid", iconLabel("grid-3x3", "Grid"), "Show / hide Sequencer & Jam Grid");
+    this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", iconLabel("sliders-vertical", "LCXL"), "Show / hide Launch Control XL");
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
-    this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", "↶", "Undo last knob / step change", () => undoHistory.undo());
+    this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", icon("undo-2"), "Undo last knob / step change", () => undoHistory.undo());
     this._footerBar.appendChild(this._footerUndoBtn);
 
     const syncUndoUi = () => {
@@ -1292,7 +1293,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     this._syncFooterState = () => {
       const playing = !!this._transportEl?.playing;
-      this._footerPlayBtn.textContent = playing ? "■" : "▶";
+      setIcon(this._footerPlayBtn, playing ? "square" : "play", "", { filled: true });
       this._footerPlayBtn.toggleAttribute("data-playing", playing);
       const focusedEntry = this._slotEntries().find((en) => en.ctrl?.focused);
       const dot = this._footerFocusBtn.querySelector(".wam-footer-focus-dot");
@@ -1476,13 +1477,13 @@ export default class PlaygroundApp extends HTMLElement {
       drivers: { ledFeedback, launchpadSequencer, launchkeyController },
     });
     this._midiPanelEl.appendChild(this._midiMonitor);
-    this._drawer.addPanel("midi", this._midiPanelEl, "MIDI", { tabLabel: "🎛 MIDI" });
+    this._drawer.addPanel("midi", this._midiPanelEl, "MIDI", { tabIcon: "sliders-vertical", tabLabel: "MIDI" });
 
     // ---- Evolve panel (drawer) ----
-    this._drawer.addPanel("evolve", this._buildEvolvePanel(), "Evolve", { tabLabel: "∿ Evolve" });
+    this._drawer.addPanel("evolve", this._buildEvolvePanel(), "Evolve", { tabIcon: "activity", tabLabel: "Evolve" });
 
     // ---- Sync panel (drawer): Oversite server connection + what's shared ----
-    this._drawer.addPanel("sync", document.createElement("wam-sync-panel"), "Sync", { tabLabel: "⇄ Sync" });
+    this._drawer.addPanel("sync", document.createElement("wam-sync-panel"), "Sync", { tabIcon: "arrow-left-right", tabLabel: "Sync" });
     // Transport sync + performance-stream switches follow the Sync settings.
     this._stopSyncBridge = startSyncBridge(this._transportEl);
     this._lastSyncSig = `${syncManager.status}:${syncManager.transport}:${syncManager.settings.channel}`;
@@ -1510,11 +1511,11 @@ export default class PlaygroundApp extends HTMLElement {
     exportLoopBtn.className = "wam-palette-btn";
     exportLoopBtn.setAttribute("data-open-loop-exporter", "");
     exportLoopBtn.style.setProperty("--btn-color", "#9b8dff");
-    exportLoopBtn.textContent = "🎞 Export A/V Loop (4-Bar)";
+    setIcon(exportLoopBtn, "film", "Export A/V Loop (4-Bar)");
     exportLoopBtn.title = "Open aspect-locked seamless 2/4/8-bar Audio + Visuals exporter";
     exportLoopBtn.addEventListener("click", () => this._openLoopExporter());
     this._recordPanelEl.append(this._recordRecorderSlot, exportLoopBtn);
-    this._drawer.addPanel("record", this._recordPanelEl, "Record", { tabLabel: "⏺ Record" });
+    this._drawer.addPanel("record", this._recordPanelEl, "Record", { tabIcon: "circle-dot", tabLabel: "Record" });
 
     for (const def of INSTRUMENT_TYPES) {
       if (def.hidden) continue;
@@ -1531,7 +1532,7 @@ export default class PlaygroundApp extends HTMLElement {
     }
     const pasteInstBtn = document.createElement("button");
     pasteInstBtn.type = "button";
-    pasteInstBtn.textContent = "📋 Paste Instrument JSON";
+    setIcon(pasteInstBtn, "clipboard", "Paste Instrument JSON");
     pasteInstBtn.className = "wam-palette-btn";
     pasteInstBtn.setAttribute("data-paste-instrument", "");
     pasteInstBtn.style.setProperty("--btn-color", "#7cf");
@@ -1570,36 +1571,36 @@ export default class PlaygroundApp extends HTMLElement {
       b.type = "button";
       b.className = "wam-view-chip";
       b.dataset.viewToggle = id;
-      b.textContent = label;
+      b.innerHTML = label;
       b.title = tip;
       b.addEventListener("click", onClick);
       viewLeft.appendChild(b);
       return b;
     };
-    this._rackToggleBtn = mkViewToggle("rack", "🎛 Rack", "Show or hide Instrument Rack", () => this.toggleRack());
-    this._trackerToggleBtn = mkViewToggle("tracker", "▦ Tracker", "Show or hide Tracker pattern editor", () =>
+    this._rackToggleBtn = mkViewToggle("rack", iconLabel("server", "Rack"), "Show or hide Instrument Rack", () => this.toggleRack());
+    this._trackerToggleBtn = mkViewToggle("tracker", iconLabel("table-2", "Tracker"), "Show or hide Tracker pattern editor", () =>
       this.toggleTracker(),
     );
-    this._scenesToggleBtn = mkViewToggle("scenes", "▤ Scenes", "Show or hide the Scene launcher (capture & launch song sections)", () =>
+    this._scenesToggleBtn = mkViewToggle("scenes", iconLabel("layout-list", "Scenes"), "Show or hide the Scene launcher (capture & launch song sections)", () =>
       this.toggleScenes(),
     );
     this._autoToggleBtn = mkViewToggle(
       "auto",
-      "⚄ Auto",
+      iconLabel("dice-5", "Auto"),
       "Auto-arrange: every few bars some tracks drop out and come back, like a song (drums mostly stay)",
       () => this.toggleAutoArrange(),
     );
-    this._autoSettingsBtn = mkViewToggle("auto-settings", "⚙", "Auto-arrange settings", () => this._toggleAutoSettings());
+    this._autoSettingsBtn = mkViewToggle("auto-settings", icon("settings"), "Auto-arrange settings", () => this._toggleAutoSettings());
     this._autoSettingsBtn.classList.add("wam-auto-gear");
     this._mixerToggleBtn = mkViewToggle(
       "mixer",
-      "🎚 Mixer",
+      iconLabel("sliders-horizontal", "Mixer"),
       "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & Level Trim)",
       () => this.toggleMixer(),
     );
     this._visualsToggleBtn = mkViewToggle(
       "visuals",
-      "◈ Visuals",
+      iconLabel("eye", "Visuals"),
       "Show or hide embedded Visuals panel (Data HUD / 3D Stage)",
       () => this.toggleVisuals(),
     );
@@ -1643,14 +1644,14 @@ export default class PlaygroundApp extends HTMLElement {
     this._visPopoutLink.className = "wam-view-chip";
     this._visPopoutLink.target = "_blank";
     this._visPopoutLink.rel = "noopener";
-    this._visPopoutLink.textContent = "↗";
+    setIcon(this._visPopoutLink, "arrow-up-right");
     this._visPopoutLink.title = "Open in full tab";
     this._visPopoutLink.style.cssText = "display:inline-flex;align-items:center;text-decoration:none;";
     const visCloseBtn = document.createElement("button");
     visCloseBtn.type = "button";
     visCloseBtn.className = "wam-view-chip";
     visCloseBtn.dataset.visClose = "";
-    visCloseBtn.textContent = "✕";
+    setIcon(visCloseBtn, "x");
     visCloseBtn.title = "Close Visuals panel";
     visCloseBtn.addEventListener("click", () => this.toggleVisuals(false));
     visActions.append(this._visPopoutLink, visCloseBtn);
@@ -1942,25 +1943,30 @@ export default class PlaygroundApp extends HTMLElement {
     const bank = this._scenes;
     const cur = bank.get(bank.currentId);
     const pend = bank.pending ? bank.get(bank.pending.id) : null;
-    let text = "▤ Scenes";
-    if (cur) text += ` · ${cur.name}`;
+    const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    let text = iconLabel("layout-list", "Scenes");
+    if (cur) text += ` · ${esc(cur.name)}`;
     let bars = null;
     if (pend) {
       bars = Math.max(1, Math.ceil((bank.pending.tick - tick) / STEPS));
-      text += ` → ${pend.name} (${bars})`;
+      text += ` → ${esc(pend.name)} (${bars})`;
     }
     const songLeft = bank.songBarsLeft(tick);
     const songProgress = bank.songProgress(tick);
     const songHolding = bank.songHolding;
     const songAdvancing = bank.songAdvancing;
     if (bank.song) {
-      if (bank.song.index < 0) text += " · ♪ armed";
-      else if (songAdvancing) text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length} → (${songLeft ?? 1})`;
-      else if (songHolding) text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length} ⏸`;
-      else text += ` · ♪ ${bank.song.index + 1}/${bank.scenes.length}`;
+      const note = icon("music");
+      if (bank.song.index < 0) text += ` · ${note} armed`;
+      else if (songAdvancing) text += ` · ${note} ${bank.song.index + 1}/${bank.scenes.length} → (${songLeft ?? 1})`;
+      else if (songHolding) text += ` · ${note} ${bank.song.index + 1}/${bank.scenes.length} ${icon("pause")}`;
+      else text += ` · ${note} ${bank.song.index + 1}/${bank.scenes.length}`;
     }
-    if (bank.recording) text += " · ⏺";
-    if (this._scenesToggleBtn && this._scenesToggleBtn.textContent !== text) this._scenesToggleBtn.textContent = text;
+    if (bank.recording) text += ` · ${icon("circle-dot")}`;
+    if (this._scenesToggleBtn && this._scenesToggleHtml !== text) {
+      this._scenesToggleHtml = text;
+      this._scenesToggleBtn.innerHTML = text;
+    }
     this._sceneGridEl?.setStatus?.({ bars, songLeft, songProgress, songHolding, songAdvancing });
   }
 
@@ -2055,13 +2061,16 @@ export default class PlaygroundApp extends HTMLElement {
     const aa = this._autoArr;
     const btn = this._autoToggleBtn;
     if (btn) {
-      let text = "⚄ Auto";
+      let text = iconLabel("dice-5", "Auto");
       if (aa.on) {
         const tracks = this._slotEntries();
         const n = tracks.filter((e) => !e.ctrl.sceneSilent).length;
         text += ` · ${n}/${tracks.length}`;
       }
-      if (btn.textContent !== text) btn.textContent = text;
+      if (this._autoToggleHtml !== text) {
+        this._autoToggleHtml = text;
+        btn.innerHTML = text;
+      }
       btn.toggleAttribute("data-active", aa.on);
     }
     const pop = this._autoSettingsPop;
@@ -2082,7 +2091,7 @@ export default class PlaygroundApp extends HTMLElement {
       pop.className = "wam-auto-pop";
       pop.setAttribute("popover", "auto");
       pop.innerHTML = /* html */ `
-        <div class="wam-auto-pop-title">⚄ Auto-arrange</div>
+        <div class="wam-auto-pop-title">${iconLabel("dice-5", "Auto-arrange")}</div>
         <label class="wam-auto-row">Every
           <select class="wam-select" data-auto-bars>${AUTO_ARRANGE_BARS.map((b) => `<option value="${b}">${b} bars</option>`).join("")}</select>
         </label>
@@ -2090,7 +2099,7 @@ export default class PlaygroundApp extends HTMLElement {
           hint="Fewer (left) or more (right) tracks playing"></wam-slider></div>
         <label class="wam-check wam-auto-row" data-tooltip="A slow drift that builds up, peaks and breaks down over many bars"><input type="checkbox" data-auto-energy> Energy curve</label>
         <div class="wam-auto-row">Seed <span data-auto-seed></span>
-          <button type="button" class="wam-btn" data-auto-reroll title="New random arrangement">🎲 Reroll</button></div>
+          <button type="button" class="wam-btn" data-auto-reroll title="New random arrangement">${iconLabel("dice-5", "Reroll")}</button></div>
         <div class="wam-auto-help">Drums mostly stay; other tracks come and go. Mute a track to keep it out.</div>`;
       pop.querySelector("[data-auto-bars]").addEventListener("change", (e) => {
         aa.bars = e.target.value;
@@ -2154,7 +2163,7 @@ export default class PlaygroundApp extends HTMLElement {
     const tick = this._clock?.running ? (this._clock.current?.tick ?? 0) + 1 : null;
     if (bank.recording) return this._finishSongRecord(tick ?? 0);
     bank.startRecording(tick == null ? null : nextLaunchTick(tick, 1));
-    toast("Recording scene launches… press ⏺ again (or Stop) to keep them");
+    toast("Recording scene launches… press Record again (or Stop) to keep them");
   }
 
   _finishSongRecord(endTick) {
@@ -3239,7 +3248,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncNewSongButtons?.();
     if (failures.length) {
       // Keep the original intact (backup) and tell the user; don't overwrite their save with a partial load.
-      this._showSaveStatus({ ok: false, label: "⚠ Restore problem", error: `Some instruments couldn't be restored (${failures.join("; ")}). The full saved state is kept as a backup — see Songs → Recover.` });
+      this._showSaveStatus({ ok: false, label: "Restore problem", error: `Some instruments couldn't be restored (${failures.join("; ")}). The full saved state is kept as a backup — see Songs → Recover.` });
       return failures;
     }
     if (beforeState) {
@@ -3347,7 +3356,7 @@ export default class PlaygroundApp extends HTMLElement {
       return;
     }
     el.hidden = false;
-    el.textContent = status.label ?? "⚠ Not saving";
+    setIcon(el, "triangle-alert", status.label ?? "Not saving");
     el.title = status.error ?? "Autosave failed — see the console";
   }
 
@@ -3423,7 +3432,7 @@ export default class PlaygroundApp extends HTMLElement {
     const wrap = document.createElement("details");
     wrap.className = "wam-recover";
     wrap.innerHTML = `<summary class="wam-kit-title">Recover an autosave</summary>
-      <p class="wam-kit-hint">Each tab autosaves separately. Newest first. Loading one replaces the current song (backed up first). ✕ deletes one you no longer need; this tab's own autosave can't be deleted.</p>
+      <p class="wam-kit-hint">Each tab autosaves separately. Newest first. Loading one replaces the current song (backed up first). The delete button removes one you no longer need; this tab's own autosave can't be deleted.</p>
       <div class="wam-list wam-recover-list"></div>
       <div class="wam-row wam-recover-tools"><button type="button" class="wam-btn" data-tone="danger" data-act="clear-others">Delete all but this tab</button></div>`;
     const list = wrap.querySelector(".wam-recover-list");
@@ -3496,7 +3505,7 @@ export default class PlaygroundApp extends HTMLElement {
         if (!it.thisTab) {
           const del = document.createElement("button");
           del.type = "button";
-          del.textContent = "✕";
+          setIcon(del, "x");
           del.className = "wam-btn wam-recover-delete";
           del.dataset.tone = "danger";
           del.title = it.backup ? "Delete the pre-load backup" : `Delete this autosave (${when})`;
@@ -3590,7 +3599,7 @@ export default class PlaygroundApp extends HTMLElement {
     } catch (e) {
       console.error("[playground] Failed to load saved configuration", e);
       overlay?.remove();
-      this._showSaveStatus({ ok: false, label: "⚠ Restore problem", error: `Couldn't restore the saved song: ${e?.message ?? e}. It's kept as a backup — see Songs → Recover.` });
+      this._showSaveStatus({ ok: false, label: "Restore problem", error: `Couldn't restore the saved song: ${e?.message ?? e}. It's kept as a backup — see Songs → Recover.` });
     }
   }
 }

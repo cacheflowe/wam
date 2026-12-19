@@ -27,6 +27,7 @@ import {
   transposeSelectionRect,
   transposeStepNote,
 } from "./tracker-edit.js";
+import { icon, iconLabel, setIcon } from "./icons.js";
 
 const STEPS = 16;
 const LOWER_PIANO = { z: 0, s: 1, x: 2, d: 3, c: 4, v: 5, g: 6, b: 7, h: 8, n: 9, j: 10, m: 11 };
@@ -167,7 +168,7 @@ export class WamTracker extends HTMLElement {
 
     const title = document.createElement("span");
     title.className = "wam-trk-title";
-    title.textContent = `▦ Tracker (${tracks.length} track${tracks.length === 1 ? "" : "s"})`;
+    setIcon(title, "table-2", `Tracker (${tracks.length} track${tracks.length === 1 ? "" : "s"})`);
     tools.appendChild(title);
 
     // Octave selector
@@ -213,7 +214,7 @@ export class WamTracker extends HTMLElement {
     recBtn.type = "button";
     recBtn.className = "wam-trk-btn";
     recBtn.setAttribute("data-rec", "");
-    recBtn.textContent = "● Rec";
+    setIcon(recBtn, "circle", "Rec", { filled: true });
     recBtn.title = "Record incoming MIDI keyboard notes into tracker";
     recBtn.toggleAttribute("data-active", !!this.recordArmed);
     recBtn.addEventListener("click", () => {
@@ -225,7 +226,7 @@ export class WamTracker extends HTMLElement {
     const undoBtn = document.createElement("button");
     undoBtn.type = "button";
     undoBtn.className = "wam-trk-btn";
-    undoBtn.textContent = "↶";
+    setIcon(undoBtn, "undo-2");
     undoBtn.title = "Undo tracker edit (Ctrl/Cmd+Z)";
     undoBtn.disabled = !undoHistory.canUndoFor(this);
     undoBtn.addEventListener("click", () => this.undo());
@@ -234,7 +235,7 @@ export class WamTracker extends HTMLElement {
     const redoBtn = document.createElement("button");
     redoBtn.type = "button";
     redoBtn.className = "wam-trk-btn";
-    redoBtn.textContent = "↷";
+    setIcon(redoBtn, "redo-2");
     redoBtn.title = "Redo tracker edit (Ctrl/Cmd+Y)";
     redoBtn.disabled = !undoHistory.canRedoFor(this);
     redoBtn.addEventListener("click", () => this.redo());

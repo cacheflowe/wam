@@ -32,10 +32,10 @@ describe("wam-step-seq toggleStep", () => {
     const seq = makeSeq([{ active: false, note: 60 }]);
     seq.toggleStep(0);
     expect(seq._onBtns[0].classList.contains("on")).toBe(true);
-    expect(seq._onBtns[0].textContent).toBe("●");
+    expect(seq._onBtns[0].querySelector("svg.wam-icon")?.getAttribute("fill")).toBe("currentColor");
     seq.toggleStep(0);
     expect(seq._onBtns[0].classList.contains("on")).toBe(false);
-    expect(seq._onBtns[0].textContent).toBe("○");
+    expect(seq._onBtns[0].querySelector("svg.wam-icon")?.getAttribute("fill")).toBe("none");
   });
 
   it("ignores out-of-range indices", () => {

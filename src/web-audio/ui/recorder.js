@@ -1,4 +1,5 @@
 import { createCtrl, createSection } from "../ui/controls-factory.js";
+import { icon, iconLabel, setIcon } from "./icons.js";
 
 /**
  * <wam-recorder> — Web Component for recording master audio (WAV) and
@@ -128,7 +129,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
     const audioWrap = createCtrl("Audio", { tooltip: "Record master audio output as WAV." });
     this._audioBtn = document.createElement("button");
     this._audioBtn.className = "wam-rec-btn";
-    this._audioBtn.textContent = "⏺ Rec";
+    setIcon(this._audioBtn, "circle-dot", "Rec");
     this._audioBtn.addEventListener("click", () => this._toggleAudio());
     audioWrap.appendChild(this._audioBtn);
     controls.appendChild(audioWrap);
@@ -137,7 +138,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
     const videoWrap = createCtrl("Video", { tooltip: "Record browser tab as video + audio (WebM)." });
     this._videoBtn = document.createElement("button");
     this._videoBtn.className = "wam-rec-btn wam-rec-video-btn";
-    this._videoBtn.textContent = "🎬 Rec";
+    setIcon(this._videoBtn, "film", "Rec");
     this._videoBtn.addEventListener("click", () => this._toggleVideo());
     videoWrap.appendChild(this._videoBtn);
     controls.appendChild(videoWrap);
@@ -161,14 +162,14 @@ export default class WebAudioRecorderControls extends HTMLElement {
     if (this._ctx?.state === "suspended") this._ctx.resume();
     if (this._recording) {
       if (this.seq?.running) {
-        this._audioBtn.textContent = "⏳ …";
+        setIcon(this._audioBtn, "loader", "…");
         this._stopOnBar();
       } else {
         this.stop();
       }
     } else {
       if (this.seq?.running) {
-        this._audioBtn.textContent = "⏳ …";
+        setIcon(this._audioBtn, "loader", "…");
         this._startOnBar();
       } else {
         this.start();
@@ -193,7 +194,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
     this._tickLoop();
 
     this._audioBtn.classList.add("wam-recording");
-    this._audioBtn.textContent = "◼ Stop";
+    setIcon(this._audioBtn, "square", "Stop");
   }
 
   /**
@@ -250,7 +251,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
 
   _resetAudioUI() {
     this._audioBtn.classList.remove("wam-recording");
-    this._audioBtn.textContent = "⏺ Rec";
+    setIcon(this._audioBtn, "circle-dot", "Rec");
     this._timer.textContent = "";
   }
 
@@ -387,7 +388,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
     this._tickLoop();
 
     this._videoBtn.classList.add("wam-recording");
-    this._videoBtn.textContent = "◼ Stop";
+    setIcon(this._videoBtn, "square", "Stop");
   }
 
   _stopVideo() {
@@ -428,7 +429,7 @@ export default class WebAudioRecorderControls extends HTMLElement {
 
   _resetVideoUI() {
     this._videoBtn.classList.remove("wam-recording");
-    this._videoBtn.textContent = "🎬 Rec";
+    setIcon(this._videoBtn, "film", "Rec");
     this._timer.textContent = "";
     this._videoStream?.getTracks().forEach((t) => t.stop());
     this._videoStream = null;

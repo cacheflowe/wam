@@ -211,7 +211,8 @@ describe("undo recorder, value HUD feed & <wam-value-hud>", () => {
     flushGestures();
     hud.querySelectorAll(".wam-vh-btn")[1].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
     expect(knob.value).toBeCloseTo(0.2, 5);
-    expect(hud.querySelector(".wam-vh-label").textContent).toBe("↶ Undid");
+    expect(hud.querySelector(".wam-vh-label svg.wam-icon")).toBeTruthy();
+    expect(hud.querySelector(".wam-vh-label").textContent.trim()).toBe("Undid");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true }));
     expect(knob.value).toBeCloseTo(0.9, 5);
 

@@ -12,6 +12,7 @@
 import { MODES } from "../midi/launchpad-sequencer.js";
 import { padNumber, SIDE } from "../midi/launchpad-mini-mk3.js";
 import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
+import { icon, iconLabel } from "./icons.js";
 import { injectThemeCSS } from "./theme-css.js";
 
 const CSS = /* css */ `
@@ -136,13 +137,13 @@ export class WamSequencerOverview extends HTMLElement {
           <button type="button" class="wam-midi-tab" data-mode="${MODES.SCENES}" data-scenes-tab title="Scene launcher: rows = scenes, columns = tracks (Launchpad: Keys button). Needs at least one scene.">Scenes</button>
         </span>
         <span class="wam-midi-actions">
-          <button type="button" class="wam-midi-chip" data-lp-song hidden title="Launchpad User: start song / advance to next block">⏭ Next</button>
-          <button type="button" class="wam-midi-chip" data-lp-swap hidden title="Swap Left (steps 1–8) and Right (steps 9–16) Launchpads">Swap L↔R</button>
+          <button type="button" class="wam-midi-chip" data-lp-song hidden title="Launchpad User: start song / advance to next block">${iconLabel("skip-forward", "Next")}</button>
+          <button type="button" class="wam-midi-chip" data-lp-swap hidden title="Swap Left (steps 1–8) and Right (steps 9–16) Launchpads">Swap L${icon("arrow-left-right")}R</button>
           <span class="wam-midi-group">
-            <button type="button" class="wam-midi-chip" data-page="-1" hidden title="Scroll tracks left (Launchpad ◀)">◀</button>
-            <button type="button" class="wam-midi-chip" data-page="1" hidden title="Scroll tracks right (Launchpad ▶)">▶</button>
-            <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad ▲)">▲</button>
-            <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad ▼)">▼</button>
+            <button type="button" class="wam-midi-chip" data-page="-1" hidden title="Scroll tracks left (Launchpad left arrow)">${icon("chevron-left")}</button>
+            <button type="button" class="wam-midi-chip" data-page="1" hidden title="Scroll tracks right (Launchpad right arrow)">${icon("chevron-right")}</button>
+            <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad up arrow)">${icon("chevron-up")}</button>
+            <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad down arrow)">${icon("chevron-down")}</button>
           </span>
         </span>
       </div>
@@ -384,7 +385,7 @@ export class WamSequencerOverview extends HTMLElement {
     }
     const last = Math.min(seqList.length, offset + size) - 1;
 
-    setMidiStatus(this._status, connected, dual ? "● Connected ×2" : undefined);
+    setMidiStatus(this._status, connected, dual ? "Connected ×2" : undefined);
     if (this._swapBtn) {
       this._swapBtn.hidden = !dual;
       this._swapBtn.toggleAttribute("data-active", swapped);
@@ -395,7 +396,13 @@ export class WamSequencerOverview extends HTMLElement {
       const st = d?.songState;
       const showSong = (scenesMode && st?.hasBlocks) || (!dual && st?.playing);
       this._songBtn.hidden = !showSong;
-      this._songBtn.textContent = st?.advancing ? "⏭ Next…" : st?.holding ? "⏭ Next (hold)" : st?.playing ? "⏭ Next" : "▶ Song";
+      this._songBtn.innerHTML = st?.advancing
+        ? iconLabel("skip-forward", "Next…")
+        : st?.holding
+          ? iconLabel("skip-forward", "Next (hold)")
+          : st?.playing
+            ? iconLabel("skip-forward", "Next")
+            : iconLabel("play", "Song");
       this._songBtn.toggleAttribute("data-active", !!(st?.playing || st?.armed));
       this._songBtn.toggleAttribute("data-on", !!(st?.playing || st?.armed));
     }

@@ -16,6 +16,7 @@ import {
   runLoopExport,
   sanitizeFilename,
 } from "../global/loop-exporter.js";
+import { icon, iconLabel, setIcon } from "./icons.js";
 
 const SCENE_OPTIONS = Object.freeze([
   { id: "obsidian-core", label: "Obsidian Core" },
@@ -410,7 +411,7 @@ export default class WamLoopExporterModal extends HTMLElement {
     this._renderBtn.type = "button";
     this._renderBtn.className = "wle-btn wle-btn-primary";
     this._renderBtn.setAttribute("data-exp-render", "");
-    this._renderBtn.textContent = "⏺ Render Loop";
+    setIcon(this._renderBtn, "circle-dot", "Render Loop");
     this._renderBtn.addEventListener("click", () => {
       if (this._rendering) this._cancelRender();
       else this._startRender();
@@ -420,7 +421,7 @@ export default class WamLoopExporterModal extends HTMLElement {
     this._closeBtn.type = "button";
     this._closeBtn.className = "wle-btn";
     this._closeBtn.setAttribute("data-exp-close", "");
-    this._closeBtn.textContent = "✕ Close";
+    setIcon(this._closeBtn, "x", "Close");
     this._closeBtn.addEventListener("click", () => this.close());
 
     top.append(this._renderBtn, this._closeBtn);
@@ -465,9 +466,11 @@ export default class WamLoopExporterModal extends HTMLElement {
     this._metaEl.className = "wle-meta";
     this._metaEl.setAttribute("data-exp-meta", "");
 
-    this._dlVideoBtn = this._mkBtn("⬇ Download Video", "data-exp-dl-video", "", () => this._downloadVideo());
-    this._dlWavBtn = this._mkBtn("⬇ Download Loop WAV", "data-exp-dl-wav", "", () => this._downloadWav());
-    this._rerenderBtn = this._mkBtn("↺ Re-render", "data-exp-rerender", "", () => {
+    this._dlVideoBtn = this._mkBtn("Download Video", "data-exp-dl-video", "", () => this._downloadVideo());
+    setIcon(this._dlVideoBtn, "download", "Download Video");
+    this._dlWavBtn = this._mkBtn("Download Loop WAV", "data-exp-dl-wav", "", () => this._downloadWav());
+    setIcon(this._dlWavBtn, "download", "Download Loop WAV");
+    this._rerenderBtn = this._mkBtn("Re-render", "data-exp-rerender", "", () => {
       this._clearReview();
       this._layoutStage();
       this._startRender();
@@ -478,6 +481,7 @@ export default class WamLoopExporterModal extends HTMLElement {
       this._setStatus("Ready — adjust framing or re-render");
     });
 
+    setIcon(this._rerenderBtn, "rotate-ccw", "Re-render");
     rBar.append(this._metaEl, this._dlVideoBtn, this._dlWavBtn, this._rerenderBtn, this._backBtn);
     this._reviewEl.append(this._videoEl, rBar);
     body.append(this._viewportEl, this._reviewEl);
@@ -542,7 +546,7 @@ export default class WamLoopExporterModal extends HTMLElement {
       btn.dataset.active = String(id === this._aspectId);
     }
     this._renderBtn.dataset.recording = String(this._rendering);
-    this._renderBtn.textContent = this._rendering ? "◼ Cancel" : "⏺ Render Loop";
+    setIcon(this._renderBtn, this._rendering ? "square" : "circle-dot", this._rendering ? "Cancel" : "Render Loop");
   }
 
   _reloadIframe() {
