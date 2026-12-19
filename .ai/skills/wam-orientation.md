@@ -53,7 +53,8 @@ instrument._out ─→ Channel.input → FxChain → preFader ─→ fader → p
 ## State and persistence
 
 - **Per instrument:** `controls.toJSON()` / `fromJSON()` (`ui/controls/serialization.js`) → `{ params, fx, muted, soloed, pan, patterns, chain, … }`. Missing keys must fall back to defaults so old songs keep loading.
-- **Songs:** `src/data/songs/*.json` (bundled), playground autosave per tab (`src/app/playground-autosave.js`), share links (`src/app/playground-share.js`).
+- **Songs:** `src/data/songs/*.json` (bundled), playground autosave per tab (`src/app/playground-autosave.js`), songs saved in the browser (`songLibrary`), share links (`src/app/playground-share.js`).
+- **Browser storage:** one IndexedDB database `wam` (`src/web-audio/global/storage/`): autosave, saved songs, user presets (`userPresets`), embedded media by content hash (`mediaStore`). The live state always holds `data:` URLs; only stored copies hold `wam-media:` references, and `_applyState()` inlines them. Small UI prefs stay in localStorage. See [docs/RELIABILITY.md](docs/RELIABILITY.md) *Browser storage*.
 - **Presets:** `src/web-audio/presets/<instrument>.json`. In dev, a Vite plugin (`vite-plugins/wam-preset-store.js`) writes saved presets back into these files.
 - **Cross-component / cross-client state:** AppStore keys in [src/web-audio/global/store-keys.js](src/web-audio/global/store-keys.js). Values must be serializable (ids, not DOM nodes). Sync over Oversite `AppStoreDistributed` goes through `src/site/sync-*.js` and **only through its public API**.
 

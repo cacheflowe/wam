@@ -132,3 +132,69 @@ describe("media sweep with saved songs", () => {
     warn.mockRestore();
   });
 });
+
+describe("Songs panel with the song library", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  /** In-memory stand-in for songLibrary. */
+  const fakeLibrary = (items = []) => ({
+    items,
+    list: vi.fn(async function () { return [...this.items].sort((a, b) => b.timestamp - a.timestamp); }),
+    findByName: vi.fn(async function (n) { return this.items.find((i) => i.name.toLowerCase() === n.toLowerCase()) ?? null; }),
+    save: vi.fn(async function ({ id = `id${this.items.length}`, name, state }) {
+      const rec = { id, name, state, timestamp: Date.now() };
+      this.items = this.items.filter((i) => i.id !== id).concat(rec);
+      return rec;
+    }),
+    remove: vi.fn(async function (id) { this.items = this.items.filter((i) => i.id !== id); }),
+  });
+  const mount = async (library, usage = { text: "Using 42 MB of browser storage", title: "About 1.0 GB available to this site." }) => {
+    await import("../src/web-audio/ui/arrangement-library.js");
+    const el = document.createElement("wam-arrangement-library");
+    el.repoSaveEnabled = false;
+    el.library = library;
+    el.describeStorage = async () => usage;
+    document.body.appendChild(el);
+    await flush();
+    await flush();
+    return el;
+  };
+  const savedNames = (el) => [...el.querySelectorAll('[data-song-list="saved"] .wam-list-row .wam-list-name')].map((n) => n.textContent);
+
+  beforeEach(() => document.body.replaceChildren());
+
+  it("lists saved songs from the library and shows the storage readout", async () => {
+    const el = await mount(fakeLibrary([{ id: "a", name: "Old Clip", state: song("Old Clip"), timestamp: 2 }, { id: "b", name: "Older", state: song("Older"), timestamp: 1 }]));
+    expect(savedNames(el)).toEqual(["Old Clip", "Older"]);
+    const usage = el.querySelector(".wam-al-usage");
+    expect(usage.hidden).toBe(false);
+    expect(usage.textContent).toBe("Using 42 MB of browser storage");
+    expect(usage.title).toMatch(/available/);
+  });
+
+  it("hides the readout where the browser can't estimate", async () => {
+    const el = await mount(fakeLibrary(), null);
+    expect(el.querySelector(".wam-al-usage").hidden).toBe(true);
+  });
+
+  it("Save to browser stores through the library and re-lists", async () => {
+    const library = fakeLibrary();
+    const el = await mount(library);
+    el.addEventListener("arrangement-save", (e) => e.detail.callback(song(e.detail.name)));
+    el._nameInput.value = "Fresh";
+    el._handleSave();
+    await vi.waitFor(() => expect(savedNames(el)).toEqual(["Fresh"]));
+    expect(library.save).toHaveBeenCalledWith(expect.objectContaining({ name: "Fresh", id: undefined }));
+  });
+
+  it("a failed save shows an error status", async () => {
+    const library = fakeLibrary();
+    library.save = vi.fn(async () => { throw new Error("quota"); });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const el = await mount(library);
+    el.addEventListener("arrangement-save", (e) => e.detail.callback(song("x")));
+    el._handleSave();
+    await vi.waitFor(() => expect(el._statusEl.dataset.level).toBe("error"));
+    expect(el._statusEl.textContent).toMatch(/quota/);
+    err.mockRestore();
+  });
+});

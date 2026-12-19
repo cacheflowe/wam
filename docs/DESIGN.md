@@ -73,6 +73,9 @@ Presets are JSON data files, one per instrument (`src/web-audio/presets/<instrum
 ### 10. State is plain JSON and forward-compatible
 Every Controls `toJSON()` / `fromJSON()` round-trips to plain JSON. Missing keys fall back to defaults, so songs saved before a param existed still load. Songs, autosave and share links all build on this.
 
+### 11. Browser storage: one database, media by reference
+Everything big or valuable the browser keeps (the autosave, saved songs, user presets, embedded media) lives in one IndexedDB database, `wam`, behind [src/web-audio/global/storage/](../src/web-audio/global/storage/). Small UI prefs stay in localStorage, because they're read while the page draws. Embedded media is stored once by content hash and **referenced only inside browser storage**: the live song keeps its `data:` URLs, so share links, downloaded files and repo saves are always self-contained, and loading from storage inlines references first. Callers that were synchronous stay synchronous: stores load once, read from memory and write in the background. Plan and trade-offs: [exec-plans/completed/indexeddb-storage.md](exec-plans/completed/indexeddb-storage.md).
+
 ## What we avoid
 
 - **Frameworks** (React, Vue, Svelte): Web Components are enough.

@@ -286,6 +286,8 @@ const state = ctrl.toJSON();
 ctrl.fromJSON(state);
 ```
 
+`toJSON()` always returns self-contained JSON: embedded samples are `data:` URLs in `fileData`. The playground's browser storage swaps big ones for `wam-media:<hash>` references (`src/web-audio/global/storage/`), but that never reaches `toJSON()` / `fromJSON()` or exported song files. If your app persists state itself, store it as-is, or use `mediaStore.externalize()` / `inline()` the same way.
+
 **Controls element tags:** each type's `controlsTag` is in [src/web-audio/instruments/registry.js](../src/web-audio/instruments/registry.js). The pattern is `wam-<file-name>-controls`, e.g. `wam-synth-mono-controls` or `wam-perc-kick-controls`. Exceptions: the loop player is `wam-sample-looper-controls` and the vocoder is `wam-vocoder-fx-controls`. `registry.js` also exports `createInstrument(id, ctx)` and `controlsOptions(def, { bpm })` if you want the playground's defaults.
 
 ### Transport

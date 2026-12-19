@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { openWamDB, getWamDB, resetWamDB, STORES, DB_NAME, DB_VERSION, STORAGE_BLOCKED_EVENT } from "../src/web-audio/global/storage/wam-db.js";
-import { estimateStorage, requestPersistentStorage, resetPersistRequest, formatBytes } from "../src/web-audio/global/storage/storage-info.js";
+import { estimateStorage, requestPersistentStorage, resetPersistRequest, formatBytes, isStoragePersisted, describeStorage } from "../src/web-audio/global/storage/storage-info.js";
 
 describe("wam-db", () => {
   let factory;
@@ -153,6 +153,19 @@ describe("storage-info", () => {
     expect(await requestPersistentStorage({ persisted: async () => false, persist: async () => false })).toBe(false);
     resetPersistRequest();
     expect(await requestPersistentStorage({})).toBe(false);
+  });
+
+  it("describeStorage: one line + tooltip; '(kept)' when persistent; null without estimate()", async () => {
+    const MB = 1024 * 1024;
+    const kept = await describeStorage({ estimate: async () => ({ usage: 42 * MB, quota: 1024 * MB }), persisted: async () => true });
+    expect(kept.text).toBe("Using 42 MB of browser storage (kept)");
+    expect(kept.title).toMatch(/About 1.0 GB available/);
+    expect(kept.title).toMatch(/keeps it/);
+    const loose = await describeStorage({ estimate: async () => ({ usage: 512, quota: 0 }), persisted: async () => false });
+    expect(loose.text).toBe("Using 512 B of browser storage");
+    expect(loose.title).toMatch(/may clear it/);
+    expect(await describeStorage({})).toBeNull();
+    expect(await isStoragePersisted({})).toBeNull();
   });
 
   it("formatBytes", () => {

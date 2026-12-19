@@ -1,7 +1,7 @@
 /**
  * User presets store — every instrument's saved presets, one map per
  * instrument class: `{ PresetName: params }` (plan:
- * docs/exec-plans/active/indexeddb-storage.md, step 4).
+ * docs/exec-plans/completed/indexeddb-storage.md, step 4).
  *
  * - Kept in memory, so reads and writes stay synchronous for the preset panel
  *   and curator: `get(cls)` returns a copy, `set(cls, map)` replaces it.

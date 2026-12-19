@@ -1,7 +1,7 @@
 /**
  * Media store — embedded samples / clips / recordings kept once, by content
  * hash, in the `media` store of the wam IndexedDB (plan:
- * docs/exec-plans/active/indexeddb-storage.md, step 2).
+ * docs/exec-plans/completed/indexeddb-storage.md, step 2).
  *
  * The song in memory keeps its `data:` URLs exactly as before, so share links,
  * downloaded song files and repo saves (all built from the live state) carry
@@ -24,6 +24,12 @@
  * ArrayBuffer rather than Blob: plain bytes clone the same way in every engine.
  */
 import { getWamDB } from "./wam-db.js";
+import { requestPersistentStorage } from "./storage-info.js";
+
+/** Ask the browser to keep wam's storage, but only right after a user action (a drop), never during startup or background saves. */
+function persistAfterUserAction() {
+  if (globalThis.navigator?.userActivation?.isActive) requestPersistentStorage().catch?.(() => {});
+}
 
 export const MEDIA_REF_PREFIX = "wam-media:";
 /** Embedded media below this many characters stays inline (not worth a lookup). */
@@ -131,9 +137,11 @@ export class MediaStore {
    * @param {object} [o]
    * @param {() => Promise<import("./wam-db.js").WamDB>} [o.getDB]
    * @param {() => number} [o.now]
+   * @param {() => void} [o.onNewMedia] called when new media is stored (default: ask for persistent storage after a user action)
    */
-  constructor({ getDB = () => getWamDB(), now = () => Date.now() } = {}) {
+  constructor({ getDB = () => getWamDB(), now = () => Date.now(), onNewMedia = persistAfterUserAction } = {}) {
     this._getDB = getDB;
+    this._onNewMedia = onNewMedia;
     this._now = now;
     this._toHash = new Map(); // data URL → hash (LRU)
     this._toUrl = new Map(); // hash → data URL (LRU)
@@ -176,6 +184,7 @@ export class MediaStore {
       if (!existing) {
         const buf = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
         await db.put("media", hash, { bytes: buf, header, size: bytes.byteLength, createdAt: this._now() });
+        this._onNewMedia?.();
       }
       this._remember(url, hash);
       return hash;

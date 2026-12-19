@@ -1,5 +1,5 @@
 /**
- * Browser storage quota and persistence (plan: docs/exec-plans/active/indexeddb-storage.md).
+ * Browser storage quota and persistence (plan: docs/exec-plans/completed/indexeddb-storage.md).
  *
  * - estimateStorage(): how much the site uses and may use, for a usage readout.
  * - requestPersistentStorage(): ask the browser not to evict wam's data under
@@ -59,4 +59,33 @@ export function formatBytes(n) {
   }
   const digits = i === 0 || v >= 10 ? 0 : 1;
   return `${v.toFixed(digits)} ${units[i]}`;
+}
+
+/**
+ * @param {StorageManager} [storage]
+ * @returns {Promise<boolean | null>} whether the browser keeps this site's storage under disk pressure (null: unknown)
+ */
+export async function isStoragePersisted(storage = globalThis.navigator?.storage) {
+  if (typeof storage?.persisted !== "function") return null;
+  try {
+    return !!(await storage.persisted());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One line + tooltip for a storage readout (Songs panel), or null where the
+ * browser can't estimate. Usage covers everything this site stores.
+ * @returns {Promise<{ text: string, title: string } | null>}
+ */
+export async function describeStorage(storage = globalThis.navigator?.storage) {
+  const est = await estimateStorage(storage);
+  if (!est) return null;
+  const persisted = await isStoragePersisted(storage);
+  const lines = [];
+  if (est.quota) lines.push(`About ${formatBytes(est.quota)} available to this site.`);
+  if (persisted === true) lines.push("The browser keeps it even when the disk runs low.");
+  else lines.push("The browser may clear it when the disk runs low: export songs you want to keep.");
+  return { text: `Using ${formatBytes(est.usage)} of browser storage${persisted ? " (kept)" : ""}`, title: lines.join(" ") };
 }

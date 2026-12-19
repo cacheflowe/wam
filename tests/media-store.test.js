@@ -75,6 +75,14 @@ describe("MediaStore", () => {
     expect(live.instruments[0].state.fileData).toBe(url);
   });
 
+  it("calls onNewMedia once per newly stored item (not for duplicates)", async () => {
+    const onNewMedia = vi.fn();
+    const m = new MediaStore({ getDB: async () => db, now: () => clock, onNewMedia });
+    await m.store(dataUrl(20000, 4));
+    await m.store((" " + dataUrl(20000, 4)).slice(1));
+    expect(onNewMedia).toHaveBeenCalledTimes(1);
+  });
+
   it("dedupes by content: equal media from different strings is stored once", async () => {
     const a = dataUrl(20000, 7);
     const b = (" " + dataUrl(20000, 7)).slice(1); // equal content, a different string

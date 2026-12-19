@@ -3,6 +3,7 @@ import { injectUiKitCSS } from "./ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "./confirm-popover.js";
 import { setIcon, setLabel } from "./icons.js";
 import { songLibrary } from "../global/storage/song-library.js";
+import { describeStorage } from "../global/storage/storage-info.js";
 
 const SORT_KEY = "wam_songs_sort_bundled";
 /** Bundled-song sort modes: [id, label, tooltip]. Saved songs are always newest first. */
@@ -220,6 +221,11 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     };
     this._bundled = mkSection("bundled", "Bundled songs", true);
     this._saved = mkSection("saved", "Saved in this browser (newest first)", false);
+    // Storage readout: how much this site keeps in the browser (songs, autosaves, samples, presets).
+    this._usageEl = document.createElement("p");
+    this._usageEl.className = "wam-kit-hint wam-al-usage";
+    this._usageEl.hidden = true;
+    this._saved.sec.appendChild(this._usageEl);
     this._syncSegs();
 
     this.append(titleField, saveRow, ioRow, this._fileInput, this._statusEl, this._filterInput, this._bundled.sec, this._saved.sec);
@@ -410,6 +416,21 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     }
     this._savedItems = items;
     this._renderSaved();
+    this._renderUsage();
+  }
+
+  async _renderUsage() {
+    if (!this._usageEl) return;
+    const info = await this.describeStorage().catch(() => null);
+    this._usageEl.hidden = !info;
+    if (!info) return;
+    this._usageEl.textContent = info.text;
+    this._usageEl.title = info.title;
+  }
+
+  /** Storage readout source (swappable for tests). */
+  describeStorage() {
+    return describeStorage();
   }
 
   _renderSaved() {

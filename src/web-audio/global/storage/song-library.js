@@ -1,6 +1,6 @@
 /**
  * Saved songs ("Saved in this browser" in the Songs panel), in the `songs`
- * store of the wam IndexedDB (plan: docs/exec-plans/active/indexeddb-storage.md,
+ * store of the wam IndexedDB (plan: docs/exec-plans/completed/indexeddb-storage.md,
  * step 5). Records: `{ id, name, state, timestamp }`, keyed by id.
  *
  * - Embedded media is kept by reference (`wam-media:<hash>`, see

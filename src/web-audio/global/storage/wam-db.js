@@ -1,6 +1,6 @@
 /**
  * wam-db — the one IndexedDB database for everything big or valuable the
- * browser keeps for wam (plan: docs/exec-plans/active/indexeddb-storage.md).
+ * browser keeps for wam (plan: docs/exec-plans/completed/indexeddb-storage.md).
  *
  * Stores (all with out-of-line keys, so every store has the same API):
  *   autosave  per-tab playground saves + the backup     key "tab:<id>" / "backup"

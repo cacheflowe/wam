@@ -19,7 +19,8 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 ## Plans
 - [exec-plans/roadmap.md](exec-plans/roadmap.md): vision and open backlog
 - [exec-plans/tech-debt-tracker.md](exec-plans/tech-debt-tracker.md)
-- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, IndexedDB storage, jam surfaces)
+- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, jam surfaces)
+- [exec-plans/completed/](exec-plans/completed/): finished plans (percussion variety, undo & sequencer UI, IndexedDB storage)
 
 ## References
 - [references/audio-routing.md](references/audio-routing.md): buses, sidechain
@@ -34,6 +35,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 
 ## Learnings (debugging log)
 [learnings/](learnings/) records hard-won fixes as Symptom → Root cause → Fix. **Read it before debugging; add to it after solving anything non-obvious.**
+- [learnings/browser-storage.md](learnings/browser-storage.md)
 - [learnings/build-and-tooling.md](learnings/build-and-tooling.md)
 - [learnings/testing.md](learnings/testing.md)
 - [learnings/web-audio-dsp.md](learnings/web-audio-dsp.md)

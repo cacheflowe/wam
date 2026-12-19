@@ -130,7 +130,9 @@ tests/                         Vitest suites; tests/setup.js mocks Web Audio
 | Patterns (A, B, … AA), chain, length | Controls (`_patterns`); playback state in its `PatternTrack` | Controls |
 | Volume / pan / mute / solo | `Channel` (rendered by the channel strip) | Controls |
 | FX settings | `FxChain` via `<wam-fx-unit>` | Controls |
-| Song state | Controls `toJSON()`, collected by the app | Autosaved per tab (`playground-autosave.js`), bundled songs, share links |
+| Song state | Controls `toJSON()`, collected by the app | Autosaved per tab (`playground-autosave.js`, IndexedDB), saved songs (`songLibrary`), bundled songs, share links |
+| Embedded media in browser storage | `mediaStore` (`global/storage/media-store.js`) | IndexedDB, by content hash; referenced from saves, inlined on load |
+| User presets | `userPresets` (`global/storage/user-presets.js`) | IndexedDB, per instrument class; synced across tabs |
 | Presets | `src/web-audio/presets/*.json` | Repo |
 | Cross-component / cross-client state | AppStore keys (`store-keys.js`) | Session; optionally synced |
 | `MIDIAccess` | `<wam-midi-input-picker>` (exactly one per page) | Page |
@@ -146,3 +148,4 @@ tests/                         Vitest suites; tests/setup.js mocks Web Audio
 | One clock, time in beats | [DESIGN.md §6](DESIGN.md#6-one-clock-time-in-beats) |
 | All control through element events | [design-docs/event-driven-control.md](design-docs/event-driven-control.md) |
 | Light DOM + CSS custom properties | [DESIGN.md §8](DESIGN.md#8-themeable-light-dom) |
+| One IndexedDB database; media by reference in storage only | [DESIGN.md §11](DESIGN.md#11-browser-storage-one-database-media-by-reference) |

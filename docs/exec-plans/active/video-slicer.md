@@ -154,7 +154,7 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 - **Cue mode** (`cueMode` toggle in the Cues section): turning it on seeds one cue per current slice. Double-click the waveform to add a cue, drag to move, double-click a cue to remove it; **+ CUE** adds one where the picture is now. Pads and step notes read `C1…`. Cues belong to the clip they were set on: loading a different clip starts fresh. Cues past the trim end are kept and come back when the end moves back.
 - **Saved state:** `{ folder, file, fileData?, loopStart?, loopEnd?, slicePoints?, cues? }` plus params (`cueMode`, `slices`, …). Frames are never saved.
 - **Picture:** `<wam-video-surface>` above the waveform (capped at 420 px wide); `ctrl.videoSurface` can be re-parented anywhere.
-- **Big dropped clips (fixed 2026-12-19):** the autosave keeps embedded media in IndexedDB by content hash ([indexeddb-storage.md](indexeddb-storage.md), step 2), so a dropped clip of any size survives a reload, up to the browser's storage quota. The old ~3 MB warning is gone.
+- **Big dropped clips (fixed 2026-12-19):** the autosave keeps embedded media in IndexedDB by content hash ([indexeddb-storage.md](../completed/indexeddb-storage.md), step 2), so a dropped clip of any size survives a reload, up to the browser's storage quota. The old ~3 MB warning is gone.
 
 ## Later
 

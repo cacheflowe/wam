@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Decisions made (2026-12-19). Steps 1–3 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`); the media store wired into the autosave (`global/storage/media-store.js`, `tests/media-store.test.js`); the autosave itself in IndexedDB with a close-time localStorage copy (`app/playground-autosave.js`, `tests/playground-autosave.test.js`). Step 4 built (2026-12-19): user presets (`global/storage/user-presets.js`, `tests/user-presets-store.test.js`). Step 5 built (2026-12-19): saved songs (`global/storage/song-library.js`, `tests/song-library.test.js`). Next: step 6 (usage readout in the Songs panel; `persist()` is already asked on first song save)
+Status: **Completed (2026-12-19).** All seven steps built: `global/storage/wam-db.js` + `storage-info.js` (`tests/wam-db.test.js`), the media store (`media-store.js`, `tests/media-store.test.js`), the autosave in IndexedDB (`app/playground-autosave.js`, `tests/playground-autosave.test.js`), user presets (`user-presets.js`, `tests/user-presets-store.test.js`), saved songs (`song-library.js`, `tests/song-library.test.js`), the Songs panel storage readout, and docs. Living docs: [RELIABILITY.md](../../RELIABILITY.md) *Browser storage*, [DESIGN.md §11](../../DESIGN.md#11-browser-storage-one-database-media-by-reference), [learnings/browser-storage.md](../../learnings/browser-storage.md)
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -10,7 +10,7 @@ Put everything **big or valuable** the browser keeps for wam in one IndexedDB da
 
 - dropped samples, video clips and (later) mic recordings survive a reload whatever their size, instead of hitting the ~5 MB localStorage limit;
 - media is stored once as binary (`Blob`), not as base64 text (~33% bigger) copied into every autosave and saved song;
-- the sample recorder, wave editor and Video Slicer have one place to keep audio / video ([video-slicer.md](video-slicer.md), roadmap *Sample Recorder & Wave Editor Notes*).
+- the sample recorder, wave editor and Video Slicer have one place to keep audio / video ([video-slicer.md](../active/video-slicer.md), roadmap *Sample Recorder & Wave Editor Notes*).
 
 **Not a goal:** moving every setting. Small UI prefs stay in localStorage (see *What stays*).
 
@@ -85,15 +85,17 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 3. *(Built 2026-12-19)* **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
 4. *(Built 2026-12-19)* **Presets move** with migration and the BroadcastChannel message.
 5. *(Built 2026-12-19)* **Saved songs move** from `WamArrangementLibrary`, media pulled out.
-6. **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(decided: first save)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
-7. **Docs:** RELIABILITY (storage, quota, eviction, private browsing), FRONTEND (persistence), BACKEND (`fileData` references), INTEGRATION (song file format unchanged), the Video Slicer plan (embed limit gone), and a learnings entry for anything surprising.
+6. *(Built 2026-12-19)* **Persistence and usage.** Ask for `navigator.storage.persist()` the first time the user saves a song or drops media *(decided: first save)*, and show usage in the Songs panel (e.g. "Using 42 MB of browser storage").
+   *As built:* `songLibrary.save()` asks on every save (`requestPersistentStorage()` asks at most once per page load); the media store asks when new media is stored **only while `navigator.userActivation.isActive`**, so startup migration and background saves never prompt. The Songs panel shows `describeStorage()` (`storage-info.js`) under *Saved in this browser*: "Using 72 KB of browser storage", "(kept)" when persistent, and a tooltip with the quota and whether the browser may clear it; hidden where `estimate()` isn't available. It refreshes with the list (open, save, delete). Usage is the whole site's, not only songs.
+7. *(Built 2026-12-19)* **Docs:** RELIABILITY (storage, quota, eviction, private browsing), FRONTEND (persistence), BACKEND (`fileData` references), INTEGRATION (song file format unchanged), the Video Slicer plan (embed limit gone), and a learnings entry for anything surprising.
 
 ## Risks
 
 - **Eviction.** Without `persist()` granted, browsers may clear site storage under disk pressure, and Safari can clear script-written storage for a site not visited in 7 days (home-screen web apps are exempt). That already applies to localStorage today; `persist()` and the usage readout make it visible. Exported song files stay the real backup.
 - **Private browsing** quotas are small or storage is session-only; failed writes must be reported, never silent (same rule as the autosave today).
 - **Multi-tab upgrades:** an open old tab can block a schema upgrade. Handle `onblocked` / `versionchange` by closing the connection and telling the user to reload the other tab.
-- **Blob support** in IndexedDB is solid in current Chrome, Firefox and Safari, but **[UNVERIFIED]** on the iOS versions we target; check on a device in step 2, with an `ArrayBuffer` fallback if needed.
+- **Blob support:** avoided. Media is stored as an `ArrayBuffer` plus its `data:` header, which every engine clones the same way. Still **[UNVERIFIED]** on an iOS device: private-mode quotas and eviction there.
+- **Firefox prompt for `persist()`:** asked after a song save or a user-driven drop; whether Firefox shows its prompt for a drop (activation from a drag) is **[UNVERIFIED]**.
 
 ## Decisions (Justin, 2026-12-19)
 
