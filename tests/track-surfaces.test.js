@@ -143,5 +143,14 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
 
     stepsBtn.click();
     expect(app._dockSheet.hidden).toBe(true);
+
+    // Auto: full launcher cell in Perform; settings panel shows under the group only while on.
+    const pop = perform.querySelector(".wam-auto-pop");
+    expect(perform.contains(app._autoToggleBtn)).toBe(true);
+    expect(pop.hidden).toBe(true);
+    app._autoToggleBtn.click();
+    expect(pop.hidden).toBe(false);
+    app._autoToggleBtn.click();
+    expect(pop.hidden).toBe(true);
   });
 });

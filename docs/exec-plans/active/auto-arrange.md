@@ -63,7 +63,7 @@ This is separate from [scenes-and-arrangement.md](scenes-and-arrangement.md): no
 
 ## As built (2026-12-17)
 
-- **UI:** a `⚄ Auto` chip in the view bar (shows `· in/total` while on) and a `⚙` chip that opens a native popover: Every 2 / 4 / 8 / 16 bars, Density slider, Energy curve, Seed + `🎲 Reroll`.
+- **UI:** an `Auto` launcher in the toolbar's Perform group (moved from the view bar 2026-12-19) (shows `· in/total` while on); while on, its settings show inline under the Perform group (accent border, flashes on open): Every 2 / 4 / 8 / 16 bars, Density slider, Energy curve, Seed + `🎲 Reroll`.
 - **Timing:** the next phrase is planned at the start of the phrase's last bar, so tracks about to come in (green) or drop out (amber) blink on their left edge (`[data-auto-next]`); the plan is applied on the boundary.
 - **Applying:** `setSceneSilent(on, { quiet: true })`, which doesn't fire a change event, so Auto never marks the song "(edited)" or triggers autosave.
 - **Mute:** pressing Mute on a track Auto has out brings it back in (existing scene-silent behaviour); press again to mute and keep it out.

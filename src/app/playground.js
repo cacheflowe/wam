@@ -749,13 +749,16 @@ export default class PlaygroundApp extends HTMLElement {
         background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap; display: inline-flex; align-items: center; gap: .35em;
       }
       .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
-      .wam-view-chip.wam-auto-gear { padding: 0 6px; margin-left: -3px; }
       .wam-auto-pop {
-        position: fixed; inset: auto; margin: 0; min-width: 220px; padding: 10px 12px;
+        grid-column: 1 / -1; margin: 2px 0; padding: 8px 10px;
         background: var(--wam-bg-panel, #15151f); color: var(--wam-text-primary, #cfcff0);
-        border: 1px solid var(--wam-ui-accent-border, #9b8dff); border-radius: 6px;
-        font: .8rem/1.3 "IBM Plex Mono", var(--wam-font-mono, monospace);
+        border: 1px solid var(--wam-ui-accent-border, #9b8dff); border-radius: var(--wam-radius-section, 6px);
+        font: .76rem/1.3 "IBM Plex Mono", var(--wam-font-mono, monospace);
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
       }
+      .wam-auto-pop[hidden] { display: none; }
+      .wam-auto-pop .wam-auto-row { margin-bottom: 0; }
+      .wam-auto-pop .wam-auto-help { flex-basis: 100%; max-width: none; }
       .wam-auto-pop-title { font-weight: 600; margin-bottom: 8px; }
       .wam-auto-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
       .wam-auto-help { opacity: .6; font-size: .72rem; max-width: 24em; }
@@ -1078,6 +1081,7 @@ export default class PlaygroundApp extends HTMLElement {
       const g = document.createElement("div");
       g.className = "wam-tool-group";
       g.dataset.toolGroup = key;
+      if (key === "perform") this._performGroup = g;
       const h = document.createElement("span");
       h.className = "wam-tool-group-label";
       h.textContent = label;
@@ -1715,8 +1719,10 @@ export default class PlaygroundApp extends HTMLElement {
       "Auto-arrange: every few bars some tracks drop out and come back, like a song (drums mostly stay)",
       () => this.toggleAutoArrange(),
     );
-    this._autoSettingsBtn = mkViewToggle("auto-settings", icon("settings"), "Auto-arrange settings", () => this._toggleAutoSettings());
-    this._autoSettingsBtn.classList.add("wam-auto-gear");
+    // Auto-arrange lives in the toolbar's Perform group; while it's on, its settings
+    // show as a full-width panel under the group (highlighted border, no separate gear).
+    this._autoToggleBtn.className = "wam-launcher";
+    this._performGroup?.append(this._autoToggleBtn, this._buildAutoSettings());
     this._mixerToggleBtn = mkViewToggle(
       "mixer",
       iconLabel("sliders-horizontal", "Mixer"),
@@ -2195,7 +2201,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._syncAutoArrangeUI();
   }
 
-  /** View-bar chip (on / tracks in) and the settings popover values. */
+  /** Perform-group Auto launcher (on / tracks in) and the settings popover values. */
   _syncAutoArrangeUI() {
     const aa = this._autoArr;
     const btn = this._autoToggleBtn;
@@ -2214,6 +2220,10 @@ export default class PlaygroundApp extends HTMLElement {
     }
     const pop = this._autoSettingsPop;
     if (pop) {
+      if (pop.hidden === aa.on) {
+        pop.hidden = !aa.on;
+        if (aa.on) flashPanel(pop);
+      }
       pop.querySelector("[data-auto-bars]").value = String(aa.bars);
       const dens = pop.querySelector("[data-auto-density]");
       if (dens && dens.value !== aa.density) dens.value = aa.density;
@@ -2222,13 +2232,13 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
-  /** Settings popover: phrase length, density, energy curve, seed / reroll. */
-  _toggleAutoSettings() {
-    if (!this._autoSettingsPop) {
+  /** Inline Auto settings panel (shown while Auto is on): phrase length, density, energy curve, seed / reroll. */
+  _buildAutoSettings() {
+    {
       const aa = this._autoArr;
       const pop = document.createElement("div");
       pop.className = "wam-auto-pop";
-      pop.setAttribute("popover", "auto");
+      pop.hidden = true;
       pop.innerHTML = /* html */ `
         <div class="wam-auto-pop-title">${iconLabel("dice-5", "Auto-arrange")}</div>
         <label class="wam-auto-row">Every
@@ -2253,16 +2263,9 @@ export default class PlaygroundApp extends HTMLElement {
         this._clearAutoNext();
         toast(`New arrangement #${aa.seed}`);
       });
-      document.body.appendChild(pop);
       this._autoSettingsPop = pop;
+      return pop;
     }
-    const pop = this._autoSettingsPop;
-    if (pop.matches?.(":popover-open")) return pop.hidePopover?.();
-    this._syncAutoArrangeUI();
-    pop.showPopover?.();
-    const r = this._autoSettingsBtn.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8))}px`;
-    pop.style.top = `${r.bottom + 4}px`;
   }
 
   /** Song load: Auto settings come from the song (off when it has none). */
