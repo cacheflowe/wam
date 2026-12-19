@@ -1999,11 +1999,19 @@ export default class PlaygroundApp extends HTMLElement {
     };
 
     // Panels that take the drop themselves (Video Slicer, slicer stages) show their own highlight.
-    const ownDropTarget = (el) => !!el?.closest?.("wam-video-slicer-controls, .wam-slicer-stage");
+    // Only when they take what's being dragged: a Video Slicer takes video, a Break Slicer stage audio.
+    // Mid-drag the files aren't readable, but each item's MIME type is (empty = unknown, treated as video
+    // like the panel's own check).
+    const ownDropTarget = (el, dt) => {
+      const types = [...(dt?.items ?? [])].filter((it) => it.kind === "file").map((it) => it.type || "");
+      if (el?.closest?.("wam-video-slicer-controls")) return types.some((t) => !t || t.startsWith("video/"));
+      if (el?.closest?.(".wam-slicer-stage")) return types.some((t) => t.startsWith("audio/"));
+      return false;
+    };
     const onDragEnter = (e) => {
       if (!hasFiles(e.dataTransfer)) return;
       dragDepth += 1;
-      overlay.hidden = ownDropTarget(e.target);
+      overlay.hidden = ownDropTarget(e.target, e.dataTransfer);
     };
     const onDragOver = (e) => {
       if (!hasFiles(e.dataTransfer)) return;
