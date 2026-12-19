@@ -43,5 +43,7 @@ describe("dev video library", () => {
   it("embeds clips with a video MIME type", () => {
     expect(mimeTypeForAudio("_assets/video/x.mp4")).toBe("video/mp4");
     expect(mimeTypeForAudio("_assets/video/x.mov")).toBe("video/quicktime");
+    expect(mimeTypeForAudio("D:\\wam\\_assets\\video\\x.webm")).toBe("video/webm");
+    expect(mimeTypeForAudio("_assets/samples/09-breaks/x.webm")).toBe("audio/webm");
   });
 });

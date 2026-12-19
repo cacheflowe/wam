@@ -30,6 +30,7 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 
 ## Where a loaded file lives
 
+- **In the dev library (Video Slicer, dev server):** **TO LIBRARY** (shown while the clip is embedded) writes the clip into `_assets/video/` and switches the track to that library file, so the song stops embedding it. Saving the song to the repo or building embeds it again (`wam-song-samples.js`), like any library sample. Same name and bytes reuse the file; a different file gets `-2`, `-3`, …
 - **In the song.** A dropped / pasted / LOAD-picked file is embedded in the instrument's state as `fileData` (a base64 `data:` URL) next to `{ folder, file }`. Song downloads and share links come from the live state, so they carry the file inline and open anywhere.
 - **In the browser.** The autosave and saved songs keep each embedded file once in the `wam` IndexedDB (`media` store, keyed by content hash) and store only a `wam-media:<hash>` reference, so big clips don't bloat every save. Loading inlines the references again. The Songs panel shows how much browser storage is used.
 - Frames and decoded audio are never saved; they're rebuilt when the clip loads.
@@ -42,6 +43,7 @@ Files: audio is `.wav .mp3 .ogg .flac` or any `audio/*` type (`isAudioFile`, [gl
 | Panel drop for every sample instrument | `wirePanelFileDrop` / `dragCarries` in [ui/file-drop.js](../../src/web-audio/ui/file-drop.js); each Controls' `loadDroppedFile(file)` (Sampler, Loop Player, Break Slicer `_wirePanelDrop`, Video Slicer override) |
 | Video Slicer LOAD, clip load, decode progress | `_buildLoadButton`, `loadDroppedClip`, `_reportDecodeProgress` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `progress` on [ui/video-surface.js](../../src/web-audio/ui/video-surface.js) |
 | Embedding a file in the picker | `SampleFolderPicker.loadEmbedded` ([ui/sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) → `loadEmbeddedSample` |
+| Save a dropped clip to the dev library | `saveClipToLibrary` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js), [global/media-library.js](../../src/web-audio/global/media-library.js), [vite-plugins/wam-media-store.js](../../vite-plugins/wam-media-store.js); `rekeySample` in [global/sample-folders.js](../../src/web-audio/global/sample-folders.js) |
 | Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
 | Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
 | Media references in browser storage | [global/storage/media-store.js](../../src/web-audio/global/storage/media-store.js) |

@@ -10,6 +10,7 @@ import { createSection, createCtrl } from "../ui/controls-base.js";
 import "../ui/video-surface.js";
 import { setIcon } from "../ui/icons.js";
 import { isVideoFile, wirePanelFileDrop } from "../ui/file-drop.js";
+import { canWriteMediaLibrary, saveVideoToLibrary } from "../global/media-library.js";
 import presetData from "../presets/video-slicer.json" with { type: "json" };
 
 const MIN_GAP = 0.005; // smallest piece, as a fraction of the clip (matches the Break Slicer)
@@ -137,6 +138,13 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Couldn't load the clip (${res.status}).`);
     return res.arrayBuffer();
+  }
+
+  /** The clip moved to a new key (saved to the library): its cues go with it. */
+  rekeySample(oldKey, newKey, opts) {
+    const moved = super.rekeySample?.(oldKey, newKey, opts) ?? false;
+    if (moved && this._cuesKey === oldKey) this._cuesKey = newKey;
+    return moved;
   }
 
   /** Decoded frames are big: keep only the active clip's. */
@@ -513,6 +521,7 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
       this._statusEl.hidden = level !== "warn" || !msg;
     }
     if (this._waveEmpty && level === "error") this._waveEmpty.textContent = msg;
+    this._refreshLibraryButton();
   }
 
   /** LOAD: pick a video file from disk (works on phones, where dragging files isn't possible). */
@@ -537,6 +546,75 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
       if (file) await this.loadDroppedClip(file);
     });
     row.append(btn, input);
+    if (canWriteMediaLibrary()) this._buildLibraryButton(row);
+  }
+
+  /**
+   * Dev server only: TO LIBRARY writes the dropped clip into `_assets/video/` and
+   * switches the track to that library file, so the song stops embedding it
+   * (saving a song to the repo or building embeds `_assets/...` files again).
+   * Shown while the active clip is an embedded one.
+   */
+  _buildLibraryButton(row) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wam-wave-btn";
+    btn.setAttribute("data-video-to-library", "");
+    setIcon(btn, "arrow-down", "TO LIBRARY");
+    btn.setAttribute(
+      "data-tooltip",
+      "Save this clip into _assets/video/ (dev server) and use it from there. The song stops embedding it; saving the song to the repo embeds it again.",
+    );
+    btn.hidden = true;
+    btn.addEventListener("click", () => this.saveClipToLibrary());
+    this._libraryBtn = btn;
+    row.append(btn);
+  }
+
+  _refreshLibraryButton() {
+    const btn = this._libraryBtn;
+    if (!btn) return;
+    const inst = this._instrument;
+    const key = inst?.activeSampleKey;
+    btn.hidden = !(key && inst.getSampleDataUri?.(key) && inst.clipStatus?.level !== "loading");
+  }
+
+  /**
+   * Save the active embedded clip into the dev library and switch the track to it
+   * (no re-decode: the decoded clip moves to the library key). Fires a bubbling
+   * `wam-media-library-changed` `{ file, name, reused }` so the app re-reads the library.
+   * @returns {Promise<{ file: string, name: string, reused: boolean } | null>}
+   */
+  async saveClipToLibrary() {
+    const inst = this._instrument;
+    const oldKey = inst?.activeSampleKey;
+    const dataUri = oldKey ? inst.getSampleDataUri(oldKey) : null;
+    if (!dataUri) return null;
+    let name = sampleBasename(oldKey) || "clip.mp4";
+    if (!isVideoFile({ name })) name += /^data:video\/webm/.test(dataUri) ? ".webm" : /^data:video\/quicktime/.test(dataUri) ? ".mov" : ".mp4";
+    const btn = this._libraryBtn;
+    if (btn) btn.disabled = true;
+    try {
+      const saved = await saveVideoToLibrary(name, decodeDataUri(dataUri));
+      if (inst.activeSampleKey !== oldKey) return null; // the clip changed while saving
+      inst.rekeySample(oldKey, saved.file);
+      const picker = this._picker;
+      if (picker) {
+        picker.pending = { folder: "video", file: saved.file, fileData: null };
+        picker._ensureOption(saved.file);
+        picker.fileSelect.value = saved.file;
+        [...picker.fileSelect.options].filter((o) => o.value === oldKey).forEach((o) => o.remove());
+      }
+      this._emitChange();
+      this.dispatchEvent(new CustomEvent("wam-media-library-changed", { bubbles: true, composed: true, detail: saved }));
+      return saved;
+    } catch (err) {
+      this._renderClipStatus({ level: "warn", message: err?.message || String(err) });
+      return null;
+    } finally {
+      if (btn) btn.disabled = false;
+      this._refreshLibraryButton();
+    }
   }
 
   /** A video dropped anywhere on the panel replaces the clip; audio falls through to the page. */

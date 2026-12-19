@@ -1,6 +1,7 @@
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import react from "@vitejs/plugin-react";
 import { wgslVitePlugin } from "@vgpu/wgsl/loader-vite";
+import wamMediaStore from "./vite-plugins/wam-media-store.js";
 import wamPresetStore from "./vite-plugins/wam-preset-store.js";
 import wamSampleLibrary from "./vite-plugins/wam-sample-library.js";
 import wamSongStore from "./vite-plugins/wam-song-store.js";
@@ -32,6 +33,7 @@ export default {
     wgslVitePlugin(),
     wamPresetStore(),
     wamSongStore(),
+    wamMediaStore(),
     wamSongMeta(),
     wamSampleLibrary(),
     wamSongSamples(),

@@ -232,6 +232,28 @@ const catalogMethods = {
     return this.selectSample(key);
   },
 
+  /**
+   * Move a decoded sample to a new key without decoding again (an embedded file
+   * was saved to the library: same audio, now a library URL with no data URI).
+   * The new key becomes active if the old one was.
+   */
+  rekeySample(oldKey, newKey, { label = null } = {}) {
+    if (!oldKey || !newKey || oldKey === newKey) return false;
+    const decoded = this._samples.get(oldKey);
+    const prev = this._catalog.get(oldKey);
+    if (!decoded && !prev) return false;
+    if (decoded) {
+      this._samples.delete(oldKey);
+      this._samples.set(newKey, decoded);
+    }
+    this._catalog.delete(oldKey);
+    this._catalog.set(newKey, { url: newKey, label: label || prev?.label || labelForSample(newKey) });
+    const i = this._sampleKeys.indexOf(oldKey);
+    if (i >= 0) this._sampleKeys[i] = newKey;
+    if (this._activeSampleKey === oldKey) this._activeSampleKey = newKey;
+    return true;
+  },
+
   /** Step -1 / +1 through the active folder (wraps). */
   stepSample(dir = 1) {
     const n = this._sampleKeys.length;

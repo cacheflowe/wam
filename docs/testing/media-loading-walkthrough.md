@@ -15,13 +15,14 @@ Checks for the file loading paths in [references/loading-media.md](../references
 7. **Progress.** Drop a long clip (15–30 s): "Decoding clip… N%" and a bar along the bottom of the picture count up, then disappear.
 8. **Limits.** Drop a clip over 20 s or 8 MB: it loads with a warning. Over 30 s or 48 MB: refused, with a message over the picture; the previous clip stays.
 9. **Saving.** After loading a dropped clip: reload the page, the clip comes back. Save the song to the Songs panel, load another song, load it back: the clip is there. Download the song JSON and open it in another browser: the clip is there.
-10. **Share link.** Share a song with a small dropped clip (under ~1 MB) and open the link in a new window. Then try one with a big clip and note whether the link copies and opens at all (the whole song, media included, is in the URL; a long clip may be too long for a URL).
-11. **Undo.** After a page drop adds a track, undo removes it (check the toast / undo bus); after a paste into an existing Video Slicer, note whether undo restores the previous clip (it may not; see the improvements list).
+10. **TO LIBRARY (dev server).** Drop a clip on a Video Slicer, add a cue, click TO LIBRARY: a toast names `_assets/video/<name>`, the file is there, the Clip dropdown shows it in the Video folder, the cue is kept, the button hides. Reload: the clip comes back from the library. Do it again with the same file: "Already in the library". A different file with the same name: saved as `<name>-2`. Save the song to the repo: its JSON has the clip as `fileData` again.
+11. **Share link.** Share a song with a small dropped clip (under ~1 MB) and open the link in a new window. Then try one with a big clip and note whether the link copies and opens at all (the whole song, media included, is in the URL; a long clip may be too long for a URL).
+12. **Undo.** After a page drop adds a track, undo removes it (check the toast / undo bus); after a paste into an existing Video Slicer, note whether undo restores the previous clip (it may not; see the improvements list).
 
 ## Phone / tablet
 
-12. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip loads (HEVC MOV may fail on some devices; note which).
-13. Paste and drop aren't expected to work on phones; LOAD is the path.
+13. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip loads (HEVC MOV may fail on some devices; note which).
+14. Paste and drop aren't expected to work on phones; LOAD is the path.
 
 ## Report back
 

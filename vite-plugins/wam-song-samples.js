@@ -159,6 +159,8 @@ const AUDIO_MIME_BY_EXT = {
  */
 export function mimeTypeForAudio(filePath) {
   const ext = path.extname(String(filePath ?? "")).toLowerCase();
+  // .webm is audio or video: a clip in the video library (`_assets/video/…`) is video.
+  if (ext === ".webm" && /(^|[\\/])_assets[\\/]video[\\/]/i.test(String(filePath))) return "video/webm";
   return AUDIO_MIME_BY_EXT[ext] || "application/octet-stream";
 }
 
