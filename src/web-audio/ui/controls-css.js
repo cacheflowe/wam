@@ -98,6 +98,27 @@ export function injectControlsCSS() {
       background: var(--wam-bg-section, rgba(255, 255, 255, 0.02));
     }
     .wam-section[hidden] { display: none !important; }
+    @keyframes wam-panel-flash {
+      0% {
+        border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+        box-shadow: inset 0 0 0 1.5px var(--slider-accent, var(--wam-accent-default, #0f0)),
+                    0 0 12px color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 45%, transparent);
+      }
+      25% {
+        border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
+        box-shadow: inset 0 0 0 1.5px var(--slider-accent, var(--wam-accent-default, #0f0)),
+                    0 0 10px color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 35%, transparent);
+      }
+      100% {
+        box-shadow: inset 0 0 0 0 transparent, 0 0 0 transparent;
+      }
+    }
+    .wam-panel-flash {
+      animation: wam-panel-flash 700ms ease-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wam-panel-flash { animation: none; }
+    }
     .wam-section:has(.wam-curate-panel:not([hidden])) { flex: 1 1 100%; }
     .wam-section > .wam-title {
       display: flex;

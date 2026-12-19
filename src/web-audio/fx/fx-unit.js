@@ -28,7 +28,7 @@ import "../ui/instrument-source-picker.js";
 import { FxChain, FX_DEFAULTS } from "./fx-chain.js";
 import { undoHistory } from "../global/undo-history.js";
 import { recordAction } from "../global/undo-recorder.js";
-import { injectControlsCSS, createSection, createCtrl, enumStack } from "../ui/controls-factory.js";
+import { injectControlsCSS, createSection, createCtrl, enumStack, flashPanel } from "../ui/controls-factory.js";
 
 const EQ_MIN_HZ = 20;
 const EQ_MAX_HZ = 20000;
@@ -471,15 +471,17 @@ export default class WebAudioFxUnit extends HTMLElement {
     return !!entry && !entry.el.hidden;
   }
 
-  setStageOpen(id, open) {
+  setStageOpen(id, open, { flash = false } = {}) {
     const entry = this._stages.get(id);
     if (!entry) return;
     const isOpen = !!open;
+    const wasHidden = entry.el.hidden;
     entry.el.hidden = !isOpen;
     entry.btn.toggleAttribute("data-open", isOpen);
     entry.btn.setAttribute("aria-expanded", String(isOpen));
     this._syncFxAllBtn();
     if (id === "eq" && isOpen) this._drawEqGraph();
+    if (flash && isOpen && wasHidden) flashPanel(entry.el);
   }
 
   _syncFxAllBtn() {
@@ -489,9 +491,9 @@ export default class WebAudioFxUnit extends HTMLElement {
     this._fxAllBtn.setAttribute("aria-expanded", String(allOpen));
   }
 
-  setAllStagesOpen(open) {
+  setAllStagesOpen(open, { flash = false } = {}) {
     for (const id of this._stages.keys()) {
-      this.setStageOpen(id, open);
+      this.setStageOpen(id, open, { flash });
     }
     this._syncStageIndicators();
     this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
@@ -652,7 +654,7 @@ export default class WebAudioFxUnit extends HTMLElement {
         btn.textContent = label;
         btn.title = `Show / hide ${label} FX controls`;
         btn.addEventListener("click", () => {
-          this.setStageOpen(id, !this.isStageOpen(id));
+          this.setStageOpen(id, !this.isStageOpen(id), { flash: true });
           this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
         });
         barCtrls.appendChild(btn);
@@ -1158,7 +1160,7 @@ export default class WebAudioFxUnit extends HTMLElement {
     allBtn.title = "Show or hide all FX stages";
     allBtn.addEventListener("click", () => {
       const allOpen = [...this._stages.values()].every((s) => !s.el.hidden);
-      this.setAllStagesOpen(!allOpen);
+      this.setAllStagesOpen(!allOpen, { flash: true });
     });
     barCtrls.appendChild(allBtn);
     this._fxAllBtn = allBtn;

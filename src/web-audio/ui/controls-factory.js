@@ -502,3 +502,28 @@ export function createChannelStrip(
     },
   };
 }
+
+const _flashTimers = new WeakMap();
+
+/**
+ * Briefly flash a highlighted accent border on a panel or sub-panel when the
+ * user toggles it open, then remove the animation class cleanly.
+ */
+export function flashPanel(el) {
+  if (!el || !el.classList) return;
+  const prev = _flashTimers.get(el);
+  if (prev) clearTimeout(prev);
+  el.classList.remove("wam-panel-flash");
+  void el.offsetWidth;
+  el.classList.add("wam-panel-flash");
+  const clear = () => {
+    const t = _flashTimers.get(el);
+    if (t) {
+      clearTimeout(t);
+      _flashTimers.delete(el);
+    }
+    el.classList.remove("wam-panel-flash");
+  };
+  el.addEventListener("animationend", clear, { once: true });
+  _flashTimers.set(el, setTimeout(clear, 750));
+}

@@ -1,6 +1,6 @@
 import "./slider.js";
 import "./instrument-scope.js";
-import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, enumStack, injectControlsCSS } from "./controls-factory.js";
+import { CHANNEL_STRIP_COLLAPSED_DEFAULT, createChannelStrip, createCtrl, createSection, enumStack, flashPanel, injectControlsCSS } from "./controls-factory.js";
 import { Channel } from "../global/channel.js";
 import { PatternTrack } from "../global/pattern-track.js";
 import { applyInputLearnMixin, injectInputLearnCSS, INPUT_LEARN_GESTURES_ENABLED } from "./input-learn.js";
@@ -342,21 +342,45 @@ export class WebAudioControlsBase extends HTMLElement {
       const nowHidden = this._seqSection.hasAttribute("data-hidden");
       this._seqSection.toggleAttribute("data-hidden", !nowHidden);
       this._seqBtn.toggleAttribute("data-active", nowHidden);
-      if (nowHidden) focusIfOpening();
+      if (nowHidden) {
+        focusIfOpening();
+        flashPanel(this._seqSection);
+      }
       syncCollapsed();
       this._emitChange();
     });
     this._ctrlBtn.addEventListener("click", () => {
       const opening = this._topSection.hasAttribute("data-hide-ctrl");
       this._applyTopSectionPart("ctrl", opening);
-      if (opening) focusIfOpening();
+      if (opening) {
+        focusIfOpening();
+        if (this._ctrlBar) {
+          flashPanel(this._ctrlBar);
+          for (const { el } of this._ctrlStages.values()) {
+            if (!el.hidden) flashPanel(el);
+          }
+        } else {
+          flashPanel(this._topSection);
+        }
+      }
       syncCollapsed();
       this._emitChange();
     });
     this._fxBtn.addEventListener("click", () => {
       const opening = this._topSection.hasAttribute("data-hide-fx");
       this._applyTopSectionPart("fx", opening);
-      if (opening) focusIfOpening();
+      if (opening) {
+        focusIfOpening();
+        const fxBar = this._fxUnit?.querySelector?.("[data-fx-bar]");
+        if (fxBar) {
+          flashPanel(fxBar);
+          for (const { el } of this._fxUnit?._stages?.values() ?? []) {
+            if (!el.hidden) flashPanel(el);
+          }
+        } else {
+          flashPanel(this._fxUnit ?? this._topSection);
+        }
+      }
       syncCollapsed();
       this._emitChange();
     });
@@ -364,7 +388,10 @@ export class WebAudioControlsBase extends HTMLElement {
       if (!this._scope) return;
       const opening = !this._scope.open;
       this._applyTopSectionPart("scope", opening);
-      if (opening) focusIfOpening();
+      if (opening) {
+        focusIfOpening();
+        flashPanel(this._scopeSection);
+      }
       syncCollapsed();
       this._emitChange();
     });
@@ -410,7 +437,7 @@ export class WebAudioControlsBase extends HTMLElement {
       btn.dataset.ctrlStage = id;
       btn.textContent = title;
       btn.setAttribute("data-tooltip", `Show or hide ${title} controls`);
-      btn.addEventListener("click", () => this.setCtrlSectionOpen(id, !this.isCtrlSectionOpen(id)));
+      btn.addEventListener("click", () => this.setCtrlSectionOpen(id, !this.isCtrlSectionOpen(id), { flash: true }));
       barCtrl.appendChild(btn);
       this._ctrlStages.set(id, { el: sec, btn });
     }
@@ -423,7 +450,7 @@ export class WebAudioControlsBase extends HTMLElement {
     allBtn.setAttribute("data-tooltip", "Show or hide all instrument control sections");
     allBtn.addEventListener("click", () => {
       const allOpen = [...this._ctrlStages.values()].every((s) => !s.el.hidden);
-      this.setAllCtrlSectionsOpen(!allOpen);
+      this.setAllCtrlSectionsOpen(!allOpen, { flash: true });
     });
     barCtrl.appendChild(allBtn);
 
@@ -446,20 +473,24 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlAllBtn.toggleAttribute("data-open", allOpen);
   }
 
-  setCtrlSectionOpen(id, open) {
+  setCtrlSectionOpen(id, open, { flash = false } = {}) {
     const entry = this._ctrlStages?.get(id);
     if (!entry) return;
+    const wasHidden = entry.el.hidden;
     entry.el.hidden = !open;
     entry.btn.toggleAttribute("data-open", !!open);
     this._syncCtrlAllBtn();
     this._masonry.schedule();
+    if (flash && open && wasHidden) flashPanel(entry.el);
   }
 
-  setAllCtrlSectionsOpen(open) {
+  setAllCtrlSectionsOpen(open, { flash = false } = {}) {
     if (!this._ctrlStages) return;
     for (const { el, btn } of this._ctrlStages.values()) {
+      const wasHidden = el.hidden;
       el.hidden = !open;
       btn.toggleAttribute("data-open", !!open);
+      if (flash && open && wasHidden) flashPanel(el);
     }
     this._syncCtrlAllBtn();
     this._masonry.schedule();
@@ -498,7 +529,7 @@ export class WebAudioControlsBase extends HTMLElement {
       btn.dataset.seqStage = id;
       btn.textContent = title;
       btn.setAttribute("data-tooltip", `Show or hide ${title} controls`);
-      btn.addEventListener("click", () => this.setSeqSectionOpen(id, !this.isSeqSectionOpen(id)));
+      btn.addEventListener("click", () => this.setSeqSectionOpen(id, !this.isSeqSectionOpen(id), { flash: true }));
       barCtrl.appendChild(btn);
       this._seqStages.set(id, { el: sec, btn });
     }
@@ -511,7 +542,7 @@ export class WebAudioControlsBase extends HTMLElement {
     allBtn.setAttribute("data-tooltip", "Show or hide all sequence sections");
     allBtn.addEventListener("click", () => {
       const allOpen = [...this._seqStages.values()].every((s) => !s.el.hidden);
-      this.setAllSeqSectionsOpen(!allOpen);
+      this.setAllSeqSectionsOpen(!allOpen, { flash: true });
     });
     barCtrl.appendChild(allBtn);
     this._seqBar = bar;
@@ -539,20 +570,24 @@ export class WebAudioControlsBase extends HTMLElement {
     this._seqAllBtn.toggleAttribute("data-open", allOpen);
   }
 
-  setSeqSectionOpen(id, open) {
+  setSeqSectionOpen(id, open, { flash = false } = {}) {
     const entry = this._seqStages?.get(id);
     if (!entry) return;
+    const wasHidden = entry.el.hidden;
     entry.el.hidden = !open;
     entry.btn.toggleAttribute("data-open", !!open);
     this._syncSeqAllBtn();
     this._masonry.schedule();
+    if (flash && open && wasHidden) flashPanel(entry.el);
   }
 
-  setAllSeqSectionsOpen(open) {
+  setAllSeqSectionsOpen(open, { flash = false } = {}) {
     if (!this._seqStages) return;
     for (const { el, btn } of this._seqStages.values()) {
+      const wasHidden = el.hidden;
       el.hidden = !open;
       btn.toggleAttribute("data-open", !!open);
+      if (flash && open && wasHidden) flashPanel(el);
     }
     this._syncSeqAllBtn();
     this._masonry.schedule();
