@@ -60,7 +60,7 @@ Raw `wam-midi-message` still broadcasts, so device-specific listeners (LED templ
 - **Driver:** `midi/launchpad-sequencer.js` (`launchpadSequencer`).
   - STEPS mode shows 4 instruments × 2 rows of steps, with side buttons for focus and mute (hold = momentary solo). JAM mode gives each instrument a 2×2 pad.
   - It diffs LEDs per frame. The app calls `setInstrumentsProvider()`, `start()`, `adoptAccess()` and `requestRefresh()` on add/remove.
-- **On-screen mirror:** `<wam-sequencer-overview>` (`el.driver = launchpadSequencer`) repaints via `driver.subscribe(fn)` and works with no device.
+- **On-screen mirror:** `<wam-sequencer-overview>` (`el.driver = launchpadSequencer`) repaints via `driver.subscribe(fn)` and works with no device. Its Steps / Jam bodies are the standalone `<wam-step-matrix>` and `<wam-jam-pads>` (`ui/step-matrix.js`, `ui/jam-pads.js`), also used by the playground's Pads / Steps dock sheets. Change them there, not in the overview.
 
 ## Launchkey Mini MK3
 

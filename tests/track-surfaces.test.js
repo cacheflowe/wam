@@ -1,0 +1,147 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { LaunchpadSequencer } from "../src/web-audio/midi/launchpad-sequencer.js";
+import "../src/web-audio/ui/sequencer-overview.js";
+import "../src/web-audio/instruments/registry.js";
+import "../src/app/playground.js";
+import { isDrumTrack } from "../src/web-audio/ui/track-surface.js";
+
+const press = (el) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+
+function track(title, { len = 16, role = null, slots = 1, seq = true } = {}) {
+  const t = Object.assign(new EventTarget(), {
+    trackTitle: title,
+    color: "#f50",
+    muted: false,
+    soloed: false,
+    focused: false,
+    collapsed: true,
+    _instrument: role ? { patternRole: role } : null,
+    sequencer: seq
+      ? { steps: Array.from({ length: len }, (_, i) => ({ active: i === len - 1 })), pageOffset: 0, toggleStep: vi.fn() }
+      : null,
+    jam: vi.fn(),
+    toggleMute() {
+      this.muted = !this.muted;
+    },
+  });
+  if (slots > 1) {
+    t.jamSlotCount = slots;
+    t.jamSlotLabels = ["S1", "S5", "S9", "S13"];
+    t.jamSlot = vi.fn();
+  }
+  return t;
+}
+
+function driverWith(tracks) {
+  const lp = new LaunchpadSequencer(new EventTarget());
+  lp.setInstrumentsProvider(() => tracks);
+  return lp;
+}
+
+describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("stacks every bar of a 64-step pattern and toggles absolute steps", () => {
+    const long = track("Bass", { len: 64 });
+    long.sequencer.pageOffset = 32; // its step grid shows bar 3
+    const short = track("Kick", { len: 16, role: "kick" });
+    const el = document.createElement("wam-step-matrix");
+    el.driver = driverWith([long, short]);
+    document.body.appendChild(el);
+
+    const rows = el.querySelectorAll(".wam-so-row");
+    const bars = rows[0].querySelectorAll(".wam-so-steps");
+    expect(bars).toHaveLength(4);
+    expect(rows[0].querySelectorAll(".wam-so-cell")).toHaveLength(64);
+    expect(rows[1].querySelectorAll(".wam-so-steps")).toHaveLength(1);
+    expect(bars[2].hasAttribute("data-page-bar")).toBe(true);
+    expect(rows[0].querySelector('[data-step="63"]').hasAttribute("data-on")).toBe(true);
+
+    press(rows[0].querySelector('[data-step="40"]'));
+    expect(long.sequencer.toggleStep).toHaveBeenCalledWith(40);
+  });
+
+  it("rebuilds a row's bars when its pattern length changes", () => {
+    const t = track("Bass", { len: 16 });
+    const lp = driverWith([t]);
+    const el = document.createElement("wam-step-matrix");
+    el.driver = lp;
+    document.body.appendChild(el);
+    expect(el.querySelectorAll(".wam-so-steps")).toHaveLength(1);
+    t.sequencer.steps = Array.from({ length: 32 }, () => ({ active: false }));
+    el.render();
+    expect(el.querySelectorAll(".wam-so-steps")).toHaveLength(2);
+  });
+
+  it("jam pads: All shows every track; Drums shows only drum tracks with slicer slots as full pads", () => {
+    const kick = track("Kick", { role: "kick" });
+    const bass = track("Bass", { role: "bass" });
+    const slicer = track("Slicer", { role: "slicer", slots: 4 });
+    const el = document.createElement("wam-jam-pads");
+    el.setAttribute("tabs", "");
+    el.driver = driverWith([kick, bass, slicer]);
+    document.body.appendChild(el);
+
+    expect(el.querySelectorAll(".wam-so-pad")).toHaveLength(3);
+    expect(el.querySelectorAll(".wam-so-subpad")).toHaveLength(4);
+
+    press(el.querySelector('[data-jam-mode="drums"]'));
+    expect(el.mode).toBe("drums");
+    const pads = el.querySelectorAll(".wam-so-pad");
+    expect(pads).toHaveLength(5); // kick + 4 slicer slots
+    expect([...pads].map((p) => p.textContent)).toEqual(["Kick", "Slicer · S1", "Slicer · S5", "Slicer · S9", "Slicer · S13"]);
+
+    press(pads[3]);
+    expect(slicer.jamSlot).toHaveBeenCalledWith(2);
+    press(pads[0]);
+    expect(kick.jam).toHaveBeenCalled();
+  });
+
+  it("classifies drum tracks by pattern role", () => {
+    expect(isDrumTrack(track("K", { role: "kick" }))).toBe(true);
+    expect(isDrumTrack(track("H", { role: "hat" }))).toBe(true);
+    expect(isDrumTrack(track("B", { role: "bass" }))).toBe(false);
+  });
+
+  it("the Launchpad panel hosts both surfaces and swaps them by mode", () => {
+    const lp = driverWith([track("Kick", { role: "kick", len: 32 })]);
+    const el = document.createElement("wam-sequencer-overview");
+    el.driver = lp;
+    document.body.appendChild(el);
+    const matrix = el.querySelector("wam-step-matrix");
+    const pads = el.querySelector("wam-jam-pads");
+    expect(matrix.hidden).toBe(false);
+    expect(pads.hidden).toBe(true);
+    expect(matrix.querySelectorAll(".wam-so-steps")).toHaveLength(2);
+
+    press(el.querySelector('[data-mode="jam"]'));
+    el.render(); // driver notifications are batched
+    expect(matrix.hidden).toBe(true);
+    expect(pads.hidden).toBe(false);
+    expect(pads.querySelectorAll(".wam-so-pad")).toHaveLength(1);
+  });
+
+  it("playground: Perform-group Pads / Steps launchers open the shared surfaces in the dock sheet", () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const perform = app.querySelector('[data-tool-group="perform"]');
+    const padsBtn = perform.querySelector('[data-dock-toggle="pads"]');
+    const stepsBtn = perform.querySelector('[data-dock-toggle="steps"]');
+    expect(padsBtn?.title).toBeTruthy();
+    expect(perform.querySelector('[data-dock-toggle="mix"]')).toBeTruthy();
+
+    padsBtn.click();
+    expect(app._dockSheet.hidden).toBe(false);
+    expect(app._dockSheet.querySelector("wam-jam-pads")).toBe(app._jamPadsEl);
+    expect(padsBtn.hasAttribute("data-active")).toBe(true);
+
+    stepsBtn.click();
+    expect(app._dockSheet.querySelector("wam-step-matrix")).toBe(app._stepMatrixEl);
+    expect(padsBtn.hasAttribute("data-active")).toBe(false);
+
+    stepsBtn.click();
+    expect(app._dockSheet.hidden).toBe(true);
+  });
+});

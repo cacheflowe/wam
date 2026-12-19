@@ -44,7 +44,7 @@ The Launchpad Mini MK3's pads aren't velocity-sensitive, so jam hits always use 
 
 Instruments without a step sequencer (loop players, vocoder) are skipped. Their rows don't take up grid space.
 
-On screen, [`<wam-sequencer-overview>`](../../src/web-audio/ui/sequencer-overview.js) mirrors both modes (Steps / Jam tabs) with the Launchpad window outlined: tap/hold on **M** works like the side buttons, and Jam pads are touch-friendly for tapping out beats on a phone. It's always in the right column on wide screens (under the transport and LCXL map; MIDI drawer on narrow screens), and works without a Launchpad or MIDI.
+On screen, [`<wam-sequencer-overview>`](../../src/web-audio/ui/sequencer-overview.js) mirrors both modes (Steps / Jam tabs) with the Launchpad window outlined, using the shared `<wam-step-matrix>` / `<wam-jam-pads>` elements (32/64-step patterns show every bar stacked, with the bar the Launchpad shows marked): tap/hold on **M** works like the side buttons, and Jam pads are touch-friendly for tapping out beats on a phone. It's always in the right column on wide screens (under the transport and LCXL map; MIDI drawer on narrow screens), and works without a Launchpad or MIDI.
 
 ## Protocol used
 

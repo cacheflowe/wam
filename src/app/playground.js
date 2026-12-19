@@ -18,6 +18,7 @@ import { INSTRUMENTS, createInstrument, controlsOptions, migrateInstrument } fro
 import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
 import { formatAge } from "../web-audio/ui/arrangement-library.js";
 import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
+import { flashPanel } from "../web-audio/ui/controls-factory.js";
 import { focusManager } from "../web-audio/ui/focus-manager.js";
 import { sequencerHardware } from "../web-audio/midi/sequencer-hardware.js";
 import { ledFeedback } from "../web-audio/midi/led-feedback.js";
@@ -30,7 +31,7 @@ import { syncManager } from "../site/sync-manager.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
 import "../web-audio/ui/hardware-map.js";
-import "../web-audio/ui/sequencer-overview.js";
+import "../web-audio/ui/sequencer-overview.js"; // also registers <wam-step-matrix> + <wam-jam-pads>
 import "../web-audio/ui/launchkey-map.js";
 import WamValueHud from "../web-audio/ui/value-hud.js";
 import { startUndoRecording, recordAction } from "../web-audio/global/undo-recorder.js";
@@ -191,7 +192,7 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._isLoadingState = false;
     this._loadEpoch = 0;
-    this._activeDock = null; // null | "mix" | "grid" | "lcxl"
+    this._activeDock = null; // null | "mix" | "grid" | "lcxl" | "pads" | "steps"
     this._mixerOpen = false;
     this._dragEntry = null;
 
@@ -641,7 +642,32 @@ export default class PlaygroundApp extends HTMLElement {
         width: 100%; max-width: none; padding: 0 18px 0 6px;
       }
       .wam-topbar-tools .wam-launcher-long { display: none; }
-      .wam-topbar-tools { grid-template-columns: 1fr; gap: 0.5rem; }
+      .wam-topbar-tools {
+        display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-top: 0.4rem; align-items: center;
+        padding: 6px 7px; border: 1px solid var(--wam-border-section, #2a2a3a);
+        border-radius: var(--wam-radius-section, 5px); background: var(--wam-bg-section, rgba(255, 255, 255, 0.02));
+      }
+      .wam-topbar-tools[hidden] { display: none; }
+      .wam-topbar-menu-bar {
+        display: flex; align-items: center; gap: 6px; margin-top: 6px; min-width: 0;
+      }
+      .wam-topbar-menu-toggle {
+        box-sizing: border-box; flex: 0 0 auto;
+        height: var(--wam-btn-h-sm, 24px); min-height: var(--wam-btn-h-sm, 24px);
+        display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; margin: 0; width: auto;
+        background: var(--wam-bg-pill, #14161e); color: var(--wam-text-pill, #8a92a8);
+        border: 1px solid var(--wam-border-ctrl, #333); border-radius: var(--wam-radius-ctrl, 4px);
+        font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+        line-height: 1; cursor: pointer;
+      }
+      .wam-topbar-menu-toggle:hover { border-color: var(--wam-border-ctrl-hover, #556); color: #fff; }
+      .wam-topbar-menu-toggle[data-active] {
+        background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff;
+      }
+      .wam-topbar-menu-toggle .wam-menu-chev { display: inline-flex; transition: transform .15s; }
+      .wam-topbar-menu-toggle:not([data-active]) .wam-menu-chev { transform: rotate(-90deg); }
+      .wam-topbar-menu-bar .wam-song-label { margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .wam-topbar-menu-bar .wam-save-status { margin-left: auto; }
       .wam-tool-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: inherit; align-items: center; }
       .wam-tool-group-label {
         grid-column: 1 / -1; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase;
@@ -997,22 +1023,50 @@ export default class PlaygroundApp extends HTMLElement {
     this._perfEl.setAttribute("compact", "");
     toolbar.appendChild(this._perfEl);
 
+    const menuBar = document.createElement("div");
+    menuBar.className = "wam-topbar-menu-bar";
+    const menuToggleBtn = document.createElement("button");
+    menuToggleBtn.type = "button";
+    menuToggleBtn.className = "wam-topbar-menu-toggle";
+    menuToggleBtn.dataset.menuToggle = "";
+    menuToggleBtn.title = "Show or hide main menu";
+    menuToggleBtn.innerHTML = `<span class="wam-menu-chev">${icon("chevron-down")}</span> Menu`;
+    menuBar.appendChild(menuToggleBtn);
+
     this._currentSongLabel = document.createElement("span");
     this._currentSongLabel.className = "wam-song-label";
-    toolbar.appendChild(this._currentSongLabel);
+    menuBar.appendChild(this._currentSongLabel);
 
     // Autosave problems are shown here (hidden while saving works).
     this._saveStatusEl = document.createElement("span");
     this._saveStatusEl.className = "wam-save-status";
     this._saveStatusEl.hidden = true;
-    toolbar.appendChild(this._saveStatusEl);
+    menuBar.appendChild(this._saveStatusEl);
 
     // Group the launchers by purpose: song work, performance toggles, setup,
     // and other apps. Elements keep their data-* hooks; only their parent moves.
     const q = (sel) => toolbar.querySelector(sel);
+    // Perform surfaces open in the dock sheet (bottom sheet on phones, docked panel on desktop).
+    const mkDockLauncher = (id, label, tip, onClick) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-launcher";
+      b.dataset.dockToggle = id;
+      b.innerHTML = label;
+      b.title = tip;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    this._padsDockBtn = mkDockLauncher("pads", iconLabel("layout-grid", "Pads"), "Tap pads to play every track, or big drum pads (All / Drums)", () =>
+      this.toggleDock("pads"),
+    );
+    this._stepsDockBtn = mkDockLauncher("steps", iconLabel("grid-3x3", "Steps"), "Every track's steps at once (32/64-step patterns show all bars)", () =>
+      this.toggleDock("steps"),
+    );
+    this._mixDockBtn = mkDockLauncher("mix", iconLabel("sliders-horizontal", "Mixer"), "Volume, pan, mute & solo for every track", () => this.toggleMixer());
     const groups = [
       ["Song", "song", [q('[data-drawer-launcher="add"]'), newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
-      ["Perform", "perform", [jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
+      ["Perform", "perform", [this._padsDockBtn, this._stepsDockBtn, this._mixDockBtn, jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
       ["Setup", "setup", [q('[data-drawer-launcher="midi"]'), q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
@@ -1024,10 +1078,19 @@ export default class PlaygroundApp extends HTMLElement {
       h.className = "wam-tool-group-label";
       h.textContent = label;
       g.append(h, ...items.filter(Boolean));
-      toolbar.insertBefore(g, this._currentSongLabel);
+      toolbar.appendChild(g);
     }
 
-    topBar.appendChild(toolbar);
+    this._menuToggleBtn = menuToggleBtn;
+    this._menuToolbar = toolbar;
+    let initialMenuOpen = true;
+    try {
+      if (localStorage.getItem("wam_main_menu_open") === "0") initialMenuOpen = false;
+    } catch {}
+    this.setMainMenuOpen(initialMenuOpen);
+    menuToggleBtn.addEventListener("click", () => this.setMainMenuOpen(this._menuToolbar.hidden, { flash: true }));
+
+    topBar.append(menuBar, toolbar);
     main.appendChild(topBar);
 
     // Highlight the launcher whose panel is open.
@@ -1192,6 +1255,24 @@ export default class PlaygroundApp extends HTMLElement {
     // Every instrument's steps + jam grid (replaces the old vertical minimap).
     this._seqOverview = document.createElement("wam-sequencer-overview");
     this._seqOverview.driver = launchpadSequencer;
+    // Standalone Pads / Steps surfaces (same components the Launchpad panel uses), shown in the dock sheet.
+    this._jamPadsEl = document.createElement("wam-jam-pads");
+    this._jamPadsEl.setAttribute("tabs", "");
+    try {
+      this._jamPadsEl.mode = localStorage.getItem("wam_jam_pads_mode") || "all";
+    } catch {
+      this._jamPadsEl.mode = "all";
+    }
+    this._jamPadsEl.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest?.("[data-jam-mode]");
+      if (!t) return;
+      try {
+        localStorage.setItem("wam_jam_pads_mode", t.dataset.jamMode);
+      } catch {}
+    });
+    this._jamPadsEl.driver = launchpadSequencer;
+    this._stepMatrixEl = document.createElement("wam-step-matrix");
+    this._stepMatrixEl.driver = launchpadSequencer;
     // Launchkey Mini MK3 map: mirrors the 8 global knobs, 16 Jam/Steps/Global pads, and 25 mini-keys below Launchpad.
     this._launchkeyMap = document.createElement("wam-launchkey-map");
     this._launchkeyMap.controller = launchkeyController;
@@ -1274,6 +1355,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._footerFocusBtn = mkFooterBtn("wam-footer-focus", `<span class="wam-footer-focus-dot"></span><span class="wam-footer-focus-label">Tracks</span>`, "Jump to focused instrument");
     this._footerMixBtn = mkFooterBtn("wam-footer-mix", iconLabel("sliders-horizontal", "Mix"), "Show / hide Mixer & All-Tracks Level Trim");
     this._footerGridBtn = mkFooterBtn("wam-footer-grid", iconLabel("grid-3x3", "Grid"), "Show / hide Sequencer & Jam Grid");
+    this._footerPadsBtn = mkFooterBtn("wam-footer-pads", iconLabel("layout-grid", "Pads"), "Show / hide Jam Pads");
     this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", iconLabel("sliders-vertical", "LCXL"), "Show / hide Launch Control XL");
     this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
     this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", icon("undo-2"), "Undo last knob / step change", () => undoHistory.undo());
@@ -1332,6 +1414,10 @@ export default class PlaygroundApp extends HTMLElement {
       this._footerMixBtn?.toggleAttribute("data-active", this._activeDock === "mix");
       this._mixerToggleBtn?.toggleAttribute("data-active", this._activeDock === "mix");
       this._footerGridBtn.toggleAttribute("data-active", this._activeDock === "grid");
+      this._footerPadsBtn?.toggleAttribute("data-active", this._activeDock === "pads");
+      this._padsDockBtn?.toggleAttribute("data-active", this._activeDock === "pads");
+      this._stepsDockBtn?.toggleAttribute("data-active", this._activeDock === "steps");
+      this._mixDockBtn?.toggleAttribute("data-active", this._activeDock === "mix");
       this._footerLcxlBtn.toggleAttribute("data-active", this._activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
       colLpBtn.toggleAttribute("data-active", colLpOpen);
@@ -1402,6 +1488,11 @@ export default class PlaygroundApp extends HTMLElement {
           dockBody.replaceChildren(this._mixerEl);
         }
         this._mixerEl.render();
+      } else if (this._activeDock === "pads" || this._activeDock === "steps") {
+        const el = this._activeDock === "pads" ? this._jamPadsEl : this._stepMatrixEl;
+        dockTitle.textContent = this._activeDock === "pads" ? "Jam Pads" : "All Steps";
+        if (dockBody.firstElementChild !== el || dockBody.children.length !== 1) dockBody.replaceChildren(el);
+        this._dockSheet.hidden = false;
       } else if (showGrid) {
         dockTitle.textContent = "Sequencer & Jam Grid";
         if (dockBody.firstElementChild !== overview || dockBody.children.length !== 1) dockBody.replaceChildren(overview);
@@ -1454,6 +1545,7 @@ export default class PlaygroundApp extends HTMLElement {
       this._activeDock = this._activeDock === "grid" ? null : "grid";
       applyPlace();
     });
+    this._footerPadsBtn.addEventListener("click", () => this.toggleDock("pads"));
     this._footerLcxlBtn.addEventListener("click", () => {
       this._activeDock = this._activeDock === "lcxl" ? null : "lcxl";
       applyPlace();
@@ -1873,6 +1965,20 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
+  /** Show or hide the main menu toolbar (.wam-topbar-tools) and persist the choice. */
+  setMainMenuOpen(open, { flash = false } = {}) {
+    if (!this._menuToolbar || !this._menuToggleBtn) return;
+    const next = !!open;
+    const wasHidden = this._menuToolbar.hidden;
+    this._menuToolbar.hidden = !next;
+    this._menuToggleBtn.toggleAttribute("data-active", next);
+    this._menuToggleBtn.setAttribute("aria-expanded", String(next));
+    try {
+      localStorage.setItem("wam_main_menu_open", next ? "1" : "0");
+    } catch {}
+    if (flash && next && wasHidden) flashPanel(this._menuToolbar);
+  }
+
   /** Toggle the Instrument Rack panel independently. */
   toggleRack(force) {
     this._showRack = typeof force === "boolean" ? force : !this._showRack;
@@ -2225,6 +2331,16 @@ export default class PlaygroundApp extends HTMLElement {
     this._showRack = mode === "rack" || mode === "split";
     this._showTracker = mode === "tracker" || mode === "split";
     this._syncWorkspaceViews();
+  }
+
+  /** Show or hide a dock-sheet surface: "pads" (jam pads), "steps" (all-tracks step matrix). */
+  toggleDock(name, force) {
+    const open = typeof force === "boolean" ? force : this._activeDock !== name;
+    if (open) this._activeDock = name;
+    else if (this._activeDock === name) this._activeDock = null;
+    this._applyPlace?.();
+    this._syncFooterState?.();
+    return this._activeDock === name;
   }
 
   /** Show or hide the bottom-docked multi-track Mixer. */

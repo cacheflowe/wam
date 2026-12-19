@@ -433,6 +433,11 @@ export class LaunchpadSequencer {
     seq?.toggleStep((seq.pageOffset ?? 0) + step); // → step-change → repaint
   }
 
+  /** step is an absolute pattern index (0–63): the on-screen step matrix shows every bar of a 32/64-step pattern. */
+  toggleStepAt(instrumentIndex, step) {
+    this.instruments[instrumentIndex]?.sequencer?.toggleStep(step);
+  }
+
   focus(instrumentIndex) {
     const ctrl = this.instruments[instrumentIndex];
     ctrl?.dispatchEvent(new CustomEvent("wam-instrument-focus", { bubbles: true, detail: { controls: ctrl, keepCollapsed: true } }));
