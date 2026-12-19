@@ -1,6 +1,6 @@
 # Plan: IndexedDB Storage (Songs, Autosave, Presets, Media)
 
-Status: Decisions made (2026-12-19); step 1 in progress
+Status: Decisions made (2026-12-19). Step 1 built (2026-12-19): `global/storage/wam-db.js` + `storage-info.js`, tests in `tests/wam-db.test.js`; nothing uses them yet. Next: step 2 (media store)
 Owner: Justin Gitlin
 Created: 2026-12-19
 
@@ -72,7 +72,7 @@ Small prefs that are read while the page draws: theme, UI sounds, jam mode, scop
 
 ## Steps
 
-1. **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest: each test passes a fresh `IDBFactory` from it, so nothing global changes for other tests. *(decided: yes)*
+1. *(Built 2026-12-19)* **`wam-db.js` + `storage-info.js` + tests.** Use `fake-indexeddb` as a dev dependency in Vitest: each test passes a fresh `IDBFactory` from it, so nothing global changes for other tests. *(decided: yes)*
 2. **Media store.** Hash and store, resolve `wam-media:` references to `Blob` / object URL / `ArrayBuffer` for the sample instruments and the Video Slicer, inline on export, sweep. Tests: round trip, dedupe by hash, the sweep keeps referenced media and drops the rest, export never contains a `wam-media:` reference.
 3. **Autosave move** with migration and the pagehide localStorage copy. Tests: migration from each old key, newest-copy-wins, prune, Recover list, quota failure reported through `onStatus`.
 4. **Presets move** with migration and the BroadcastChannel message.
