@@ -20,11 +20,13 @@ Checks for the file loading paths in [references/loading-media.md](../references
 12. **TO LIBRARY (dev server).** Drop a clip on a Video Slicer, add a cue, click TO LIBRARY: a toast names `_assets/video/<name>`, the file is there, the Clip dropdown shows it in the Video folder, the cue is kept, the button hides. Reload: the clip comes back from the library. Do it again with the same file: "Already in the library". A different file with the same name: saved as `<name>-2`. Save the song to the repo: its JSON has the clip as `fileData` again.
 13. **Share link.** Share a song with a small dropped clip (under ~1 MB) and open the link in a new window. Then try one with a big clip and note whether the link copies and opens at all (the whole song, media included, is in the URL; a long clip may be too long for a URL).
 14. **Undo.** After a page drop adds a track, undo removes it (check the toast / undo bus); after a paste into an existing Video Slicer, note whether undo restores the previous clip (it may not; see the improvements list).
+15. **Media editor (playground).** Click **EDIT** on a Sampler: the drawer opens "Edit Sample: <track>" with the waveform. Drag the brackets, set a fade-out, NORMALIZE; PREVIEW plays only the trimmed part, and changes while it plays are heard. APPLY: the sample select shows `<name>-edit.wav`, the track plays the edit; Ctrl+Z puts the original back, Ctrl+Shift+Z / redo brings the edit back. Pick another sample on the track while the drawer is open: the editor follows it. Do the same on a Break Slicer (the slices re-cut on the edited file) and a Loop Player with a dropped loop: Fit to 8 beats → APPLY → the loop name gains `-loop-8` and it plays in time at the song BPM. Remove the track with the editor open: the drawer closes. A Video Slicer has no EDIT.
+16. **Media editor (Preset Lab).** Open `#preset-lab`, pick **Sampler** under MEDIA: the Edit Sample card sits above the Sampler with its first kick loaded. Space / Hit plays the preview; LOOP plays the Sampler's pattern at the lab BPM; change the BPM and Fit to follows it. Drop a WAV on the Sampler: the editor switches to it. TO LIBRARY (dev) after APPLY saves `<name>-edit.wav` to `_assets/samples/dropped/`.
 
 ## Phone / tablet
 
-15. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip either loads or brings up the convert question (HEVC often can't play). Note which, and whether **Convert** works on the phone and how long it takes.
-16. Paste and drop aren't expected to work on phones; LOAD is the path.
+17. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip either loads or brings up the convert question (HEVC often can't play). Note which, and whether **Convert** works on the phone and how long it takes.
+18. Paste and drop aren't expected to work on phones; LOAD is the path.
 
 ## Report back
 

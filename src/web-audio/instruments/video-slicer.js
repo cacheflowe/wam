@@ -732,6 +732,9 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
 }
 
 WebAudioVideoSlicerControls.LIBRARY_KIND = "video";
+// The media editor works on audio samples only: no EDIT here (a WAV would drop the picture).
+WebAudioVideoSlicerControls.prototype._buildEditButton = () => null;
+WebAudioVideoSlicerControls.prototype.getEditableSample = async () => null;
 if (!customElements.get("wam-video-slicer-controls")) {
   customElements.define("wam-video-slicer-controls", WebAudioVideoSlicerControls);
 }

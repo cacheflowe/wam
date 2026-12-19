@@ -11,6 +11,7 @@ import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
 import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { installLibrarySave } from "../ui/library-save.js";
+import { installSampleEdit } from "../ui/media-editor.js";
 import { setIcon } from "../ui/icons.js";
 
 /** Scale note choices clamped around C4 (`60`), always keeping `C4` so natural sample pitch stays selectable. */
@@ -458,6 +459,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       if (file) await this.loadDroppedFile(file);
     });
     actionRow.append(randBtn, playBtn, loadBtn, fileInput);
+    this._buildEditButton(actionRow); // EDIT: opens <wam-media-editor> (ui/media-editor.js)
     this._buildLibraryButton(actionRow); // TO LIBRARY (dev server, dropped files): ui/library-save.js
     randWrap.appendChild(actionRow);
     sampleCtrl.appendChild(randWrap);
@@ -647,4 +649,5 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
 
 WebAudioSamplePlayerControls.LIBRARY_KIND = "audio";
 installLibrarySave(WebAudioSamplePlayerControls.prototype);
+installSampleEdit(WebAudioSamplePlayerControls.prototype);
 customElements.define("wam-sample-player-controls", WebAudioSamplePlayerControls);

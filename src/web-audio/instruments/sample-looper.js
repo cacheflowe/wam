@@ -11,6 +11,8 @@ import { sliderDefs } from "../global/param-schema.js";
 import { SampleFolderPicker } from "../ui/sample-folder-picker.js";
 import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { installLibrarySave } from "../ui/library-save.js";
+import { installSampleEdit } from "../ui/media-editor.js";
+import { sampleBasename } from "../global/sample-folders.js";
 import { canWriteMediaLibrary } from "../global/media-library.js";
 import { setIcon } from "../ui/icons.js";
 import { perfMonitor } from "../global/perf-monitor.js";
@@ -714,6 +716,10 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       loopCtrl.appendChild(libWrap);
       this._buildLibraryButton(libWrap);
     }
+    // EDIT: opens <wam-media-editor> on the loaded loop (ui/media-editor.js).
+    const editWrap = createCtrl("Edit", { tooltip: "Trim, fit to beats, fade, normalize or reverse the loop." });
+    loopCtrl.appendChild(editWrap);
+    this._buildEditButton(editWrap);
     controls.appendChild(loopEl);
     // Audio dropped anywhere on the panel replaces the loop (ui/file-drop.js).
     wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });
@@ -884,6 +890,20 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
     if (this._loadedFile === oldKey) this._loadedFile = newKey; // same audio: no reload
   }
 
+  /** Media editor: the one loaded loop (waits for a load in flight). */
+  async getEditableSample() {
+    const key = this._loadedFile;
+    if (!key) return null;
+    try {
+      await this._loadPromise;
+    } catch {
+      return null;
+    }
+    if (key !== this._loadedFile) return null;
+    const buffer = this._instrument?._buffer ?? null;
+    return buffer ? { key, name: sampleBasename(key), buffer } : null;
+  }
+
   /** Load a dropped audio File as the loop (saved with the song as `fileData`). */
   async loadDroppedFile(file) {
     try {
@@ -935,7 +955,8 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       this._refreshAutoSpeedOption(file);
     }
     const dataUri = this._embeddedFiles.get(file) ?? null;
-    this._instrument.loadByFile(file, undefined, dataUri).catch(() => {
+    this._loadPromise = this._instrument.loadByFile(file, undefined, dataUri);
+    this._loadPromise.catch(() => {
       this.dispatchEvent(
         new CustomEvent("controls-error", {
           bubbles: true,
@@ -1040,5 +1061,6 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
 if (!customElements.get("wam-sample-looper-controls")) {
   WebAudioLoopPlayerControls.LIBRARY_KIND = "audio";
 installLibrarySave(WebAudioLoopPlayerControls.prototype);
+installSampleEdit(WebAudioLoopPlayerControls.prototype);
 customElements.define("wam-sample-looper-controls", WebAudioLoopPlayerControls);
 }

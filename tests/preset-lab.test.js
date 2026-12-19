@@ -22,7 +22,8 @@ describe("<preset-lab> dedicated sound curation app", () => {
   it("discovers all 13 synthesized preset-capable instruments and excludes sample/loop players", () => {
     const ids = getCuratableInstruments().map((d) => d.id);
     expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "modal", "westcoast", "neuro", "blipfx"]);
-    expect(app.querySelectorAll(".plab-inst-tab")).toHaveLength(13);
+    expect(app.querySelectorAll(".plab-inst-tab:not([data-media-tab])")).toHaveLength(13);
+    expect([...app.querySelectorAll("[data-media-tab]")].map((b) => b.dataset.instId)).toEqual(["sampler", "slicer", "loop"]);
   });
 
   it("mounts the curator open by default alongside per-section randomize buttons on the active instrument", () => {
@@ -167,5 +168,23 @@ describe("<preset-lab> dedicated sound curation app", () => {
     expect(note.querySelector("summary").textContent).toContain("Samples & video");
     expect(note.textContent).toContain("Video Slicer");
     expect(note.textContent).toContain("Paste");
+  });
+
+  it("Media tabs put a sample instrument beside the media editor, bound to it", () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ available: false })));
+    app.querySelector('[data-media-tab][data-inst-id="loop"]').click();
+    expect(app.mediaMode).toBe(true);
+    expect(app._ctrl.tagName.toLowerCase()).toBe("wam-sample-looper-controls");
+    const card = app.querySelector("[data-media-card]");
+    expect(card.hidden).toBe(false);
+    expect(app.querySelector(".plab-workbench").hidden).toBe(true);
+    expect(card.querySelector("wam-media-editor").ctrl).toBe(app._ctrl);
+    expect(app._ctrl.querySelector("[data-edit-media]")).toBeTruthy();
+
+    app.querySelector('.plab-inst-tab[data-inst-id="acid"]').click();
+    expect(app.mediaMode).toBe(false);
+    expect(card.hidden).toBe(true);
+    expect(card.querySelector("wam-media-editor").ctrl).toBeNull();
+    expect(app.querySelector(".plab-workbench").hidden).toBe(false);
   });
 });

@@ -45,6 +45,10 @@ The dialog shows why, the current size and the estimated result; **Cancel**, **K
 - **In the browser.** The autosave and saved songs keep each embedded file once in the `wam` IndexedDB (`media` store, keyed by content hash) and store only a `wam-media:<hash>` reference, so big clips don't bloat every save. Loading inlines the references again. The Songs panel shows how much browser storage is used.
 - Frames and decoded audio are never saved; they're rebuilt when the clip loads.
 
+## Editing a sample
+
+**EDIT** on a Sampler, Break Slicer or Loop Player opens the media editor for that track's current sample: in the playground it opens in the drawer; in the Preset Lab, the **Media** tabs (Sampler / Break Slicer / Loop Player) keep it open above the instrument. Drag the `[` `]` brackets (or type Start / End) to trim; add fades, gain, NORMALIZE (peak to -1 dB) or REVERSE; **Fit to** N beats makes the result exactly that long at the current BPM (cropping, or padding with silence; no time-stretch yet); TRIM TO BEATS snaps End to a whole number of beats. PREVIEW plays the result (LOOP repeats it). Nothing changes until **APPLY**, which renders a WAV named `<name>-edit.wav` (`-edit-2`, … on later edits; `-loop-<beats>` added when fitted, so the Loop Player knows the length) and loads it on the track like a dropped file: embedded in the song, and TO LIBRARY can save it. Undo (Ctrl+Z) puts the original back. Video isn't edited yet (no EDIT on the Video Slicer).
+
 ## Code map
 
 | Piece | Where |
@@ -55,6 +59,7 @@ The dialog shows why, the current size and the estimated result; **Cancel**, **K
 | Embedding a file in the picker | `SampleFolderPicker.loadEmbedded` ([ui/sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) → `loadEmbeddedSample` |
 | Save a dropped file to the dev library | [ui/library-save.js](../../src/web-audio/ui/library-save.js) (`installLibrarySave`: TO LIBRARY on every sample instrument), [global/media-library.js](../../src/web-audio/global/media-library.js), [vite-plugins/wam-media-store.js](../../vite-plugins/wam-media-store.js); `rekeySample` in [global/sample-folders.js](../../src/web-audio/global/sample-folders.js) |
 | Convert / shrink before loading | [global/video-convert.js](../../src/web-audio/global/video-convert.js) (`probeClip`, `conversionAdvice`, `convertClip`); `_askConvert` / `_convertDropped` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `choicePopover` in [ui/confirm-popover.js](../../src/web-audio/ui/confirm-popover.js) |
+| Media editor | [global/media-edit.js](../../src/web-audio/global/media-edit.js) (headless: `renderEdits`, `encodeWav`, `editedName`); [ui/media-editor.js](../../src/web-audio/ui/media-editor.js) (`<wam-media-editor>`, `installSampleEdit`: EDIT, `getEditableSample`, `applyEditedSample`); `openMediaEditor` in [src/app/playground.js](../../src/app/playground.js); Media mode in [src/app/preset-lab.js](../../src/app/preset-lab.js) |
 | Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
 | Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
 | Media references in browser storage | [global/storage/media-store.js](../../src/web-audio/global/storage/media-store.js) |
@@ -63,6 +68,4 @@ Manual test checklist: [testing/media-loading-walkthrough.md](../testing/media-l
 
 ## Planned
 
-[exec-plans/active/media-tools.md](../exec-plans/active/media-tools.md): converting / shrinking clips, saving dropped files to the dev library, and a media editor (a Preset Lab mode, also openable in the playground).
-
-The sample recorder & wave editor (record from the mic, trim, fade, fit to the loop, then send to an instrument) is on the [roadmap](../exec-plans/roadmap.md) (*Sample Recorder & Wave Editor Notes*). Where it lives is still open; the Preset Lab is a candidate home, since it already auditions one instrument at a time.
+[exec-plans/active/media-tools.md](../exec-plans/active/media-tools.md) (*Open questions*): time-stretch for Fit to, re-editable edit lists, video trimming, a Preset Lab → playground hand-off. Recording from the mic is on the [roadmap](../exec-plans/roadmap.md) (*Sample Recorder & Wave Editor Notes*); it would feed the same editor.

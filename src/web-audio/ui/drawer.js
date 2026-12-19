@@ -140,15 +140,16 @@ export default class WamDrawer extends HTMLElement {
    * `fit: true` — when inline (side column), the panel takes its natural height
    * instead of a 55vh scroll box; use it for panels that scroll their own lists,
    * so there's never a scrollbar inside a scrollbar.
+   * `tab: false` — no tab button: the panel opens only from code (e.g. the media editor).
    */
-  addPanel(id, element, title, { tabLabel = null, tabIcon = null, fit = false } = {}) {
+  addPanel(id, element, title, { tabLabel = null, tabIcon = null, fit = false, tab = true } = {}) {
     this._titles.set(id, title ?? id);
     this._fit ??= new Set();
     if (fit) this._fit.add(id);
     element.dataset.drawerPanel = id;
     element.hidden = true;
     this._body.appendChild(element);
-    if (this._tabsEl) {
+    if (this._tabsEl && tab) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "wam-drawer-tab-btn";
@@ -160,6 +161,13 @@ export default class WamDrawer extends HTMLElement {
       this._tabs.set(id, btn);
     }
     return this;
+  }
+
+  /** Change a panel's title (shown while it's open). */
+  setTitle(id, title) {
+    if (!this._titles.has(id)) return;
+    this._titles.set(id, title);
+    if (this._openId === id) this._titleEl.textContent = title;
   }
 
   get openId() {

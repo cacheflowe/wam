@@ -61,6 +61,7 @@ import { ensureKeyboardInputSource } from "../web-audio/input/keyboard-source.js
 import { StoreKeys } from "../web-audio/global/store-keys.js";
 import { Events } from "../web-audio/global/events.js";
 import "../web-audio/ui/drawer.js";
+import "../web-audio/ui/media-editor.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "../web-audio/ui/confirm-popover.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
@@ -1983,6 +1984,26 @@ export default class PlaygroundApp extends HTMLElement {
     this._onMediaLibraryError ??= (e) => toast(`Couldn't save to the library: ${e.detail?.message ?? "unknown error"}`, 4000);
     this.addEventListener("wam-media-library-changed", this._onMediaLibraryChanged); // same function: added once
     this.addEventListener("wam-media-library-error", this._onMediaLibraryError);
+    // EDIT on a sample track (ui/media-editor.js): open the media editor in the drawer, bound to that track.
+    this._onEditMedia ??= (e) => this.openMediaEditor(e.detail?.ctrl);
+    this.addEventListener("wam-edit-media", this._onEditMedia);
+  }
+
+  /** Open `<wam-media-editor>` in the drawer for a sample track's Controls. */
+  openMediaEditor(ctrl) {
+    if (!ctrl || !this._drawer) return null;
+    if (!this._mediaEditor) {
+      this._mediaEditor = document.createElement("wam-media-editor");
+      this._drawer.addPanel("edit", this._mediaEditor, "Edit Sample", { tab: false });
+      this._drawer.addEventListener(Events.DRAWER_TOGGLE, (e) => {
+        if (e.detail?.id === "edit" && !e.detail.open) this._mediaEditor.bind(null);
+      });
+    }
+    const name = ctrl.trackTitle || "track";
+    this._drawer.setTitle("edit", `Edit Sample: ${name}`);
+    this._drawer.open("edit");
+    this._mediaEditor.bind(ctrl);
+    return this._mediaEditor;
   }
 
   _wireAudioFileDrop() {
@@ -3084,6 +3105,10 @@ export default class PlaygroundApp extends HTMLElement {
           }
         : null;
     this._transportEl.unregisterInstrument(entry.ctrl);
+    if (this._mediaEditor?.ctrl === entry.ctrl) {
+      if (this._drawer.openId === "edit") this._drawer.close(); // the editor unbinds on close
+      else this._mediaEditor.bind(null);
+    }
     entry.ctrl.disconnect();
     if (entry.tapNode) {
       entry.tapNode.disconnect();

@@ -2,6 +2,7 @@ import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { loadSample, buildReverseBuffer, readFileAsDataUri } from "../global/sample-utils.js";
 import { wirePanelFileDrop } from "../ui/file-drop.js";
 import { installLibrarySave } from "../ui/library-save.js";
+import { installSampleEdit } from "../ui/media-editor.js";
 import { sliderDefs } from "../global/param-schema.js";
 import { presetMap } from "../global/presets.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
@@ -843,6 +844,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     });
     actionRow.append(pickBtn, straightBtn, resetSlicesBtn);
     this._sampleActionRow = actionRow; // subclasses add buttons (Video Slicer: LOAD)
+    this._buildEditButton(actionRow); // EDIT: opens <wam-media-editor> (ui/media-editor.js)
     this._buildLibraryButton(actionRow); // TO LIBRARY (dev server, dropped files): ui/library-save.js
     actionWrap.appendChild(actionRow);
     sampleCtrl.appendChild(actionWrap);
@@ -1208,5 +1210,6 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 if (!customElements.get("wam-sample-slicer-controls")) {
   WebAudioSampleSlicerControls.LIBRARY_KIND = "audio";
 installLibrarySave(WebAudioSampleSlicerControls.prototype);
+installSampleEdit(WebAudioSampleSlicerControls.prototype);
 customElements.define("wam-sample-slicer-controls", WebAudioSampleSlicerControls);
 }
