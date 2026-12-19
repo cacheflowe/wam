@@ -49,6 +49,10 @@ function injectSlicerCSS() {
       border-radius: 5px;
       transition: border-color 120ms ease, background 120ms ease;
     }
+    wam-video-slicer-controls[data-drop-hover] {
+      outline: 2px dashed var(--slider-accent, #4f8);
+      outline-offset: -2px;
+    }
     .wam-slicer-stage[data-drop-hover] {
       border-color: var(--slider-accent, #4f8);
       background: color-mix(in srgb, var(--slider-accent, #4f8) 10%, #0d0f14);
@@ -844,6 +848,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       this._emitChange();
     });
     actionRow.append(pickBtn, straightBtn, resetSlicesBtn);
+    this._sampleActionRow = actionRow; // subclasses add buttons (Video Slicer: LOAD)
     actionWrap.appendChild(actionRow);
     sampleCtrl.appendChild(actionWrap);
     this._wireAudioDrop(sampleEl);

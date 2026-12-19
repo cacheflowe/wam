@@ -8,6 +8,7 @@ import { VideoPlayhead, audibleTime, cuePiecePoints, sanitizeCues } from "../glo
 import { extractHighResPeaks } from "../ui/waveform-trim.js";
 import { createSection, createCtrl } from "../ui/controls-base.js";
 import "../ui/video-surface.js";
+import { setIcon } from "../ui/icons.js";
 import presetData from "../presets/video-slicer.json" with { type: "json" };
 
 const VIDEO_EXT_RE = /\.(mp4|m4v|mov|webm)$/i;
@@ -403,9 +404,11 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     const fileLabel = this._picker?.fileWrap?.querySelector("label");
     if (fileLabel) {
       fileLabel.textContent = "Clip";
-      fileLabel.setAttribute("data-tooltip", "Select a video clip. Step through the folder with the prev/next buttons. Drop a video file (MP4, WebM, MOV) onto the picture or waveform.");
+      fileLabel.setAttribute("data-tooltip", "Select a video clip. Step through the folder with the prev/next buttons. To use your own: drop a video file (MP4, WebM, MOV) anywhere on this panel, paste a copied file (Ctrl+V) while this track is focused, or press LOAD.");
     }
-    if (this._waveEmpty) this._waveEmpty.textContent = "No clip (drop a video file)";
+    if (this._waveEmpty) this._waveEmpty.textContent = "No clip (drop or paste a video file, or LOAD)";
+    this._buildLoadButton();
+    this._wirePanelDrop();
     if (this._waveWrap) {
       this._waveWrap.title = "Drag [ ] trim handles or piece dividers; click a piece to audition. Cue mode: double-click to add a cue, double-click a cue to remove it.";
     }
@@ -517,7 +520,61 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     });
   }
 
-  /** Load a dropped / picked video File as the active clip (saved with the song as `fileData`). */
+  /** LOAD: pick a video file from disk (works on phones, where dragging files isn't possible). */
+  _buildLoadButton() {
+    const row = this._sampleActionRow;
+    if (!row || row.querySelector("[data-video-load]")) return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "video/*,.mp4,.m4v,.mov,.webm";
+    input.hidden = true;
+    input.setAttribute("data-video-file-input", "");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wam-wave-btn";
+    btn.setAttribute("data-video-load", "");
+    setIcon(btn, "folder-open", "LOAD");
+    btn.setAttribute("data-tooltip", "Load a video file (MP4, WebM, MOV) from disk. It's saved with the song.");
+    btn.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      input.value = "";
+      if (file) await this.loadDroppedClip(file);
+    });
+    row.append(btn, input);
+  }
+
+  /**
+   * The whole panel takes a dropped video (not only the picture / waveform), so
+   * it never falls through to the page's "add a track" drop.
+   */
+  _wirePanelDrop() {
+    if (this._panelDropWired) return;
+    this._panelDropWired = true;
+    const carriesVideo = (dt) =>
+      [...(dt?.files ?? [])].some(isVideoFile) ||
+      [...(dt?.items ?? [])].some((it) => it.kind === "file" && (!it.type || it.type.startsWith("video/")));
+    this.addEventListener("dragover", (e) => {
+      if (!carriesVideo(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      this.setAttribute("data-drop-hover", "");
+    });
+    this.addEventListener("dragleave", (e) => {
+      if (!e.relatedTarget || !this.contains(e.relatedTarget)) this.removeAttribute("data-drop-hover");
+    });
+    this.addEventListener("drop", async (e) => {
+      this.removeAttribute("data-drop-hover");
+      const file = [...(e.dataTransfer?.files ?? [])].find(isVideoFile);
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      await this.loadDroppedClip(file);
+    });
+  }
+
+  /** Load a dropped / picked / pasted video File as the active clip (saved with the song as `fileData`). */
   async loadDroppedClip(file) {
     const check = checkClipLimits({ bytes: file.size ?? 0 });
     if (check.level === "refuse") {

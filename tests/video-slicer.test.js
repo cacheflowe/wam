@@ -231,6 +231,48 @@ describe("WebAudioVideoSlicer", () => {
       slicer.cueMode = true;
       expect(ctrl.formatStepNote(SLICER_BASE_MIDI + 1)).toBe("C02");
     });
+
+    describe("loading a clip", () => {
+      const videoFile = (name = "clip.mp4") => new File([new Uint8Array(16)], name, { type: "video/mp4" });
+      const dropEvent = (type, files) => {
+        const e = new Event(type, { bubbles: true, cancelable: true });
+        e.dataTransfer = { files, types: ["Files"], items: files.map(() => ({ kind: "file" })), dropEffect: "none" };
+        return e;
+      };
+
+      it("has a LOAD button whose file picker loads the chosen clip", async () => {
+        const { ctrl } = await mount();
+        const btn = ctrl.querySelector("[data-video-load]");
+        const input = ctrl.querySelector("[data-video-file-input]");
+        expect(btn).toBeTruthy();
+        expect(input.accept).toContain("video/*");
+        const click = vi.spyOn(input, "click").mockImplementation(() => {});
+        btn.click();
+        expect(click).toHaveBeenCalled();
+        const load = vi.spyOn(ctrl, "loadDroppedClip").mockResolvedValue(true);
+        const file = videoFile();
+        Object.defineProperty(input, "files", { value: [file] });
+        input.dispatchEvent(new Event("change"));
+        expect(load).toHaveBeenCalledWith(file);
+      });
+
+      it("takes a video dropped anywhere on the panel, and ignores other files", async () => {
+        const { ctrl } = await mount();
+        const load = vi.spyOn(ctrl, "loadDroppedClip").mockResolvedValue(true);
+        const header = ctrl.firstElementChild;
+        const over = dropEvent("dragover", [videoFile()]);
+        header.dispatchEvent(over);
+        expect(over.defaultPrevented).toBe(true);
+        expect(ctrl.hasAttribute("data-drop-hover")).toBe(true);
+
+        header.dispatchEvent(dropEvent("drop", [new File(["x"], "notes.txt", { type: "text/plain" })]));
+        expect(load).not.toHaveBeenCalled();
+        const file = videoFile("dropped.webm");
+        header.dispatchEvent(dropEvent("drop", [file]));
+        expect(load).toHaveBeenCalledWith(file);
+        expect(ctrl.hasAttribute("data-drop-hover")).toBe(false);
+      });
+    });
   });
 });
 

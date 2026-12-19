@@ -85,7 +85,7 @@ The audio side behaves like the Break Slicer's: Speed, Pitch, Reverse chance, Ch
 - **Library:** `_assets/video/` in dev, listed by the dev sample-library plugin as another folder set, using a video extension list (`mp4|webm|mov`).
   - Clips are fetched whole like samples, so the existing whole-file route is fine.
   - A small committed demo clip in `public/video/` is the production fallback.
-- **Dropped clips** are embedded in the song as a data URI, like dropped audio. `vite-plugins/wam-song-samples.js` treats video references like samples.
+- **Dropped clips** (also LOAD, paste, or a video dropped on the page, which adds a new Video Slicer) are embedded in the song as a data URI, like dropped audio. `vite-plugins/wam-song-samples.js` treats video references like samples.
 - **Size limits** (checked at load, values tuned in Step 1):
   - A soft cap of roughly ≤ 20 s and ≤ 8 MB file size.
   - Above the cap, the clip loads with a warning.

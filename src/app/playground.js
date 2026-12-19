@@ -32,6 +32,7 @@ import { PlaygroundAutosave } from "./playground-autosave.js";
 import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
 import { getWamDB } from "../web-audio/global/storage/wam-db.js";
 import { songLibrary } from "../web-audio/global/storage/song-library.js";
+import { isVideoFile } from "../web-audio/instruments/video-slicer.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js"; // also registers <wam-step-matrix> + <wam-jam-pads>
 import "../web-audio/ui/launchkey-map.js";
@@ -1917,9 +1918,9 @@ export default class PlaygroundApp extends HTMLElement {
     const card = document.createElement("div");
     card.className = "wam-drop-overlay-card";
     const heading = document.createElement("strong");
-    heading.textContent = "Drop audio file to add Sampler";
+    heading.textContent = "Drop audio to add a Sampler, or video to add a Video Slicer";
     const sub = document.createElement("span");
-    sub.textContent = ".wav, .mp3, .ogg, .flac — embedded as base64 in the active song";
+    sub.textContent = ".wav, .mp3, .ogg, .flac / .mp4, .webm, .mov, embedded in the song. Drop on a Video Slicer to load it there.";
     card.append(heading, sub);
     overlay.appendChild(card);
     this.appendChild(overlay);
@@ -1932,10 +1933,12 @@ export default class PlaygroundApp extends HTMLElement {
       overlay.hidden = true;
     };
 
+    // Panels that take the drop themselves (Video Slicer, slicer stages) show their own highlight.
+    const ownDropTarget = (el) => !!el?.closest?.("wam-video-slicer-controls, .wam-slicer-stage");
     const onDragEnter = (e) => {
       if (!hasFiles(e.dataTransfer)) return;
       dragDepth += 1;
-      overlay.hidden = false;
+      overlay.hidden = ownDropTarget(e.target);
     };
     const onDragOver = (e) => {
       if (!hasFiles(e.dataTransfer)) return;
@@ -1952,15 +1955,26 @@ export default class PlaygroundApp extends HTMLElement {
       e.preventDefault();
       hideOverlay();
       const files = Array.from(e.dataTransfer?.files || []);
-      const audioFiles = files.filter(isAudioFile);
-      if (audioFiles.length === 0) {
-        if (files.length > 0 && e.target?.tagName !== "INPUT") {
-          toast("Drop an audio file (.wav, .mp3, .ogg, .flac) to add a Sampler");
-        }
+      if (!this._importMediaFiles(files) && files.length > 0 && e.target?.tagName !== "INPUT") {
+        toast("Drop an audio file (.wav, .mp3, .ogg, .flac) for a Sampler, or a video (.mp4, .webm, .mov) for a Video Slicer");
+      }
+    };
+    // Paste a copied file (Ctrl+V): a video goes to the focused Video Slicer, else a new one; audio adds a Sampler.
+    const onPaste = (e) => {
+      const t = e.target;
+      if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
+      const files = Array.from(e.clipboardData?.files || []);
+      if (!files.length) return;
+      const focused = this._slotEntries().find((en) => en.ctrl?.focused)?.ctrl;
+      const video = files.find(isVideoFile);
+      if (video && focused?.loadDroppedClip) {
+        e.preventDefault();
+        focused.loadDroppedClip(video).then((ok) => ok && toast(`Loaded "${video.name}" into ${focused.trackTitle ?? "the Video Slicer"}`));
         return;
       }
-      this._importDroppedAudioFiles(audioFiles);
+      if (this._importMediaFiles(files)) e.preventDefault();
     };
+    window.addEventListener("paste", onPaste);
 
     window.addEventListener("dragenter", onDragEnter);
     window.addEventListener("dragover", onDragOver);
@@ -1974,10 +1988,45 @@ export default class PlaygroundApp extends HTMLElement {
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
       window.removeEventListener("dragend", hideOverlay);
+      window.removeEventListener("paste", onPaste);
       overlay.remove();
       this._dropOverlay = null;
       this._teardownAudioFileDrop = null;
     };
+  }
+
+  /**
+   * Files dropped or pasted on the page (not on a panel that took them): audio
+   * adds a Sampler each, video adds a Video Slicer each.
+   * @returns {boolean} true when any file was usable
+   */
+  _importMediaFiles(files) {
+    const audio = files.filter(isAudioFile);
+    const video = files.filter((f) => !isAudioFile(f) && isVideoFile(f));
+    if (audio.length) this._importDroppedAudioFiles(audio);
+    if (video.length) this._importDroppedVideoFiles(video);
+    return audio.length + video.length > 0;
+  }
+
+  async _importDroppedVideoFiles(files) {
+    const def = INSTRUMENT_TYPES.find((d) => d.id === "video-slicer");
+    if (!def) return;
+    for (const file of files) {
+      const entry = this._addInstrument(def, true);
+      const ok = await entry.ctrl.loadDroppedClip(file);
+      if (!ok) {
+        this._removeInstrument(entry, entry.row);
+        toast(`Couldn't load "${file.name}"`);
+        continue;
+      }
+      const label = sampleLabelFromFile(file.name.replace(/\.[^.]+$/, ""));
+      entry.ctrl.setTrackName?.(label);
+      this._syncBusLabels();
+      this._mixerEl?.requestRender?.();
+      this._trackerEl?.requestRender?.();
+      this._autosave?.save?.();
+      toast(`Added Video Slicer: ${label}`);
+    }
   }
 
   async _importDroppedAudioFiles(files) {
