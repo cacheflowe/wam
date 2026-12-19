@@ -30,6 +30,7 @@ import { startSyncBridge } from "../site/sync-bridge.js";
 import { syncManager } from "../site/sync-manager.js";
 import { PlaygroundAutosave } from "./playground-autosave.js";
 import { mediaStore, hasMediaRefs } from "../web-audio/global/storage/media-store.js";
+import { getWamDB } from "../web-audio/global/storage/wam-db.js";
 import "../web-audio/ui/hardware-map.js";
 import "../web-audio/ui/sequencer-overview.js"; // also registers <wam-step-matrix> + <wam-jam-pads>
 import "../web-audio/ui/launchkey-map.js";
@@ -61,6 +62,8 @@ import "../web-audio/ui/drawer.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "../web-audio/ui/confirm-popover.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
+
+const SHOW_PLAY_FAB = false;
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import "../web-audio/ui/loop-exporter-modal.js";
@@ -211,6 +214,7 @@ export default class PlaygroundApp extends HTMLElement {
       getState: () => this._getState(),
       onStatus: (status) => this._showSaveStatus(status),
       media: mediaStore,
+      db: globalThis.indexedDB ? () => getWamDB() : null, // no IndexedDB: localStorage as before
     });
 
     this._addCSS();
@@ -2497,7 +2501,9 @@ export default class PlaygroundApp extends HTMLElement {
       this._recordRecorderSlot.replaceChildren(this._transportEl.recorder);
     }
 
-    this._unmountPlayFab = mountPlayFab(this._transportEl, () => this._ctx.resume());
+    // Floating phone play/stop button: hidden for now (too obtrusive on mobile; the footer has Play).
+    // Flip SHOW_PLAY_FAB to bring it back.
+    if (SHOW_PLAY_FAB) this._unmountPlayFab = mountPlayFab(this._transportEl, () => this._ctx.resume());
 
     this._transportEl.addEventListener(Events.TRANSPORT_PLAY, () => {
       if (this._ctx.state === "suspended") this._ctx.resume();
@@ -3682,7 +3688,8 @@ export default class PlaygroundApp extends HTMLElement {
       }
       clearOthers.hidden = !items.some((it) => !it.thisTab);
     };
-    wrap.addEventListener("toggle", () => wrap.open && render());
+    // Other tabs write autosaves too: re-read before listing.
+    wrap.addEventListener("toggle", () => wrap.open && this._autosave.refresh().then(render));
     return wrap;
   }
 
@@ -3727,7 +3734,10 @@ export default class PlaygroundApp extends HTMLElement {
     }
     const fromURL = !!pendingState;
     if (shared) history.replaceState(null, "", `${location.pathname}${location.search}#playground-app`);
-    if (!pendingState) pendingState = this._autosave.load()?.state ?? null;
+    if (!pendingState) {
+      await this._autosave.ready(); // autosaves live in IndexedDB; loads them (and folds in close-time localStorage copies)
+      pendingState = this._autosave.load()?.state ?? null;
+    }
     if (!pendingState) return;
 
     // Someone opened a share link: big Play button (also the tap audio needs).
