@@ -122,7 +122,7 @@ These live on the instrument (headless), so the external visualizer apps / perfo
 
 ## As built (2026-12-19)
 
-- **Files:** `ui/instrument-scope.js` (element), `ui/scope-views/views.js` (the three views), `ui/scope-views/scope-math.js` (period search, zero crossing, log grid, note ages), `ui/frame-loop.js`, `global/instrument-shapes.js` (role defaults + polyline helpers), `biquadResponseDb()` / `filterCoeffs()` in `fx/fx-eq.js`. Opt-in is `static SCOPE = true` on the Controls class; `WebAudioControlsBase._mountScope()` places it.
+- **Files:** `ui/instrument-scope.js` (element), `ui/scope-views/views.js` (the three views), `ui/scope-views/scope-math.js` (period search, zero crossing, log grid, note ages), `ui/frame-loop.js`, `global/instrument-shapes.js` (role defaults + polyline helpers), `biquadResponseDb()` / `filterCoeffs()` in `fx/fx-eq.js`. On by default since 2026-12-20 (`static SCOPE = true` on `WebAudioControlsBase`; the vocoder sets `false`); `WebAudioControlsBase._mountScope()` places it.
 - **Shapes:** `describeEnvelope({ duration })` takes the note event's duration; each instrument decides its hold. Overrides: **Acid** (amp hold 0.7·step + 50 ms release via shared `ACID_HOLD` / `ACID_RELEASE` constants that `trigger()` also uses; exponential filter decay; LFO-adjusted cutoff) and **Pad** (found while building: its shared filter rises, decays to `filterSustain` and stays, no filter release). Mono uses the role defaults.
 - **Period lock:** candidates near the note's period ×2^k (k = −3…3) must be correlation *peaks*. A short lag on a smooth wave also correlates highly, on the slope down from lag 0, and was picked before this check.
 - **Between notes** the Scope holds the last wave whose peak was ≥ 0.02, dimmed and marked "held", instead of a flat line. Sparse patterns are silent much of the time.
@@ -142,3 +142,7 @@ These live on the instrument (headless), so the external visualizer apps / perfo
 - **Default state:** start open or collapsed on first use?
 - **Per-note motion in the filter view:** draw the curve at the knob value only (proposed), or animate it with the envelope / LFO? Animating it needs the live cutoff from each voice, which the instruments don't expose today.
 - **Next after this slice:** more instruments, or the full-screen focused view?
+
+## 2026-12-20: on for every instrument
+
+`static SCOPE` now defaults to true on `WebAudioControlsBase`, so every instrument gets the band; the vocoder opts out. Scope and Wave apply everywhere. Filter and Env come from param roles, so several are approximations until the instrument describes its real shape (`describeEnvelope()` / `describeFilter()`, as Acid and Pad do): kick / snare / hihat (pitch and noise envelopes), FM (operator envelopes), 808, BlipFX, modal, granular, and the sample players (loop, slicer, video slicer, sampler show Env only). Next: an accuracy pass per instrument, checked in the browser.

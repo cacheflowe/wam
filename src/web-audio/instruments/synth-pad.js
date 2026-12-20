@@ -455,7 +455,6 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
 
 export class WebAudioSynthPadControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthPad.PARAMS);
-  static SCOPE = true; // <wam-instrument-scope> band (ui/instrument-scope.js)
 
   static DEFAULT_PATTERN() {
     const active = new Set([0, 4, 8, 12]);

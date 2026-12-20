@@ -114,6 +114,7 @@ class WebAudioVocoderFx {
 // ---- Controls panel ----
 
 class WebAudioVocoderFxControls extends WebAudioControlsBase {
+  static SCOPE = false; // an effect track: no instrument scope
   static SLIDER_DEFS = sliderDefs(WebAudioVocoderFx.PARAMS);
 
   _defaultTitle() { return "Vocoder"; }

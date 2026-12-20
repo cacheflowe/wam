@@ -171,7 +171,7 @@ describe("<wam-instrument-scope> in a panel", () => {
     localStorage.removeItem(SCOPE_STORAGE_KEY);
   });
 
-  it("mounts on opted-in instruments only, in its own section after Seq, with the views that apply", () => {
+  it("mounts on every instrument by default, in its own section after Seq, with the views that apply", () => {
     const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
     const scope = acid.querySelector("wam-instrument-scope");
     expect(scope).toBeTruthy();
@@ -179,7 +179,11 @@ describe("<wam-instrument-scope> in a panel", () => {
     expect(acid._seqSection.nextElementSibling).toBe(acid._scopeSection);
     expect(acid._scopeSection.hasAttribute("data-hidden")).toBe(false);
     expect([...scope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView)).toEqual(["scope", "wave", "filter", "env"]);
-    expect(mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope")).toBeNull();
+    const kickScope = mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope");
+    expect(kickScope).toBeTruthy();
+    expect([...kickScope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView)).toEqual(
+      expect.arrayContaining(["scope", "wave"]),
+    );
   });
 
   it("header toggles follow the panel order: Ctrl, FX, Seq, then Scope (a hidden slot without a scope)", () => {
@@ -187,9 +191,14 @@ describe("<wam-instrument-scope> in a panel", () => {
     const order = (ctrl) => [...ctrl.querySelectorAll(".wam-strip-nav-group .wam-toggle-btn")].map((b) => b.dataset.panel);
     expect(order(acid)).toEqual(["ctrl", "fx", "seq", "scope"]);
     expect(acid._scopeBtn.hasAttribute("data-active")).toBe(true);
-    const kick = mount(WebAudioPercKick, WebAudioPercKickControls);
+    // Opting out (static SCOPE = false) keeps the slot as a hidden placeholder so strips line up.
+    class NoScopeKickControls extends WebAudioPercKickControls {
+      static SCOPE = false;
+    }
+    const kick = mount(WebAudioPercKick, NoScopeKickControls);
     expect(order(kick)).toEqual(["ctrl", "fx", "seq", "scope"]);
     expect(kick._scopeBtn).toBeNull();
+    expect(kick.querySelector("wam-instrument-scope")).toBeNull();
     expect(kick.querySelector('[data-panel="scope"]').hasAttribute("data-placeholder")).toBe(true);
   });
 
@@ -273,5 +282,29 @@ describe("<wam-instrument-scope> in a panel", () => {
     expect(scope.running).toBe(true);
     scope.remove();
     expect(scope.running).toBe(false);
+  });
+});
+
+describe("scope on every registered instrument", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("every visible instrument's panel mounts a scope with at least Scope + Wave; the vocoder opts out", async () => {
+    const { INSTRUMENTS, createInstrument, controlsOptions } = await import("../src/web-audio/instruments/registry.js");
+    for (const def of INSTRUMENTS.filter((d) => !d.hidden)) {
+      const ctx = new AudioContext();
+      const ctrl = document.createElement(def.controlsTag);
+      document.body.appendChild(ctrl);
+      ctrl.bind(createInstrument(def, ctx), ctx, controlsOptions(def, { bpm: 120, folders: [] }));
+      const scope = ctrl.querySelector("wam-instrument-scope");
+      if (def.id === "vocoder") {
+        expect(scope, def.id).toBeNull();
+        continue;
+      }
+      expect(scope, def.id).toBeTruthy();
+      const views = [...scope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView);
+      expect(views, def.id).toEqual(expect.arrayContaining(["scope", "wave"]));
+    }
   });
 });

@@ -473,7 +473,6 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
 
 export class WebAudioSynthMonoControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthMono.PARAMS);
-  static SCOPE = true; // <wam-instrument-scope> band (ui/instrument-scope.js)
 
   static DEFAULT_PATTERN() {
     return Array.from({ length: 16 }, (_, i) => ({

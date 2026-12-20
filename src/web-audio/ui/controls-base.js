@@ -38,6 +38,9 @@ import { Events } from "../global/events.js";
  *     → _setupRouting()
  */
 export class WebAudioControlsBase extends HTMLElement {
+  /** <wam-instrument-scope> band (ui/instrument-scope.js) on every instrument; set false to opt out. */
+  static SCOPE = true;
+
   /** Shared registry of all live controls instances for solo coordination. */
   static _soloInstances = new Set();
 
@@ -192,7 +195,7 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   /**
-   * Opt-in visualization band (`static SCOPE = true` on the Controls class):
+   * Visualization band (`static SCOPE`, on by default; false opts out):
    * <wam-instrument-scope> in its own section after Seq, matching the header's
    * Ctrl / FX / Seq / Scope toggle order.
    */

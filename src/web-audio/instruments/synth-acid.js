@@ -465,7 +465,6 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
  */
 export class WebAudioSynthAcidControls extends WebAudioControlsBase {
   static SLIDER_DEFS = sliderDefs(WebAudioSynthAcid.PARAMS);
-  static SCOPE = true; // <wam-instrument-scope> band (ui/instrument-scope.js)
 
   static DEFAULT_PATTERN() {
     const notes = [29, 29, 36, 29, 34, 29, 36, 41, 29, 36, 34, 29, 32, 34, 36, 29];

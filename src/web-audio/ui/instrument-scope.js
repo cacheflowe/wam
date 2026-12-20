@@ -7,7 +7,7 @@
  *   Env    — the envelope from the current settings, a dot per heard note
  *
  * Usage (WebAudioControlsBase mounts it when the Controls class sets
- * `static SCOPE = true`):
+ * `static SCOPE`, true by default on WebAudioControlsBase):
  *   const scope = document.createElement("wam-instrument-scope");
  *   panel.prepend(scope);
  *   scope.bind(controls);   // reads controls._instrument / _ctx / _channel / _color
