@@ -2,6 +2,7 @@ import { FINE_DRAG_FACTOR, clamp01, roundToStep, startRelativeDrag } from "./dra
 import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.js";
 import { injectThemeCSS } from "./theme-css.js";
 import { createDragSounds, playUiSound } from "./ui-sounds.js";
+import { applyModified } from "./modified-state.js";
 
 /**
  * <wam-knob> — compact rotary knob control for audio parameters.
@@ -326,6 +327,26 @@ export default class WebAudioKnob extends HTMLElement {
    * `resolveDefault()` callback property if set (instrument knobs use it for the
    * loaded preset's value), else the `default` attribute.
    */
+  /** Reset callback (instrument knobs: the loaded preset's value). Setting it re-checks the modified state. */
+  get resolveDefault() {
+    return this._resolveDefault;
+  }
+
+  set resolveDefault(fn) {
+    this._resolveDefault = fn;
+    this.refreshModified();
+  }
+
+  /** Toggle `data-modified` (value ≠ defaultValue) — see modified-state.js. */
+  refreshModified() {
+    if (!this._built) return;
+    applyModified(this, this.value, this.defaultValue, {
+      min: parseFloat(this.getAttribute("min") || "0"),
+      max: parseFloat(this.getAttribute("max") || "1"),
+      step: parseFloat(this.getAttribute("step") || "0"),
+    });
+  }
+
   get defaultValue() {
     const resolved = typeof this.resolveDefault === "function" ? this.resolveDefault() : undefined;
     if (Number.isFinite(resolved)) return resolved;
@@ -392,6 +413,7 @@ export default class WebAudioKnob extends HTMLElement {
 
   _renderArc(norm) {
     if (!this._svgArc || !this._svgDot) return;
+    this.refreshModified();
     const n = Number.isFinite(norm) ? clamp01(norm) : 0;
     const svgSize = 40;
     const cx = svgSize / 2;
@@ -538,6 +560,9 @@ export default class WebAudioKnob extends HTMLElement {
       .wam-knob-dot {
         fill: var(--slider-accent, var(--wam-accent-default, #0f0));
       }
+      /* Text is muted while at its default; the accent marks a tweaked value (see modified-state.js). */
+      wam-knob[data-has-default]:not([data-modified]) .wam-knob-value { color: var(--wam-text-muted, #555); }
+      wam-knob[data-modified] .wam-knob-label { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
       .wam-knob-value {
         font-size: var(--wam-font-size-val, 0.65em);
         color: var(--slider-accent, var(--wam-accent-default, #0f0));

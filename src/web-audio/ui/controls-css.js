@@ -450,6 +450,19 @@ export function injectControlsCSS() {
       /* Touch: none (not manipulation) so a second finger is its own press, not a pinch-zoom
          (iOS ignores user-scalable=no); no text selection / callout on hold. See wireJamPress. */
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .wam-trigger-led {
+      flex: none; width: 8px; height: 8px; margin: 0 2px; align-self: center; border-radius: 50%;
+      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 15%, var(--wam-bg-panel, #111));
+      pointer-events: none;
+    }
+    .wam-trigger-led.wam-trigger-led-on { animation: wam-trigger-led-flash 180ms ease-out; }
+    @keyframes wam-trigger-led-flash {
+      from { background: var(--slider-accent, var(--wam-accent-default, #0f0)); opacity: var(--led-level, 1);
+             box-shadow: 0 0 6px var(--slider-accent, var(--wam-accent-default, #0f0)); }
+    }
+    /* Modified indicator (selects / toggles): label + select text light up when off-default. */
+    .wam-ctrl[data-modified] > label { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
+    select.wam-select[data-modified] { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
     .wam-play-btn   { padding: 0 14px; letter-spacing: 0.04em; }
     .wam-action-btn:hover,
     .wam-jam-btn:hover,

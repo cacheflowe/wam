@@ -6,6 +6,7 @@
  * Composed by WebAudioControlsBase (as `this._presetPanel`).
  */
 import { MUTATE_AMOUNTS, SoundHistory, captureValues, mutateValues, randomizeValues } from "../../global/sound-design.js";
+import { refreshModifiedIn } from "../modified-state.js";
 import {
   canWritePresets,
   deletePresetFromRepo,
@@ -366,6 +367,16 @@ export class PresetPanel {
     const next = opts[(i + dir + opts.length) % opts.length];
     select.value = next.value;
     select.dispatchEvent(new Event("change"));
+  }
+
+  /** Name of the loaded preset — the reset/"modified" baseline, so changing it re-checks every control. */
+  get loadedName() {
+    return this._loadedName ?? null;
+  }
+
+  set loadedName(name) {
+    this._loadedName = name;
+    refreshModifiedIn(this._host);
   }
 
   applyPreset(name) {

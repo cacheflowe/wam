@@ -332,8 +332,64 @@ export default class WebAudioPianoRoll extends HTMLElement {
   /** Show the view last left on pattern `key`, else center on its notes (first visit). */
   restoreView(key = "") {
     this._viewKey = key;
+    this._fitHeight();
     const view = this._views?.get(key);
-    if (!view || !this._applyView(view)) this.scrollToActiveNotes();
+    if (!view || !this._applyView(view)) return this.scrollToActiveNotes();
+    // A remembered view only wins while every active note is still inside it;
+    // notes may have changed since (generate, record, hardware), so never hide them.
+    const check = () => {
+      if (this._scrollEl?.clientHeight > 0 && !this._activeNotesInView()) this.scrollToActiveNotes();
+    };
+    if (this._scrollEl?.clientHeight > 0 || typeof requestAnimationFrame !== "function") check();
+    else requestAnimationFrame(() => requestAnimationFrame(() => this.isConnected && !this.hidden && check()));
+  }
+
+  /**
+   * Size the scroller to the pattern's note range (plus a margin of rows) so
+   * every note shows without scrolling. Done on open / pattern switch only,
+   * not per edit, so the grid doesn't jump while you draw.
+   */
+  _fitHeight() {
+    const sc = this._scrollEl;
+    if (!sc || !this._rows.length) return;
+    const idxs = this._activeRowIdxs();
+    const MARGIN = 3, MIN_ROWS = 8, MIN_PX = 160, MAX_PX = 520;
+    const span = idxs.length ? Math.max(...idxs) - Math.min(...idxs) + 1 : 0;
+    const rows = Math.min(this._rows.length, Math.max(MIN_ROWS, span + MARGIN * 2));
+    const rowH = this._rowHeight(0) + 1; // +1 for the grid gap
+    const headerH = this._rowTop(0) || 21;
+    const px = Math.round(headerH + rows * rowH + 2);
+    sc.style.maxHeight = `${Math.max(MIN_PX, Math.min(MAX_PX, px))}px`;
+  }
+
+  /** Row indexes of the active steps' notes (nearest row when off-scale). */
+  _activeRowIdxs() {
+    const out = [];
+    for (const step of this._seq?.steps ?? []) {
+      if (!step?.active || !Number.isFinite(step.note)) continue;
+      let idx = this._rows.findIndex(([, m]) => m === step.note);
+      if (idx < 0) {
+        let best = Infinity;
+        this._rows.forEach(([, m], r) => {
+          const d = Math.abs(m - step.note);
+          if (d < best) [best, idx] = [d, r];
+        });
+      }
+      if (idx >= 0) out.push(idx);
+    }
+    return out;
+  }
+
+  /** True when every active note's row lies fully inside the scroll viewport. */
+  _activeNotesInView() {
+    const sc = this._scrollEl;
+    const idxs = this._activeRowIdxs();
+    if (!sc || !idxs.length) return true;
+    const top = sc.scrollTop, bottom = top + sc.clientHeight;
+    const lo = Math.min(...idxs), hi = Math.max(...idxs);
+    // Header row(s) above the grid are sticky: rows hidden under row 0's top don't count as visible.
+    const stickyH = this._rowTop(0);
+    return this._rowTop(lo) >= top + stickyH && this._rowTop(hi) + this._rowHeight(hi) <= bottom;
   }
 
   _rowTop(i) {
@@ -391,23 +447,7 @@ export default class WebAudioPianoRoll extends HTMLElement {
   /** Center `.wam-pr-scroll` vertically around active notes (or mid-range when empty). */
   scrollToActiveNotes() {
     if (!this._scrollEl || !this._rows.length) return;
-    const steps = this._seq?.steps ?? [];
-    const activeIdxs = [];
-    for (const step of steps) {
-      if (!step?.active || !Number.isFinite(step.note)) continue;
-      let idx = this._rows.findIndex(([, m]) => m === step.note);
-      if (idx < 0) {
-        let bestDist = Infinity;
-        for (let r = 0; r < this._rows.length; r++) {
-          const d = Math.abs(this._rows[r][1] - step.note);
-          if (d < bestDist) {
-            bestDist = d;
-            idx = r;
-          }
-        }
-      }
-      if (idx >= 0) activeIdxs.push(idx);
-    }
+    const activeIdxs = this._activeRowIdxs();
 
     let targetIdx;
     if (activeIdxs.length > 0) {

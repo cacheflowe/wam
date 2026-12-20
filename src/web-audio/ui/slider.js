@@ -8,6 +8,7 @@ import { scaleToNormalized, scaleFromNormalized } from "../global/param-schema.j
 import { injectThemeCSS } from "./theme-css.js";
 import { createDragSounds, playUiSound } from "./ui-sounds.js";
 import { markUserGesture } from "../global/user-gesture.js";
+import { applyModified } from "./modified-state.js";
 
 const DRAG_THRESHOLD_PX = 4;
 const DRAG_PIXELS = 240;
@@ -239,6 +240,22 @@ export default class WebAudioSlider extends HTMLElement {
     return this._dragging;
   }
 
+  /** Reset callback (instrument sliders: the loaded preset's value). Setting it re-checks the modified state. */
+  get resolveDefault() {
+    return this._resolveDefault;
+  }
+
+  set resolveDefault(fn) {
+    this._resolveDefault = fn;
+    this.refreshModified();
+  }
+
+  /** Toggle `data-modified` (value ≠ defaultValue) — see modified-state.js. */
+  refreshModified() {
+    if (!this._built) return;
+    applyModified(this, this._value, this.defaultValue, { min: this._min, max: this._max, step: this._step });
+  }
+
   /** Reset value: `resolveDefault()` callback property, else the `default` attribute, else null. */
   get defaultValue() {
     const resolved = typeof this.resolveDefault === "function" ? this.resolveDefault() : undefined;
@@ -362,6 +379,7 @@ export default class WebAudioSlider extends HTMLElement {
   }
 
   _renderValue() {
+    this.refreshModified();
     const formatted = this.formatValue(this._value);
     const list = this._discreteValues;
     if (this._valEl) this._valEl.textContent = formatted;
@@ -807,6 +825,9 @@ export default class WebAudioSlider extends HTMLElement {
       .wam-hint[hidden] {
         display: none;
       }
+      /* Text is muted while at its default; the accent marks a tweaked value (see modified-state.js). */
+      wam-slider[data-has-default]:not([data-modified]) .wam-bpm-val { color: var(--wam-text-muted, #7a7a9a); }
+      wam-slider[data-modified] .wam-bpm-label { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
       .wam-bpm-val {
         color: var(--slider-accent, var(--wam-accent-default, #0f0));
         font-family: var(--wam-font-mono, monospace);

@@ -309,8 +309,40 @@ export class WebAudioControlsBase extends HTMLElement {
     const waveform = document.createElement("wam-waveform");
     strip.vizGroup.appendChild(waveform);
     this._buildStripActions(strip.jamGroup, options);
+    this._buildTriggerLed(strip.jamGroup);
     this._attachInputLearn();
     return { strip, waveform };
+  }
+
+  /**
+   * Small LED beside the jam button(s) that flashes on every note this track
+   * plays (Events.TRIGGER), so activity reads even with the panel collapsed.
+   * The flash is delayed to the note's audio time (triggers fire at schedule time).
+   */
+  _buildTriggerLed(group) {
+    if (!group.children.length) return; // no jam buttons (e.g. vocoder): keep the slot empty
+    const led = document.createElement("span");
+    led.className = "wam-trigger-led";
+    led.setAttribute("aria-hidden", "true");
+    group.appendChild(led);
+    this._triggerLed = led;
+    if (this._triggerLedWired) return;
+    this._triggerLedWired = true;
+    this.addEventListener(Events.TRIGGER, (e) => {
+      if (e.target !== this) return;
+      const now = this._ctx?.currentTime;
+      const at = e.detail?.note?.time;
+      const delayMs = Number.isFinite(at) && Number.isFinite(now) ? Math.max(0, (at - now) * 1000) : 0;
+      const vel = e.detail?.velocity ?? 1;
+      setTimeout(() => {
+        const el = this._triggerLed;
+        if (!el?.isConnected) return;
+        el.style.setProperty("--led-level", String(0.45 + 0.55 * vel));
+        el.classList.remove("wam-trigger-led-on");
+        void el.offsetWidth; // restart the fade
+        el.classList.add("wam-trigger-led-on");
+      }, delayMs);
+    });
   }
 
   _initSections() {
@@ -748,6 +780,7 @@ export class WebAudioControlsBase extends HTMLElement {
    */
   _registerSelect(param, el, { parse } = {}) {
     this._selects[param] = { el, parse };
+    this._trackChoiceDefault(param);
     el.dataset.wamParam = param; // undo-recorder skips these: KNOB_INPUT already records them
     el.addEventListener("change", () => {
       const raw = el.value;
@@ -772,6 +805,7 @@ export class WebAudioControlsBase extends HTMLElement {
    */
   _registerToggle(param, el, activeClass = "wam-wave-active", { labels = null } = {}) {
     this._toggles[param] = { el, activeClass, labels };
+    this._trackChoiceDefault(param);
     el.addEventListener("click", () => {
       const newVal = !this._instrument[param];
       el.dispatchEvent(
@@ -781,6 +815,55 @@ export class WebAudioControlsBase extends HTMLElement {
         }),
       );
     });
+  }
+
+  // ---- Modified indicator for selects / toggles (see ui/modified-state.js) ----
+
+  /** Remember a select/toggle's starting value and keep its modified mark current. */
+  _trackChoiceDefault(param) {
+    (this._initialValues ??= {})[param] ??= this._instrument?.[param];
+    if (!this._choiceModifiedWired) {
+      this._choiceModifiedWired = true;
+      // Handlers set the instrument synchronously during dispatch; re-check once they're done.
+      this.addEventListener("knob-input", () => this._scheduleChoiceRefresh());
+    }
+    this._scheduleChoiceRefresh();
+  }
+
+  _scheduleChoiceRefresh() {
+    if (this._choiceRefreshQueued) return;
+    this._choiceRefreshQueued = true;
+    queueMicrotask(() => {
+      this._choiceRefreshQueued = false;
+      this._refreshChoiceModified();
+    });
+  }
+
+  /** Reset baseline for a select/toggle: the loaded preset's value, else its starting value. */
+  _choiceDefault(param) {
+    const preset = this._presetPanel?.presetValue?.(param);
+    return preset !== undefined ? preset : this._initialValues?.[param];
+  }
+
+  /**
+   * Mark each registered select / toggle (and its .wam-ctrl wrapper, whose label
+   * lights up) with `data-modified` when the instrument's value differs from its default.
+   */
+  _refreshChoiceModified() {
+    if (!this._instrument) return;
+    const mark = (param, el, isBool) => {
+      const def = this._choiceDefault(param);
+      const has = def !== undefined && def !== null;
+      const cur = this._instrument[param];
+      const modified = has && (isBool ? !!cur !== !!def : String(cur) !== String(def));
+      for (const node of [el, el.closest?.(".wam-ctrl")]) {
+        if (!node) continue;
+        node.toggleAttribute("data-has-default", has);
+        node.toggleAttribute("data-modified", modified);
+      }
+    };
+    for (const [param, { el }] of Object.entries(this._selects ?? {})) mark(param, el, false);
+    for (const [param, { el }] of Object.entries(this._toggles ?? {})) mark(param, el, true);
   }
 
   // ---- FX unit ----
