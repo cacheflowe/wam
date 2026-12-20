@@ -97,4 +97,29 @@ describe("modified (non-default) indicator", () => {
     ctrl.applyPreset(ctrl._presetPanel.loadedName ?? Object.keys(WebAudioSynthMono.PRESETS)[0]);
     for (const [, { el }] of [...selects, ...toggles]) expect(el.hasAttribute("data-modified")).toBe(false);
   });
+
+  it("FX unit knobs and toggles mark themselves against the neutral FX defaults", () => {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-mono-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthMono(ctx), ctx, { title: "Mono" });
+    const fx = ctrl.querySelector("wam-fx-unit");
+    const knob = fx.querySelector("wam-knob[param][data-has-default]");
+    expect(knob).toBeTruthy();
+    const def = knob.defaultValue;
+    const max = parseFloat(knob.getAttribute("max"));
+    const min = parseFloat(knob.getAttribute("min"));
+    expect(knob.hasAttribute("data-modified")).toBe(knob.value !== def);
+    knob.value = def === max ? min : max;
+    expect(knob.hasAttribute("data-modified")).toBe(true);
+    knob.resetToDefault();
+    expect(knob.hasAttribute("data-modified")).toBe(false);
+
+    const btn = fx.querySelector('.wam-toggle-btn[param="limiterEnabled"]');
+    expect(btn.hasAttribute("data-has-default")).toBe(true);
+    const was = btn.hasAttribute("data-modified");
+    btn.click();
+    expect(btn.hasAttribute("data-modified")).toBe(!was);
+    expect(btn.closest(".wam-ctrl").hasAttribute("data-modified")).toBe(!was);
+  });
 });

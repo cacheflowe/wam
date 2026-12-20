@@ -1176,10 +1176,18 @@ export default class WebAudioFxUnit extends HTMLElement {
     btn.className = "wam-toggle-btn";
     btn.setAttribute("param", param);
     btn.dataset.wamParam = param;
+    // Modified indicator: off the neutral FX value → data-modified on the button + its .wam-ctrl (label lights).
+    const def = opts.default ?? FX_DEFAULTS[param];
     const syncVisual = (on) => {
       btn.toggleAttribute("data-active", !!on);
       btn.setAttribute("aria-pressed", String(!!on));
       btn.textContent = on ? "On" : "Off";
+      if (def === undefined) return;
+      const modified = !!on !== Number(def) >= 0.5;
+      for (const node of [btn, wrap]) {
+        node.toggleAttribute("data-has-default", true);
+        node.toggleAttribute("data-modified", modified);
+      }
     };
     Object.defineProperty(btn, "value", {
       configurable: true,

@@ -96,7 +96,7 @@ export default class WebAudioKnob extends HTMLElement {
   // ---- Observed attributes ----
 
   static get observedAttributes() {
-    return ["label", "param", "min", "max", "step", "value", "color", "scale", "size"];
+    return ["label", "param", "min", "max", "step", "value", "color", "scale", "size", "default"];
   }
 
   attributeChangedCallback(name, _old, val) {
@@ -114,6 +114,8 @@ export default class WebAudioKnob extends HTMLElement {
     } else if (name === "label") {
       const lbl = this.querySelector(".wam-knob-label-text");
       if (lbl) lbl.textContent = val;
+    } else if (name === "default") {
+      this.refreshModified();
     } else if (name === "color") {
       this.style.setProperty("--slider-accent", val);
     } else if (name === "size") {
