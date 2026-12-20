@@ -482,22 +482,26 @@ export const RECIPES = {
     decorators: { ghosts: 0.3, ratchets: 0.1, conditions: 0.08, open: 0.25, turnaround: 0.15 },
   },
   bass: {
+    lengths: [["short", 3], ["mixed", 2], ["legato", 1]],
     rhythms: [[["euclid", { minK: 4, maxK: 7 }], 3], [["weighted", { density: 0.55 }], 2], [["clave", {}], 1], [["sine", {}], 1], [["noise", {}], 1], [["interval", { min: 2, max: 3, start: 0 }], 1]],
     notes: [["walk", 3], ["rootFifth", 3], ["motif", 2], ["byStep", 1]],
     decorators: { ghosts: 0.1, ratchets: 0.05, conditions: 0.05 },
     keepFirst: true,
   },
   keys: {
+    lengths: [["short", 2], ["mixed", 2], ["legato", 1]],
     rhythms: [[["euclid", { minK: 2, maxK: 5 }], 3], [["interval", { min: 3, max: 8 }], 2], [["clave", {}], 1], [["sine", { maxSteps: 5 }], 1], [["random", { weight: 0.2, maxSteps: 5 }], 1]],
     notes: [["motif", 3], ["arp", 2], ["byStep", 1], ["walk", 1]],
     decorators: { ghosts: 0.1, conditions: 0.08 },
   },
   lead: {
+    lengths: [["short", 2], ["mixed", 2], ["legato", 2]],
     rhythms: [[["euclid", { minK: 5, maxK: 9 }], 2], [["noise", { maxSteps: 10, thresh: 0.5 }], 2], [["weighted", { density: 0.6 }], 1], [["sine", { maxSteps: 10, thresh: 0.5 }], 1]],
     notes: [["walk", 3], ["motif", 2], ["arp", 2], ["byStep", 1]],
     decorators: { ghosts: 0.15, ratchets: 0.06 },
   },
   pad: {
+    lengths: [["legato", 3], ["mixed", 1]],
     rhythms: [[["interval", { choices: [4, 8, 8, 16], start: 0 }], 3], [["euclid", { minK: 1, maxK: 3, rotation: 0 }], 2]],
     notes: [["walk", 2], ["pedal", 2], ["random", 1]],
     decorators: {},
@@ -593,7 +597,63 @@ export function generatePattern(role, { root = 36, scale = "Minor", range = [24,
   });
   decorate(steps, { ...recipe.decorators, accents: accent ? "downbeat" : undefined }, rng);
   meta.role = role;
-  return { steps: length > steps.length ? resizeSteps(steps, length) : steps, meta };
+  const full = length > steps.length ? varyBars(steps, length, recipe, rng, meta) : steps;
+  if (recipe.lengths && notes) meta.lengths = applyLengths(full, pickWeighted(rng, recipe.lengths), rng);
+  return { steps: full, meta };
+}
+
+/**
+ * Grow one generated bar to `length` steps as a phrase instead of a straight
+ * repeat: even bars play the bar as-is, odd bars are a light variation (one
+ * hit moved or a few notes reordered), and the last bar of a 2+ bar phrase
+ * ends with a fill (drums) or a melodic change. Bar 1 is always the original.
+ */
+export function varyBars(bar, length, recipe, rng = Math.random, meta = {}) {
+  const bars = Math.ceil(length / bar.length);
+  const keepFirst = !!recipe.keepFirst;
+  const melodic = !!recipe.notes && !recipe.chromatic;
+  const vary = (b) => {
+    let out = OPS.morph(b, rng, { keepFirst });
+    if (melodic && rng() < 0.5) out = OPS.shuffleNotes(out, rng);
+    return out;
+  };
+  const shape = [];
+  const out = [];
+  for (let n = 0; n < bars; n++) {
+    let b;
+    if (n === 0) b = bar.map((s) => ({ ...s }));
+    else if (n === bars - 1) {
+      b = vary(bar);
+      if (!recipe.notes) b = OPS.fill(b, rng);
+      else if (melodic && rng() < 0.5) b = OPS.morph(b, rng, { keepFirst });
+    } else if (n % 2 === 1) b = rng() < 0.75 ? vary(bar) : bar.map((s) => ({ ...s }));
+    else b = bar.map((s) => ({ ...s }));
+    shape.push(n === 0 || JSON.stringify(b) === JSON.stringify(bar) ? "A" : n === bars - 1 ? "B" : "A'");
+    out.push(...b);
+  }
+  meta.bars = shape.join(" ");
+  return out.slice(0, length);
+}
+
+/**
+ * Note lengths (gate, in steps) for a melodic pattern, one style per pattern so
+ * it hangs together: "short" leaves every note at 1 step; "legato" holds each
+ * note until the next hit (capped at 16); "mixed" holds some notes for 2 steps
+ * up to the next hit and keeps the rest short. Mutates and returns the style.
+ */
+export function applyLengths(steps, style, rng = Math.random) {
+  const len = steps.length;
+  const gapAfter = (i) => {
+    for (let d = 1; d < len; d++) if (steps[(i + d) % len].active) return d;
+    return len;
+  };
+  steps.forEach((s, i) => {
+    if (!s.active) return;
+    const gap = Math.min(16, gapAfter(i));
+    if (style === "legato") s.length = Math.max(1, gap);
+    else if (style === "mixed" && gap >= 2 && rng() < 0.4) s.length = randInt(rng, 2, gap);
+  });
+  return style;
 }
 
 /** Short human description of a pattern's meta, e.g. "euclid 5/16 · walk". */
@@ -604,7 +664,9 @@ export function describePattern(meta) {
     : meta.rhythm === "clave" ? `clave ${meta.type}`
     : meta.rhythm === "backbeat" ? `backbeat${meta.variant !== "plain" ? ` (${meta.variant})` : ""}`
     : meta.rhythm;
-  return meta.scheme ? `${r} · ${meta.scheme}` : r;
+  return [r, meta.scheme, meta.lengths && meta.lengths !== "short" ? meta.lengths : null, meta.bars]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 // ─────────────────────────────── 4. ops ───────────────────────────────

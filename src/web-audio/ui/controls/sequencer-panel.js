@@ -12,6 +12,7 @@ import "../slider.js";
 import "../piano-roll.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
+import { adaptSteps, copyPattern, getClip, noteKind } from "../../global/pattern-clipboard.js";
 import {
   compactStep,
   normalizeLength,
@@ -76,6 +77,10 @@ export class SequencerPanel {
     if (this._undoChangeHandler) {
       document.removeEventListener(Events.UNDO_CHANGE, this._undoChangeHandler);
       this._undoChangeHandler = null;
+    }
+    if (this._onClipboard) {
+      document.removeEventListener(Events.PATTERN_CLIPBOARD, this._onClipboard);
+      this._onClipboard = null;
     }
     if (this._evolveChangeHandler) {
       this._host.removeEventListener(Events.EVOLVE_CHANGE, this._evolveChangeHandler);
@@ -523,13 +528,15 @@ export class SequencerPanel {
     patSystemCtrls.appendChild(chainWrap);
 
     const patOpsWrap = createCtrl("Pattern", {
-      tooltip: "Copy active pattern (to next empty or new slot) · Clear steps · Remove pattern",
+      tooltip: "Copy active pattern (to next empty or new slot) · Copy to / paste from the clipboard (any track) · Clear steps · Remove pattern",
     });
     patOpsWrap.classList.add("wam-subgroup-sep");
     const patOpsCol = document.createElement("div");
     patOpsCol.className = "wam-pattern-ops";
     for (const [iconName, title, extraClass, attr, fn] of [
       ["copy", "Copy active pattern to next empty tab or new pattern — undoable", null, null, () => this.copyActivePattern()],
+      ["clipboard", "Copy this pattern to the clipboard — paste it on any track", null, "data-pattern-clip-copy", () => this.copyToClipboard()],
+      ["clipboard-paste", "", null, "data-pattern-clip-paste", () => this.pasteFromClipboard()],
       ["x", "Clear active pattern — undoable", "wam-action-btn-danger", null, () => this.clearActivePattern()],
       ["minus", "Remove active pattern (when > 1 pattern exists) — undoable", "wam-action-btn-danger", "data-pattern-remove", () => this.removePattern()],
     ]) {
@@ -537,13 +544,16 @@ export class SequencerPanel {
       setIcon(btn, iconName);
       btn.title = title;
       if (extraClass) btn.classList.add(extraClass);
-      if (attr) {
-        btn.setAttribute(attr, "");
-        this._removePatternBtn = btn;
-      }
+      if (attr) btn.setAttribute(attr, "");
+      if (attr === "data-pattern-remove") this._removePatternBtn = btn;
+      if (attr === "data-pattern-clip-paste") this._pasteBtn = btn;
       btn.addEventListener("click", fn);
       patOpsCol.appendChild(btn);
     }
+    this._syncPasteBtn();
+    // Every track's Paste button follows the shared clipboard.
+    this._onClipboard = () => this._syncPasteBtn();
+    document.addEventListener(Events.PATTERN_CLIPBOARD, this._onClipboard);
     this._renderPatternTabs();
     patOpsWrap.appendChild(patOpsCol);
     patSystemCtrls.appendChild(patOpsWrap);
@@ -1140,10 +1150,66 @@ export class SequencerPanel {
   copyActivePattern() {
     const activeName = this.editedPatternName();
     if (!activeName || !this.patterns?.[activeName]) return null;
+    return this._writeToFreeSlot(this.patterns[activeName].steps, {
+      label: `Copy Pat ${activeName}`,
+      display: (t) => `Copied ${activeName} → ${t}`,
+    });
+  }
+
+  /** Copy the edited pattern to the app-wide pattern clipboard (paste on any track). */
+  copyToClipboard() {
+    const name = this.editedPatternName();
+    const steps = name ? this.patterns?.[name]?.steps : null;
+    if (!steps?.length) return null;
+    const title = this._host?.trackTitle || this._host?.constructor?.name || "Track";
+    const clip = copyPattern(steps, { kind: noteKind(this.seq?.noteOptions), source: `${title} · ${name}` });
+    this._syncPasteBtn();
+    document.dispatchEvent(new CustomEvent(Events.PATTERN_CLIPBOARD, { detail: { source: clip.source } }));
+    return clip;
+  }
+
+  /**
+   * Paste the clipboard pattern, fitted to this instrument (octave-folded
+   * notes, rhythm only on drums, resized to this pattern length): into the
+   * edited pattern when it's empty, else the next empty / new pattern. Undoable.
+   */
+  pasteFromClipboard() {
+    const clip = getClip();
+    if (!clip || !this.seq) return null;
+    const steps = adaptSteps(clip, {
+      noteOptions: this.seq.noteOptions,
+      root: this._host?._rootMidi ?? 36,
+      length: this.patternLength ?? clip.steps.length,
+      caps: this.seq.capabilities ?? {},
+    });
+    return this._writeToFreeSlot(steps, {
+      label: `Paste ${clip.source}`,
+      display: (t) => `Pasted ${clip.source} → ${t}`,
+      preferEdited: true,
+    });
+  }
+
+  _syncPasteBtn() {
+    const btn = this._pasteBtn;
+    if (!btn) return;
+    const clip = getClip();
+    btn.disabled = !clip;
+    btn.title = clip
+      ? `Paste ${clip.source} here (into this pattern if empty, else a new one; fitted to this instrument) — undoable`
+      : "Paste a pattern copied from any track (copy one first)";
+  }
+
+  /**
+   * Write `steps` into the next empty pattern after the edited one (or the
+   * edited one itself when `preferEdited` and it's empty), else a new pattern.
+   * Undoable. Returns the target pattern name, or null when nothing changed.
+   */
+  _writeToFreeSlot(steps, { label, display, preferEdited = false }) {
+    const activeName = this.editedPatternName();
     const names = this.patternNames;
-    const activePos = names.indexOf(activeName);
+    const activePos = Math.max(0, names.indexOf(activeName));
     let targetName = null;
-    for (let offset = 1; offset < names.length; offset++) {
+    for (let offset = preferEdited ? 0 : 1; offset < names.length; offset++) {
       const candidate = names[(activePos + offset) % names.length];
       if (this.patterns[candidate] && !this.patternHasSteps(candidate)) {
         targetName = candidate;
@@ -1155,7 +1221,7 @@ export class SequencerPanel {
     if (!targetName) {
       const beforeAll = this._snapshotAllPatterns();
       targetName = this._nextPatternName();
-      this.patterns[targetName] = { steps: this._cloneSteps(this.patterns[activeName].steps) };
+      this.patterns[targetName] = { steps: this._cloneSteps(steps) };
       this._renderPatternTabs();
       this._host.__evolver?.userEdited(targetName);
       this.refreshAllMiniStrips();
@@ -1164,8 +1230,8 @@ export class SequencerPanel {
       const afterAll = this._snapshotAllPatterns();
       recordAction({
         scope: this,
-        label: `${this._trackPrefix()}Copy Pat ${activeName} → ${targetName}`,
-        display: `Copied ${activeName} → ${targetName}`,
+        label: `${this._trackPrefix()}${label} → ${targetName}`,
+        display: display(targetName),
         beforeDisplay: `No ${targetName}`,
         undo: () => this._restoreAllPatterns(beforeAll),
         redo: () => this._restoreAllPatterns(afterAll),
@@ -1175,7 +1241,8 @@ export class SequencerPanel {
     }
 
     const before = this._snapshotPattern(targetName);
-    this.patterns[targetName].steps = this._cloneSteps(this.patterns[activeName].steps);
+    if (targetName === activeName) this.setPatternSteps(targetName, this._cloneSteps(steps));
+    else this.patterns[targetName].steps = this._cloneSteps(steps);
     this._host.__evolver?.userEdited(targetName);
     this.refreshMiniStrip(targetName);
     this._refreshEvolveButtons();
@@ -1184,8 +1251,8 @@ export class SequencerPanel {
     if (JSON.stringify(before) === JSON.stringify(after)) return null;
     recordAction({
       scope: this,
-      label: `${this._trackPrefix()}Copy Pat ${activeName} → ${targetName}`,
-      display: `Copied ${activeName} → ${targetName}`,
+      label: `${this._trackPrefix()}${label} → ${targetName}`,
+      display: display(targetName),
       beforeDisplay: `Pat ${targetName} empty`,
       undo: () => this._restorePatternState(targetName, before),
       redo: () => this._restorePatternState(targetName, after),

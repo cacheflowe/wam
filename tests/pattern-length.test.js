@@ -56,10 +56,12 @@ describe("pattern length engine (16/32/64)", () => {
 });
 
 describe("pattern generator and Evolve ops at 32/64 steps", () => {
-  it("generatePattern fills the whole length (the generated bar repeats)", () => {
-    const { steps: s } = generatePattern("drums", { steps: 64, rng: seededRng(3) });
+  it("generatePattern fills the whole length as a phrase (bar 1 and 3 match; 2 and 4 may vary)", () => {
+    const { steps: s, meta } = generatePattern("drums", { steps: 64, rng: seededRng(3) });
     expect(s).toHaveLength(64);
-    expect(s.slice(48).map((x) => x.active)).toEqual(s.slice(0, 16).map((x) => x.active));
+    expect(s.slice(32, 48).map((x) => x.active)).toEqual(s.slice(0, 16).map((x) => x.active));
+    expect(meta.bars.split(" ")).toHaveLength(4);
+    expect(meta.bars.startsWith("A")).toBe(true);
     expect(generatePattern("drums", { rng: seededRng(3) }).steps).toHaveLength(16);
   });
 
@@ -188,5 +190,34 @@ describe("sequencer panel length + step grid bars", () => {
     hw._handleInput({ kind: "trigger", binding: {}, pressed: true });
     expect(seq.steps[18].active).toBe(true);
     expect(seq.steps[2].active).toBe(false);
+  });
+});
+
+describe("randomizer variety: bar variations and note lengths", () => {
+  it("long patterns are not always a straight repeat of bar 1", () => {
+    let varied = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const { steps: s } = generatePattern("kick", { steps: 32, rng: seededRng(seed) });
+      if (JSON.stringify(s.slice(16)) !== JSON.stringify(s.slice(0, 16))) varied++;
+    }
+    expect(varied).toBeGreaterThan(10);
+  });
+
+  it("melodic roles get note lengths; legato holds to the next hit", () => {
+    const styles = new Set();
+    for (let seed = 1; seed <= 30; seed++) {
+      const { steps: s, meta } = generatePattern("pad", { steps: 16, rng: seededRng(seed) });
+      styles.add(meta.lengths);
+      if (meta.lengths === "legato") {
+        const on = s.flatMap((x, i) => (x.active ? [i] : []));
+        on.forEach((i, n) => {
+          const next = on[n + 1] ?? on[0] + 16;
+          expect(s[i].length).toBe(Math.min(16, next - i));
+        });
+      }
+    }
+    expect(styles.has("legato")).toBe(true);
+    const { meta: drum } = generatePattern("kick", { rng: seededRng(2) });
+    expect(drum.lengths).toBeUndefined();
   });
 });

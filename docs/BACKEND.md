@@ -115,9 +115,15 @@ Instruments declare `static PATTERN_ROLE` (kick, snare, hat, bass, lead, keys, p
 - **Rhythm generators** → 16 hits: Interphase's `interval`, `sine`, `noise`, `random`, `techno` plus `euclid` (E(k,16) + rotation), `weighted` (metric), `backbeat`, `offbeat`, `clave` (son/rumba/tresillo), `broken` (anticipations).
 - **Note schemes** → MIDI in key: `byStep` (Interphase), `walk`, `rootFifth`, `arp`, `motif`, `pedal`, `random`.
 - **Decorators** → wam step features: downbeat accents, ghost notes (probability on weak steps), ratchets, trig conditions, open hats.
+- **Note lengths** (melodic roles with `recipe.lengths`): one style per pattern via `applyLengths` — `short` (1 step), `mixed` (some notes held 2 steps up to the next hit), `legato` (hold to the next hit, ≤ 16).
+- **Bars** (32/64-step patterns): `varyBars` grows the bar as a phrase, not a straight repeat — bar 1 (and other even bars) as generated, odd bars a light variation (`morph`, plus `shuffleNotes` on melodic roles), and the last bar a fill (drums) or a further change; `meta.bars` records the shape ("A A' A B").
 - **Ops** (Evolve): `rotate`, `nudge`, `morph`, `flip`, `thin`, `thicken`, `fill`, `reverse`, `invert`, `transpose`, `shuffleNotes`, `redecorate` — pure, return new step arrays.
 
 Every call takes an `rng` (`seededRng(seed)` for reproducibility) and returns `meta` describing the generator/options used (`describePattern(meta)` → "euclid 5/16 · walk", shown in the Rand tooltip).
+
+### Pattern clipboard (`global/pattern-clipboard.js`)
+
+The sequencer's **Pattern** ops have Copy-to-clipboard and Paste buttons (`SequencerPanel.copyToClipboard()` / `pasteFromClipboard()`), with one shared clipboard per tab (`Events.PATTERN_CLIPBOARD` on `document` keeps every track's Paste button current). `adaptSteps` fits the steps to the target track by note kind (from the target's `noteOptions`): pitched → pitched folds notes by octaves into range; anything → drums keeps the rhythm only; others → pitched use the root; others → slicer chop slices in order. It also resizes to the target pattern length and drops accents where unsupported. Paste goes into the edited pattern if it's empty, else the next empty / a new pattern (`_writeToFreeSlot`, shared with Copy), and is undoable.
 
 ### Evolve (`global/evolver.js`)
 

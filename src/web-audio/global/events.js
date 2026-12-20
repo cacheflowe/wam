@@ -63,4 +63,6 @@ export const Events = Object.freeze({
   UI_SOUNDS_CHANGE: "wam-ui-sounds-change",
   /** Jam timing preference changed (global/jam-mode.js). detail: { mode: "beat" | "now" }. On document. */
   JAM_MODE_CHANGE: "wam-jam-mode-change",
+  /** The pattern clipboard (global/pattern-clipboard.js) got a new pattern. detail: { source }. On document. */
+  PATTERN_CLIPBOARD: "wam-pattern-clipboard",
 });
