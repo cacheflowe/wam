@@ -36,7 +36,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       legacyDefault: "drum", group: "body", priority: 1, rand: false,
       tooltip: "Drum: classic overlapping 808 kick pitch-drop. Bass: monophonic self-choking melodic sub that follows note length & glides cleanly." },
     // ---- Tone ----
-    { param: "tone", label: "Tone", min: 50, max: 8000, step: 1, scale: "log",
+    { param: "tone", apply: "live", label: "Tone", min: 50, max: 8000, step: 1, scale: "log",
       group: "filter", role: "tone", priority: 1, rand: { min: 600, max: 4800 },
       tooltip: "Tone lowpass cutoff. Lower = warm round sub; higher = upper-harmonic bite." },
     // ---- Shape ----
@@ -167,10 +167,15 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
   }
 
   get tone() {
-    return this._filter.frequency.value;
+    return this._toneVal ?? this._filter.frequency.value;
   }
   set tone(v) {
-    this._filter.frequency.value = v;
+    this._setLive("tone", "_toneVal", v);
+  }
+
+  /** Live params: the shared tone lowpass. */
+  _liveParam(param) {
+    return param === "tone" ? { target: this._filter.frequency } : null;
   }
 
   // ---- Playback ----

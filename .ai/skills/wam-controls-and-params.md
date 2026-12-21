@@ -36,7 +36,8 @@ Restore runs the same path in reverse: `fromJSON` → `_restoreParam(key, val)` 
 3. **Knob.** Controls classes set `static SLIDER_DEFS = sliderDefs(Instrument.PARAMS)` (the volume def plus every **numeric** param). In `_buildControls(controls, expanded, mkSlider, ctx, options)`, append `mkSlider("cutoff")` to a `createSection("Filter")`. You can pass overrides, e.g. `mkSlider("cutoff", { label: "Cut" })`. `mkSlider` throws if the param isn't in SLIDER_DEFS. It renders `<wam-knob>` by default; set `knob: false` in the def for `<wam-slider>`.
 4. **Serialization is automatic** for numeric params, because `toJSON` iterates SLIDER_DEFS.
 5. **Presets.** Add the key to **every** preset in `src/web-audio/presets/<instrument>.json` (shape: `{ instrument, presets: [{ name, tags, params }] }`). Presets must be complete: `tests/presets.test.js` fails if any preset is missing a sound param (otherwise values leak from the previously loaded preset). Every key must also exist in PARAMS, and `volume` must be present. Part-level params (`group: "seq"`, or roles `octave`/`octaveJump`/`gate`/`voices`) are left out of presets on purpose; see `isPartParam` in `global/presets.js`.
-6. **Cross-param rules.** If randomize can produce bad combinations, add or extend `static constrain(v)` on the instrument (`sound-design.js` calls it after randomize/mutate).
+6. **Live or note-time?** Most params are read in `trigger()` (note-time: do nothing extra). If the param drives a node that keeps sounding (a shared filter or gain), mark it `apply: "live"` in PARAMS, write the setter as `set x(v) { this._setLive("x", "_x", v); }`, return the stored field from the getter (never `node.param.value`), and return the mod input from `_liveParam(param)` (`{ target: audioParam, map? }`). That makes knob moves smooth, p-locks scheduled at the step, and the param a track LFO target. A per-voice param can get a mod input without being live (see `VoiceMod` and the Acid / Mono / Poly cutoff). Details: "Live params & modulation" in [docs/BACKEND.md](docs/BACKEND.md); tests in [tests/live-params.test.js](tests/live-params.test.js).
+7. **Cross-param rules.** If randomize can produce bad combinations, add or extend `static constrain(v)` on the instrument (`sound-design.js` calls it after randomize/mutate).
 
 ## Recipe: enum or bool param
 
@@ -66,6 +67,7 @@ Declare it in PARAMS (`type: "enum", options: [...]` or `type: "bool"`) and plac
 - [ ] Control placed via `mkSlider("name")` (knob, select or toggle, all from the schema)
 - [ ] Every preset in the JSON has the new key (if it's a sound param)
 - [ ] Old songs still load: the instrument's default value covers a missing key
+- [ ] A param on a shared node is `apply: "live"` with a `_setLive` setter and a `_liveParam` entry (pin it in [tests/live-params.test.js](tests/live-params.test.js))
 - [ ] If the instrument is new to the schema, add it to `MIGRATED` in [tests/param-schema.test.js](tests/param-schema.test.js) (that runs `validateParams`, the SLIDER_DEFS parity check, and the preset-key checks)
 - [ ] `npm test` passes; if DSP output changed on purpose, review the diff in `tests/synth-dsp-snapshot.test.js` before updating the snapshot
 

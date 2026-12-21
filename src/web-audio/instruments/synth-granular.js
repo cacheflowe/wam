@@ -78,10 +78,10 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
       group: "seq", role: "octaveJump", priority: 3, rand: false,
       tooltip: "Probability of randomly jumping an octave each step." },
     // ---- Filter & Amp Env ----
-    { param: "filterFreq", label: "Filter", min: 120, max: 16000, step: 10, scale: "log",
+    { param: "filterFreq", apply: "live", label: "Filter", min: 120, max: 16000, step: 10, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 800, max: 14000 },
       tooltip: "Post-cloud lowpass filter cutoff." },
-    { param: "filterQ", label: "Res", min: 0.5, max: 12, step: 0.1,
+    { param: "filterQ", apply: "live", label: "Res", min: 0.5, max: 12, step: 0.1,
       group: "filter", role: "resonance", priority: 2, rand: { min: 0.5, max: 4.5 },
       tooltip: "Post-cloud filter resonance." },
     { param: "attack", label: "Attack", min: 0.005, max: 4, step: 0.005, scale: "log",
@@ -231,11 +231,18 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
     this._worklet?.post({ type: "params", params: this._liveParamSnapshot() });
   }
 
-  get filterFreq() { return this._filter.frequency.value; }
-  set filterFreq(v) { this._filter.frequency.value = v; }
+  get filterFreq() { return this._filterFreqVal ?? this._filter.frequency.value; }
+  set filterFreq(v) { this._setLive("filterFreq", "_filterFreqVal", v); }
 
-  get filterQ() { return this._filter.Q.value; }
-  set filterQ(v) { this._filter.Q.value = v; }
+  get filterQ() { return this._filterQVal ?? this._filter.Q.value; }
+  set filterQ(v) { this._setLive("filterQ", "_filterQVal", v); }
+
+  /** Live params: the shared output filter. Grain params go to the worklet (applied when it reads them). */
+  _liveParam(param) {
+    if (param === "filterFreq") return { target: this._filter.frequency };
+    if (param === "filterQ") return { target: this._filter.Q };
+    return null;
+  }
 
   get playMode() { return this._playMode; }
   set playMode(v) { this._playMode = v; this._postParams(); }

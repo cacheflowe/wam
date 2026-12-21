@@ -8,16 +8,19 @@
  *   lfos.tick(tick, time, stepDur);   // from the track's clock step, every 1/16
  *   lfos.release();                   // transport stop: targets back to their knobs
  *
- * A target is { key, label, group, min, max, get(), schedule(value, time, tc) }:
+ * A target is { key, label, group, min, max, scale?, get(), schedule(value, time, tc) }:
  * `get()` is the knob (base) value, `schedule` sets the param at an audio time
  * through the param's own mapping (FxChain.scheduleParam, Channel.scheduleVolume…).
  *
  * The LFO's position comes from song position (ticks → beats), not the wall
  * clock, so a song plays the same every time (offline render, seeking later).
  * Each 1/16 step schedules SUBSTEPS values ahead, smoothed; several LFOs on one
- * target add up, clamped to its range. Depth is a share of the target's range:
- * value = base + wave × depth × (max − min) / 2 (wave −1…1).
+ * target add up, clamped to its range. Depth is a share of the target's knob
+ * travel, along its scale (log knobs like cutoff sweep in octaves):
+ * norm(value) = norm(base) + wave × depth / 2 (wave −1…1, norm 0..1).
  */
+
+import { scaleFromNormalized, scaleToNormalized } from "./param-schema.js";
 
 export const LFO_SHAPES = Object.freeze([
   ["sine", "Sine"],
@@ -109,6 +112,7 @@ export function normalizeLfo(o = {}) {
     hz: Number.isFinite(hz) ? clamp(hz, 0.01, 40) : 1,
     depth: Number.isFinite(depth) ? clamp(depth, -1, 1) : 0.5,
     phase: Number.isFinite(phase) ? ((phase % 1) + 1) % 1 : 0,
+    retrigger: o.retrigger === true,
     target: typeof o.target === "string" && o.target ? o.target : null,
     seed: Number.isInteger(o.seed) ? o.seed : (Math.random() * 0x7fffffff) | 0,
   };
@@ -122,11 +126,14 @@ export function lfoWave(lfo, beats, bpm = 120) {
 
 /** base + Σ wave × depth × half-range, clamped to the target. */
 export function modulatedValue(base, contributions, target) {
-  const half = (target.max - target.min) / 2;
-  let v = base;
-  for (const { wave, depth } of contributions) v += wave * depth * half;
-  return clamp(v, target.min, target.max);
+  let n = toNorm(base, target);
+  for (const { wave, depth } of contributions) n += wave * depth * 0.5;
+  return fromNorm(n, target);
 }
+
+/** A target value → 0..1 along its knob's scale (`target.scale`: "log" or linear). */
+const toNorm = (v, t) => scaleToNormalized(Number(v), t.min, t.max, t.scale);
+const fromNorm = (n, t) => scaleFromNormalized(clamp(n, 0, 1), t.min, t.max, t.scale);
 
 export class TrackLfos {
   /**
@@ -138,6 +145,8 @@ export class TrackLfos {
     this.list = [];
     this._trace = new Map(); // target key → [{ t, v }] recently scheduled (for the UI)
     this._until = new Map(); // target key → last scheduled time
+    this._notes = []; // recent note starts [{ time, beats }], by time (retrigger)
+    this._step = null; // the step last ticked { tick, time, dur }
     this.running = false;
   }
 
@@ -177,7 +186,9 @@ export class TrackLfos {
   }
 
   toJSON() {
-    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed }) => ({ id, on, shape, rate, hz, depth, phase, target, seed }));
+    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed, retrigger }) => ({
+      id, on, shape, rate, hz, depth, phase, target, seed, ...(retrigger ? { retrigger } : {}),
+    }));
   }
 
   fromJSON(arr) {
@@ -206,6 +217,33 @@ export class TrackLfos {
     const groups = this.activeByTarget();
     if (!groups.size || !(dur > 0)) return;
     this.running = true;
+    this._step = { tick, time, dur };
+    this._scheduleStep(groups, time);
+  }
+
+  /**
+   * A note started on this track at audio `time` (null → now). LFOs with
+   * `retrigger` restart their cycle there: the rest of the current step is
+   * planned again from the note (the step was scheduled before its notes fired).
+   */
+  noteOn(time) {
+    const step = this._step;
+    if (!step) return;
+    const t = Number.isFinite(time) ? time : step.time;
+    const beats = (step.tick + (t - step.time) / step.dur) / STEPS_PER_BEAT;
+    this._notes.push({ time: t, beats });
+    this._notes.sort((a, b) => a.time - b.time); // a jam note "now" can land before scheduled ones
+    if (this._notes.length > 32) this._notes.splice(0, this._notes.length - 32);
+    const groups = new Map();
+    for (const [key, lfos] of this.activeByTarget()) {
+      if (lfos.some((l) => l.retrigger)) groups.set(key, lfos);
+    }
+    if (groups.size && t < step.time + step.dur) this._scheduleStep(groups, t);
+  }
+
+  /** Schedule the current step's points at or after `from` for each target in `groups`. */
+  _scheduleStep(groups, from) {
+    const { tick, time, dur } = this._step;
     const targets = this.targets;
     const bpm = 60 / (dur * STEPS_PER_BEAT);
     const sub = dur / SUBSTEPS;
@@ -213,11 +251,13 @@ export class TrackLfos {
       const target = targets.get(key);
       const base = Number(target.get());
       if (!Number.isFinite(base)) continue;
-      const trace = this._trace.get(key) ?? [];
+      let trace = this._trace.get(key) ?? [];
+      if (from > time) trace = trace.filter((p) => p.t < from); // replanning: drop what's replaced
       for (let k = 0; k < SUBSTEPS; k++) {
-        const t = time + k * sub;
-        const beats = (tick + k / SUBSTEPS) / STEPS_PER_BEAT;
-        const v = modulatedValue(base, lfos.map((l) => ({ wave: lfoWave(l, beats, bpm), depth: l.depth })), target);
+        const t = Math.max(from, time + k * sub);
+        if (k < SUBSTEPS - 1 && time + (k + 1) * sub <= from) continue; // wholly before the note
+        const beats = (tick + (t - time) / dur) / STEPS_PER_BEAT;
+        const v = modulatedValue(base, lfos.map((l) => ({ wave: lfoWave(l, this._lfoBeats(l, t, beats), bpm), depth: l.depth })), target);
         target.schedule(v, t, sub * 0.6);
         trace.push({ t, v });
       }
@@ -226,6 +266,16 @@ export class TrackLfos {
       this._trace.set(key, trace);
       this._until.set(key, time + dur);
     }
+  }
+
+  /** Song position for `lfo` at audio time `t`: beats since the last note when it retriggers. */
+  _lfoBeats(lfo, t, beats) {
+    if (!lfo.retrigger) return beats;
+    for (let i = this._notes.length - 1; i >= 0; i--) {
+      const n = this._notes[i];
+      if (n.time <= t + 1e-6) return Math.max(0, beats - n.beats);
+    }
+    return beats;
   }
 
   /** The value a target is at at audio time `now` (null before anything was scheduled). */
@@ -246,14 +296,17 @@ export class TrackLfos {
     const lfos = this.activeByTarget().get(key);
     if (!target || !lfos) return null;
     const base = Number(target.get());
-    const swing = lfos.reduce((s, l) => s + Math.abs(l.depth), 0) * ((target.max - target.min) / 2);
-    return { lo: clamp(base - swing, target.min, target.max), hi: clamp(base + swing, target.min, target.max), base };
+    const swing = lfos.reduce((s, l) => s + Math.abs(l.depth), 0) * 0.5;
+    const n = toNorm(base, target);
+    return { lo: fromNorm(n - swing, target), hi: fromNorm(n + swing, target), base };
   }
 
   /** Put every modulated target back on its knob value (transport stop, unbind). */
   release() {
     for (const key of [...this._until.keys()]) this._releaseTarget(key);
     this.running = false;
+    this._notes = [];
+    this._step = null;
   }
 
   _releaseTarget(key) {

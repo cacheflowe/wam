@@ -16,6 +16,8 @@ import { FX_LOCK_PARAMS } from "../../fx/fx-chain.js";
 import { addFrameClient } from "../frame-loop.js";
 import { audibleTime } from "../../global/video-playhead.js";
 import { setIcon } from "../icons.js";
+import { isNumeric } from "../../global/param-schema.js";
+import { Events } from "../../global/events.js";
 
 let _cssInjected = false;
 function injectModCSS() {
@@ -68,7 +70,7 @@ export class ModControls {
     btn.className = "wam-toggle-btn";
     btn.dataset.panel = "mod";
     btn.textContent = "Mod";
-    btn.setAttribute("data-tooltip", "Show/hide the track's LFOs (modulate Vol, Pan and FX knobs)");
+    btn.setAttribute("data-tooltip", "Show/hide the track's LFOs (modulate Vol, Pan, live instrument knobs like Cutoff, and FX knobs)");
     nav?.appendChild(btn);
     this._modBtn = btn;
 
@@ -93,6 +95,9 @@ export class ModControls {
       if (opening) this._focusPreservingLayout();
       this._emitChange();
     });
+    // Notes restart LFOs set to retrigger.
+    this._modNoteHandler = (e) => this._mods?.noteOn(e.detail?.time ?? this._ctx?.currentTime);
+    this.addEventListener(Events.NOTE_OUT, this._modNoteHandler);
     this._renderMods();
   }
 
@@ -129,11 +134,29 @@ export class ModControls {
         });
       }
     }
+    // Instrument params that can move while sound plays (instrument._liveParam):
+    // shared filters (FM, Pad, 808…) and the per-voice cutoff of Acid / Mono / Poly.
+    const inst = this._instrument;
+    const params = inst?.constructor?.PARAMS;
+    if (typeof inst?.canModulate === "function" && Array.isArray(params)) {
+      for (const def of params) {
+        if (!def || !isNumeric(def) || map.has(def.param) || !inst.canModulate(def.param)) continue;
+        map.set(def.param, {
+          key: def.param, label: def.label ?? def.param, group: "Instrument", min: def.min, max: def.max, scale: def.scale,
+          get: () => inst[def.param],
+          // A step's p-lock on a live param wins while it holds.
+          schedule: (v, t, tc) => {
+            if (!inst.isParamLocked?.(def.param, t)) inst.scheduleParam(def.param, v, t, tc);
+          },
+          el: () => this._sliders?.[def.param] ?? null,
+        });
+      }
+    }
     const chain = this._fxUnit?.chain;
     if (chain) {
       for (const def of FX_TARGETS) {
         map.set(def.param, {
-          key: def.param, label: def.label, group: `FX: ${def.group}`, min: def.min, max: def.max,
+          key: def.param, label: def.label, group: `FX: ${def.group}`, min: def.min, max: def.max, scale: def.scale,
           get: () => chain.get(def.fxParam),
           // A step's FX p-lock wins while it holds.
           schedule: (v, t, tc) => {
@@ -186,7 +209,9 @@ export class ModControls {
     const head = document.createElement("div");
     head.className = "wam-mod-target";
     head.setAttribute("data-mod-target", "");
-    head.textContent = `LFO ${index + 1} → ${target ? `${target.group.replace(/^FX: /, "")} ${target.label}` : "(not assigned)"}`;
+    // "Cutoff" for the instrument's own knobs, "Channel Vol" / "Delay Mix" for the rest.
+    const where = target && target.group !== "Instrument" ? `${target.group.replace(/^FX: /, "")} ` : "";
+    head.textContent = `LFO ${index + 1} → ${target ? `${where}${target.label}` : "(not assigned)"}`;
 
     const tools = document.createElement("div");
     tools.style.cssText = "display:flex;gap:3px;";
@@ -202,12 +227,14 @@ export class ModControls {
     };
     const onBtn = mkBtn("circle-dot", lfo.on ? "ON" : "OFF", "Turn this LFO on / off", "data-mod-on", () => set({ on: !lfo.on }));
     onBtn.classList.toggle("wam-wave-active", lfo.on);
-    const assignBtn = mkBtn("pin", "ASSIGN", "Click, then click the knob this LFO should move (Vol, Pan or an FX knob). Esc cancels.", "data-mod-assign", () =>
+    const assignBtn = mkBtn("pin", "ASSIGN", "Click, then click the knob this LFO should move (any outlined knob). Esc cancels.", "data-mod-assign", () =>
       this._modAssigning === lfo.id ? this._endModAssign() : this._startModAssign(lfo.id),
     );
     assignBtn.toggleAttribute("data-active", this._modAssigning === lfo.id);
+    const retrigBtn = mkBtn("rotate-ccw", "RETRIG", "Restart the wave on every note this track plays (off: it runs with the song)", "data-mod-retrig", () => set({ retrigger: !lfo.retrigger }));
+    retrigBtn.classList.toggle("wam-wave-active", lfo.retrigger);
     const delBtn = mkBtn("x", "", "Remove this LFO (its knob goes back to where you set it)", "data-mod-remove", () => this._mods.remove(lfo.id));
-    tools.append(onBtn, assignBtn, delBtn);
+    tools.append(onBtn, assignBtn, retrigBtn, delBtn);
 
     const row = document.createElement("div");
     row.className = "wam-mod-row";
@@ -321,7 +348,7 @@ export class ModControls {
         el.dataset.modKey = key;
       }
     }
-    this._modHint.textContent = "Click the knob this LFO should move: Vol, Pan or an FX knob (Esc cancels).";
+    this._modHint.textContent = "Click the knob this LFO should move: any outlined knob (Esc cancels).";
     this._modAssignHandler = (e) => {
       if (this._modSection.contains(e.target)) return;
       const el = e.target.closest?.("[data-mod-assignable]");
@@ -335,7 +362,7 @@ export class ModControls {
       } else {
         const tried = e.target.closest?.("[param]");
         this._modHint.textContent = tried
-          ? "That knob can't be moved by an LFO yet (for now: Vol, Pan and the FX knobs marked with a dashed outline)."
+          ? "That knob only applies when a note starts, so an LFO can't sweep it (try an outlined knob)."
           : "Click one of the outlined knobs (Esc cancels).";
       }
     };
@@ -415,7 +442,8 @@ export class ModControls {
     }
     for (const card of this._modList.querySelectorAll(".wam-mod-card")) {
       const lfo = this._mods.get(card.dataset.modId);
-      if (lfo && card._preview) this._drawLfoPreview(card._preview, lfo, beats);
+      const at = beats != null && lfo?.retrigger ? this._mods._lfoBeats(lfo, audibleTime(this._ctx), beats) : beats;
+      if (lfo && card._preview) this._drawLfoPreview(card._preview, lfo, at);
     }
   }
 
@@ -437,6 +465,8 @@ export class ModControls {
   }
 
   _teardownMods() {
+    if (this._modNoteHandler) this.removeEventListener(Events.NOTE_OUT, this._modNoteHandler);
+    this._modNoteHandler = null;
     this._endModAssign();
     this._mods?.release();
     this._modFrameStop?.();

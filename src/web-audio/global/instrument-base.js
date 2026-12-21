@@ -1,4 +1,7 @@
-import { lockableParams } from "./param-schema.js";
+import { liveParams, lockableParams } from "./param-schema.js";
+
+/** Time constant (s) for knob moves on live params: smooth, no zipper noise. */
+export const LIVE_TC = 0.012;
 import { defaultEnvelope, defaultFilter } from "./instrument-shapes.js";
 
 /**
@@ -60,6 +63,72 @@ export default class WebAudioInstrumentBase extends EventTarget {
 
   /** Release any persistent AudioWorklet / oscillator resources on track removal. */
   destroy() {}
+
+  // ---- Live params & modulation ----
+  //
+  // A param can be modulated (track LFOs, live p-locks) when `_liveParam(param)`
+  // returns its mod input: `{ target: AudioParam, map?: (value) => number }`.
+  // Scheduling `map(value)` on `target` makes the param sound as if it were set
+  // to `value` at that time, without changing the knob (the stored value).
+  //   - `apply: "live"` params (PARAMS): a shared node, e.g. FM's filter. The
+  //     setter goes through `_setLive()` so knob moves ramp too.
+  //   - Per-voice params with a mod input, e.g. the Acid / Mono / Poly cutoff
+  //     (a cents offset into every voice filter's detune): the knob and p-locks
+  //     still apply when a note starts; modulation sweeps notes already sounding.
+
+  /**
+   * Override: the mod input for `param`, or null. `forKnob` is true when the
+   * knob's own setter asks (not modulation), for nodes that are bypassed at rest.
+   */
+  // eslint-disable-next-line no-unused-vars
+  _liveParam(param, forKnob = false) {
+    return null;
+  }
+
+  /** True when `param` can be modulated while sound plays. */
+  canModulate(param) {
+    return !!this._liveParam(param, true); // ask without side effects
+  }
+
+  /**
+   * Make `param` sound at `value` from `time`, approaching it with time
+   * constant `tc` (setTargetAtTime), without changing its knob value. Only adds
+   * events. Returns false when the param has no mod input.
+   */
+  scheduleParam(param, value, time, tc = LIVE_TC) {
+    const live = this._liveParam(param);
+    if (!live) return false;
+    const t = Math.max(Number(time) || 0, this.ctx?.currentTime ?? 0);
+    const v = live.map ? live.map(value) : value;
+    if (!Number.isFinite(v)) return false;
+    live.target.setTargetAtTime(v, t, tc);
+    return true;
+  }
+
+  /**
+   * Setter body for an `apply: "live"` param: store the knob value, then ramp
+   * the sound there. Before the context runs (construction, offline render
+   * setup) it jumps, so the first note doesn't hear a glide from the default.
+   */
+  _setLive(param, field, value) {
+    this[field] = value;
+    const live = this._liveParam(param, true);
+    if (!live) return;
+    const v = live.map ? live.map(value) : value;
+    if (!Number.isFinite(v)) return;
+    if (this.ctx?.state === "running") live.target.setTargetAtTime(v, this.ctx.currentTime, LIVE_TC);
+    else live.target.value = v;
+  }
+
+  /** Params a p-lock schedules at the step's time instead of set-trigger-restore. */
+  get _liveParamSet() {
+    return (this.__liveParamSet ??= new Set(liveParams(this.constructor?.PARAMS).map((d) => d.param)));
+  }
+
+  /** True while a p-lock holds `param` at `time` (a track LFO leaves it alone). */
+  isParamLocked(param, time) {
+    return (this._liveLockUntil?.get(param) ?? -1) > time;
+  }
 
   // ---- Musical context (public: set by Controls or a headless song player) ----
 
@@ -172,8 +241,19 @@ export default class WebAudioInstrumentBase extends EventTarget {
       const allowed = (this._lockableParamSet ??= new Set(
         lockableParams(this.constructor?.PARAMS).map((d) => d.param),
       ));
+      const live = this._liveParamSet;
       for (const [param, val] of Object.entries(s.locks)) {
         if (!allowed.has(param) || val == null) continue;
+        if (live.has(param)) {
+          // A shared node: setting and restoring the knob around the trigger
+          // would cancel out before any sound plays. Schedule the locked value
+          // for this step instead and the knob value when it ends.
+          const end = subTime + subStepDur * (ratchet > 1 ? 1 : stepLen);
+          this.scheduleParam(param, val, subTime, 0.003);
+          this.scheduleParam(param, this[param], end, LIVE_TC);
+          (this._liveLockUntil ??= new Map()).set(param, end);
+          continue;
+        }
         saved.push([param, this[param]]);
         this[param] = val;
       }

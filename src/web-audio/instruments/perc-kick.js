@@ -60,10 +60,10 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     { param: "drive", label: "Drive", min: 0, max: 1, step: 0.01,
       group: "character", role: "drive", priority: 2, rand: { min: 0, max: 0.45, bias: 1.8 },
       tooltip: "Analog-style tanh saturation for harmonic weight and grit." },
-    { param: "scoop", label: "Scoop", min: 0, max: 1, step: 0.01, legacyDefault: 0,
+    { param: "scoop", apply: "live", label: "Scoop", min: 0, max: 1, step: 0.01, legacyDefault: 0,
       group: "filter", role: "body", priority: 3, rand: { min: 0, max: 0.65 },
       tooltip: "Mid-scoop cut around 300 Hz for modern club kick clarity." },
-    { param: "tone", label: "Tone", min: 300, max: 16000, step: 10, scale: "log", legacyDefault: 16000,
+    { param: "tone", apply: "live", label: "Tone", min: 300, max: 16000, step: 10, scale: "log", legacyDefault: 16000,
       group: "filter", role: "cutoff", priority: 2, rand: { min: 1800, max: 14000 },
       tooltip: "Post-drive lowpass filter cutoff to tame fizz or sculpt dark kicks." },
   ];
@@ -124,8 +124,8 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
     if (!this._driveNode || !this._toneFilter || !this._scoopFilter) return;
     this._driveNode.disconnect();
     this._toneFilter.disconnect();
-    const useScoop = (this._scoop ?? 0) > 0.01;
-    const useTone = (this._tone ?? 16000) < 15990;
+    const useScoop = this._modScoop || (this._scoop ?? 0) > 0.01;
+    const useTone = this._modTone || (this._tone ?? 16000) < 15990;
     const postTone = useScoop ? this._scoopFilter : this._out;
     this._toneFilter.connect(postTone);
     this._driveNode.connect(useTone ? this._toneFilter : postTone);
@@ -153,7 +153,7 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
 
   set tone(v) {
     this._tone = v;
-    if (this._toneFilter) this._toneFilter.frequency.value = v;
+    if (this._toneFilter) this._setLive("tone", "_tone", v);
     this._syncRouting();
   }
   get tone() {
@@ -161,9 +161,28 @@ export default class WebAudioPercKick extends WebAudioInstrumentBase {
   }
 
   set scoop(v) {
-    this._scoop = Math.max(0, Math.min(1, Number(v) || 0));
-    if (this._scoopFilter) this._scoopFilter.gain.value = -this._scoop * 9;
+    const s = Math.max(0, Math.min(1, Number(v) || 0));
+    this._scoop = s;
+    if (this._scoopFilter) this._setLive("scoop", "_scoop", s);
     this._syncRouting();
+  }
+
+  /**
+   * Live params: the shared post-drive tone / scoop filters. They're bypassed at
+   * their neutral values; asking for one as a mod input keeps it in the chain
+   * from then on (transparent at 16 kHz / 0 dB), so modulation can reach it.
+   */
+  _liveParam(param, forKnob = false) {
+    if (!this._toneFilter) return null;
+    if (param === "tone") {
+      if (!forKnob && !this._modTone) { this._modTone = true; this._syncRouting(); }
+      return { target: this._toneFilter.frequency };
+    }
+    if (param === "scoop") {
+      if (!forKnob && !this._modScoop) { this._modScoop = true; this._syncRouting(); }
+      return { target: this._scoopFilter.gain, map: (v) => -Math.max(0, Math.min(1, v)) * 9 };
+    }
+    return null;
   }
   get scoop() {
     return this._scoop ?? 0;

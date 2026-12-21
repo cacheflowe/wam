@@ -160,10 +160,10 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
       group: "amp-env", role: "gate", priority: 2, rand: false,
       tooltip: "Sequenced note length in steps." },
     // ---- Filter & Drive ----
-    { param: "filterFreq", label: "Filter", min: 100, max: 16000, step: 1, scale: "log",
+    { param: "filterFreq", apply: "live", label: "Filter", min: 100, max: 16000, step: 1, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 1400, max: 14000 },
       tooltip: "Lowpass filter cutoff frequency." },
-    { param: "filterQ", label: "Filter Q", min: 0.5, max: 20, step: 0.1,
+    { param: "filterQ", apply: "live", label: "Filter Q", min: 0.5, max: 20, step: 0.1,
       group: "filter", role: "resonance", priority: 2, rand: { min: 0.5, max: 5 },
       tooltip: "Filter resonance." },
     { param: "drive", label: "Drive", min: 0, max: 1, step: 0.01, legacyDefault: 0,
@@ -305,18 +305,25 @@ export default class WebAudioSynthFM extends WebAudioInstrumentBase {
     if (this._driveNode) this._updateDriveCurve(v);
   }
 
+  /** Live params: the shared post-voice filter (its own filter LFO adds on top). */
+  _liveParam(param) {
+    if (param === "filterFreq") return { target: this._filter.frequency };
+    if (param === "filterQ") return { target: this._filter.Q };
+    return null;
+  }
+
   get filterFreq() {
-    return this._filter.frequency.value;
+    return this._filterFreqVal ?? this._filter.frequency.value;
   }
   set filterFreq(v) {
-    this._filter.frequency.value = v;
+    this._setLive("filterFreq", "_filterFreqVal", v);
   }
 
   get filterQ() {
-    return this._filter.Q.value;
+    return this._filterQVal ?? this._filter.Q.value;
   }
   set filterQ(v) {
-    this._filter.Q.value = v;
+    this._setLive("filterQ", "_filterQVal", v);
   }
 
   get lfoDepth() {

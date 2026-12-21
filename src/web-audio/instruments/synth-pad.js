@@ -1,4 +1,8 @@
 import WebAudioInstrumentBase from "../global/instrument-base.js";
+
+/** Reference the filter envelope is scheduled around (see the constructor). */
+const PAD_CUTOFF_REF = 1000;
+const padCutoffCents = (hz) => 1200 * Math.log2(Math.max(1, hz) / PAD_CUTOFF_REF);
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
@@ -52,10 +56,10 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     { param: "filterType", label: "Type", type: "enum", options: ["lowpass", "highpass", "bandpass", "notch"],
       group: "filter", role: "filterType", priority: 3, rand: { weights: [10, 1, 1, 0] },
       tooltip: "Filter mode." },
-    { param: "filterFreq", label: "Cutoff", min: 80, max: 16000, step: 10, scale: "log",
+    { param: "filterFreq", apply: "live", label: "Cutoff", min: 80, max: 16000, step: 10, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: { min: 600, max: 9000 },
       tooltip: "Output filter cutoff." },
-    { param: "filterQ", label: "Res", min: 0.1, max: 10, step: 0.1,
+    { param: "filterQ", apply: "live", label: "Res", min: 0.1, max: 10, step: 0.1,
       group: "filter", role: "resonance", priority: 2, rand: { min: 0.3, max: 4 },
       tooltip: "Filter resonance." },
     { param: "filterEnvAmt", label: "Env Amt", min: -6, max: 6, step: 0.1,
@@ -114,10 +118,15 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
 
     this._filter = ctx.createBiquadFilter();
     this._filter.type = "lowpass";
-    this._filter.frequency.value = 14000;
+    // The cutoff is split in two so the envelope and the knob never overwrite
+    // each other: `frequency` carries the filter envelope as a ratio around
+    // PAD_CUTOFF_REF, `detune` carries the knob (and LFOs / p-locks) in cents
+    // from that reference. Heard cutoff = frequency × 2^(detune / 1200).
+    this._filter.frequency.value = PAD_CUTOFF_REF;
     // Shared by every voice; tracked so a retrigger can hold the sweep where it is.
     this._cutoff = trackParam(this._filter.frequency);
     this._filterFreq = 14000;
+    this._filter.detune.value = padCutoffCents(14000);
     this._filter.Q.value = 0.8;
     this._filter.connect(this._out);
 
@@ -148,16 +157,21 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
     return this._filterFreq;
   }
   set filterFreq(v) {
-    this._filterFreq = v;
-    this._cutoff.cancelScheduledValues(0);
-    this._cutoff.value = v;
+    this._setLive("filterFreq", "_filterFreq", v);
   }
 
   get filterQ() {
-    return this._filter.Q.value;
+    return this._filterQVal ?? this._filter.Q.value;
   }
   set filterQ(v) {
-    this._filter.Q.value = v;
+    this._setLive("filterQ", "_filterQVal", v);
+  }
+
+  /** Live params: the shared filter. Cutoff goes to `detune` (see the constructor). */
+  _liveParam(param) {
+    if (param === "filterFreq") return { target: this._filter.detune, map: padCutoffCents };
+    if (param === "filterQ") return { target: this._filter.Q };
+    return null;
   }
 
   get filterType() {
@@ -203,10 +217,15 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       const susFreq = baseFreq + (peakFreq - baseFreq) * this.filterSustain;
       const fAtk = Math.max(0.001, this.filterAttack);
       const c = this._cutoff;
+      const k = PAD_CUTOFF_REF / this.filterFreq; // the envelope as a ratio; detune adds the knob
       c.holdAt(t);
-      c.linearRampToValueAtTime(baseFreq, t + Math.min(0.005, fAtk / 2));
-      c.linearRampToValueAtTime(peakFreq, t + fAtk);
-      c.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
+      c.linearRampToValueAtTime(baseFreq * k, t + Math.min(0.005, fAtk / 2));
+      c.linearRampToValueAtTime(peakFreq * k, t + fAtk);
+      c.linearRampToValueAtTime(susFreq * k, t + fAtk + this.filterDecay);
+    } else {
+      // No sweep: settle back to the reference (an earlier chord may have left a sustain level).
+      this._cutoff.holdAt(t);
+      this._cutoff.linearRampToValueAtTime(PAD_CUTOFF_REF, t + 0.005);
     }
 
     raw.forEach((rawMidi, idx) => {
@@ -336,10 +355,15 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       // sweep is at t (plain cancelScheduledValues would snap it back first),
       // then a few ms into the new sweep's start instead of a hard step.
       const c = this._cutoff;
+      const k = PAD_CUTOFF_REF / this.filterFreq; // the envelope as a ratio; detune adds the knob
       c.holdAt(t);
-      c.linearRampToValueAtTime(baseFreq, t + Math.min(0.005, fAtk / 2));
-      c.linearRampToValueAtTime(peakFreq, t + fAtk);
-      c.linearRampToValueAtTime(susFreq, t + fAtk + this.filterDecay);
+      c.linearRampToValueAtTime(baseFreq * k, t + Math.min(0.005, fAtk / 2));
+      c.linearRampToValueAtTime(peakFreq * k, t + fAtk);
+      c.linearRampToValueAtTime(susFreq * k, t + fAtk + this.filterDecay);
+    } else {
+      // No sweep: settle back to the reference (an earlier chord may have left a sustain level).
+      this._cutoff.holdAt(t);
+      this._cutoff.linearRampToValueAtTime(PAD_CUTOFF_REF, t + 0.005);
     }
 
     if (this.lfoDepth > 0 && this.lfoDest === "filter") {
@@ -347,7 +371,7 @@ export default class WebAudioSynthPad extends WebAudioInstrumentBase {
       const lfoGain = ctx.createGain();
       lfoOsc.type = this.lfoShape;
       lfoOsc.frequency.value = this.lfoRate;
-      lfoGain.gain.value = this.lfoDepth * 2000;
+      lfoGain.gain.value = this.lfoDepth * 2000 * (PAD_CUTOFF_REF / this.filterFreq); // Hz at the knob's cutoff
       lfoOsc.connect(lfoGain);
       lfoGain.connect(this._filter.frequency);
       lfoOsc.start(t);

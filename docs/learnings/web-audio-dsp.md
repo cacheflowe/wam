@@ -69,6 +69,18 @@ A related trap in the pad: `filterFreq` returned `filter.frequency.value`,
 which in a browser is the live swept cutoff, so each chord's sweep started
 from wherever the last one was. Keep the knob value in a field.
 
+## P-locks on a shared node did nothing (set → trigger → restore cancels out)
+
+**Symptom:** a per-step p-lock on FM's filter cutoff (or Granular / 808 / BlipFX filters) made no audible difference; on Pad it also flattened that note's filter envelope.
+**Root cause:** p-locks set the param, schedule the note, then restore it, all in one JS turn. That works for params `trigger()` reads. A setter that writes a shared node's `.value` is undone before the audio thread renders anything. Pad's cutoff setter also called `cancelScheduledValues(0)`, so the restore erased the envelope the trigger had just scheduled.
+**Fix:** mark such params `apply: "live"`; p-locks then call `scheduleParam(param, lock, stepTime)` and `scheduleParam(param, knob, stepEnd)`. Pad's envelope and knob now live on different AudioParams (`frequency` vs `detune`). See "Live params & modulation" in [BACKEND.md](../BACKEND.md).
+
+## Reading `.value` in Chrome lies about nodes nothing is pulling
+
+**Symptom:** while checking automation in a realtime context, `filter.frequency.value` stayed at its old value for hundreds of ms, or a ConstantSource's offset read a stale number after its voices ended.
+**Root cause:** Chrome only updates an AudioParam's computed `.value` when its node is processed. A node not connected to the destination, a ConstantSource whose consumers are gone, and a graph stalled while a worklet module loads all report stale values. The automation itself is time-based and correct.
+**Fix:** to verify sound, render with an `OfflineAudioContext` and measure the samples (e.g. RMS and a first-difference "brightness" ratio). Use whole-number sample indices: `0.55 * 44100` isn't an integer, and `d[24255.000000000004]` is `undefined`, which turns sums into NaN.
+
 ## Web Audio API gotchas (quick list)
 
 - **`cancelScheduledValues(t)` also cancels a ramp in progress.** Its value snaps back to the previous event's level until `t`. To cut a voice short, use `trackParam(...).fadeOut(t, …)` (see the entry above).

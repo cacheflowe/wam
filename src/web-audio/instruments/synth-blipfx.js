@@ -109,13 +109,13 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
       group: "character", role: "drive", priority: 1, rand: { min: 0, max: 0.7, bias: 3 },
       tooltip: "Bit reduction. Higher = more lo-fi digital crunch." },
     // ---- Filter ----
-    { param: "lpfFreq", label: "LPF", min: 80, max: 8000, step: 1, scale: "log",
+    { param: "lpfFreq", apply: "live", label: "LPF", min: 80, max: 8000, step: 1, scale: "log",
       group: "filter", role: "cutoff", priority: 1, rand: false,
       tooltip: "Lowpass filter cutoff. Removes high frequencies." },
-    { param: "hpfFreq", label: "HPF", min: 20, max: 2000, step: 1, scale: "log",
+    { param: "hpfFreq", apply: "live", label: "HPF", min: 20, max: 2000, step: 1, scale: "log",
       group: "filter", role: "cutoff", priority: 2, rand: false,
       tooltip: "Highpass filter cutoff. Removes low frequencies." },
-    { param: "lpfResonance", label: "Resonance", min: 0.5, max: 15, step: 0.1,
+    { param: "lpfResonance", apply: "live", label: "Resonance", min: 0.5, max: 15, step: 0.1,
       group: "filter", role: "resonance", priority: 1, rand: false,
       tooltip: "Lowpass filter resonance (Q)." },
   ];
@@ -336,24 +336,32 @@ export default class WebAudioSynthBlipFX extends WebAudioInstrumentBase {
   // ---- Filter / output properties (no rebake needed) ----
 
   get lpfFreq() {
-    return this._lpf.frequency.value;
+    return this._lpfFreqVal ?? this._lpf.frequency.value;
   }
   set lpfFreq(v) {
-    this._lpf.frequency.value = v;
+    this._setLive("lpfFreq", "_lpfFreqVal", v);
   }
 
   get lpfResonance() {
-    return this._lpf.Q.value;
+    return this._lpfQVal ?? this._lpf.Q.value;
   }
   set lpfResonance(v) {
-    this._lpf.Q.value = v;
+    this._setLive("lpfResonance", "_lpfQVal", v);
   }
 
   get hpfFreq() {
-    return this._hpf.frequency.value;
+    return this._hpfFreqVal ?? this._hpf.frequency.value;
   }
   set hpfFreq(v) {
-    this._hpf.frequency.value = v;
+    this._setLive("hpfFreq", "_hpfFreqVal", v);
+  }
+
+  /** Live params: the shared output low / high pass. */
+  _liveParam(param) {
+    if (param === "lpfFreq") return { target: this._lpf.frequency };
+    if (param === "lpfResonance") return { target: this._lpf.Q };
+    if (param === "hpfFreq") return { target: this._hpf.frequency };
+    return null;
   }
 
   // ---- Routing (override base) ----

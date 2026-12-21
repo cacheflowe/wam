@@ -3,6 +3,7 @@ import { applyADSR, applyFilterEnv, scheduleHoldEnvelope, releaseHeldEnvelope } 
 import { createUnisonOscBank } from "../global/dsp/oscillator.js";
 import { ParamTimeline, trackParam } from "../global/dsp/param-timeline.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
+import { VoiceMod, centsFrom } from "../global/dsp/voice-mod.js";
 import "../ui/step-seq.js";
 import { scaleNoteOptions, scaleNotesInRange, buildChordFromScale } from "../global/scales.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
@@ -210,6 +211,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this._cutoffMod = new VoiceMod(ctx); // track LFOs on Cutoff (see _liveParam)
     // Glide pitch (first chord note) over time, so glide starts from where the
     // last chord's pitch actually is (it may still be mid-glide), not its target.
     this._pitch = new ParamTimeline(null, 0);
@@ -263,6 +265,21 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
   reset() {
     this._pitch.clear(0);
     this.noteOff(null);
+  }
+
+  /**
+   * Mod input: Cutoff is set per note (knob and p-locks apply at note start);
+   * a track LFO sweeps every sounding voice through the shared VoiceMod, in
+   * cents from the knob, into each voice filter's detune.
+   */
+  _liveParam(param) {
+    if (param !== "filterFreq") return null;
+    return { target: this._cutoffMod.offset, map: (this._cutoffCents ??= centsFrom(() => this.filterFreq)) };
+  }
+
+  destroy() {
+    super.destroy();
+    this._cutoffMod?.destroy();
   }
 
   noteOn(midiNotes, velocity = 0.85, atTime = 0) {
@@ -333,6 +350,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     const ampParam = trackParam(amp.gain);
     const nodes = [voiceMixer, filter, amp];
     if (filter2) nodes.push(filter2);
+    nodes.push(this._cutoffMod.attach(filter.detune, filter2?.detune));
 
     const aGain = ctx.createGain();
     aGain.gain.value = this.oscALevel * uniComp;
@@ -518,6 +536,7 @@ export default class WebAudioSynthPoly extends WebAudioInstrumentBase {
     const amp = ctx.createGain();
     const nodes = [voiceMixer, filter, amp];
     if (filter2) nodes.push(filter2);
+    nodes.push(this._cutoffMod.attach(filter.detune, filter2?.detune));
     const oscs = [];
 
     // ---- Oscillator A ----

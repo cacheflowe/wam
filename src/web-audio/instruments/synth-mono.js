@@ -10,6 +10,7 @@ import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-mono.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
 import { disconnectOnEnded } from "../global/dsp/voice-cleanup.js";
+import { VoiceMod, centsFrom } from "../global/dsp/voice-mod.js";
 
 export default class WebAudioSynthMono extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -123,6 +124,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null);
+    this._cutoffMod = new VoiceMod(ctx); // track LFOs on Cutoff (see _liveParam)
     // Glide pitch over time, so portamento starts from where the last note's
     // pitch actually is (it may still be mid-glide), not from its target.
     this._pitch = new ParamTimeline(null, 0);
@@ -169,6 +171,21 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
   set drive(v) {
     this._drive = v;
     this._driveCurve = makeSoftClipCurve(v);
+  }
+
+  /**
+   * Mod input: Cutoff is set per note (knob and p-locks apply at note start);
+   * a track LFO sweeps every sounding voice through the shared VoiceMod, in
+   * cents from the knob, into each voice filter's detune.
+   */
+  _liveParam(param) {
+    if (param !== "filterFreq") return null;
+    return { target: this._cutoffMod.offset, map: (this._cutoffCents ??= centsFrom(() => this.filterFreq)) };
+  }
+
+  destroy() {
+    super.destroy();
+    this._cutoffMod?.destroy();
   }
 
   trigger(midiNote, durationSec, velocity = 1, atTime = 0) {
@@ -300,7 +317,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
     }
 
     // Unhook the finished voice so Chrome stops processing its filter / shaper / amp.
-    disconnectOnEnded(allOscs[0], amp);
+    disconnectOnEnded(allOscs[0], amp, this._cutoffMod.attach(filter.detune));
 
     return this;
   }
@@ -326,7 +343,7 @@ export default class WebAudioSynthMono extends WebAudioInstrumentBase {
     const amp = ctx.createGain();
     const ampParam = trackParam(amp.gain);
     const filterParam = trackParam(filter.frequency);
-    const nodes = [mixer, filter, amp];
+    const nodes = [mixer, filter, amp, this._cutoffMod.attach(filter.detune)];
 
     const allOscs = createUnisonOscBank(ctx, {
       voices,

@@ -20,6 +20,7 @@
  *     priority: 1,                        // lower = more important (1–3)
  *     rand: { min, max } | { weights } | false,  // curated randomize range
  *     legacyDefault: 0,                   // optional neutral value for old song JSON missing this param
+    apply: "live",                      // optional: drives a sounding AudioParam (see liveParams); default "note"
  *     tooltip: "…",
  *   }
  */
@@ -179,6 +180,17 @@ export function lockableParams(params) {
  * Validate a PARAMS array. Returns a list of human-readable problems (empty if
  * valid). Used by tests; cheap enough to run in dev.
  */
+/**
+ * Params whose knob moves sound that is already playing (`apply: "live"`): a
+ * shared filter or gain rather than a value read when a note starts. Their
+ * setters ramp smoothly, and per-step p-locks schedule them at the step's time
+ * (WebAudioInstrumentBase.scheduleParam) instead of set-trigger-restore.
+ */
+export function liveParams(params) {
+  if (!Array.isArray(params)) return [];
+  return params.filter((d) => d && d.apply === "live" && isNumeric(d));
+}
+
 export function validateParams(params, name = "PARAMS") {
   const problems = [];
   const seen = new Set();
@@ -189,6 +201,7 @@ export function validateParams(params, name = "PARAMS") {
     seen.add(def.param);
     if (def.group && !GROUP_SET.has(def.group)) problems.push(`${where}: unknown group "${def.group}"`);
     if (def.role && !ROLE_SET.has(def.role)) problems.push(`${where}: unknown role "${def.role}"`);
+    if (def.apply != null && def.apply !== "live" && def.apply !== "note") problems.push(`${where}: apply must be "live" or "note"`);
     const type = def.type ?? "number";
     if (type === "number") {
       if (!(def.min < def.max)) problems.push(`${where}: min must be < max`);

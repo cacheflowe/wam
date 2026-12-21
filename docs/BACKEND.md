@@ -153,6 +153,26 @@ Pattern playback is headless. `PatternTrack` holds a track's patterns (A, B, …
 
 Instruments declare their parameters as `static PARAMS` on the **instrument** class (not the Controls class), so the engine knows its own params headless. Each entry carries range/scale/step plus `group` (UI section + randomize-lock unit), `role` (shared vocabulary that drives hardware mapping — the same role lands on the same knob on every instrument), `priority`, and `rand` (the curated, musically useful sub-range for randomize/mutate, or `false`). Enum and bool params are included. Controls derive `SLIDER_DEFS = sliderDefs(Instrument.PARAMS)` and build each knob with `mkSlider("param", overrides?)`, so a param is declared exactly once. Migration status and the role list: [exec-plans/active/jammable-playground.md](exec-plans/active/jammable-playground.md). Step-by-step recipe: [.ai/skills/wam-controls-and-params.md](../.ai/skills/wam-controls-and-params.md). Validation: [tests/param-schema.test.js](../tests/param-schema.test.js).
 
+### Live params & modulation (`apply: "live"`, `scheduleParam`)
+
+Most params are read once, when a note starts. A few drive a node that keeps sounding between notes. Those are marked in PARAMS with `apply: "live"`, and every instrument handles them the same way (`WebAudioInstrumentBase`):
+
+- **`_liveParam(param)`** (override) returns the param's mod input, `{ target: AudioParam, map?(value) }`, or null. `canModulate(param)` asks it without side effects.
+- **`scheduleParam(param, value, time, tc)`** makes the param sound at `value` from `time` (`setTargetAtTime`) without changing the knob's stored value. Track LFOs use it.
+- **Setters** for live params call `_setLive(param, field, v)`. It stores the knob value and ramps there (`LIVE_TC`, no zipper noise). Before the context runs it jumps, so a first note or an offline render doesn't glide from the default. Getters return the stored value, never `node.param.value`, which reads back the automated level.
+- **P-locks on live params** are scheduled at the step's time, with the knob value at the step's end (`_triggerRatcheted`), and `isParamLocked(param, t)` reports them so a track LFO leaves the param alone. Note-time params keep the old set → trigger → restore. On a shared node that pattern cancels out before any sound plays, which is why FM's cutoff p-lock used to do nothing.
+
+| Instrument | Live params | Notes |
+|---|---|---|
+| FM, Granular | `filterFreq`, `filterQ` | the shared post-voice filter (FM's own filter LFO adds on top) |
+| 808 | `tone` | |
+| BlipFX | `lpfFreq`, `lpfResonance`, `hpfFreq` | |
+| Pad | `filterFreq`, `filterQ` | Cutoff is split: the filter envelope runs on `frequency` as a ratio around 1000 Hz (`PAD_CUTOFF_REF`); the knob, LFOs and p-locks run on `detune` in cents. Heard cutoff = frequency × 2^(detune/1200), so envelopes and knob moves no longer overwrite each other. The old setter's `cancelScheduledValues` wiped in-flight envelopes, and a cutoff p-lock erased that note's sweep. |
+| Kick | `tone`, `scoop` | Both filters are bypassed at their neutral values; the first modulation switches them into the chain (transparent at 16 kHz / 0 dB). |
+| Acid, Mono, Poly | (none) | Cutoff isn't `apply: "live"` (knob and p-locks apply at note start, so saved songs sound the same), but it has a **mod input**: one `VoiceMod` per instrument ([global/dsp/voice-mod.js](../src/web-audio/global/dsp/voice-mod.js)), a running ConstantSource connected into every voice filter's `detune` while the voice lives (the handle goes with the voice's nodes). Modulation is in cents from the knob, so LFOs sweep notes already sounding. |
+
+Not live (yet): worklet-posted params (Granular grain params, Neuro / Westcoast LFO params) arrive by message, not on the audio clock; drive / waveshaper curves can't be scheduled. Tests: [tests/live-params.test.js](../tests/live-params.test.js).
+
 ### Instrument shapes (`global/instrument-shapes.js`)
 
 `WebAudioInstrumentBase.describeEnvelope({ duration })` returns the envelope a note of that duration gets, as polylines (`{ amp, filter: { points, amount, unit } | null, length }`), and `describeFilter()` returns `{ type, freq, q, peakFreq } | null`. Both default to the param roles above, so they're headless and cheap. Instruments whose `trigger()` differs override them to mirror it (Acid: VCA hold + fixed release, exponential filter decay; Pad: filter env holds at sustain). Used by `<wam-instrument-scope>` ([FRONTEND.md](FRONTEND.md#instrument-scope-instrument-scopejs)); usable by visualizer apps too. Tests: [tests/instrument-scope.test.js](../tests/instrument-scope.test.js).
@@ -172,6 +192,7 @@ Common per-voice DSP is factored into standalone functions that **schedule on ex
 | `dsp/envelope.js` | `applyFilterEnv` | mono, poly | Octave-based ADSR filter sweep (`base·2^envAmt`). |
 | `dsp/oscillator.js` | `createUnisonOscBank` | mono, poly | Detuned unison oscillators with optional stereo pan spread and portamento glide. |
 | `dsp/distortion.js` | `makeSoftClipCurve` | acid, 808 | Soft-clip waveshaper curve. |
+| `dsp/voice-mod.js` | `VoiceMod`, `centsFrom` | acid, mono, poly (cutoff) | One modulation input shared by every voice: a ConstantSource attached to each voice's param while it lives (see Live params). |
 | `dsp/param-timeline.js` | `trackParam`, `ParamTimeline` | 808, hi-hat, sample player, slicer, pad (shared cutoff); mono/poly (virtual glide pitch) | Wraps an AudioParam and mirrors what is scheduled on it: `valueAt(t)`, `holdAt(t)`, and `fadeOut(t, fade)` for click-free chokes at a lookahead time. Without a param it is a virtual timeline (glide starts from the pitch actually reached). |
 
 **Choking / retriggering a voice:** never `cancelScheduledValues(t)` + `setValueAtTime(param.value, t)`. Cancelling drops the ramp in progress, so the old voice pops back to its earlier level until `t`, and `.value` is the level now, not at `t`. Schedule the voice's envelope through `trackParam(...)` and call `fadeOut(t, …)` / `holdAt(t)`. Background: [learnings/web-audio-dsp.md](learnings/web-audio-dsp.md).

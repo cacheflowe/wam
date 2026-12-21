@@ -6,6 +6,7 @@ import { WebAudioControlsBase, createSection } from "../ui/controls-base.js";
 import { makeSoftClipCurve } from "../global/dsp/distortion.js";
 import { scheduleEnvelope, scheduleHoldEnvelope, releaseHeldEnvelope } from "../global/dsp/envelope.js";
 import { trackParam } from "../global/dsp/param-timeline.js";
+import { VoiceMod, centsFrom } from "../global/dsp/voice-mod.js";
 import { sliderDefs } from "../global/param-schema.js";
 import presetData from "../presets/synth-acid.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
@@ -132,6 +133,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
 
   constructor(ctx, preset = "Default") {
     super(ctx, null); // creates ctx + _out but skips preset
+    this._cutoffMod = new VoiceMod(ctx); // track LFOs on Cutoff (see _liveParam)
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
     this._lastScheduledFreq = null;
@@ -306,11 +308,13 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     filter.connect(vca);
     vca.connect(this._out);
 
+    const mod = this._cutoffMod.attach(filter.detune);
     // Clean up shared nodes when last voice ends
     oscs[oscs.length - 1].addEventListener("ended", () => {
       dist.disconnect();
       filter.disconnect();
       vca.disconnect();
+      mod.disconnect();
     });
   }
 
@@ -359,7 +363,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     const numVoices = Math.max(1, Math.round(this.unisonVoices));
     const voiceGain = 1 / numVoices;
     const oscs = [];
-    const nodes = [dist, filter, vca];
+    const nodes = [dist, filter, vca, this._cutoffMod.attach(filter.detune)];
 
     for (let v = 0; v < numVoices; v++) {
       const osc = ctx.createOscillator();
@@ -429,6 +433,22 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
         }
       });
     }
+  }
+
+
+  /**
+   * Mod input: Cutoff is set per note (knob and p-locks apply at note start);
+   * a track LFO sweeps every sounding voice through the shared VoiceMod, in
+   * cents from the knob, into each voice filter's detune.
+   */
+  _liveParam(param) {
+    if (param !== "cutoff") return null;
+    return { target: this._cutoffMod.offset, map: (this._cutoffCents ??= centsFrom(() => this.cutoff)) };
+  }
+
+  destroy() {
+    super.destroy();
+    this._cutoffMod?.destroy();
   }
 
   /** Internal sequencer trigger logic (audio). */
