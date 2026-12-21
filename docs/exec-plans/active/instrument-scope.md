@@ -146,3 +146,7 @@ These live on the instrument (headless), so the external visualizer apps / perfo
 ## 2026-12-20: on for every instrument
 
 `static SCOPE` now defaults to true on `WebAudioControlsBase`, so every instrument gets the band; the vocoder opts out. Scope and Wave apply everywhere. Filter and Env come from param roles, so several are approximations until the instrument describes its real shape (`describeEnvelope()` / `describeFilter()`, as Acid and Pad do): kick / snare / hihat (pitch and noise envelopes), FM (operator envelopes), 808, BlipFX, modal, granular, and the sample players (loop, slicer, video slicer, sampler show Env only). Next: an accuracy pass per instrument, checked in the browser.
+
+## 2026-12-21: only the views that make sense
+
+Decided with Justin: drums (kick, snare, hihat) set `static SCOPE = false` — one-shot hits get little from the band. A Controls class can also list its views with `static SCOPE_VIEWS = [ids]` (null = all that apply); the Loop Player shows only Scope + Wave, since a loop has no per-note envelope or filter. The Sampler and Slicer keep Env (they have real attack / release).

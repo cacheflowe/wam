@@ -41,6 +41,8 @@ import { Events } from "../global/events.js";
 export class WebAudioControlsBase extends HTMLElement {
   /** <wam-instrument-scope> band (ui/instrument-scope.js) on every instrument; set false to opt out. */
   static SCOPE = true;
+  /** Scope view ids that make sense for this instrument (null = every view whose applies() is true). */
+  static SCOPE_VIEWS = null;
 
   /** Shared registry of all live controls instances for solo coordination. */
   static _soloInstances = new Set();

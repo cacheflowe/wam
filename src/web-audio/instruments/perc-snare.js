@@ -494,6 +494,7 @@ export default class WebAudioPercSnare extends WebAudioInstrumentBase {
 // ---- Controls companion component ----
 
 export class WebAudioPercSnareControls extends WebAudioControlsBase {
+  static SCOPE = false; // drums: one-shot hits, the scope views add little
   static SLIDER_DEFS = sliderDefs(WebAudioPercSnare.PARAMS);
 
   static DEFAULT_PATTERN() {

@@ -171,7 +171,7 @@ describe("<wam-instrument-scope> in a panel", () => {
     localStorage.removeItem(SCOPE_STORAGE_KEY);
   });
 
-  it("mounts on every instrument by default, in its own section after Seq, with the views that apply", () => {
+  it("mounts by default (drums opt out), in its own section after Seq, with the views that apply", () => {
     const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
     const scope = acid.querySelector("wam-instrument-scope");
     expect(scope).toBeTruthy();
@@ -179,11 +179,7 @@ describe("<wam-instrument-scope> in a panel", () => {
     expect(acid._seqSection.nextElementSibling).toBe(acid._scopeSection);
     expect(acid._scopeSection.hasAttribute("data-hidden")).toBe(false);
     expect([...scope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView)).toEqual(["scope", "wave", "filter", "env"]);
-    const kickScope = mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope");
-    expect(kickScope).toBeTruthy();
-    expect([...kickScope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView)).toEqual(
-      expect.arrayContaining(["scope", "wave"]),
-    );
+    expect(mount(WebAudioPercKick, WebAudioPercKickControls).querySelector("wam-instrument-scope")).toBeNull();
   });
 
   it("header toggles follow the panel order: Ctrl, FX, Seq, then Scope (a hidden slot without a scope), then Mod", () => {
@@ -290,7 +286,7 @@ describe("scope on every registered instrument", () => {
     document.body.innerHTML = "";
   });
 
-  it("every visible instrument's panel mounts a scope with at least Scope + Wave; the vocoder opts out", async () => {
+  it("every visible instrument mounts a scope with the views that suit it; drums and the vocoder opt out", async () => {
     const { INSTRUMENTS, createInstrument, controlsOptions } = await import("../src/web-audio/instruments/registry.js");
     for (const def of INSTRUMENTS.filter((d) => !d.hidden)) {
       const ctx = new AudioContext();
@@ -298,13 +294,14 @@ describe("scope on every registered instrument", () => {
       document.body.appendChild(ctrl);
       ctrl.bind(createInstrument(def, ctx), ctx, controlsOptions(def, { bpm: 120, folders: [] }));
       const scope = ctrl.querySelector("wam-instrument-scope");
-      if (def.id === "vocoder") {
+      if (["vocoder", "kick", "snare", "hihat"].includes(def.id)) {
         expect(scope, def.id).toBeNull();
         continue;
       }
       expect(scope, def.id).toBeTruthy();
       const views = [...scope.querySelectorAll("[data-scope-view]")].map((b) => b.dataset.scopeView);
       expect(views, def.id).toEqual(expect.arrayContaining(["scope", "wave"]));
+      if (def.id === "loop") expect(views).toEqual(["scope", "wave"]); // static SCOPE_VIEWS
     }
   });
 });

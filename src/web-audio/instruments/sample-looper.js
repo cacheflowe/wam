@@ -600,6 +600,7 @@ function formatSpeedMultiplier(value) {
  *   controls.step(globalStep, bpm, time);
  */
 export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
+  static SCOPE_VIEWS = ["scope", "wave"]; // a loop: no per-note envelope / filter to draw
   static SLIDER_DEFS = sliderDefs(WebAudioLoopPlayer.PARAMS);
 
   constructor() {

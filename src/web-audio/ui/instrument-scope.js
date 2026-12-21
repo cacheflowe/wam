@@ -147,7 +147,9 @@ export default class WebAudioInstrumentScope extends HTMLElement {
   }
 
   get views() {
-    return SCOPE_VIEWS.filter((v) => this._ctrl?._instrument && v.applies(this._source));
+    // A Controls class can name the views that make sense for it (static SCOPE_VIEWS = ["scope", "wave"]).
+    const allow = this._ctrl?.constructor?.SCOPE_VIEWS;
+    return SCOPE_VIEWS.filter((v) => this._ctrl?._instrument && (!allow || allow.includes(v.id)) && v.applies(this._source));
   }
 
   get view() {
