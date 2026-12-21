@@ -735,7 +735,8 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-midi-opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #c8c8e0; }
       .wam-midi-opt .wam-select { margin: 0; width: auto; font-size: var(--wam-font-size-select, 0.72rem); padding: 0.15rem 0.4rem; }
       .wam-record-hint { margin: 0; opacity: 0.7; font-size: 0.85rem; }
-      .wam-list-wrap { display: flex; align-items: flex-start; }
+      .wam-list-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; }
+      .wam-list-wrap > .wam-instrument-list { flex-basis: 100%; }
       .wam-instrument-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
       .wam-empty-msg { opacity: .4; font-style: italic; }
       .wam-instrument-row { position: relative; }
@@ -755,7 +756,21 @@ export default class PlaygroundApp extends HTMLElement {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
         gap: 6px 10px; margin: 4px 0 8px;
       }
+      .wam-view-bar { justify-content: flex-start; }
       .wam-view-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+      .wam-view-group + .wam-view-group { padding-left: 10px; border-left: 1px solid var(--wam-border-ctrl, #30304d); }
+      .wam-view-group-label {
+        font-size: .58rem; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--wam-text-muted, #8a8ab0); margin-right: 2px;
+      }
+      .wam-view-bar > .wam-auto-pop { flex-basis: 100%; }
+      .wam-rack-add {
+        display: flex; align-items: center; justify-content: center; gap: .4em; width: 100%; flex: 0 0 100%;
+        margin: 6px 0 0; padding: 0 10px; height: 32px; min-height: 32px; cursor: pointer;
+        font: inherit; font-size: .76rem; color: var(--wam-text-secondary, #bcbce0);
+        background: transparent; border: 1px dashed var(--wam-border-ctrl, #30304d); border-radius: var(--wam-radius-panel, 6px);
+      }
+      .wam-rack-add:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
       .wam-view-chip {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
         padding: 0 9px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
@@ -1097,15 +1112,17 @@ export default class PlaygroundApp extends HTMLElement {
     this._keysDockBtn = mkDockLauncher("keys", iconLabel("piano", "Keys"), "Piano keyboard: play the focused track (scale snap & octave follow the Launchkey)", () =>
       this.toggleDock("keys"),
     );
-    this._mixDockBtn = mkDockLauncher("mix", iconLabel("sliders-horizontal", "Mixer"), "Volume, pan, mute & solo for every track", () => this.toggleMixer());
     const groups = [
-      ["Song", "song", [q('[data-drawer-launcher="add"]'), newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
-      ["Perform", "perform", [this._padsDockBtn, this._keysDockBtn, this._stepsDockBtn, this._mixDockBtn, jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
+      ["Song", "song", [newSongBtn, q('[data-drawer-launcher="songs"]'), shareBtn, q('[data-drawer-launcher="record"]')]],
+      ["Perform", "perform", [jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
       // MIDI: devices drawer + (wide screens) the LCXL / Launchpad / Launchkey side-column views, added below.
       ["MIDI", "midi", [q('[data-drawer-launcher="midi"]')]],
       ["Setup", "setup", [q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
+    // "+ Add Instrument" now lives at the bottom of the rack; the menu's launcher stays as a hidden hook.
+    const menuAddBtn = q('[data-drawer-launcher="add"]');
+    if (menuAddBtn) menuAddBtn.hidden = true;
     for (const [label, key, items] of groups) {
       const g = document.createElement("div");
       g.className = "wam-tool-group";
@@ -1530,7 +1547,6 @@ export default class PlaygroundApp extends HTMLElement {
       this._stepsDockBtn?.toggleAttribute("data-active", this._activeDock === "steps");
       this._keysDockBtn?.toggleAttribute("data-active", this._activeDock === "keys");
       this._footerKeysBtn?.toggleAttribute("data-active", this._activeDock === "keys");
-      this._mixDockBtn?.toggleAttribute("data-active", this._activeDock === "mix");
       this._footerLcxlBtn.toggleAttribute("data-active", this._activeDock === "lcxl");
       colLcxlBtn.toggleAttribute("data-active", colLcxlOpen);
       colLpBtn.toggleAttribute("data-active", colLpOpen);
@@ -1801,8 +1817,23 @@ export default class PlaygroundApp extends HTMLElement {
     const viewBar = document.createElement("div");
     viewBar.className = "wam-view-bar";
 
-    const viewLeft = document.createElement("div");
-    viewLeft.className = "wam-view-group";
+    // Grouped by purpose: Song (Rack, Scenes, Auto) · Play (Mixer, Pads, Keys, Steps) · Visuals.
+    const mkViewGroup = (label) => {
+      const g = document.createElement("div");
+      g.className = "wam-view-group";
+      if (label) {
+        const h = document.createElement("span");
+        h.className = "wam-view-group-label";
+        h.textContent = label;
+        g.appendChild(h);
+      }
+      viewBar.appendChild(g);
+      return g;
+    };
+    const songGroup = mkViewGroup("Song");
+    const playGroup = mkViewGroup("Play");
+    const visGroup = mkViewGroup("");
+    let viewLeft = songGroup;
     const mkViewToggle = (id, label, tip, onClick) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -1818,6 +1849,7 @@ export default class PlaygroundApp extends HTMLElement {
     this._trackerToggleBtn = mkViewToggle("tracker", iconLabel("table-2", "Tracker"), "Show or hide Tracker pattern editor", () =>
       this.toggleTracker(),
     );
+    this._trackerToggleBtn.hidden = true; // Tracker is parked for now; the view still works via toggleTracker().
     this._scenesToggleBtn = mkViewToggle("scenes", iconLabel("layout-list", "Scenes"), "Show or hide the Scene launcher (capture & launch song sections)", () =>
       this.toggleScenes(),
     );
@@ -1827,16 +1859,18 @@ export default class PlaygroundApp extends HTMLElement {
       "Auto-arrange: every few bars some tracks drop out and come back, like a song (drums mostly stay)",
       () => this.toggleAutoArrange(),
     );
-    // Auto-arrange lives in the toolbar's Perform group; while it's on, its settings
-    // show as a full-width panel under the group (highlighted border, no separate gear).
-    this._autoToggleBtn.className = "wam-launcher";
-    this._performGroup?.append(this._autoToggleBtn, this._buildAutoSettings());
+    viewLeft = playGroup;
     this._mixerToggleBtn = mkViewToggle(
       "mixer",
       iconLabel("sliders-horizontal", "Mixer"),
       "Show or hide multi-track Mixer (Vol, Pan, Mute/Solo & Level Trim)",
       () => this.toggleMixer(),
     );
+    for (const b of [this._padsDockBtn, this._keysDockBtn, this._stepsDockBtn]) {
+      b.className = "wam-view-chip";
+      playGroup.appendChild(b);
+    }
+    viewLeft = visGroup;
     this._visualsToggleBtn = mkViewToggle(
       "visuals",
       iconLabel("eye", "Visuals"),
@@ -1844,7 +1878,8 @@ export default class PlaygroundApp extends HTMLElement {
       () => this.toggleVisuals(),
     );
 
-    viewBar.append(viewLeft);
+    // Auto settings: a full-width panel under the bar while Auto is on (highlighted border).
+    viewBar.appendChild(this._buildAutoSettings());
     this._viewBar = viewBar;
     // Expanded Health panel renders here (above the instruments), not inside the
     // transport's top bar / right column — it's too big for that space.
@@ -1917,7 +1952,15 @@ export default class PlaygroundApp extends HTMLElement {
     this._instrumentList.className = "wam-instrument-list";
     const listWrap = document.createElement("div");
     listWrap.className = "wam-list-wrap";
-    listWrap.appendChild(this._instrumentList);
+    const rackAddBtn = document.createElement("button");
+    rackAddBtn.type = "button";
+    rackAddBtn.className = "wam-rack-add";
+    rackAddBtn.dataset.rackAdd = "";
+    rackAddBtn.innerHTML = iconLabel("plus", "Add Instrument");
+    rackAddBtn.title = "Add an instrument to this song";
+    rackAddBtn.addEventListener("click", () => this._drawer.toggle("add"));
+    this._rackAddBtn = rackAddBtn;
+    listWrap.append(this._instrumentList, rackAddBtn);
     this._listWrap = listWrap;
     main.appendChild(listWrap);
     this._syncWorkspaceViews();

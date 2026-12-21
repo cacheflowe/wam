@@ -13,7 +13,7 @@ Make the Launchpad panel's on-screen views (Jam pads and the multi-track step gr
   - **All:** one pad per track. A slicer gets a 2×2 of sub-pads, matching the Launchpad Jam grid.
   - **Drums:** square finger-drum pads for drum tracks only (pattern roles kick, snare, hat, perc and slicer). Each slicer slot becomes its own full-size pad.
 - **Where they show:** in the playground's shared dock sheet. On phones that is the bottom sheet above the footer; on desktop it docks at the bottom.
-  - Launchers sit in the toolbar's **Perform** group (Pads, Steps, Mixer).
+  - Launchers sit in the view bar's **Play** group above the rack (Mixer, Pads, Keys, Steps; moved from the toolbar's Perform group 2026-12-21).
   - The phone footer also gets a **Pads** button.
 - **Touch:** pads fire on `pointerdown` (each finger is its own event, so multi-touch works). Under `(pointer: coarse)`, step cells grow to 22px and pads get larger.
 

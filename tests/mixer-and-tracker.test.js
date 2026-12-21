@@ -186,11 +186,11 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     document.body.appendChild(app);
 
     const chipBtns = [...app._viewBar.querySelectorAll(".wam-view-chip")];
-    expect(chipBtns.map((b) => b.textContent.trim())).toEqual(["Rack", "Tracker", "Scenes", "Mixer", "Visuals"]);
-    // Auto-arrange moved to the toolbar Perform group.
-    expect(app.querySelector('[data-tool-group="perform"]').contains(app._autoToggleBtn)).toBe(true);
+    expect(chipBtns.map((b) => b.textContent.trim())).toEqual(["Rack", "Tracker", "Scenes", "Auto", "Mixer", "Pads", "Keys", "Steps", "Visuals"]);
+    expect(app._trackerToggleBtn.hidden).toBe(true); // parked for now
     expect(chipBtns.every((b) => !!b.querySelector("svg.wam-icon"))).toBe(true);
-    expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(1);
+    expect([...app._viewBar.querySelectorAll(".wam-view-group-label")].map((l) => l.textContent)).toEqual(["Song", "Play"]);
+    expect(app._viewBar.querySelectorAll(".wam-view-group")).toHaveLength(3);
 
     // Scenes launcher toggles into its own slot
     expect(app._mainScenesSlot.hidden).toBe(true);

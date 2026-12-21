@@ -123,22 +123,24 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     expect(pads.querySelectorAll(".wam-so-pad")).toHaveLength(1);
   });
 
-  it("playground: Perform-group Pads / Steps launchers open the shared surfaces in the dock sheet", () => {
+  it("playground: view-bar Pads / Steps / Keys open the shared surfaces in the dock sheet", () => {
     const app = document.createElement("playground-app");
     document.body.appendChild(app);
     const perform = app.querySelector('[data-tool-group="perform"]');
-    const padsBtn = perform.querySelector('[data-dock-toggle="pads"]');
-    const stepsBtn = perform.querySelector('[data-dock-toggle="steps"]');
-    expect(padsBtn?.getAttribute("data-tip")).toBeTruthy(); // pop-up tooltip, not a browser title
-    expect(padsBtn.hasAttribute("title")).toBe(false);
-    // Hover shows one floating tooltip on <body> (outside the side column, so it isn't clipped).
-    padsBtn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    const bar = app._viewBar;
+    const padsBtn = bar.querySelector('[data-dock-toggle="pads"]');
+    const stepsBtn = bar.querySelector('[data-dock-toggle="steps"]');
+    expect(perform.querySelector("[data-dock-toggle]")).toBeNull(); // moved out of the menu
+    // Menu buttons get the floating pop-up tooltip (outside the side column, so it isn't clipped).
+    const evolveBtn = perform.querySelector('[data-drawer-launcher="evolve"]');
+    expect(evolveBtn?.getAttribute("data-tip")).toBeTruthy();
+    expect(evolveBtn.hasAttribute("title")).toBe(false);
+    evolveBtn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
     const tip = document.body.querySelector(":scope > .wam-float-tip");
     expect(tip?.hidden).toBe(false);
-    expect(tip.textContent).toBe(padsBtn.getAttribute("data-tip"));
-    padsBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(tip.textContent).toBe(evolveBtn.getAttribute("data-tip"));
+    evolveBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(tip.hidden).toBe(true);
-    expect(perform.querySelector('[data-dock-toggle="mix"]')).toBeTruthy();
 
     padsBtn.click();
     expect(app._dockSheet.hidden).toBe(false);
@@ -152,16 +154,20 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     stepsBtn.click();
     expect(app._dockSheet.hidden).toBe(true);
 
-    const keysBtn = perform.querySelector('[data-dock-toggle="keys"]');
+    const keysBtn = bar.querySelector('[data-dock-toggle="keys"]');
     keysBtn.click();
     expect(app._dockSheet.querySelector("wam-piano-keys")).toBe(app._pianoKeysEl);
     expect(app._pianoKeysEl.querySelectorAll("[data-lk-key]")).toHaveLength(25);
     keysBtn.click();
     expect(app._dockSheet.hidden).toBe(true);
 
-    // Auto: full launcher cell in Perform; settings panel shows under the group only while on.
-    const pop = perform.querySelector(".wam-auto-pop");
-    expect(perform.contains(app._autoToggleBtn)).toBe(true);
+    // + Add Instrument sits at the bottom of the rack and opens the add drawer.
+    expect(app._listWrap.lastElementChild).toBe(app._rackAddBtn);
+    expect(app.querySelector('[data-tool-group="song"] [data-drawer-launcher="add"]')).toBeNull();
+
+    // Auto: in the view bar's Song group; settings panel shows under the bar only while on.
+    const pop = bar.querySelector(".wam-auto-pop");
+    expect(bar.contains(app._autoToggleBtn)).toBe(true);
     expect(pop.hidden).toBe(true);
     app._autoToggleBtn.click();
     expect(pop.hidden).toBe(false);
