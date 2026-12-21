@@ -53,7 +53,9 @@ The worklet runs an envelope follower (independent **attack** and **release**) o
 
 ## Cross-track links on song load
 
-The sidechain source (`fx.compSourceId`) and the 808's Follow source (`followId`) are saved as **instance ids**, and loading a song assigns new ones (the counter never resets). So the playground loads each track with `withoutLinks(state)`, then, once every track exists, `_restoreLinks()` maps each saved `instanceId` to its new id and restores the links (`fxUnit.fromJSON({ compSourceId })`, `ctrl.restoreLinks({ followId })`). Songs saved without instance ids keep the raw id.
+The sidechain source (`fx.compSourceId`), the 808's Follow source (`followId`) and the Vocoder's sources (`params._modulatorInstanceId` / `_carrierInstanceId`) are saved as **instance ids**, and loading a song assigns new ones (the counter never resets). So the playground loads each track with `withoutLinks(state)`, then, once every track exists, `_restoreLinks()` maps each saved `instanceId` to its new id and restores the links (`fxUnit.fromJSON({ compSourceId })`, `ctrl.restoreLinks({ followId, modulatorId, carrierId })`). Songs saved without instance ids keep the raw id. A new cross-track link must be added to both functions, or it points at a dead id after the first song switch.
+
+Anything holding a source track's tap must guard its targeted `tap.disconnect(dest)` with try/catch: removing a track (or clearing for a song load) calls `tapNode.disconnect()` on everything first, and a targeted disconnect of an already-cut link throws `InvalidAccessError`.
 
 ## 808 Follow (note layering, not audio)
 

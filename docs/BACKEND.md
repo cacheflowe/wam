@@ -236,6 +236,8 @@ Unlike the inline FX above, these take their input from one or more **instrument
 
 `WebAudioVocoder` (in `vocoder.js`) gained a `carrierType = "external"` mode exposing `carrierInput` and `modulatorInput` GainNodes so the bus-tap wrapper can feed it.
 
+**Levels.** Each band's envelope is linear above the Gate (`_makeAbsCurve`) and passes a makeup gain (`WebAudioVocoder.ENV_MAKEUP = 6`, an `envGain` node per band) before it scales that band of the carrier. The track version adds a further +12 dB output stage (`_outMakeup`), because track carriers sit at mix level rather than the mic app's full-scale oscillator. At default settings a voice-level modulator (about −22 dB RMS) and a pad carrier (about −28 dB) give a vocoded track level with its carrier. Before 2026-12-21 the envelope was squared and had no makeup, so the track sat about 37 dB under its carrier.
+
 > Sidechain ducking is now a per-channel FX-strip stage (`WebAudioFxCompressor`), not a bus-based master effect — see the FX table above. The old master-bus `WebAudioSidechainFx` was retired in favor of that pattern.
 
 ### FxUnit Internal Routing

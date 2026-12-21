@@ -57,6 +57,13 @@ class WebAudioVocoderFx {
     this._carrierBoost.gain.value = 3;
     this._carrierBoost.connect(this._vocoder.carrierInput);
 
+    // Track carriers sit at mix level (~-28 dB RMS for a pad), not full scale like the
+    // mic app's built-in oscillator, so the track version needs +12 dB more to come out
+    // level with its carrier at default settings.
+    this._outMakeup = ctx.createGain();
+    this._outMakeup.gain.value = 4;
+    this._vocoder.connect(this._outMakeup);
+
     this._modulatorTap = null;
     this._carrierTap = null;
   }
@@ -69,19 +76,22 @@ class WebAudioVocoderFx {
   }
 
   connect(node) {
-    return this._vocoder.connect(node);
+    this._outMakeup.connect(node.input ?? node);
+    return this;
   }
 
   /** Connect a tap GainNode as the modulator (analysis) input. Pass null to disconnect. */
   setModulatorSource(tapNode) {
-    if (this._modulatorTap) this._modulatorTap.disconnect(this._vocoder.modulatorInput);
+    // The source track may already be gone (song load / track removal disconnects its tap
+    // from everything), so a targeted disconnect can throw; same guard as the sidechain.
+    if (this._modulatorTap) try { this._modulatorTap.disconnect(this._vocoder.modulatorInput); } catch {}
     this._modulatorTap = tapNode;
     if (tapNode) tapNode.connect(this._vocoder.modulatorInput);
   }
 
   /** Connect a tap GainNode as the carrier (resynthesis) input. Pass null to disconnect. */
   setCarrierSource(tapNode) {
-    if (this._carrierTap) this._carrierTap.disconnect(this._carrierBoost);
+    if (this._carrierTap) try { this._carrierTap.disconnect(this._carrierBoost); } catch {}
     this._carrierTap = tapNode;
     if (tapNode) tapNode.connect(this._carrierBoost);
   }
@@ -107,6 +117,7 @@ class WebAudioVocoderFx {
     this.setModulatorSource(null);
     this.setCarrierSource(null);
     this._carrierBoost.disconnect();
+    this._outMakeup.disconnect();
     this._vocoder.destroy();
   }
 }
@@ -172,23 +183,28 @@ class WebAudioVocoderFxControls extends WebAudioControlsBase {
     params._carrierInstanceId = this._carPicker?.value ?? null;
   }
 
+  /**
+   * Point the pickers at the given tracks and connect their taps. A song load strips
+   * the saved ids (playground withoutLinks) and calls this once every track exists,
+   * with ids remapped to the loaded tracks.
+   */
+  restoreLinks({ modulatorId = null, carrierId = null } = {}) {
+    if (this._modPicker) {
+      this._modPicker.value = modulatorId;
+      this._instrument?.setModulatorSource(this._modPicker.tapNode);
+    }
+    if (this._carPicker) {
+      this._carPicker.value = carrierId;
+      this._instrument?.setCarrierSource(this._carPicker.tapNode);
+    }
+  }
+
   _restoreExtra(obj) {
     const modId = obj.params?._modulatorInstanceId;
     const carId = obj.params?._carrierInstanceId;
     if (modId == null && carId == null) return;
-    // Defer one tick so all instruments are added before reconnecting
-    setTimeout(() => {
-      if (modId != null && this._modPicker) {
-        this._modPicker.value = modId;
-        const tap = this._modPicker.tapNode;
-        if (tap) this._instrument?.setModulatorSource(tap);
-      }
-      if (carId != null && this._carPicker) {
-        this._carPicker.value = carId;
-        const tap = this._carPicker.tapNode;
-        if (tap) this._instrument?.setCarrierSource(tap);
-      }
-    }, 0);
+    // Pasting a track (no remap): defer one tick so the bus has every instrument.
+    setTimeout(() => this.restoreLinks({ modulatorId: modId, carrierId: carId }), 0);
   }
 }
 

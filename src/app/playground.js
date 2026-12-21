@@ -83,8 +83,8 @@ import SONG_META from "virtual:wam-song-meta";
 
 /**
  * An instrument's saved state minus cross-instrument links (sidechain source,
- * 808 Follow). Those hold instance ids, restored by _restoreLinks() after every
- * loaded instrument exists and the ids are remapped.
+ * 808 Follow, Vocoder modulator / carrier). Those hold instance ids, restored by
+ * _restoreLinks() after every loaded instrument exists and the ids are remapped.
  */
 function withoutLinks(state) {
   if (!state || typeof state !== "object") return state;
@@ -92,6 +92,10 @@ function withoutLinks(state) {
   if (rest.fx && "compSourceId" in rest.fx) {
     const { compSourceId: _comp, ...fx } = rest.fx;
     rest.fx = fx;
+  }
+  if (rest.params && ("_modulatorInstanceId" in rest.params || "_carrierInstanceId" in rest.params)) {
+    const { _modulatorInstanceId: _m, _carrierInstanceId: _c, ...params } = rest.params;
+    rest.params = params;
   }
   return rest;
 }
@@ -3723,7 +3727,7 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   /**
-   * Restore cross-instrument links (sidechain source, 808 Follow) once every
+   * Restore cross-instrument links (sidechain source, 808 Follow, Vocoder sources) once every
    * loaded instrument exists. Links are saved as instance ids, and loading
    * assigns new ones, so map each saved `instanceId` to its new id. Songs
    * saved without instance ids keep the raw id.
@@ -3734,7 +3738,11 @@ export default class PlaygroundApp extends HTMLElement {
     for (const { entry, state } of items) {
       const comp = remap(state?.fx?.compSourceId);
       if (comp != null) entry.ctrl._fxUnit?.fromJSON({ compSourceId: comp });
-      entry.ctrl.restoreLinks?.({ followId: remap(state?.followId) });
+      entry.ctrl.restoreLinks?.({
+        followId: remap(state?.followId),
+        modulatorId: remap(state?.params?._modulatorInstanceId),
+        carrierId: remap(state?.params?._carrierInstanceId),
+      });
     }
   }
 

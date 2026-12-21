@@ -13,6 +13,13 @@ export default class WebAudioVocoder {
   static BAND_COUNT = 16;
   static F_LOW = 80;
   static F_HIGH = 8000;
+  /**
+   * Makeup gain on each band's envelope. The envelope of one narrow band is small
+   * (~0.1 for a full-scale voice), and it multiplies a narrow slice of the carrier,
+   * so without makeup the output sat ~35 dB under the carrier. 6 keeps the mic app
+   * (full-scale built-in carrier) just under clipping with a hot mic at Sens 10.
+   */
+  static ENV_MAKEUP = 6;
 
   constructor(ctx) {
     this.ctx = ctx;
@@ -244,18 +251,22 @@ export default class WebAudioVocoder {
       const bandGain = ctx.createGain();
       bandGain.gain.value = 0;
 
+      const envGain = ctx.createGain();
+      envGain.gain.value = WebAudioVocoder.ENV_MAKEUP;
+
       // Wire modulator chain
       this._inputGain.connect(modBP);
       modBP.connect(absShaper);
       absShaper.connect(envLP);
-      envLP.connect(bandGain.gain); // modulates carrier band amplitude
+      envLP.connect(envGain);
+      envGain.connect(bandGain.gain); // modulates carrier band amplitude
 
       // Wire synthesis chain
       this._carrierBus.connect(synBP);
       synBP.connect(bandGain);
       bandGain.connect(outputMixer);
 
-      this._bands.push({ modBP, synBP, absShaper, envLP, bandGain, freq });
+      this._bands.push({ modBP, synBP, absShaper, envLP, envGain, bandGain, freq });
     }
 
     // Carrier oscillator
@@ -291,9 +302,9 @@ export default class WebAudioVocoder {
       if (x < threshold) {
         curve[i] = 0;
       } else {
-        // Soft-knee expansion: remap (threshold..1) → (0..1) with power curve
-        const norm = (x - threshold) / (1 - threshold);
-        curve[i] = norm * norm; // quadratic expansion suppresses quiet signals
+        // Remap (threshold..1) → (0..1). Linear, so the output follows the voice's level;
+        // the old squared curve doubled every level change (+6 dB in → +12 dB out).
+        curve[i] = (x - threshold) / (1 - threshold);
       }
     }
     return curve;

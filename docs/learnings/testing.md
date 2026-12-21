@@ -34,3 +34,9 @@ Still present in vitest 5.1.0 (checked 2026-12-07).
 **Related noise (harmless):** p5 2.4.0 fetches `cdn.jsdelivr.net/npm/p5@2.4.0/translations/<lang>/extracted.json`
 at load for friendly-error translations; that file doesn't exist for 2.4.0, so the console shows a 404. p5
 catches it and continues without translations — nothing to fix on our side.
+
+## Chrome checks: importing a module by path gives a second copy under Vite
+
+**Symptom:** a Playwright check set a static on a class (`WebAudioVocoder.ENV_MAKEUP = 16`) and the effect built from it ignored the change.
+**Root cause:** after a file is edited, Vite serves it to importers as `vocoder.js?t=<timestamp>`. An `import("/src/.../vocoder.js")` from the page loads a different URL, so it gets a separate module instance and a separate class.
+**Fix:** reach the class the app actually uses through an instance, e.g. `new Fx(ctx)._vocoder.constructor`, or import the top-level module and read its dependencies from there.
