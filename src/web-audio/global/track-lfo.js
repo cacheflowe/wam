@@ -104,6 +104,7 @@ export function normalizeLfo(o = {}) {
   const hz = Number(o.hz);
   const depth = Number(o.depth);
   const phase = Number(o.phase);
+  const offset = Number(o.offset);
   return {
     id: typeof o.id === "string" && o.id ? o.id : newId(),
     on: o.on !== false,
@@ -113,15 +114,31 @@ export function normalizeLfo(o = {}) {
     depth: Number.isFinite(depth) ? clamp(depth, -1, 1) : 0.5,
     phase: Number.isFinite(phase) ? ((phase % 1) + 1) % 1 : 0,
     retrigger: o.retrigger === true,
+    offset: Number.isFinite(offset) ? clamp(offset, -1, 1) : 0,
     target: typeof o.target === "string" && o.target ? o.target : null,
     seed: Number.isInteger(o.seed) ? o.seed : (Math.random() * 0x7fffffff) | 0,
   };
 }
 
-/** Wave (−1…1) of an LFO at song position `beats`, at `bpm` (free rates turn beats into seconds). */
+/**
+ * Offset a wave (−1…1) up or down: 0 swings both ways around the knob, +1 only
+ * above it (0…1), −1 only below (−1…0). The peak stays at ±1, so depth still
+ * says how far from the knob it can go.
+ */
+export function biasWave(wave, offset = 0) {
+  const o = clamp(Number(offset) || 0, -1, 1);
+  return wave * (1 - Math.abs(o) / 2) + o / 2;
+}
+
+/** The lowest and highest an offset wave reaches: [lo, hi] within −1…1. */
+export function biasRange(offset = 0) {
+  return [biasWave(-1, offset), biasWave(1, offset)];
+}
+
+/** Wave (−1…1) of an LFO at song position `beats`, at `bpm` (free rates turn beats into seconds), after its offset. */
 export function lfoWave(lfo, beats, bpm = 120) {
   const cycles = lfo.rate === "hz" ? (beats * 60) / (bpm > 0 ? bpm : 120) * lfo.hz : beats / (RATE_BEATS.get(lfo.rate) ?? 1);
-  return waveAt(lfo.shape, cycles + lfo.phase, lfo.seed);
+  return biasWave(waveAt(lfo.shape, cycles + lfo.phase, lfo.seed), lfo.offset);
 }
 
 /** base + Σ wave × depth × half-range, clamped to the target. */
@@ -186,8 +203,8 @@ export class TrackLfos {
   }
 
   toJSON() {
-    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed, retrigger }) => ({
-      id, on, shape, rate, hz, depth, phase, target, seed, ...(retrigger ? { retrigger } : {}),
+    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed, retrigger, offset }) => ({
+      id, on, shape, rate, hz, depth, phase, target, seed, ...(retrigger ? { retrigger } : {}), ...(offset ? { offset } : {}),
     }));
   }
 
@@ -296,9 +313,16 @@ export class TrackLfos {
     const lfos = this.activeByTarget().get(key);
     if (!target || !lfos) return null;
     const base = Number(target.get());
-    const swing = lfos.reduce((s, l) => s + Math.abs(l.depth), 0) * 0.5;
+    // Each LFO reaches wave × depth for wave in its offset range (a negative depth flips it).
+    let down = 0;
+    let up = 0;
+    for (const l of lfos) {
+      const [a, b] = biasRange(l.offset).map((w) => w * l.depth * 0.5);
+      down += Math.min(a, b);
+      up += Math.max(a, b);
+    }
     const n = toNorm(base, target);
-    return { lo: fromNorm(n - swing, target), hi: fromNorm(n + swing, target), base };
+    return { lo: fromNorm(n + down, target), hi: fromNorm(n + up, target), base };
   }
 
   /** Put every modulated target back on its knob value (transport stop, unbind). */

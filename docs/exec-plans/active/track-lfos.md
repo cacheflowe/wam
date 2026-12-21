@@ -10,6 +10,8 @@ Any number of LFOs on a track, each moving one smooth parameter while the song p
 - **LFO card:** a shape preview with a moving dot, the target ("LFO 1 → Channel Vol"), ON, ASSIGN, remove, Shape, Rate, Hz (free rate only), Depth (bipolar, a share of the target's range) and Phase.
 - **Shapes:** sine, triangle, saw up, saw down, square, S&H, smooth random. The random shapes are seeded per LFO, so they repeat exactly on every play.
 - **Rates:** 1/32 to 16 bars, tempo-synced, or free in Hz.
+- **Offset** (−100%…+100%): where the wave sits relative to the knob. 0 swings both ways; +100% only goes above the knob, −100% only below. The peak stays at the Depth distance (`biasWave`: wave × (1 − |o|/2) + o/2).
+- **Eye button:** shows the knob an LFO moves. It focuses the track, opens the Ctrl or FX part and the section holding the knob (other sections stay as they are), scrolls to it and flashes it.
 - **RETRIG** (per LFO): restart the wave on every note the track plays (sequenced, jammed or played). Off, it runs with the song.
 - **ASSIGN** works like MIDI learn: click ASSIGN (or **+ LFO**, which starts it), then click a highlighted control on that track. Escape cancels.
 - **Indicators:** a modulated knob or slider shows the swept range (an arc on knobs, a band under sliders), a dot or tick at the live value, and a "~" after its label. The knob's own value stays the base value.
@@ -41,7 +43,8 @@ Phase 1 offers only targets that are already scheduled smoothly on the audio clo
 - **Transport play / stop** (`resetSequencer`), turning an LFO off, retargeting it or removing it all release its target back to the knob value.
 - [ui/controls/mods.js](../../../src/web-audio/ui/controls/mods.js) (the `ModControls` mixin) holds the section, the cards, ASSIGN and the indicators. Indicators draw on the shared frame loop only while an LFO is assigned.
 - **Retrigger:** the panel forwards its `Events.NOTE_OUT` to `mods.noteOn(time)`. A step is scheduled before its notes fire, so a note re-plans the rest of that step from its time; points after it count beats since the latest note.
-- **Saved with the track** as `mods: [{ id, on, shape, rate, hz, depth, phase, target, seed, retrigger? }]`. A state without `mods` clears them.
+- **The MOD band follows the panel** like Scope: collapsing a track (`setAllPanels(false)`, e.g. focusing another track) closes it; expanding reopens it only when the track has LFOs; `hasOpenSections` and the collapsed state count it, so a restored track showing only MOD isn't marked collapsed.
+- **Saved with the track** as `mods: [{ id, on, shape, rate, hz, depth, phase, target, seed, retrigger?, offset? }]` (defaults are left out, so older saves don't change). A state without `mods` clears them.
 
 ## Not in phase 1
 
@@ -63,4 +66,7 @@ Manual check:
 3. Add another LFO and assign it to an FX knob (e.g. Delay Mix). The knob gets an arc and a dot.
 4. On an Acid (or Mono / Poly / Pad / FM) track, open CTRL → Filter, add an LFO and click Cutoff. Sounding notes sweep. Turn on RETRIG with Saw down at 1/4: each note gets its own filter drop.
 5. Stop. Volume, Cutoff and the FX go back to their knob values.
-6. Reload. The LFOs and the open Mod band come back.
+6. Set Offset to +100% on the Cutoff LFO: the knob's arc sits only above its value, and the filter only opens up from where the knob is.
+7. Close CTRL → Filter, press the eye on that card: the Filter section opens and Cutoff flashes.
+8. Focus another track: the first track collapses and its MOD band goes with it. Focus it again: MOD comes back.
+9. Reload. The LFOs and the open Mod band come back.

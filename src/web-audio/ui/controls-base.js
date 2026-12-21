@@ -375,7 +375,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._seqSection.appendChild(this._seqControls);
 
     const syncCollapsed = () => {
-      this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden") && !this._scope?.open;
+      this.collapsed = this._topSection.hasAttribute("data-hidden") && this._seqSection.hasAttribute("data-hidden") && !this._scope?.open && !this.modOpen;
     };
     const focusIfOpening = () => this._focusPreservingLayout();
     this._topSection.addEventListener("pointerdown", () => focusIfOpening());
@@ -964,6 +964,8 @@ export class WebAudioControlsBase extends HTMLElement {
     this._applyTopSectionPart("fx", visible);
     this._applyTopSectionPart("scope", visible);
     this._applyPanel(this._seqSection, this._seqBtn, visible);
+    // MOD follows the panel too; expanding opens it only when the track has LFOs.
+    this._setModOpen?.(visible && (this._mods?.list.length ?? 0) > 0);
   }
 
   /**
@@ -1021,13 +1023,14 @@ export class WebAudioControlsBase extends HTMLElement {
    * (`data-collapsed`) in sync with focus-driven expansion, so the strip click
    * and the app's focus handler never disagree about whether a panel is open.
    */
-  /** True when any of Ctrl / FX / Seq / Scope is showing. */
+  /** True when any of Ctrl / FX / Seq / Scope / Mod is showing. */
   get hasOpenSections() {
     const top = this._topSection;
     return !!(
       (top && (!top.hasAttribute("data-hide-ctrl") || !top.hasAttribute("data-hide-fx"))) ||
       (this._seqSection && !this._seqSection.hasAttribute("data-hidden")) ||
-      this._scope?.open
+      this._scope?.open ||
+      this.modOpen
     );
   }
 

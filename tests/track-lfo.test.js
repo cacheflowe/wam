@@ -7,8 +7,11 @@ import {
   normalizeLfo,
   TrackLfos,
   SUBSTEPS,
+  biasWave,
+  biasRange,
 } from "../src/web-audio/global/track-lfo.js";
 import WebAudioSamplePlayer from "../src/web-audio/instruments/sample-player.js";
+import WebAudioSynthAcid from "../src/web-audio/instruments/synth-acid.js";
 import "../src/web-audio/ui/step-seq.js";
 import "../src/web-audio/ui/waveform.js";
 import "../src/web-audio/ui/level-meter.js";
@@ -228,5 +231,86 @@ describe("MOD on a track (Controls)", () => {
     expect(vol.querySelector(".wam-mod-tick").hidden).toBe(false);
     vol.setModulation(null);
     expect(vol.querySelector(".wam-mod-band")).toBeNull();
+  });
+});
+
+describe("LFO offset, identify, and MOD with the rest of the panel", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  function mountAcid() {
+    const ctx = new AudioContext();
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(new WebAudioSynthAcid(ctx), ctx, {});
+    return ctrl;
+  }
+
+  it("offset moves the wave above or below the knob, keeping its peak", () => {
+    expect(biasWave(1, 0)).toBe(1);
+    expect(biasWave(-1, 0)).toBe(-1);
+    expect(biasRange(1)).toEqual([0, 1]);
+    expect(biasRange(-1)).toEqual([-1, 0]);
+    expect(biasRange(0.5)[1]).toBeCloseTo(1);
+    const up = normalizeLfo({ shape: "sine", rate: "1/4", offset: 1 });
+    expect(lfoWave(up, 0.75)).toBeCloseTo(0); // sine trough sits on the knob
+    expect(lfoWave(up, 0.25)).toBeCloseTo(1);
+    expect(normalizeLfo({ offset: 3 }).offset).toBe(1);
+  });
+
+  it("an offset LFO only sweeps one side of the knob, and saves its offset", () => {
+    const target = { key: "v", min: 0, max: 1, get: () => 0.5, schedule: () => {} };
+    const lfos = new TrackLfos({ targets: () => new Map([["v", target]]) });
+    lfos.add({ target: "v", depth: 0.5, offset: 1 });
+    expect(lfos.rangeOf("v")).toEqual({ lo: 0.5, hi: 0.75, base: 0.5 });
+    lfos.update(lfos.list[0].id, { offset: -1 });
+    expect(lfos.rangeOf("v")).toEqual({ lo: 0.25, hi: 0.5, base: 0.5 });
+    expect(lfos.toJSON()[0].offset).toBe(-1);
+    lfos.update(lfos.list[0].id, { offset: 0 });
+    expect("offset" in lfos.toJSON()[0]).toBe(false); // older saves stay byte-identical
+  });
+
+  it("the eye button opens the knob's section and flashes it", () => {
+    const ctrl = mountAcid();
+    const lfo = ctrl.mods.add({ target: "cutoff" });
+    for (const id of ctrl._ctrlStages.keys()) ctrl.setCtrlSectionOpen(id, false);
+    ctrl.setAllPanels(false);
+    ctrl.querySelector(`[data-mod-id="${lfo.id}"] [data-mod-identify-btn]`).click();
+    const knob = ctrl._sliders.cutoff;
+    expect(knob.hasAttribute("data-mod-identify")).toBe(true);
+    expect(knob.closest(".wam-section[data-ctrl-stage]").hidden).toBe(false);
+    expect(ctrl._topSection.hasAttribute("data-hide-ctrl")).toBe(false);
+    expect(ctrl.collapsed).toBe(false);
+  });
+
+  it("an unassigned LFO's eye is disabled", () => {
+    const ctrl = mountAcid();
+    ctrl.mods.add({});
+    expect(ctrl.querySelector("[data-mod-identify-btn]").disabled).toBe(true);
+  });
+
+  it("collapsing a track hides MOD; expanding reopens it only when there are LFOs", () => {
+    const ctrl = mountAcid();
+    ctrl.setAllPanels(true);
+    expect(ctrl.modOpen).toBe(false); // nothing to show
+    ctrl.mods.add({ target: "cutoff" });
+    ctrl.setAllPanels(false);
+    expect(ctrl.modOpen).toBe(false);
+    ctrl.setAllPanels(true);
+    expect(ctrl.modOpen).toBe(true);
+  });
+
+  it("a restored track showing only MOD counts as open (not collapsed with a band showing)", () => {
+    const ctrl = mountAcid();
+    ctrl.mods.add({ target: "cutoff" });
+    const saved = ctrl.toJSON();
+    saved.sections = { ctrl: false, fx: false, seq: false, scope: false, mod: true };
+    ctrl.fromJSON(saved);
+    expect(ctrl.modOpen).toBe(true);
+    expect(ctrl.collapsed).toBe(false);
+    saved.sections.mod = false;
+    ctrl.fromJSON(saved);
+    expect(ctrl.collapsed).toBe(true);
   });
 });

@@ -32,15 +32,24 @@ function injectModCSS() {
     .wam-mod-card { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 6px; align-items: center;
       padding: 5px 6px; border: 1px solid var(--wam-border-subtle, #2a2a2a); border-radius: 6px; min-width: 15rem; max-width: 22rem; flex: 1 1 15rem; }
     .wam-mod-card[data-off] { opacity: .55; }
-    .wam-mod-card canvas { width: 56px; height: 24px; grid-row: span 2; }
+    .wam-mod-card canvas { width: 56px; height: 24px; grid-row: span 3; }
+    .wam-mod-tools { display: flex; gap: 3px; grid-column: 2 / 4; flex-wrap: wrap; }
     .wam-mod-card select { margin: 0; height: 1.6rem; padding: 0 .3rem; font-size: .68rem; width: auto; min-width: 0; }
     .wam-mod-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; grid-column: 2 / 4; }
     .wam-mod-row wam-slider { flex: 1 1 5rem; min-width: 4.5rem; }
     .wam-mod-row input[type=number] { width: 4rem; height: 1.6rem; margin: 0; padding: 0 .3rem; font-size: .68rem; }
-    .wam-mod-target { font-size: .68rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wam-mod-target { font-size: .68rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2 / 4; }
     .wam-mod-card [data-mod-assign][data-active] { background: var(--slider-accent, #0f0); color: #000; }
     .wam-mod-add { align-self: center; }
     .wam-mod-hint { font-size: .66rem; opacity: .7; margin-top: 4px; min-height: 1em; }
+    [data-mod-identify] { animation: wam-mod-identify .35s ease-in-out 4 alternate; border-radius: 6px; }
+    @keyframes wam-mod-identify {
+      from { outline: 2px solid transparent; outline-offset: 3px; box-shadow: none; }
+      to { outline: 2px solid var(--slider-accent, #0f0); outline-offset: 3px; box-shadow: 0 0 14px var(--slider-accent, #0f0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-mod-identify] { animation: none; outline: 2px solid var(--slider-accent, #0f0); outline-offset: 3px; }
+    }
     .wam-panel[data-mod-assigning] [data-mod-assignable] { outline: 1px dashed var(--slider-accent, #0f0); outline-offset: 2px; cursor: crosshair; }
   `;
   document.head.appendChild(s);
@@ -93,6 +102,7 @@ export class ModControls {
       const opening = section.hasAttribute("data-hidden");
       this._setModOpen(opening);
       if (opening) this._focusPreservingLayout();
+      else this.collapsed = !this.hasOpenSections;
       this._emitChange();
     });
     // Notes restart LFOs set to retrigger.
@@ -214,7 +224,7 @@ export class ModControls {
     head.textContent = `LFO ${index + 1} → ${target ? `${where}${target.label}` : "(not assigned)"}`;
 
     const tools = document.createElement("div");
-    tools.style.cssText = "display:flex;gap:3px;";
+    tools.className = "wam-mod-tools";
     const mkBtn = (icon, text, tip, attr, onClick) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -227,6 +237,9 @@ export class ModControls {
     };
     const onBtn = mkBtn("circle-dot", lfo.on ? "ON" : "OFF", "Turn this LFO on / off", "data-mod-on", () => set({ on: !lfo.on }));
     onBtn.classList.toggle("wam-wave-active", lfo.on);
+    const findBtn = mkBtn("eye", "", "Show the knob this LFO moves (opens its section and flashes it)", "data-mod-identify-btn", () => this._identifyModTarget(lfo.id));
+    findBtn.setAttribute("aria-label", "Show target");
+    findBtn.disabled = !target;
     const assignBtn = mkBtn("pin", "ASSIGN", "Click, then click the knob this LFO should move (any outlined knob). Esc cancels.", "data-mod-assign", () =>
       this._modAssigning === lfo.id ? this._endModAssign() : this._startModAssign(lfo.id),
     );
@@ -234,7 +247,7 @@ export class ModControls {
     const retrigBtn = mkBtn("rotate-ccw", "RETRIG", "Restart the wave on every note this track plays (off: it runs with the song)", "data-mod-retrig", () => set({ retrigger: !lfo.retrigger }));
     retrigBtn.classList.toggle("wam-wave-active", lfo.retrigger);
     const delBtn = mkBtn("x", "", "Remove this LFO (its knob goes back to where you set it)", "data-mod-remove", () => this._mods.remove(lfo.id));
-    tools.append(onBtn, assignBtn, retrigBtn, delBtn);
+    tools.append(onBtn, findBtn, assignBtn, retrigBtn, delBtn);
 
     const row = document.createElement("div");
     row.className = "wam-mod-row";
@@ -285,6 +298,12 @@ export class ModControls {
         this._applyModIndicators(true);
         this._emitChange();
       }, pct),
+      slider("Offset", "mod-offset", -1, 1, lfo.offset ?? 0, "Where the wave sits: 0 swings above and below the knob, +100% only above it, −100% only below it", (v) => {
+        lfo.offset = v;
+        this._applyModIndicators(true);
+        this._drawLfoPreview(canvas, lfo, null);
+        this._emitChange();
+      }, (v) => (Math.abs(v) < 0.005 ? "±0" : `${v > 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`)),
       slider("Phase", "mod-phase", 0, 1, lfo.phase, "Where in its cycle the wave starts (on the song's bar grid)", (v) => {
         lfo.phase = v;
         this._emitChange();
@@ -332,6 +351,43 @@ export class ModControls {
       g.fill();
     }
     g.globalAlpha = 1;
+  }
+
+  // ---- Identify: show the knob an LFO moves ----
+
+  /**
+   * Bring an LFO's target into view and flash it: opens the track, the Ctrl or
+   * FX part and the section the knob lives in (leaving other sections as they
+   * are), scrolls to it, and pulses an outline.
+   */
+  _identifyModTarget(id) {
+    const lfo = this._mods?.get(id);
+    const target = lfo?.target ? this._modTargetMap().get(lfo.target) : null;
+    const el = target?.el?.();
+    if (!el) {
+      if (this._modHint) this._modHint.textContent = lfo?.target ? "That control isn't on screen for this instrument." : "Not assigned yet: click ASSIGN, then a knob.";
+      return false;
+    }
+    this._focusPreservingLayout?.();
+    this.collapsed = false;
+    const ctrlSec = el.closest?.(".wam-section[data-ctrl-stage]");
+    const fxSec = el.closest?.(".wam-section[data-fx-stage]");
+    if (ctrlSec) {
+      this._applyTopSectionPart("ctrl", true);
+      this.setCtrlSectionOpen?.(ctrlSec.dataset.ctrlStage, true);
+    } else if (fxSec) {
+      this._applyTopSectionPart("fx", true);
+      this._fxUnit?.setStageOpen?.(fxSec.dataset.fxStage, true);
+      this._fxUnit?._syncStageIndicators?.();
+    }
+    this._masonry?.schedule?.();
+    el.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    el.removeAttribute("data-mod-identify");
+    void el.offsetWidth; // restart the animation on a second click
+    el.setAttribute("data-mod-identify", "");
+    clearTimeout(el._modIdentifyTimer);
+    el._modIdentifyTimer = setTimeout(() => el.removeAttribute("data-mod-identify"), 1500);
+    return true;
   }
 
   // ---- ASSIGN: click a knob ----
