@@ -711,7 +711,7 @@ export function injectControlsCSS() {
       min-width: 38px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px; font-size: 0.64rem; text-align: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
-      flex: 0 0 172px; min-width: 172px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
+      flex: 0 0 232px; min-width: 232px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn {
       height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: 0.64rem;

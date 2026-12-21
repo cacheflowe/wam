@@ -186,17 +186,17 @@ describe("<wam-instrument-scope> in a panel", () => {
     );
   });
 
-  it("header toggles follow the panel order: Ctrl, FX, Seq, then Scope (a hidden slot without a scope)", () => {
+  it("header toggles follow the panel order: Ctrl, FX, Seq, then Scope (a hidden slot without a scope), then Mod", () => {
     const acid = mount(WebAudioSynthAcid, WebAudioSynthAcidControls);
     const order = (ctrl) => [...ctrl.querySelectorAll(".wam-strip-nav-group .wam-toggle-btn")].map((b) => b.dataset.panel);
-    expect(order(acid)).toEqual(["ctrl", "fx", "seq", "scope"]);
+    expect(order(acid)).toEqual(["ctrl", "fx", "seq", "scope", "mod"]);
     expect(acid._scopeBtn.hasAttribute("data-active")).toBe(true);
     // Opting out (static SCOPE = false) keeps the slot as a hidden placeholder so strips line up.
     class NoScopeKickControls extends WebAudioPercKickControls {
       static SCOPE = false;
     }
     const kick = mount(WebAudioPercKick, NoScopeKickControls);
-    expect(order(kick)).toEqual(["ctrl", "fx", "seq", "scope"]);
+    expect(order(kick)).toEqual(["ctrl", "fx", "seq", "scope", "mod"]);
     expect(kick._scopeBtn).toBeNull();
     expect(kick.querySelector("wam-instrument-scope")).toBeNull();
     expect(kick.querySelector('[data-panel="scope"]').hasAttribute("data-placeholder")).toBe(true);

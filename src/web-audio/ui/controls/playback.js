@@ -394,6 +394,7 @@ export class Playback {
     this._syncTrack();
     const tick = this.clock?.current ? this.clock.current.tick : this._tick;
     this._tick++;
+    this._mods?.tick(tick, time, stepDurationSec); // track LFOs (controls/mods.js)
     const result = this._track.tick(tick, time, stepDurationSec);
     if (result.launched) this._onPatternLaunched(result.launched);
 
@@ -460,6 +461,7 @@ export class Playback {
     this._tick = 0;
     this._lastPlayedIndex = -1;
     this._fxUnit?.chain?.clearStepLocks?.();
+    this._releaseMods?.();
     this._seqPanel.reset(this._track);
   }
 }

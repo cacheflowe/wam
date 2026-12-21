@@ -401,6 +401,39 @@ export default class WebAudioSlider extends HTMLElement {
     this.setAttribute("aria-valuemax", String(list ? list[list.length - 1] : this._max));
   }
 
+  /**
+   * Track LFO indicator (ui/controls/mods.js): `{ lo, hi, value }` shades the swept
+   * range on the track and, while playing, a tick at the live value; null clears it.
+   * The fill stays on the value you set.
+   */
+  setModulation(state) {
+    if (!this._fillEl) return;
+    if (!state) {
+      this.removeAttribute("data-modulated");
+      this._modBand?.remove();
+      this._modTick?.remove();
+      this._modBand = this._modTick = null;
+      return;
+    }
+    this.setAttribute("data-modulated", "");
+    if (!this._modBand) {
+      this._modBand = document.createElement("span");
+      this._modBand.className = "wam-mod-band";
+      this._modTick = document.createElement("span");
+      this._modTick.className = "wam-mod-tick";
+      this.append(this._modBand, this._modTick); // on the slider: the 2px track clips its children
+    }
+    // Same inset as .wam-bpm-track (2px each side).
+    const at = (f) => `calc(2px + (100% - 4px) * ${f.toFixed(4)})`;
+    const a = this._normOf(Math.min(state.lo, state.hi));
+    const b = this._normOf(Math.max(state.lo, state.hi));
+    this._modBand.style.left = at(a);
+    this._modBand.style.width = `calc((100% - 4px) * ${Math.max(0.005, b - a).toFixed(4)})`;
+    const live = Number.isFinite(state.value);
+    this._modTick.hidden = !live;
+    if (live) this._modTick.style.left = at(this._normOf(state.value));
+  }
+
   _emitInput(value) {
     const param = this.getAttribute("param") || this._defaultParam;
     const labelAttr = this.getAttribute("label");
@@ -872,6 +905,9 @@ export default class WebAudioSlider extends HTMLElement {
         overflow: hidden;
         pointer-events: none;
       }
+      wam-slider > .wam-mod-band { position: absolute; bottom: 4px; height: 2px; border-radius: 1px; background: var(--slider-accent, var(--wam-accent-default, #0f0)); opacity: .5; pointer-events: none; }
+      wam-slider > .wam-mod-tick { position: absolute; bottom: 1px; height: 7px; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+      wam-slider[data-modulated] .wam-label-text::after { content: " ~"; color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
       .wam-bpm-fill {
         position: absolute;
         top: 0;

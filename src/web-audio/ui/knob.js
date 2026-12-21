@@ -441,6 +441,50 @@ export default class WebAudioKnob extends HTMLElement {
     this._svgDot.setAttribute("cy", Number.isFinite(dotCy) ? dotCy : cy);
   }
 
+  /**
+   * Track LFO indicator (ui/controls/mods.js): `{ lo, hi, value }` draws the swept
+   * range as an outer arc and, while playing, a dot at the live value; null clears it.
+   * The knob's own arc stays on the value you set.
+   */
+  setModulation(state) {
+    const svg = this._svgArc?.ownerSVGElement;
+    if (!svg) return;
+    if (!state) {
+      this.removeAttribute("data-modulated");
+      if (this._modArc) this._modArc.style.display = "none";
+      if (this._modDot) this._modDot.style.display = "none";
+      return;
+    }
+    this.setAttribute("data-modulated", "");
+    const NS = "http://www.w3.org/2000/svg";
+    if (!this._modArc) {
+      this._modArc = document.createElementNS(NS, "path");
+      this._modArc.setAttribute("class", "wam-knob-mod");
+      this._modArc.setAttribute("fill", "none");
+      this._modArc.setAttribute("stroke-width", "2");
+      this._modArc.setAttribute("stroke-linecap", "round");
+      this._modDot = document.createElementNS(NS, "circle");
+      this._modDot.setAttribute("class", "wam-knob-moddot");
+      this._modDot.setAttribute("r", "2");
+      svg.append(this._modArc, this._modDot);
+    }
+    const r = 19;
+    const c = 20;
+    const angle = (v) => WebAudioKnob.ARC_START + clamp01(this._valueToNorm(v)) * WebAudioKnob.ARC_RANGE;
+    const a0 = angle(Math.min(state.lo, state.hi));
+    const a1 = Math.max(a0 + 0.5, angle(Math.max(state.lo, state.hi)));
+    this._modArc.setAttribute("d", this._describeArc(c, c, r, a0, a1));
+    this._modArc.style.display = "";
+    if (Number.isFinite(state.value)) {
+      const rad = (angle(state.value) * Math.PI) / 180;
+      this._modDot.setAttribute("cx", String(c + r * Math.cos(rad)));
+      this._modDot.setAttribute("cy", String(c + r * Math.sin(rad)));
+      this._modDot.style.display = "";
+    } else {
+      this._modDot.style.display = "none";
+    }
+  }
+
   _describeArc(cx, cy, r, startAngle, endAngle) {
     const startRad = (startAngle * Math.PI) / 180;
     const endRad = (endAngle * Math.PI) / 180;
@@ -562,6 +606,10 @@ export default class WebAudioKnob extends HTMLElement {
       .wam-knob-dot {
         fill: var(--slider-accent, var(--wam-accent-default, #0f0));
       }
+      .wam-knob-svg { overflow: visible; }
+      .wam-knob-mod { stroke: var(--slider-accent, var(--wam-accent-default, #0f0)); opacity: .45; }
+      .wam-knob-moddot { fill: #fff; }
+      wam-knob[data-modulated] .wam-knob-label-text::after { content: " ~"; color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
       /* Text is muted while at its default; the accent marks a tweaked value (see modified-state.js). */
       wam-knob[data-has-default]:not([data-modified]) .wam-knob-value { color: var(--wam-text-muted, #555); }
       wam-knob[data-modified] .wam-knob-label { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }

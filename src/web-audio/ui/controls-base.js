@@ -15,6 +15,7 @@ import { PresetPanel } from "./controls/preset-panel.js";
 import { SoundDesignControls } from "./controls/sound-design-ui.js";
 import { SerializationControls } from "./controls/serialization.js";
 import { ParamControls } from "./controls/param-controls.js";
+import { ModControls } from "./controls/mods.js";
 import { SectionMasonry } from "./controls/section-masonry.js";
 import { isNumeric } from "../global/param-schema.js";
 import { Events } from "../global/events.js";
@@ -98,6 +99,7 @@ export class WebAudioControlsBase extends HTMLElement {
     for (const h of this._jamKeyHandlers) document.removeEventListener("keydown", h);
     this._jamKeyHandlers = [];
     this._teardownInputLearn();
+    this._teardownMods?.();
     WebAudioControlsBase._soloInstances.delete(this);
     WebAudioControlsBase._applySolo();
   }
@@ -189,6 +191,9 @@ export class WebAudioControlsBase extends HTMLElement {
 
     this._setupRouting(instrument, ctx, strip, waveform, color);
     if (this.constructor.SCOPE) this._mountScope();
+    this._teardownMods?.();
+    this._modTargetCache = null;
+    this._initMods(); // MOD: track LFOs (controls/mods.js), after Seq / Scope
     this._wireSequencerSync();
     this._topControls.addEventListener("fx-layout-change", () => this._masonry.schedule());
     this._masonry.observe(this._topControls);
@@ -1055,7 +1060,7 @@ export class WebAudioControlsBase extends HTMLElement {
 // the base prototype. Subclasses still override any of them normally.
 // Before the input-learn mixin: it only fills in methods the class lacks, and
 // JamControls overrides _handleControlInput / _onInputExtra.
-installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, JamControls, PresetControls, SoundDesignControls, SerializationControls, ParamControls]);
+installMethods(WebAudioControlsBase, [SequencerUI, Playback, EvolveControls, JamControls, PresetControls, SoundDesignControls, SerializationControls, ParamControls, ModControls]);
 applyInputLearnMixin(WebAudioControlsBase);
 
 // Re-export UI helpers for subclass use

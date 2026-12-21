@@ -19,7 +19,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 ## Plans
 - [exec-plans/roadmap.md](exec-plans/roadmap.md): vision and open backlog
 - [exec-plans/tech-debt-tracker.md](exec-plans/tech-debt-tracker.md)
-- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, media tools, jam surfaces)
+- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, media tools, jam surfaces, track LFOs)
 - [exec-plans/completed/](exec-plans/completed/): finished plans (percussion variety, undo & sequencer UI, IndexedDB storage)
 
 ## References

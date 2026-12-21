@@ -89,14 +89,30 @@ export class Channel {
   }
 
   get pan() {
-    return this.panner.pan.value;
+    return this._pan ?? this.panner.pan.value;
   }
   set pan(v) {
-    this.panner.pan.value = v;
+    this._pan = v;
+    const p = this.panner.pan;
+    p.cancelScheduledValues?.(0); // drop LFO points (track-lfo.js): the knob wins now
+    p.value = v;
+  }
+
+  /** Set the level at an audio time (track LFOs); mute / solo still silence it. */
+  scheduleVolume(v, time = this.ctx.currentTime, tc = 0.008) {
+    const target = this._muted || this._soloSuppressed ? 0 : Math.max(0, v);
+    this.fader.gain.setTargetAtTime(target, Math.max(time, this.ctx.currentTime), tc);
+  }
+
+  /** Set the pan at an audio time (track LFOs). */
+  schedulePan(v, time = this.ctx.currentTime, tc = 0.008) {
+    this.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, v)), Math.max(time, this.ctx.currentTime), tc);
   }
 
   _apply() {
-    this.fader.gain.value = this._muted || this._soloSuppressed ? 0 : this._volume;
+    const g = this.fader.gain;
+    g.cancelScheduledValues?.(0); // drop LFO points (track-lfo.js): mute / the knob win now
+    g.value = this._muted || this._soloSuppressed ? 0 : this._volume;
   }
 
   connect(node) {

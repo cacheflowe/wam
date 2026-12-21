@@ -544,6 +544,18 @@ While the clock runs, a jam (button, key, MIDI, hardware pad) waits for the next
 - **Cost**: draws on the shared [ui/frame-loop.js](../src/web-audio/ui/frame-loop.js) only while open, connected, laid out and on screen. **Open / closed is the strip's Scope toggle**, per track like Ctrl / FX / Seq: saved with the song as `sections.scope` (older saves follow `sections.ctrl`), and opened / closed with the rest by `setAllPanels()`. Closed hides the band. The chosen view and Pre / Post persist per device under `localStorage` key `wam_instrument_scope`. The element can be moved (re-parented) and resumes.
 - Tests: [tests/instrument-scope.test.js](../tests/instrument-scope.test.js).
 
+## Track LFOs (`controls/mods.js`)
+
+The **Mod** header toggle (after Scope) opens a `.wam-section-mod` band of LFO cards at the bottom of the panel. It's the `ModControls` mixin over the headless `TrackLfos` ([global/track-lfo.js](../src/web-audio/global/track-lfo.js)); `bind()` calls `_initMods()`. Plan, targets and limits: [exec-plans/active/track-lfos.md](exec-plans/active/track-lfos.md).
+
+- **Targets** (`_modTargetMap()`): `{ key, label, min, max, get(), schedule(v, t, tc), el() }` for channel `volume` / `pan` and the `fx:*` keys of `FX_LOCK_PARAMS`. `el()` finds the control (`_sliders.volume`, `_panSlider`, the FX unit's `_learnRegistry`). Adding a smooth target means adding an entry here.
+- **Playback:** `_stepInner` calls `_mods.tick()` per step (8 `setTargetAtTime` points across the step); `resetSequencer` releases targets to their knob values. An active FX step lock skips that param.
+- **ASSIGN:** a capture-phase `pointerdown` on the panel; the controls that can be assigned get `data-mod-assignable` while it's armed.
+- **Indicators:** `wam-knob.setModulation({ lo, hi, value })` draws an outer arc and a dot; `wam-slider.setModulation()` adds a band and a tick on the host (the 2 px track clips children). `null` clears it. Both set `data-modulated` and add "~" to the label. Values are knob-space (`min..max`).
+- Card sliders (`mod-depth`, `mod-phase`) stop `slider-input` at the section, so they never reach the instrument's param handlers.
+- **Saved** as `mods` plus `sections.mod` in the track's `toJSON()`.
+- The header nav group is 232 px wide on desktop so five toggles line up across tracks.
+
 ## Video Slicer picture (`video-surface.js`)
 
 `<wam-video-surface>` draws `instrument.currentFrame()` (the frame for what's being heard right now, see [BACKEND.md](BACKEND.md#video-slicer-instrumentsvideo-slicerjs)) on a canvas. It holds no video state: `surface.bind(instrument)` / `unbind()`, `surface.message = "…"` for loading / error text.

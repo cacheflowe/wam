@@ -49,7 +49,9 @@ export class SerializationControls {
         fx: !this._topSection?.hasAttribute("data-hide-fx"),
         seq: !this._seqSection?.hasAttribute("data-hidden"),
         ...(this._scope ? { scope: !!this._scope.open } : {}),
+        ...(this._modSection ? { mod: this.modOpen } : {}),
       },
+      ...(this._mods?.list.length ? { mods: this._mods.toJSON() } : {}),
     };
     this._serializeSequencer(obj);
     this._extendJSON(obj);
@@ -95,6 +97,7 @@ export class SerializationControls {
     this._restoreSequencer(obj);
     if (obj.evolveEnabled === false && this.evolver) this.evolver.enabled = false;
     if (obj.fx) this._fxUnit?.fromJSON(obj.fx);
+    this._restoreMods?.(obj.mods, obj.sections?.mod); // track LFOs (controls/mods.js); none saved → none
     if (obj.muted != null) this._muteHandle?.setMuted(obj.muted);
     if (obj.soloed != null) {
       this._soloHandle?.setSoloed(obj.soloed);
