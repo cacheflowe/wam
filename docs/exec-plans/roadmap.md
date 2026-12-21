@@ -55,6 +55,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Video Slicer (beat slicer with a picture)** | Medium | *First version built (2026-12-19)* — a separate `video-slicer` instrument (subclass of the Break Slicer) with equal slices or custom cue points; clips decoded once with WebCodecs via Mediabunny (lazy-loaded) into a frame store, drawn by a movable `<wam-video-surface>` canvas timed to the audio; clips from `_assets/video/` or dropped in (embedded). Open: Firefox / Safari / iOS, a by-ear sync check, picture-in-picture (big dropped clips now survive reloads via IndexedDB) ([active/video-slicer.md](active/video-slicer.md)) |
 | **Sample recorder & wave editor (idea, discuss)** | Medium | *Editor first slice done (2026-12-19):* `<wam-media-editor>` (trim, fades, gain / normalize, reverse, fit to N beats by crop / pad, undoable APPLY) opens from EDIT on the Sampler, Break Slicer and Loop Player, in the playground drawer and the Preset Lab's Media tabs ([active/media-tools.md](active/media-tools.md) steps 5–7). *Mic recording done (2026-12-20):* REC on the Sampler / Break Slicer / Loop Player → `<wam-mic-recorder>` (Free or 1–8 bars in time with the song, count-in, click, Voice / Raw, latency compensation) → the take opens in the editor as a draft with a beat grid, SNAP and WITH SONG preview (step 8). Still to come: time-stretch, live mic into the Vocoder. Record short sounds from the mic (or import / paste audio), then trim, fade, normalize and **fit them to the loop** (crop or stretch to N beats at the song's BPM) before dropping them into a sampler, Break Slicer or Loop Player. Its own app like the preset lab, built modular enough to also pop up inside the playground; the wave editor could become the shared editor for every sample instrument. Audio operations through Mediabunny, porting from `../media-converter` *(notes below under Sample Recorder & Wave Editor Notes)* |
 | **Audiovisual piece: render to video + real-time web runtime (assignment)** | High | *Raised (2026-12-20)* — Justin has an assignment: an audiovisual piece written in wam, with visuals made for the song, delivered **two ways**: a high-res rendered video, and a real-time version that runs in a browser. **First:** what we need to write a song with a specific visual output and render it. **Later:** packaging a player "runtime" + the song data for a website. ~3–4 min (maybe a loop, same order on video), bespoke visuals, 4K plus other output formats, real-time may vary, no live input (decided 2026-12-20). Gaps: a finished / looping song (Scenes Song mode), visuals driven by song time + events (live or recorded), and an offline frame-by-frame renderer *(notes below under Audiovisual Piece Notes)* |
+| **Track LFOs: any number per track, each on any parameter (idea, discuss)** | Medium | *Raised (2026-12-20)* — add LFOs to a track (as many as you like), each driving one instrument or FX parameter: shape, tempo-synced or free rate, depth, phase, and a target picked by clicking a knob. The target knob shows a modulation ring. Builds on the param schema (`PARAMS`, `lockableParams`, `FX_LOCK_PARAMS`) and generalizes the few synths' single built-in LFO (`lfoRate` / `lfoDepth` / `lfoShape` / `lfoDest`, fixed targets). Two kinds of target: AudioParams modulated smoothly at audio rate, and trigger-time params sampled per note like p-locks. Phase from song time so the audiovisual renderer and seeking get the same result every time *(notes below under Track LFO Notes)* |
 | **Listen / view-only mode for shared songs (discuss)** | Future | Share a song without full edit access: a link or flag opens a **listen view** with transport, a read-only sequencer per instrument (steps / piano roll with playhead, no editing, no knobs or FX panels), and optionally a visualizer (HUD or 3D) instead of the full editor. Open questions: share-link flag vs separate route; whether mute/solo stays available to listeners; how "read-only" is enforced (it's a UI mode on a client-side app, not a permission system). Ties into the song-writing rethink above: once songs have structure, listen mode could play a **whole song** by stepping through a queue of sequencer patterns / scenes, with the current section shown |
 | **Video-scoring editor app (idea)** | Future | A new app for writing custom scores to picture: load a video, lay instrument tracks on a timeline under it, and write notes in an open-ended piano roll (not bound to 16/32/64-step loops), with per-note parameter locks like the existing Piano Roll p-locks. *(notes below under Video-Scoring Editor Idea)* |
 | **IndexedDB storage (songs, autosave, presets, media)** | — | *Done (2026-12-19)* — one `wam` IndexedDB ([global/storage/](../../src/web-audio/global/storage/)) for the autosave (with a close-time localStorage copy), saved songs, user presets (shared live across tabs) and embedded media, stored once by content hash and referenced from browser storage only, so share links / downloads / repo saves stay inline. Big dropped clips survive reloads; the Songs panel shows storage use; persistent storage asked on first save. Old localStorage / `WamArrangementLibrary` data migrates on first load ([completed/indexeddb-storage.md](completed/indexeddb-storage.md)) |
@@ -205,6 +206,49 @@ Arpeggiator, Karplus-Strong pluck, melodic sampler, granular synth, standalone b
 ### Production synth consolidation
 
 `synth-poly.js` covers the polysynth goal (including stereo unison width, 12dB/24dB filter slope, pre-filter drive, and pitch transient envelope). Still open: wavetables via `PeriodicWave`, and presets that reproduce Mono/Pad/Acid before deciding whether to retire them.
+
+### Track LFO Notes (2026-12-20)
+
+Idea stage, not scoped. Justin asked: could a track have any number of LFOs, each attached to an instrument parameter, and what might that look like?
+
+**What exists to build on**
+- Every param is described in the instrument's static `PARAMS` (range, step, enum options, group, role). `lockableParams(PARAMS)` already lists what per-step p-locks can set, and `FX_LOCK_PARAMS` lists the FX params that are safe to change while playing (`fx:*` keys, AudioParam-only, `FxChain.applyStepLocks()`).
+- A few synths have one built-in LFO with fixed targets (`lfoRate`, `lfoDepth`, `lfoShape`, `lfoDest`: filter / pitch / amp). Some FX have their own (chorus, phaser, tremolo, wah).
+- The Clock gives song position (tick, step, bar) for every consumer.
+
+**Two kinds of target (the main design point)**
+- **AudioParam targets** (channel volume / pan, FX params like filter cutoff or delay time, synth params that are live AudioParams): an `OscillatorNode` (or a small worklet for S&H / random shapes) → depth `GainNode` → the param. Smooth and cheap, and the sound moves between notes too.
+- **Trigger-time params** (most instrument params, read when a note starts: decay, slice choice, FM ratio…): the LFO value is worked out from song time at each trigger and applied like a p-lock (base value + offset). It's stepped (one value per note), which is the musical behavior for those params anyway.
+- Each `PARAMS` entry would need to say which kind it is (e.g. an `audioParam` getter or a `mod: "audio" | "trigger"` field).
+
+**One LFO**
+- Shape: sine, triangle, saw up / down, square, sample & hold, smooth random.
+- Rate: tempo-synced (1/32 to 16 bars, dotted / triplet) or free (Hz).
+- Depth: bipolar, as a share of the target's range (enums step through their options).
+- Phase / offset.
+- Retrigger: free-running from the song start, or restarting on each note.
+- Optional: on / off, and a fade-in.
+- Several LFOs on the same param add up, clamped to its range.
+
+**How a track would hold them**
+- A **Mod** section on the track: a list of LFO cards with **+ LFO**.
+- Each card has a small shape preview with a moving dot, and its target ("→ Cutoff").
+- **Assign:** click ASSIGN on a card, then click or wiggle any knob or FX knob on that track (like MIDI learn), or pick from a menu of the track's params.
+- The target knob shows a ring or arc for the range the LFO sweeps and where it is now, so you can see what's moving. LFO rate and depth are params themselves, so the LCXL auto-map, p-locks and MIDI learn can reach them.
+- Saved with the track: `mods: [{ id, shape, rate, sync, depth, phase, retrigger, target }]`.
+
+**How it fits with the rest**
+- **P-locks:** a lock sets the base value for that step; the LFO still adds on top. Or a per-LFO "locks win" option.
+- **Randomize / Mutate:** leave the LFOs alone, or optionally randomize rates and depths.
+- **Phase from song time** (tick → phase, not wall clock): the result is the same on every play, so the audiovisual piece's offline renderer and "seek to bar 33" both work (see Audiovisual Piece Notes, gaps 2–3).
+- **Performance stream:** modulated values could be sent as `param.change` (throttled), so visuals can follow an LFO.
+- **Later:** a full mod matrix (envelope followers, step sequencer lanes, velocity as sources); replacing the built-in synth LFOs with this; global LFOs that span tracks.
+
+**Questions to settle**
+- Do LFO values show on the knob itself (it moves), or only as a ring around a still base value?
+- Where does the Mod section sit on small screens? (It's another section in an already long panel.)
+- Should trigger-time params also be swept between notes where possible, or is per-note enough?
+- Does Scenes / Song mode store LFO settings per scene?
 
 ### Audiovisual Piece Notes (2026-12-20)
 
