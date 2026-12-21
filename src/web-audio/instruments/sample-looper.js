@@ -716,10 +716,14 @@ export class WebAudioLoopPlayerControls extends WebAudioControlsBase {
       loopCtrl.appendChild(libWrap);
       this._buildLibraryButton(libWrap);
     }
-    // EDIT: opens <wam-media-editor> on the loaded loop (ui/media-editor.js).
-    const editWrap = createCtrl("Edit", { tooltip: "Trim, fit to beats, fade, normalize or reverse the loop." });
+    // EDIT: opens <wam-media-editor> on the loaded loop (ui/media-editor.js); REC: <wam-mic-recorder>.
+    const editWrap = createCtrl("Edit", { tooltip: "EDIT: trim, fit to beats, fade, normalize or reverse the loop. REC: record a new loop from the microphone." });
+    const editRow = document.createElement("div");
+    editRow.style.cssText = "display:flex;gap:.25rem;";
+    editWrap.appendChild(editRow);
     loopCtrl.appendChild(editWrap);
-    this._buildEditButton(editWrap);
+    this._buildEditButton(editRow);
+    this._buildRecordButton(editRow);
     controls.appendChild(loopEl);
     // Audio dropped anywhere on the panel replaces the loop (ui/file-drop.js).
     wirePanelFileDrop(this, { kind: "audio", onFile: (file) => this.loadDroppedFile(file) });

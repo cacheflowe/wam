@@ -49,6 +49,15 @@ The dialog shows why, the current size and the estimated result; **Cancel**, **K
 
 **EDIT** on a Sampler, Break Slicer or Loop Player opens the media editor for that track's current sample: in the playground it opens in the drawer; in the Preset Lab, the **Media** tabs (Sampler / Break Slicer / Loop Player) keep it open above the instrument. Drag the `[` `]` brackets (or type Start / End) to trim; add fades, gain, NORMALIZE (peak to -1 dB) or REVERSE; **Fit to** N beats makes the result exactly that long at the current BPM (cropping, or padding with silence; no time-stretch yet); TRIM TO BEATS snaps End to a whole number of beats. PREVIEW plays the result (LOOP repeats it). Nothing changes until **APPLY**, which renders a WAV named `<name>-edit.wav` (`-edit-2`, … on later edits; `-loop-<beats>` added when fitted, so the Loop Player knows the length) and loads it on the track like a dropped file: embedded in the song, and TO LIBRARY can save it. Undo (Ctrl+Z) puts the original back. Video isn't edited yet (no EDIT on the Video Slicer).
 
+## Recording from the mic
+
+**REC** on a Sampler, Break Slicer or Loop Player opens the recorder above the editor (playground: the drawer, "Record: <track>"; Preset Lab: the Media card). The browser asks for the microphone the first time.
+- **Free:** REC starts, STOP ends the take (up to 120 s).
+- **1 / 2 / 4 / 8 bars:** recording starts on the next bar line of the song and stops by itself after exactly that many bars, so the take is a loop in time with the song. **Count-in** waits one bar first; **Click** plays a metronome. If the song is stopped, REC starts it (the first bar is the count-in). The take is shifted by the audio latency the browser reports, so its first sample is the bar line; if takes land late or early, change **Latency** (ms).
+- **Voice / Raw:** Voice turns on the browser's echo and noise cleanup and auto level (vocals, e.g. for the Vocoder); Raw turns all of it off (instruments, exact level). Use headphones: the song plays out of the speakers while you record, and Voice's echo cancellation only partly removes it.
+- The take opens in the editor as a **NEW TAKE**: the track keeps its sample until **APPLY** (DISCARD drops the take). The grid shows beats and bars at the song's BPM; **SNAP** pulls the handles to 1/16 notes; **WITH SONG** starts PREVIEW on the next bar while the song plays, so you hear the take against it. APPLY loads it as `rec-<time>.wav` (with `-loop-<beats>` when it's a whole number of beats), embedded in the song like a dropped file; undo puts the old sample back.
+- To vocode a recording: record a vocal into a Sampler or Loop Player, then pick that track as the playground Vocoder track's modulator.
+
 ## Code map
 
 | Piece | Where |
@@ -60,6 +69,7 @@ The dialog shows why, the current size and the estimated result; **Cancel**, **K
 | Save a dropped file to the dev library | [ui/library-save.js](../../src/web-audio/ui/library-save.js) (`installLibrarySave`: TO LIBRARY on every sample instrument), [global/media-library.js](../../src/web-audio/global/media-library.js), [vite-plugins/wam-media-store.js](../../vite-plugins/wam-media-store.js); `rekeySample` in [global/sample-folders.js](../../src/web-audio/global/sample-folders.js) |
 | Convert / shrink before loading | [global/video-convert.js](../../src/web-audio/global/video-convert.js) (`probeClip`, `conversionAdvice`, `convertClip`); `_askConvert` / `_convertDropped` in [instruments/video-slicer.js](../../src/web-audio/instruments/video-slicer.js); `choicePopover` in [ui/confirm-popover.js](../../src/web-audio/ui/confirm-popover.js) |
 | Media editor | [global/media-edit.js](../../src/web-audio/global/media-edit.js) (headless: `renderEdits`, `encodeWav`, `editedName`); [ui/media-editor.js](../../src/web-audio/ui/media-editor.js) (`<wam-media-editor>`, `installSampleEdit`: EDIT, `getEditableSample`, `applyEditedSample`); `openMediaEditor` in [src/app/playground.js](../../src/app/playground.js); Media mode in [src/app/preset-lab.js](../../src/app/preset-lab.js) |
+| Mic recording | [global/mic-recorder.js](../../src/web-audio/global/mic-recorder.js) (headless: `openMic`, `MicRecorder`, `nextBarTime`, `captureLatency`), [global/mic-capture.worklet.js](../../src/web-audio/global/mic-capture.worklet.js); [ui/mic-recorder.js](../../src/web-audio/ui/mic-recorder.js) (`<wam-mic-recorder>`); takes: `editTake` in [ui/media-editor.js](../../src/web-audio/ui/media-editor.js) |
 | Library scan | [vite-plugins/wam-sample-library.js](../../vite-plugins/wam-sample-library.js) |
 | Embedding library files in repo songs | [vite-plugins/wam-song-samples.js](../../vite-plugins/wam-song-samples.js) |
 | Media references in browser storage | [global/storage/media-store.js](../../src/web-audio/global/storage/media-store.js) |
@@ -68,4 +78,4 @@ Manual test checklist: [testing/media-loading-walkthrough.md](../testing/media-l
 
 ## Planned
 
-[exec-plans/active/media-tools.md](../exec-plans/active/media-tools.md) (*Open questions*): time-stretch for Fit to, re-editable edit lists, video trimming, a Preset Lab → playground hand-off. Recording from the mic is on the [roadmap](../exec-plans/roadmap.md) (*Sample Recorder & Wave Editor Notes*); it would feed the same editor.
+[exec-plans/active/media-tools.md](../exec-plans/active/media-tools.md) (*Open questions*): time-stretch for Fit to, re-editable edit lists, video trimming, a Preset Lab → playground hand-off, the live mic as a Vocoder modulator.

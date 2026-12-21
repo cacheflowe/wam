@@ -9,6 +9,12 @@
  * Preset Lab keeps one beside the instrument. Edits are a draft until APPLY; the
  * original sample is untouched (undo puts it back).
  *
+ * Recorded takes (ui/mic-recorder.js) open here as a draft with `editTake()`: the
+ * take isn't on the track until APPLY (DISCARD drops it). A beat grid at the song's
+ * BPM (from the take's first sample for bar takes, else from the trim start) and
+ * SNAP help trim to the beat; WITH SONG starts the preview on the next bar while
+ * the song plays, so a loop can be checked against it.
+ *
  * The DSP is headless in global/media-edit.js.
  */
 import {
@@ -28,8 +34,10 @@ import { Events } from "../global/events.js";
 import { extractHighResPeaks, drawHighResWaveform, wireWaveformHandles } from "./waveform-trim.js";
 import { injectControlsCSS } from "./controls-css.js";
 import { setIcon } from "./icons.js";
+import { nextBarTime } from "../global/mic-recorder.js";
 
 export const EDIT_MEDIA_EVENT = "wam-edit-media";
+export const RECORD_MEDIA_EVENT = "wam-record-media";
 const FIT_BEATS = [1, 2, 4, 8, 16, 32, 64];
 
 // ---- Controls mixin: EDIT button + the hooks the editor uses ----
@@ -68,6 +76,23 @@ const editMethods = {
     return true;
   },
 
+  /** Add the REC button to `row`; it fires a bubbling `wam-record-media` `{ ctrl }` (hosts open the recorder). */
+  _buildRecordButton(row) {
+    if (!row || this._recBtn) return null;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wam-wave-btn";
+    btn.setAttribute("data-record-media", "");
+    setIcon(btn, "mic", "REC");
+    btn.setAttribute("data-tooltip", "Record from the microphone into this track (free, or N bars in time with the song), then trim the take");
+    btn.addEventListener("click", () =>
+      this.dispatchEvent(new CustomEvent(RECORD_MEDIA_EVENT, { bubbles: true, composed: true, detail: { ctrl: this } })),
+    );
+    this._recBtn = btn;
+    row.append(btn);
+    return btn;
+  },
+
   /** Add the EDIT button to `row`; it fires a bubbling `wam-edit-media` `{ ctrl }`. */
   _buildEditButton(row) {
     if (!row || this._editBtn) return null;
@@ -86,7 +111,7 @@ const editMethods = {
   },
 };
 
-/** Give a sample Controls class `getEditableSample`, `applyEditedSample` and `_buildEditButton`. */
+/** Give a sample Controls class `getEditableSample`, `applyEditedSample`, `_buildEditButton` and `_buildRecordButton`. */
 export function installSampleEdit(proto) {
   for (const [name, desc] of Object.entries(Object.getOwnPropertyDescriptors(editMethods))) {
     if (!Object.prototype.hasOwnProperty.call(proto, name)) Object.defineProperty(proto, name, desc);
@@ -116,11 +141,26 @@ function injectMediaEditorCSS() {
     wam-media-editor .wam-me-row .wam-me-spacer { flex: 1; }
     wam-media-editor .wam-me-empty { opacity: .7; padding: .75rem 0; }
     wam-media-editor .wam-me-status { opacity: .75; font-size: .7rem; min-height: 1em; margin-top: .25rem; }
+    wam-media-editor .wam-me-take { color: #fbbf24; font-size: .7rem; margin-left: .25rem; }
   `;
   document.head.appendChild(s);
 }
 
 const round = (v, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
+const GRID_DIV = 4; // SNAP: 1/16 notes (beats / 4)
+
+/**
+ * A recorded take's name on APPLY: strips its `-loop-N` tag and adds one for the
+ * output length when that's a whole number of beats (within 1 %), so the Loop
+ * Player / Break Slicer read the right length.
+ */
+export function takeOutputName(name, outSec, bpm) {
+  const stem = String(name || "take.wav").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[-_.]loop[-_]\d+$/i, "");
+  const beats = (outSec * (Number(bpm) || 120)) / 60;
+  const whole = Math.round(beats);
+  const tag = whole >= 1 && Math.abs(beats - whole) <= whole * 0.01 ? `-loop-${whole}` : "";
+  return `${stem}${tag}.wav`;
+}
 
 export class WamMediaEditor extends HTMLElement {
   constructor() {
@@ -131,6 +171,8 @@ export class WamMediaEditor extends HTMLElement {
     this._waveData = null;
     this._source = null; // preview AudioBufferSourceNode
     this._loop = true;
+    this._withSong = true;
+    this._snap = false;
     this._onCtrlChange = () => this._maybeReload();
     this._loadToken = 0;
   }
@@ -177,6 +219,37 @@ export class WamMediaEditor extends HTMLElement {
     return this.reload();
   }
 
+  /** Whether the editor holds a recorded take that isn't on the track yet. */
+  get hasTake() {
+    return !!this._sample?.take;
+  }
+
+  /**
+   * Edit a recorded take (not on the track yet): `{ name, buffer, aligned?, beats? }`.
+   * `aligned`: the take's first sample is a bar line (Bars recording), so the grid starts there.
+   */
+  editTake({ name, buffer, aligned = false, beats = null } = {}) {
+    if (!buffer) return null;
+    if (!this._built) this._build();
+    ++this._loadToken;
+    this.stopPreview();
+    this._sample = { key: null, name: name || "take.wav", buffer, take: true, aligned: !!aligned, beats };
+    this._edits = defaultEdits(buffer.duration ?? 0);
+    this._waveData = extractHighResPeaks(buffer, 1024);
+    this._sourcePeakDb = gainToDb(peakOf(buffer));
+    this._snap = !!aligned;
+    this._setStatus("New take: trim it, then APPLY to load it on the track (DISCARD drops it).");
+    this._render();
+    return this._sample;
+  }
+
+  /** Drop the take and go back to the track's sample. */
+  discardTake() {
+    if (!this.hasTake) return;
+    this.reload();
+    this._setStatus("Take discarded.");
+  }
+
   /** Re-read the track's sample and reset the draft edits. */
   async reload() {
     if (!this._built) this._build();
@@ -204,6 +277,7 @@ export class WamMediaEditor extends HTMLElement {
     const e = { ...this._edits, ...patch };
     e.start = Math.max(0, Math.min(dur, Number(e.start) || 0));
     e.end = Math.max(e.start, Math.min(dur, Number.isFinite(+e.end) ? +e.end : dur));
+    if (e.end - e.start < 0.001 && dur > 0) e.end = Math.min(dur, e.start + 0.001);
     const len = e.end - e.start;
     e.fadeIn = Math.max(0, Math.min(len, Number(e.fadeIn) || 0));
     e.fadeOut = Math.max(0, Math.min(len, Number(e.fadeOut) || 0));
@@ -247,10 +321,21 @@ export class WamMediaEditor extends HTMLElement {
         this._renderPlayState();
       }
     };
-    src.start();
+    src.start(this._previewStartTime(ctx));
     this._source = src;
     this._renderPlayState();
     return true;
+  }
+
+  /** WITH SONG while the song plays: the next bar line (bar takes keep their place in the bar); else now. */
+  _previewStartTime(ctx) {
+    const clock = this._ctrl?.clock;
+    if (!this._withSong || !clock?.running || !clock.current) return 0;
+    const t = nextBarTime(clock.current, ctx.currentTime + 0.05);
+    if (t == null) return 0;
+    if (!this._sample?.aligned) return t;
+    const barDur = (240 / this.bpm);
+    return t + (this._edits.start % barDur);
   }
 
   stopPreview() {
@@ -270,13 +355,16 @@ export class WamMediaEditor extends HTMLElement {
   /** Render, load the result on the track (undoable) and start a fresh draft on it. */
   async apply() {
     if (!this._sample || !this._ctrl?.applyEditedSample) return false;
-    if (isNoop(this._edits, this._sample.buffer.duration)) {
+    const take = this.hasTake;
+    if (!take && isNoop(this._edits, this._sample.buffer.duration)) {
       this._setStatus("Nothing to apply yet.");
       return false;
     }
     this.stopPreview();
     const buffer = this.renderBuffer();
-    const name = editedName(this._sample.name, { fitBeats: this._edits.fitBeats });
+    const name = take
+      ? takeOutputName(this._sample.name, buffer.duration ?? outputSeconds(this._edits, this.bpm), this.bpm)
+      : editedName(this._sample.name, { fitBeats: this._edits.fitBeats });
     this._setStatus("Applying…");
     const ok = await this._ctrl.applyEditedSample(name, wavDataUri(buffer));
     if (!ok) {
@@ -284,7 +372,7 @@ export class WamMediaEditor extends HTMLElement {
       return false;
     }
     await this.reload();
-    this._setStatus(`Applied: ${name} (undo puts the original back)`);
+    this._setStatus(take ? `Loaded the take: ${name} (undo puts the previous sample back)` : `Applied: ${name} (undo puts the original back)`);
     this.dispatchEvent(new CustomEvent("wam-media-editor-applied", { bubbles: true, composed: true, detail: { name, ctrl: this._ctrl } }));
     return true;
   }
@@ -296,7 +384,7 @@ export class WamMediaEditor extends HTMLElement {
   }
 
   async _maybeReload() {
-    if (!this._ctrl?.getEditableSample) return;
+    if (!this._ctrl?.getEditableSample || this.hasTake) return; // a take stays until APPLY / DISCARD
     const cur = this._sample?.key ?? null;
     const next = this._ctrl._loadedFile ?? this._ctrl._instrument?.activeSampleKey ?? null;
     if (next !== cur) this.reload();
@@ -335,8 +423,8 @@ export class WamMediaEditor extends HTMLElement {
       },
       onChange: (handle, norm) => {
         const d = this._sample?.buffer?.duration ?? 0;
-        if (handle.kind === "start") this.setEdits({ start: Math.min(norm * d, this._edits.end) });
-        else if (handle.kind === "end") this.setEdits({ end: Math.max(norm * d, this._edits.start) });
+        if (handle.kind === "start") this.setEdits({ start: Math.min(this._snapTime(norm * d, "start"), this._edits.end) });
+        else if (handle.kind === "end") this.setEdits({ end: Math.max(this._snapTime(norm * d, "end"), this._edits.start) });
       },
       onReset: () => this.setEdits({ start: 0, end: this._sample?.buffer?.duration ?? 0 }),
     });
@@ -398,11 +486,20 @@ export class WamMediaEditor extends HTMLElement {
     );
     this._revBtn = btn("arrow-left", "REVERSE", "Reverse the sample", "data-me-reverse", () => this.setEdits({ reverse: !this._edits.reverse }));
     this._fitTrimBtn = btn("arrow-left-right", "TRIM TO BEATS", "Set End so the trimmed part is exactly the nearest whole number of beats at the current BPM", "data-me-snap", () => this._trimToBeats());
+    this._snapBtn = btn("grid-3x3", "SNAP", "Snap the trim handles to 1/16 notes at the song's BPM (bar takes: from the first bar line; else the end snaps from the start)", "data-me-grid-snap", () => {
+      this._snap = !this._snap;
+      this._render();
+    });
+    this._songBtn = btn("music", "WITH SONG", "While the song plays, PREVIEW starts on the next bar so you hear the sample against it", "data-me-with-song", () => {
+      this._withSong = !this._withSong;
+      this._renderPlayState();
+    });
     const spacer = document.createElement("span");
     spacer.className = "wam-me-spacer";
+    this._discardBtn = btn("trash-2", "DISCARD", "Drop this take (the track keeps its sample)", "data-me-discard", () => this.discardTake());
     const resetBtn = btn("rotate-ccw", "RESET", "Clear all edits", "data-me-reset", () => this.resetEdits());
     this._applyBtn = btn("check", "APPLY", "Load the edited sample on the track (as <name>-edit.wav, saved with the song). Undo puts the original back.", "data-me-apply", () => this.apply());
-    row.append(this._playBtn, this._loopBtn, this._normBtn, this._revBtn, this._fitTrimBtn, spacer, resetBtn, this._applyBtn);
+    row.append(this._playBtn, this._loopBtn, this._songBtn, this._snapBtn, this._normBtn, this._revBtn, this._fitTrimBtn, spacer, this._discardBtn, resetBtn, this._applyBtn);
 
     this._status = document.createElement("div");
     this._status.className = "wam-me-status";
@@ -416,6 +513,20 @@ export class WamMediaEditor extends HTMLElement {
       this._ro.observe(wave);
     }
     this._render();
+  }
+
+  /** Where the beat grid starts: the take's first sample for bar takes, else the trim start. */
+  _gridOrigin() {
+    return this._sample?.aligned ? 0 : this._edits.start;
+  }
+
+  /** SNAP: a handle time on the 1/16 grid (the start of a free take isn't snapped: it sets the grid). */
+  _snapTime(t, kind) {
+    if (!this._snap || !this._sample) return t;
+    if (kind === "start" && !this._sample.aligned) return t;
+    const step = 60 / this.bpm / GRID_DIV;
+    const o = this._gridOrigin();
+    return o + Math.round((t - o) / step) * step;
   }
 
   /** Move End so the trimmed region is a whole number of beats (at least 1). */
@@ -433,6 +544,12 @@ export class WamMediaEditor extends HTMLElement {
     this._empty.hidden = !!s;
     this._body.hidden = !s;
     this._nameEl.textContent = s ? s.name : "No sample";
+    if (s?.take) {
+      const badge = document.createElement("span");
+      badge.className = "wam-me-take";
+      badge.textContent = "NEW TAKE";
+      this._nameEl.append(" ", badge);
+    }
     if (!s) {
       this._infoEl.textContent = "";
       return;
@@ -446,7 +563,9 @@ export class WamMediaEditor extends HTMLElement {
     this._fitSelect.value = e.fitBeats ? String(e.fitBeats) : "";
     this._normBtn.classList.toggle("wam-wave-active", !!e.normalize);
     this._revBtn.classList.toggle("wam-wave-active", !!e.reverse);
-    this._applyBtn.disabled = isNoop(e, s.buffer.duration);
+    this._applyBtn.disabled = !s.take && isNoop(e, s.buffer.duration);
+    this._discardBtn.hidden = !s.take;
+    this._snapBtn.classList.toggle("wam-wave-active", this._snap);
     this._renderPlayState();
     this._drawWave();
   }
@@ -456,6 +575,7 @@ export class WamMediaEditor extends HTMLElement {
     this._playBtn.classList.toggle("wam-wave-active", !!this._source);
     setIcon(this._playBtn, this._source ? "square" : "play", this._source ? "STOP" : "PREVIEW");
     this._loopBtn.classList.toggle("wam-wave-active", this._loop);
+    this._songBtn?.classList.toggle("wam-wave-active", this._withSong);
   }
 
   _drawWave() {
@@ -471,6 +591,19 @@ export class WamMediaEditor extends HTMLElement {
     const w = Math.max(200, this._canvas.clientWidth || 320);
     const h = Math.max(44, this._canvas.clientHeight || 68);
     const x = (t) => (t / d) * w;
+    // Beat grid at the song's BPM: bar lines brighter.
+    const spb = 60 / this.bpm;
+    if ((spb / d) * w >= 4) {
+      const o = this._gridOrigin();
+      const first = Math.ceil((0 - o) / spb - 1e-9);
+      for (let k = first; o + k * spb <= d; k++) {
+        const gx = Math.round(x(o + k * spb)) + 0.5;
+        const bar = ((k % 4) + 4) % 4 === 0;
+        g.fillStyle = bar ? "rgba(255,255,255,.32)" : "rgba(255,255,255,.12)";
+        g.fillRect(gx, 0, 1, bar ? h : h * 0.22);
+        if (!bar) g.fillRect(gx, h * 0.78, 1, h * 0.22);
+      }
+    }
     g.fillStyle = "rgba(0,0,0,.35)";
     if (e.fadeIn > 0) {
       g.beginPath();

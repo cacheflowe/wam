@@ -14,6 +14,7 @@ import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import "../web-audio/ui/bpm.js";
 
+import "../web-audio/ui/mic-recorder.js";
 import "../web-audio/ui/media-editor.js";
 
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
@@ -806,13 +807,23 @@ export default class PresetLabApp extends HTMLElement {
     mediaTitle.textContent = "Edit Sample";
     const mediaHint = document.createElement("span");
     mediaHint.className = "plab-media-hint";
-    mediaHint.textContent = "Drop an audio file on the instrument below (or pick one), edit, APPLY. LOOP plays its pattern at the BPM.";
+    mediaHint.textContent = "Record (REC) or drop an audio file on the instrument below, trim, APPLY. LOOP plays its pattern at the BPM; Bars takes record in time with it.";
     mediaHead.append(mediaTitle, mediaHint);
+    this._micRecorder = document.createElement("wam-mic-recorder");
+    this._micRecorder.startTransport = () => this.toggleLoop(true);
     this._mediaEditor = document.createElement("wam-media-editor");
-    this._mediaCard.append(mediaHead, this._mediaEditor);
+    this._micRecorder.addEventListener("wam-take-recorded", (e) => {
+      if (e.detail?.ctrl === this._mediaEditor.ctrl) this._mediaEditor.editTake(e.detail);
+    });
+    this._mediaCard.append(mediaHead, this._micRecorder, this._mediaEditor);
     shell.appendChild(this._mediaCard);
     // EDIT on the instrument: the editor is already bound here, so just bring it into view.
     this.addEventListener("wam-edit-media", () => this._mediaCard.scrollIntoView?.({ block: "nearest", behavior: "smooth" }));
+    // REC on the instrument: open the mic in the card's recorder.
+    this.addEventListener("wam-record-media", () => {
+      this._mediaCard.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      this._micRecorder.arm();
+    });
 
     // ---- How It Works Instrument Guide Card ----
     this._guideCard = document.createElement("section");
@@ -964,6 +975,7 @@ export default class PresetLabApp extends HTMLElement {
     this._curatorSlot.replaceChildren();
     this._mediaEditor.bpm = this._bpm;
     this._mediaEditor.bind(ctrl);
+    this._micRecorder.bind(ctrl);
     this._loadSampleFolders();
     this._renderInstrumentTabs();
     return ctrl;
@@ -973,7 +985,10 @@ export default class PresetLabApp extends HTMLElement {
     if (this._workbench) this._workbench.hidden = on;
     if (this._mediaCard) this._mediaCard.hidden = !on;
     if (on && this._guideCard) this._guideCard.hidden = true;
-    if (!on) this._mediaEditor?.bind(null);
+    if (!on) {
+      this._mediaEditor?.bind(null);
+      this._micRecorder?.bind(null); // closes the mic
+    }
   }
 
   /** The dev library's folders (`/__wam/samples`), fetched once; sample instruments get them. */
@@ -996,7 +1011,7 @@ export default class PresetLabApp extends HTMLElement {
     if (!folders.length || !def?.samples || typeof this._ctrl?.setSampleFolders !== "function") return;
     const opts = controlsOptions(def, { folders });
     this._ctrl.setSampleFolders(opts.folders, opts.initialFolder);
-    this._mediaEditor?.reload(); // the folder's default sample is now loaded
+    if (!this._mediaEditor?.hasTake) this._mediaEditor?.reload(); // the folder's default sample is now loaded
   }
 
   _syncGuideVisibility() {

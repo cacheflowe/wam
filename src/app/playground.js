@@ -62,6 +62,7 @@ import { StoreKeys } from "../web-audio/global/store-keys.js";
 import { Events } from "../web-audio/global/events.js";
 import "../web-audio/ui/drawer.js";
 import "../web-audio/ui/media-editor.js";
+import "../web-audio/ui/mic-recorder.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "../web-audio/ui/confirm-popover.js";
 import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
@@ -1987,22 +1988,44 @@ export default class PlaygroundApp extends HTMLElement {
     // EDIT on a sample track (ui/media-editor.js): open the media editor in the drawer, bound to that track.
     this._onEditMedia ??= (e) => this.openMediaEditor(e.detail?.ctrl);
     this.addEventListener("wam-edit-media", this._onEditMedia);
+    // REC on a sample track (ui/mic-recorder.js): the same drawer, with the mic opened.
+    this._onRecordMedia ??= (e) => this.openMediaEditor(e.detail?.ctrl, { record: true });
+    this.addEventListener("wam-record-media", this._onRecordMedia);
   }
 
-  /** Open `<wam-media-editor>` in the drawer for a sample track's Controls. */
-  openMediaEditor(ctrl) {
+  /**
+   * Open the sample drawer for a sample track's Controls: `<wam-mic-recorder>` above
+   * `<wam-media-editor>`. `record`: open the mic too (REC). A take opens in the editor.
+   */
+  openMediaEditor(ctrl, { record = false } = {}) {
     if (!ctrl || !this._drawer) return null;
     if (!this._mediaEditor) {
+      const panel = document.createElement("div");
+      panel.className = "wam-media-panel";
+      this._micRecorder = document.createElement("wam-mic-recorder");
+      this._micRecorder.startTransport = () => {
+        if (!this._transportEl.playing) this._transportEl.play();
+      };
       this._mediaEditor = document.createElement("wam-media-editor");
-      this._drawer.addPanel("edit", this._mediaEditor, "Edit Sample", { tab: false });
+      panel.append(this._micRecorder, this._mediaEditor);
+      this._mediaPanel = panel;
+      this._drawer.addPanel("edit", panel, "Edit Sample", { tab: false });
       this._drawer.addEventListener(Events.DRAWER_TOGGLE, (e) => {
-        if (e.detail?.id === "edit" && !e.detail.open) this._mediaEditor.bind(null);
+        if (e.detail?.id === "edit" && !e.detail.open) {
+          this._mediaEditor.bind(null);
+          this._micRecorder.bind(null); // closes the mic
+        }
+      });
+      this._micRecorder.addEventListener("wam-take-recorded", (e) => {
+        if (e.detail?.ctrl === this._mediaEditor.ctrl) this._mediaEditor.editTake(e.detail);
       });
     }
     const name = ctrl.trackTitle || "track";
-    this._drawer.setTitle("edit", `Edit Sample: ${name}`);
+    this._drawer.setTitle("edit", `${record ? "Record" : "Edit Sample"}: ${name}`);
     this._drawer.open("edit");
     this._mediaEditor.bind(ctrl);
+    this._micRecorder.bind(ctrl);
+    if (record) this._micRecorder.arm();
     return this._mediaEditor;
   }
 
@@ -3106,8 +3129,11 @@ export default class PlaygroundApp extends HTMLElement {
         : null;
     this._transportEl.unregisterInstrument(entry.ctrl);
     if (this._mediaEditor?.ctrl === entry.ctrl) {
-      if (this._drawer.openId === "edit") this._drawer.close(); // the editor unbinds on close
-      else this._mediaEditor.bind(null);
+      if (this._drawer.openId === "edit") this._drawer.close(); // the editor and recorder unbind on close
+      else {
+        this._mediaEditor.bind(null);
+        this._micRecorder?.bind(null);
+      }
     }
     entry.ctrl.disconnect();
     if (entry.tapNode) {

@@ -25,10 +25,13 @@ Checks for the file loading paths in [references/loading-media.md](../references
 
 17. **Own-length cues (Video Slicer).** Load a clip that isn't a loop (dialogue, a film scene). In Cues: turn **Cues** on, then **Own Len**; turn **Sync** (Slice section) off. Each cue now shows a bar in the bottom lane of the strip and plays for **Cue Len** beats, then the picture holds. Set Cue Len to 1/4 and to 4: the cues get shorter / run past the next cue. Drag one bar's end: it snaps to 1/4 beats, its end turns yellow, only that cue changes; drag that cue's start: the length goes with it; double-click the end: back to Cue Len. Turn Choke off and play two overlapping cues: both sound. Change the song BPM: lengths follow the tempo. Save and reload: Own Len, Cue Len and the dragged length come back. Turn Own Len off: cues play to the next cue again.
 
+18. **Mic recording (playground).** Headphones on. Add a Loop Player, click **REC**: the drawer opens "Record: Loop Player", the browser asks for the mic, the meter moves when you talk. **Free:** REC, say something, STOP: the take shows as NEW TAKE in the editor, the track still plays its old loop. Trim it, PREVIEW, DISCARD: the old sample is back in the editor. **Bars:** pick 2 bars, Count-in on, song stopped, REC: the song starts, "Starting in 4… 1", "Recording bar 1 / 2", then the take appears, exactly 2 bars (8 beats in the header). Play along with the beat (clap on the downbeats): the claps sit on the grid's bar lines. If they're consistently early or late, note by how much and set Latency (ms) to fix it. APPLY: the track plays the take in time as `rec-…-loop-8.wav`; undo puts the old loop back. With the song playing, PREVIEW (WITH SONG on) starts on the next bar. Try **Voice** vs **Raw** on a vocal and an instrument, and another input device. Close the drawer: the browser's mic indicator goes off.
+19. **Mic recording (Preset Lab) and the Vocoder.** `#preset-lab`, Media → Break Slicer → REC: the recorder in the Edit Sample card; a 1-bar take with LOOP stopped starts LOOP. APPLY: the slicer slices the take. In the playground: record a vocal into a Sampler, add a Vocoder track, pick the Sampler as its modulator: the vocal drives it.
+
 ## Phone / tablet
 
-18. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip either loads or brings up the convert question (HEVC often can't play). Note which, and whether **Convert** works on the phone and how long it takes.
-19. Paste and drop aren't expected to work on phones; LOAD is the path.
+20. **LOAD on iOS Safari and Android Chrome:** the picker offers the camera roll / files; a phone-recorded clip either loads or brings up the convert question (HEVC often can't play). Note which, and whether **Convert** works on the phone and how long it takes.
+21. Paste and drop aren't expected to work on phones. **REC on a phone:** does the mic open, and is a Bars take in time (phone latency is higher)?; LOAD is the path.
 
 ## Report back
 

@@ -460,6 +460,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
     });
     actionRow.append(randBtn, playBtn, loadBtn, fileInput);
     this._buildEditButton(actionRow); // EDIT: opens <wam-media-editor> (ui/media-editor.js)
+    this._buildRecordButton(actionRow); // REC: opens <wam-mic-recorder> (ui/mic-recorder.js)
     this._buildLibraryButton(actionRow); // TO LIBRARY (dev server, dropped files): ui/library-save.js
     randWrap.appendChild(actionRow);
     sampleCtrl.appendChild(randWrap);
