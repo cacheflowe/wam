@@ -222,12 +222,16 @@ export function drawHighResWaveform(canvas, waveData, opts = {}) {
   drawBracket(ex, "end");
 }
 
+/** Share of the strip's height (from the bottom) where lane: "bottom" handles hit. */
+export const BOTTOM_LANE = 0.4;
+
 /**
  * Attach pointer drag + double-click reset + between-handle click interaction
  * to a waveform container element.
  *
  * @param {HTMLElement} containerEl
- * @param {object} opts
+ * @param {object} opts  getState() → { start, end, slicePoints, extraHandles? }; extra
+ *   handles ({ handle, norm, lane? }) reach onChange / onReset with their own `handle`.
  * @returns {{ dispose: () => void }}
  */
 export function wireWaveformHandles(containerEl, opts = {}) {
@@ -250,11 +254,34 @@ export function wireWaveformHandles(containerEl, opts = {}) {
     return { norm: x / w, x, w };
   };
 
-  const hitTest = (clientX) => {
+  // Extra handles (`state.extraHandles: [{ handle, norm, lane? }]`) with lane "bottom"
+  // only hit in the lower part of the strip, so they can sit on a divider's x.
+  const inBottomLane = (clientY) => {
+    if (!Number.isFinite(clientY)) return false;
+    const rect = containerEl.getBoundingClientRect();
+    const h = rect.height || containerEl.clientHeight || 0;
+    return h > 0 && clientY - rect.top >= h * (1 - BOTTOM_LANE);
+  };
+
+  const hitTest = (clientX, clientY) => {
     const state = getState?.();
     if (!state) return null;
     const { x, w } = clientToNorm(clientX);
     if (w <= 1) return null;
+
+    if (Array.isArray(state.extraHandles) && inBottomLane(clientY)) {
+      let best = null;
+      let bestDist = hitPx + 0.001;
+      for (const c of state.extraHandles) {
+        if (c?.lane !== "bottom" || !Number.isFinite(c.norm)) continue;
+        const dist = Math.abs(x - clamp(c.norm, 0, 1) * w);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c.handle;
+        }
+      }
+      if (best) return best;
+    }
 
     const candidates = [];
     if (Number.isFinite(state.start)) {
@@ -269,6 +296,12 @@ export function wireWaveformHandles(containerEl, opts = {}) {
           handle: { kind: "slice", index: i },
           px: clamp(state.slicePoints[i], 0, 1) * w,
         });
+      }
+    }
+    if (Array.isArray(state.extraHandles)) {
+      for (const c of state.extraHandles) {
+        if (c?.lane === "bottom" || !Number.isFinite(c?.norm)) continue;
+        candidates.push({ handle: c.handle, px: clamp(c.norm, 0, 1) * w });
       }
     }
 
@@ -293,7 +326,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
 
   const onPointerDown = (e) => {
     if (e.button > 0) return;
-    const hit = hitTest(e.clientX);
+    const hit = hitTest(e.clientX, e.clientY);
     const { norm } = clientToNorm(e.clientX);
     if (hit) {
       dragHandle = hit;
@@ -316,7 +349,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
       onChange?.(dragHandle, norm);
       return;
     }
-    setHover(hitTest(e.clientX));
+    setHover(hitTest(e.clientX, e.clientY));
   };
 
   const finishDrag = (e) => {
@@ -327,7 +360,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
     } catch {
       // ignore
     }
-    setHover(e?.type === "pointerup" ? hitTest(e.clientX) : null);
+    setHover(e?.type === "pointerup" ? hitTest(e.clientX, e.clientY) : null);
   };
 
   const onPointerLeave = () => {
@@ -335,7 +368,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
   };
 
   const onDblClick = (e) => {
-    const hit = hitTest(e.clientX);
+    const hit = hitTest(e.clientX, e.clientY);
     if (hit) {
       e.preventDefault();
       onReset?.(hit);

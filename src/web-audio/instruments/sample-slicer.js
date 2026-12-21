@@ -894,10 +894,15 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
           start: this._instrument.loopStart,
           end: this._instrument.loopEnd,
           slicePoints: this._instrument.slicePoints,
+          extraHandles: this._extraWaveHandles(),
         };
       },
       onChange: (handle, norm) => {
         if (!this._instrument) return;
+        if (this._isExtraWaveHandle(handle)) {
+          this._onExtraWaveHandle(handle, norm);
+          return;
+        }
         const n = this.sliceCount;
         const idx = handle.kind === "start" ? 0 : handle.kind === "end" ? n : handle.index;
         this._instrument.setSliceBoundary(idx, norm);
@@ -906,6 +911,10 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       },
       onReset: (handle) => {
         if (!this._instrument) return;
+        if (this._isExtraWaveHandle(handle)) {
+          this._onExtraWaveHandle(handle, null);
+          return;
+        }
         const n = this.sliceCount;
         const idx = handle.kind === "start" ? 0 : handle.kind === "end" ? n : handle.index;
         this._instrument.resetSliceBoundary(idx);
@@ -1002,6 +1011,18 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       this._padEls.push(btn);
     }
   }
+
+  // ---- Extra waveform handles (subclasses: the Video Slicer's cue lengths) ----
+
+  /** Handles beyond trim / dividers: [{ handle: { kind, index }, norm, lane? }] or null. */
+  _extraWaveHandles() {
+    return null;
+  }
+  _isExtraWaveHandle(handle) {
+    return !!handle && !["start", "end", "slice"].includes(handle.kind);
+  }
+  /** Drag (`norm` 0..1) or double-click reset (`norm` null) on an extra handle. */
+  _onExtraWaveHandle(_handle, _norm) {}
 
   _drawWaveform() {
     const canvas = this._waveCanvas;

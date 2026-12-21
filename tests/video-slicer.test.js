@@ -184,6 +184,77 @@ describe("WebAudioVideoSlicer", () => {
       expect(slicer.cues.length).toBe(16);
     });
 
+    describe("own-length cues", () => {
+      async function ownLength() {
+        const { slicer } = await makeSlicer(4);
+        slicer.tempoSync = false; // natural speed: rate 1
+        slicer.bpm = 120; // 1 beat = 0.5 s
+        slicer.choke = false;
+        slicer.cueMode = true;
+        slicer.cues = [0, 1, 1.2];
+        return slicer;
+      }
+
+      it("is off by default: pieces play to the next cue", async () => {
+        const slicer = await ownLength();
+        expect(slicer.cueOwnLength).toBe(false);
+        expect(slicer.cueBeats).toBe(1);
+        expect(slicer.getSliceBounds(1).endSec).toBeCloseTo(1.2);
+      });
+
+      it("each cue plays for its beats, leaving gaps or overlapping the next cue", async () => {
+        const slicer = await ownLength();
+        slicer.cueOwnLength = true;
+        expect(slicer.getSliceBounds(0).endSec).toBeCloseTo(0.5); // gap before the cue at 1 s
+        expect(slicer.getSliceBounds(1).endSec).toBeCloseTo(1.5); // runs past the cue at 1.2 s
+        slicer.cueBeats = 4;
+        expect(slicer.getSliceBounds(2).endSec).toBeCloseTo(3.2);
+        slicer.cueBeats = 16; // capped at the clip end
+        expect(slicer.getSliceBounds(2).endSec).toBeCloseTo(4);
+
+        const events = [];
+        slicer.addEventListener("slice-trigger", (e) => events.push(e.detail));
+        slicer.cueBeats = 1;
+        slicer.triggerSlice(1, null, 0.9, 1, { reverse: false });
+        expect(events[0].offset).toBeCloseTo(1);
+        expect(events[0].duration).toBeCloseTo(0.5);
+        slicer.triggerSlice(1, null, 0.9, 2, { reverse: true }); // plays 1.5 → 1
+        expect(events[1].offset).toBeCloseTo(1.5);
+      });
+
+      it("lengths are in beats: they follow the tempo and the fit-to-bars rate", async () => {
+        const slicer = await ownLength();
+        slicer.cueOwnLength = true;
+        slicer.bpm = 60;
+        expect(slicer.getSliceBounds(0).durSec).toBeCloseTo(1);
+        slicer.tempoSync = true; // the cue span (0 → 4 s) is fitted to bars: rate changes the clip seconds
+        const rate = slicer.playbackRate;
+        expect(slicer.getSliceBounds(0).durSec).toBeCloseTo(Math.min(4, rate));
+      });
+
+      it("per-cue lengths: set from a dragged end, snapped to 1/4 beat, kept when the cue moves", async () => {
+        const slicer = await ownLength();
+        slicer.cueOwnLength = true;
+        slicer.setCueEnd(1, 1.9 / 4); // 0.9 s = 1.8 beats → 1.75
+        expect(slicer.cueLengthBeats(1)).toBe(1.75);
+        expect(slicer.hasOwnCueLength(1)).toBe(true);
+        expect(slicer.cueLengthBeats(0)).toBe(1); // others keep Cue Len
+        expect(slicer.cueLengths).toEqual([null, 1.75, null]);
+
+        slicer.setSliceBoundary(1, 0.2); // move the cue to 0.8 s
+        expect(slicer.cues).toEqual([0, 0.8, 1.2]);
+        expect(slicer.cueLengthBeats(1)).toBe(1.75);
+
+        slicer.setCueLength(1, null); // double-click: back to Cue Len
+        expect(slicer.hasOwnCueLength(1)).toBe(false);
+        expect(slicer.cueLengths).toBe(null);
+
+        slicer.setCueLength(2, 2);
+        slicer.removeCue(2);
+        expect(slicer.cueLengths).toBe(null); // removed with its cue
+      });
+    });
+
     it("leaves slice-mode settings alone", async () => {
       const { slicer } = await makeSlicer(2);
       slicer.slices = 8;
@@ -238,6 +309,42 @@ describe("WebAudioVideoSlicer", () => {
       expect(ctrl2.querySelectorAll(".wam-slicer-pad").length).toBe(slicer.cues.length); // rebuilt once the clip decoded
       slicer2.cueMode = false;
       expect(slicer2.slices).toBe(8);
+    });
+
+    it("own-length cues: Cue Len / Own Len knobs, end handles in the bottom lane, lengths saved", async () => {
+      const { ctx, slicer, ctrl } = await mount();
+      await ctrl.loadEmbeddedSample("clip.mp4", CLIP_URI);
+      slicer.tempoSync = false;
+      slicer.bpm = 120;
+      slicer.cueMode = true;
+      slicer.cues = [0, 1];
+      expect(ctrl._extraWaveHandles()).toBe(null); // only with Own Len on
+      ctrl._onSliderInput("cueOwnLength", true);
+      expect(slicer.cueOwnLength).toBe(true);
+      const handles = ctrl._extraWaveHandles();
+      expect(handles.map((h) => h.handle)).toEqual([{ kind: "cueEnd", index: 0 }, { kind: "cueEnd", index: 1 }]);
+      expect(handles[0]).toMatchObject({ lane: "bottom" });
+      expect(handles[0].norm).toBeCloseTo(0.25); // 1 beat = 0.5 s of 2 s
+
+      ctrl._onExtraWaveHandle({ kind: "cueEnd", index: 1 }, 1); // drag to the clip end: 1 s = 2 beats
+      expect(slicer.cueLengthBeats(1)).toBe(2);
+
+      const saved = ctrl.toJSON();
+      expect(saved.params.cueOwnLength).toBe(true);
+      expect(saved.cueLengths).toEqual([null, 2]);
+
+      const slicer2 = new WebAudioVideoSlicer(ctx);
+      slicer2.decodeClip = async () => fakeClip(ctx, 2);
+      const ctrl2 = document.createElement("wam-video-slicer-controls");
+      document.body.appendChild(ctrl2);
+      ctrl2.bind(slicer2, ctx, {});
+      ctrl2.fromJSON(saved);
+      await slicer2.ensureSampleLoaded(slicer2.activeSampleKey);
+      expect(slicer2.ownLengthActive).toBe(true);
+      expect(slicer2.cueLengthBeats(1)).toBe(2);
+
+      ctrl._onExtraWaveHandle({ kind: "cueEnd", index: 1 }, null); // double-click resets
+      expect(slicer.hasOwnCueLength(1)).toBe(false);
     });
 
     it("pads read C1… in cue mode", async () => {

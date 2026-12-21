@@ -5,7 +5,7 @@ import { presetMap } from "../global/presets.js";
 import { installSampleCatalog, sampleBasename } from "../global/sample-folders.js";
 import { loadVideoClip, checkClipLimits, VIDEO_LIMITS } from "../global/video-clip.js";
 import { VideoPlayhead, audibleTime, cuePiecePoints, sanitizeCues } from "../global/video-playhead.js";
-import { extractHighResPeaks } from "../ui/waveform-trim.js";
+import { extractHighResPeaks, BOTTOM_LANE } from "../ui/waveform-trim.js";
 import { createSection, createCtrl } from "../ui/controls-base.js";
 import "../ui/video-surface.js";
 import { setIcon } from "../ui/icons.js";
@@ -15,6 +15,18 @@ import { choicePopover } from "../ui/confirm-popover.js";
 import presetData from "../presets/video-slicer.json" with { type: "json" };
 
 const MIN_GAP = 0.005; // smallest piece, as a fraction of the clip (matches the Break Slicer)
+const CUE_BEAT_SNAP = 0.25; // own cue lengths snap to 1/16 notes
+const CUE_BEATS_MAX = 64;
+
+/** Map key for a cue: its start in whole milliseconds (cues are rounded to the ms). */
+const cueKey = (sec) => Math.round(Number(sec) * 1000);
+
+/** A cue length in beats, snapped and clamped; null when not a usable number. */
+export function snapCueBeats(beats) {
+  const b = Number(beats);
+  if (!Number.isFinite(b) || b <= 0) return null;
+  return Math.min(CUE_BEATS_MAX, Math.max(CUE_BEAT_SNAP, Math.round(b / CUE_BEAT_SNAP) * CUE_BEAT_SNAP));
+}
 
 export { isVideoFile }; // moved to ui/file-drop.js; re-exported for existing callers
 
@@ -39,6 +51,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  * custom cue points (`cueMode`): each cue plays to the next, the last to the
  * trim end. In cue mode `pieceCount` / `slicePoints` report the cue pieces, so
  * steps, jams, MIDI and the Launchkey address cues without knowing the mode.
+ *
+ * Own-length cues (`cueOwnLength`, opt-in): each cue plays for its own length
+ * in beats (`cueBeats` by default, or a per-cue length dragged on the strip)
+ * instead of to the next cue, so cues can leave gaps or overlap. Turn `tempoSync`
+ * off to play the clip at its natural speed instead of fitting it to bars.
  */
 export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
   static PRESET_DATA = presetData;
@@ -51,6 +68,18 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
       group: "seq", priority: 3, rand: false,
       tooltip: "Play custom cue points instead of equal slices. Each cue plays to the next one.",
     },
+    {
+      param: "cueOwnLength", label: "Own Len", type: "bool",
+      group: "seq", priority: 3, rand: false,
+      tooltip: "Cue mode: each cue plays for its own length in beats instead of up to the next cue (gaps and overlaps allowed; turn Choke off to let them overlap). Drag a cue's end in the bottom lane of the strip; double-click it to go back to Cue Len.",
+    },
+    {
+      param: "cueBeats", label: "Cue Len", type: "enum", control: "slider",
+      options: [0.25, 0.5, 1, 2, 4, 8, 16],
+      optionLabels: ["1/4", "1/2", "1", "2", "4", "8", "16"],
+      group: "seq", priority: 3, rand: false,
+      tooltip: "Own-length cues: the length in beats of every cue that hasn't got its own.",
+    },
   ];
 
   constructor(ctx, preset = "Default") {
@@ -58,6 +87,9 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     this._cues = []; // seconds on the clip, sorted
     this._cuesKey = null; // the clip the cues were set on
     if (this._cueMode === undefined) this._cueMode = false;
+    this._cueLens = new Map(); // cueKey(start) → own length in beats
+    if (this.cueOwnLength === undefined) this.cueOwnLength = false;
+    if (this.cueBeats === undefined) this.cueBeats = 1;
     this.playhead = new VideoPlayhead();
     /** { level: "ok" | "warn" | "refuse" | "error" | "loading", message } for the active clip. */
     this.clipStatus = { level: "ok", message: "" };
@@ -119,7 +151,10 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
       if (!this._sampleKeys.includes(sampleKey)) this._sampleKeys.push(sampleKey);
       if (!this._activeSampleKey) this._activeSampleKey = sampleKey;
       // Cues belong to the clip they were set on: a different clip starts fresh.
-      if (this._cuesKey != null && sampleBasename(this._cuesKey) !== sampleBasename(sampleKey)) this._cues = [];
+      if (this._cuesKey != null && sampleBasename(this._cuesKey) !== sampleBasename(sampleKey)) {
+        this._cues = [];
+        this._cueLens.clear();
+      }
       this._cuesKey = sampleKey;
       if (this._cueMode && this._cues.length === 0) this.seedCuesFromSlices();
 
@@ -263,9 +298,92 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     this._setCues([]);
   }
 
-  _setCues(list, dur = this.clipDuration || Infinity) {
+  /** `moved`: { from, to } seconds, so a dragged cue keeps its own length. */
+  _setCues(list, dur = this.clipDuration || Infinity, moved = null) {
+    const lens = this._cueLens;
+    if (moved && lens.has(cueKey(moved.from))) {
+      const beats = lens.get(cueKey(moved.from));
+      lens.delete(cueKey(moved.from));
+      lens.set(cueKey(moved.to), beats);
+    }
     this._cues = sanitizeCues(list, dur);
+    this._pruneCueLengths();
     this._cuesKey = this._activeSampleKey ?? this._cuesKey;
+  }
+
+  /** Drop own lengths whose cue is gone. */
+  _pruneCueLengths() {
+    const keys = new Set(this._cues.map(cueKey));
+    for (const k of [...this._cueLens.keys()]) if (!keys.has(k)) this._cueLens.delete(k);
+  }
+
+  // ---- Own-length cues ----
+
+  /** Cue mode with own lengths: pieces end after their length, not at the next cue. */
+  get ownLengthActive() {
+    return !!(this._cueMode && this.cueOwnLength);
+  }
+
+  /** Length in beats of cue piece `idx` (its own, or `cueBeats`). */
+  cueLengthBeats(idx) {
+    const sec = this._visibleCueSeconds()[idx];
+    const own = sec == null ? undefined : this._cueLens.get(cueKey(sec));
+    return own ?? (snapCueBeats(this.cueBeats) ?? 1);
+  }
+
+  /** Whether cue piece `idx` has its own length (not the `cueBeats` default). */
+  hasOwnCueLength(idx) {
+    const sec = this._visibleCueSeconds()[idx];
+    return sec != null && this._cueLens.has(cueKey(sec));
+  }
+
+  /** Give cue piece `idx` its own length in beats (snapped to 1/4 beat); null clears it. */
+  setCueLength(idx, beats) {
+    const sec = this._visibleCueSeconds()[idx];
+    if (sec == null) return;
+    const snapped = beats == null ? null : snapCueBeats(beats);
+    if (snapped == null) this._cueLens.delete(cueKey(sec));
+    else this._cueLens.set(cueKey(sec), snapped);
+  }
+
+  /** Set cue piece `idx`'s length from where its end should land (normalized on the clip). */
+  setCueEnd(idx, endNorm) {
+    const dur = this.clipDuration;
+    const sec = this._visibleCueSeconds()[idx];
+    if (!dur || sec == null || !Number.isFinite(Number(endNorm))) return;
+    const bufSec = Math.max(0, Number(endNorm) * dur - sec);
+    this.setCueLength(idx, bufSec / this.playbackRate / this._beatSeconds());
+  }
+
+  /** Own lengths aligned with `cues` (null = uses `cueBeats`); null when none are set. */
+  get cueLengths() {
+    if (!this._cueLens.size) return null;
+    return this._cues.map((c) => this._cueLens.get(cueKey(c)) ?? null);
+  }
+  set cueLengths(list) {
+    this._cueLens.clear();
+    if (!Array.isArray(list)) return;
+    this._cues.forEach((c, i) => {
+      const b = snapCueBeats(list[i]);
+      if (b != null) this._cueLens.set(cueKey(c), b);
+    });
+  }
+
+  _beatSeconds() {
+    return 60 / (Number(this.bpm) > 0 ? Number(this.bpm) : 120);
+  }
+
+  /** Own-length cues end after their beats (clip seconds = song seconds × rate), capped at the clip end. */
+  getSliceBounds(sliceIdx) {
+    const b = super.getSliceBounds(sliceIdx);
+    if (!this.ownLengthActive) return b;
+    const dur = this.clipDuration;
+    if (!dur) return b;
+    const n = Math.max(1, this.pieceCount);
+    const idx = (((sliceIdx | 0) % n) + n) % n;
+    const want = this.cueLengthBeats(idx) * this._beatSeconds() * this.playbackRate;
+    const endSec = Math.min(dur, b.startSec + want);
+    return { ...b, endSec, endNorm: endSec / dur, durSec: Math.max(0.005, endSec - b.startSec) };
   }
 
   _cuePoints() {
@@ -343,8 +461,10 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     const hi = pts[idx + 1] - MIN_GAP;
     if (hi < lo) return;
     const visible = pts.slice(0, -1);
+    const from = visible[idx] * dur;
     visible[idx] = clamp(raw, lo, hi);
-    this._setCues([...visible.map((p) => p * dur), ...this._hiddenCues()], dur);
+    const to = Math.round(visible[idx] * dur * 1000) / 1000;
+    this._setCues([...visible.map((p) => p * dur), ...this._hiddenCues()], dur, { from, to });
   }
 
   /** Double-click: the end handle resets the trim; a cue is removed. */
@@ -438,6 +558,8 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     // ---- Cues section ----
     const { el: cueEl, controls: cueCtrl } = createSection("Cues");
     cueCtrl.appendChild(mkSlider("cueMode"));
+    cueCtrl.appendChild(mkSlider("cueOwnLength"));
+    cueCtrl.appendChild(mkSlider("cueBeats"));
     const actions = createCtrl("Edit", { tooltip: "Add a cue where the picture is now, or clear every cue." });
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:.25rem;";
@@ -508,6 +630,70 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
   _onSliderInput(param, value) {
     super._onSliderInput(param, value);
     if (param === "cueMode") this._onSlicesChanged({ normalizeSteps: true });
+    // Own-length bars depend on these (and Sync / Speed / Pitch change the playback rate).
+    if (["cueOwnLength", "cueBeats", "tempoSync", "speedMultiplier", "pitch", "bars"].includes(param)) this._drawWaveform();
+  }
+
+  // ---- Own-length cues on the strip: a bar per cue in the bottom lane, its end draggable ----
+
+  _extraWaveHandles() {
+    const inst = this._instrument;
+    if (!inst?.ownLengthActive || !inst.clipDuration) return null;
+    return Array.from({ length: inst.pieceCount }, (_, i) => ({
+      handle: { kind: "cueEnd", index: i },
+      norm: inst.getSliceBounds(i).endNorm,
+      lane: "bottom",
+    }));
+  }
+
+  /** Drag a cue's end to set its own length; double-click (norm null) goes back to Cue Len. */
+  _onExtraWaveHandle(handle, norm) {
+    const inst = this._instrument;
+    if (handle?.kind !== "cueEnd" || !inst) return;
+    if (norm == null) inst.setCueLength(handle.index, null);
+    else inst.setCueEnd(handle.index, norm);
+    this._drawWaveform();
+    this._emitChange();
+  }
+
+  _drawWaveform() {
+    super._drawWaveform();
+    this._drawCueLengths();
+  }
+
+  _drawCueLengths() {
+    const inst = this._instrument;
+    const canvas = this._waveCanvas;
+    if (!inst?.ownLengthActive || !inst.clipDuration || !canvas) return;
+    const g = canvas.getContext?.("2d");
+    if (!g) return;
+    const W = canvas.width;
+    const H = canvas.height;
+    const dpr = W / Math.max(1, canvas.clientWidth || W);
+    const laneTop = Math.round(H * (1 - BOTTOM_LANE));
+    const n = inst.pieceCount;
+    const rowH = Math.max(3 * dpr, Math.min(7 * dpr, (H - laneTop - 2 * dpr) / Math.max(1, Math.min(n, 4))));
+    const color = this._color || "#f6c";
+    const hover = this._waveHover;
+    const drag = this._waveWire?.getDragHandle?.() ?? null;
+    g.save();
+    g.setTransform?.(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "rgba(4, 6, 10, 0.45)";
+    g.fillRect(0, laneTop, W, H - laneTop);
+    for (let i = 0; i < n; i++) {
+      const { startNorm, endNorm } = inst.getSliceBounds(i);
+      const x0 = startNorm * W;
+      const x1 = Math.max(x0 + 2 * dpr, endNorm * W);
+      const y = laneTop + 1 * dpr + (i % 4) * rowH; // stagger so overlaps stay readable
+      const hot = [hover, drag].some((h) => h?.kind === "cueEnd" && h.index === i);
+      g.globalAlpha = i === this._activeSlice ? 0.95 : 0.6;
+      g.fillStyle = color;
+      g.fillRect(x0, y, x1 - x0, rowH - 1 * dpr);
+      g.globalAlpha = 1;
+      g.fillStyle = hot ? "#fff" : inst.hasOwnCueLength(i) ? "#fde047" : "rgba(255,255,255,0.75)";
+      g.fillRect(x1 - (hot ? 3 : 2) * dpr, laneTop, (hot ? 3 : 2) * dpr, H - laneTop);
+    }
+    g.restore();
   }
 
   _renderClipStatus(status) {
@@ -712,6 +898,8 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     if (inst.loopEnd < 1) obj.loopEnd = inst.loopEnd;
     if (inst._slicePoints) obj.slicePoints = [...inst._slicePoints];
     if (inst.cues.length) obj.cues = inst.cues;
+    const lens = inst.cueLengths;
+    if (lens) obj.cueLengths = lens;
   }
 
   _restoreExtra(obj) {
@@ -723,6 +911,7 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     } finally {
       if (inst) {
         inst._cues = sanitizeCues(obj.cues);
+        inst.cueLengths = obj.cueLengths ?? null;
         inst._cuesKey = obj.file || (obj.fileData ? "embedded-sample" : null);
         inst._cueMode = wasCue;
       }

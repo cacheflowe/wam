@@ -127,6 +127,34 @@ describe("High-res waveform extractor & pointer handle wiring", () => {
     el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 20 }));
     expect(changes.length).toBe(countBefore);
   });
+
+  it("extra handles: bottom-lane ones hit only low in the strip, so they can sit on a divider", () => {
+    const el = document.createElement("div");
+    el.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 60, right: 200, bottom: 60 });
+    const state = {
+      start: 0,
+      end: 1,
+      slicePoints: [0, 0.5, 1],
+      extraHandles: [
+        { handle: { kind: "cueEnd", index: 0 }, norm: 0.5, lane: "bottom" },
+        { handle: { kind: "mark", index: 0 }, norm: 0.25 },
+      ],
+    };
+    const changes = [];
+    const resets = [];
+    wireWaveformHandles(el, { getState: () => state, onChange: (h) => changes.push(h), onReset: (h) => resets.push(h) });
+
+    el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, clientY: 10 }));
+    el.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 100, clientY: 10 }));
+    el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, clientY: 55 }));
+    el.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 100, clientY: 55 }));
+    el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 51, clientY: 10 }));
+    el.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 51, clientY: 10 }));
+    expect(changes).toEqual([{ kind: "slice", index: 1 }, { kind: "cueEnd", index: 0 }, { kind: "mark", index: 0 }]);
+
+    el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 100, clientY: 50 }));
+    expect(resets).toEqual([{ kind: "cueEnd", index: 0 }]);
+  });
 });
 
 describe("Break Slicer interactive trim & custom slice points", () => {
