@@ -161,9 +161,33 @@ describe("Track surfaces: <wam-step-matrix> and <wam-jam-pads>", () => {
     keysBtn.click();
     expect(app._dockSheet.hidden).toBe(true);
 
-    // + Add Instrument sits at the bottom of the rack and opens the add drawer.
-    expect(app._listWrap.lastElementChild).toBe(app._rackAddBtn);
-    expect(app.querySelector('[data-tool-group="song"] [data-drawer-launcher="add"]')).toBeNull();
+    // + Add Instrument sits at the bottom of the rack and is the only way in: no menu
+    // launcher, no drawer panel, no footer button.
+    expect(app._listWrap.lastElementChild).toBe(app._rackAddWrap);
+    expect(app._rackAddWrap.firstElementChild).toBe(app._rackAddBtn);
+    expect(app.querySelector('[data-drawer-launcher="add"]')).toBeNull();
+    expect(app.querySelector(".wam-footer-add")).toBeNull();
+    expect(app._drawer.contains(app._addMenuEl)).toBe(false);
+
+    // The menu opens inside the button's box; picking a type adds it and closes the menu.
+    const menu = app._addMenuEl;
+    expect(menu.hidden).toBe(true);
+    app._rackAddBtn.click();
+    expect(menu.hidden).toBe(false);
+    expect(app._rackAddBtn.getAttribute("aria-expanded")).toBe("true");
+    app._rackAddBtn.click();
+    expect(menu.hidden).toBe(true);
+    app._rackAddBtn.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(menu.hidden).toBe(true);
+    app._rackAddBtn.click();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(menu.hidden).toBe(true);
+    app._rackAddBtn.click();
+    const before = app._instruments.length;
+    menu.querySelector(".wam-palette-btn:not([data-paste-instrument])").click();
+    expect(app._instruments.length).toBe(before + 1);
+    expect(menu.hidden).toBe(true);
 
     // Auto: in the view bar's Song group; settings panel shows under the bar only while on.
     const pop = bar.querySelector(".wam-auto-pop");

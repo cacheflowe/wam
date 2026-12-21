@@ -129,7 +129,7 @@ The playground (`#playground-app`) was restructured: the transport is a sticky t
 
 **Launcher toolbar + drawer behavior**
 - ☐ Below the transport: three buttons — **+ Add Instrument**, **♪ Songs**, **🎛 MIDI** — plus the current-song label.
-- ☐ Click **+ Add Instrument** → drawer slides in from the right with the instrument palette; the button highlights as active.
+- ☐ Click **+ Add Instrument** at the bottom of the rack → the button opens in place into a menu of instrument types.
 - ☐ Click **♪ Songs** → drawer **swaps** to the arrangement library (Add panel hides); only one panel is open at a time; the active highlight moves to Songs.
 - ☐ Click **🎛 MIDI** → drawer swaps to the MIDI panel: the **input picker** (now owned here, not the transport) above the **debug monitor**.
 - ☐ Clicking the **same** launcher again **closes** the drawer (toggle).
@@ -137,7 +137,7 @@ The playground (`#playground-app`) was restructured: the transport is a sticky t
 - ☐ Re-open a panel after closing — its state is intact (e.g. the song list / scroll position is preserved; panels are kept mounted).
 
 **The tools still work inside the drawer**
-- ☐ **Add Instrument**: click an instrument in the palette → it's added to the canvas. (Drawer stays open so you can add several.)
+- ☐ **Add Instrument**: click an instrument in the menu → it's added to the rack and the menu closes.
 - ☐ **Songs**: save the current arrangement, then load a saved/sample song — both work from the drawer; the current-song label in the top bar updates.
 - ☐ **MIDI** 🎹: with a controller selected, open the MIDI panel and move controls → events stream in the monitor (source:label + kind + value); the "Focused" line shows the clicked instrument.
 

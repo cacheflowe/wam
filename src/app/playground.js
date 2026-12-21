@@ -566,6 +566,7 @@ export default class PlaygroundApp extends HTMLElement {
       delete globalThis.__wamPerformanceStream;
     }
     this._teardownAudioFileDrop?.();
+    this._closeAddMenu?.();
     this._media?.destroy();
     this._media = null;
     this.removeEventListener("controls-change", this._onControlsChange);
@@ -768,13 +769,20 @@ export default class PlaygroundApp extends HTMLElement {
         color: var(--wam-text-muted, #8a8ab0); margin-right: 2px;
       }
       .wam-view-bar > .wam-auto-pop { flex-basis: 100%; }
-      .wam-rack-add {
-        display: flex; align-items: center; justify-content: center; gap: .4em; width: 100%; flex: 0 0 100%;
-        margin: 6px 0 0; padding: 0 10px; height: 32px; min-height: 32px; cursor: pointer;
-        font: inherit; font-size: .76rem; color: var(--wam-text-secondary, #bcbce0);
-        background: transparent; border: 1px dashed var(--wam-border-ctrl, #30304d); border-radius: var(--wam-radius-panel, 6px);
+      .wam-rack-add-wrap {
+        flex: 0 0 100%; width: 100%; margin: 6px 0 0; box-sizing: border-box;
+        border: 1px dashed var(--wam-border-ctrl, #30304d); border-radius: var(--wam-radius-panel, 6px);
       }
-      .wam-rack-add:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      .wam-rack-add-wrap:hover, .wam-rack-add-wrap[data-open] { border-color: var(--wam-border-ctrl-hover, #5b5b8f); }
+      .wam-rack-add {
+        display: flex; align-items: center; justify-content: center; gap: .4em; width: 100%;
+        margin: 0; padding: 0 10px; height: 32px; min-height: 32px; cursor: pointer;
+        font: inherit; font-size: .76rem; color: var(--wam-text-secondary, #bcbce0);
+        background: transparent; border: 0; border-radius: inherit;
+      }
+      .wam-rack-add:hover, .wam-rack-add-wrap[data-open] .wam-rack-add { color: #fff; }
+      .wam-rack-add-menu { justify-content: center; padding: 2px 10px 10px; }
+      .wam-rack-add-menu[hidden] { display: none; }
       .wam-view-chip {
         font-family: inherit; font-size: .72rem; line-height: 1; height: 24px; min-height: 24px;
         padding: 0 9px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
@@ -963,7 +971,6 @@ export default class PlaygroundApp extends HTMLElement {
       toolbar.appendChild(b);
       return b;
     };
-    mkLauncher("add", "+ Add", "Add an instrument to this song").insertAdjacentHTML("beforeend", `<span class="wam-launcher-long"> Instrument</span>`);
     const newSongBtn = document.createElement("button");
     newSongBtn.type = "button";
     newSongBtn.className = "wam-launcher";
@@ -1124,9 +1131,6 @@ export default class PlaygroundApp extends HTMLElement {
       ["Setup", "setup", [q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
-    // "+ Add Instrument" now lives at the bottom of the rack; the menu's launcher stays as a hidden hook.
-    const menuAddBtn = q('[data-drawer-launcher="add"]');
-    if (menuAddBtn) menuAddBtn.hidden = true;
     for (const [label, key, items] of groups) {
       const g = document.createElement("div");
       g.className = "wam-tool-group";
@@ -1214,9 +1218,11 @@ export default class PlaygroundApp extends HTMLElement {
       window._store?.set(StoreKeys.DRAWER_OPEN_ID, e.detail.open ? e.detail.id : null);
     });
 
-    // ---- Add-instrument palette (drawer panel) ----
+    // ---- Add-instrument palette (opens inside the rack's "+ Add Instrument" button) ----
     const palette = document.createElement("div");
-    palette.className = "wam-palette";
+    palette.className = "wam-palette wam-rack-add-menu";
+    palette.id = "wam-rack-add-menu";
+    palette.hidden = true;
 
     // ---- Arrangement library (drawer panel) ----
     this._libraryEl = document.createElement("wam-arrangement-library");
@@ -1489,7 +1495,6 @@ export default class PlaygroundApp extends HTMLElement {
     this._footerLcxlBtn = mkFooterBtn("wam-footer-lcxl", iconLabel("sliders-vertical", "LCXL"), "Show / hide Launch Control XL");
     // Hidden for now: the LCXL map lives in the MIDI drawer (or the bottom sheet via its placement setting).
     this._footerLcxlBtn.hidden = true;
-    this._footerAddBtn = mkFooterBtn("wam-footer-add", "+ Add", "Add Instrument");
     this._footerUndoBtn = mkUndoBtn("wam-footer-btn wam-footer-undo", icon("undo-2"), "Undo last knob / step change", () => undoHistory.undo());
     this._footerBar.appendChild(this._footerUndoBtn);
 
@@ -1686,7 +1691,6 @@ export default class PlaygroundApp extends HTMLElement {
       this._activeDock = this._activeDock === "lcxl" ? null : "lcxl";
       applyPlace();
     });
-    this._footerAddBtn.addEventListener("click", () => this._drawer.toggle("add"));
     dockClose.addEventListener("click", () => {
       this._activeDock = null;
       applyPlace();
@@ -1783,7 +1787,7 @@ export default class PlaygroundApp extends HTMLElement {
       if (def.guide?.summary) btn.title = def.guide.summary;
       btn.addEventListener("click", () => {
         this._addInstrument(def);
-        this._drawer.close();
+        this._closeAddMenu();
       });
       palette.appendChild(btn);
     }
@@ -1803,13 +1807,13 @@ export default class PlaygroundApp extends HTMLElement {
       if (!text.trim()) return;
       try {
         this.pasteInstrumentJSON(text);
-        this._drawer.close();
+        this._closeAddMenu();
       } catch (err) {
         await alertPopover(err?.message ?? String(err), { tone: "danger" });
       }
     });
     palette.appendChild(pasteInstBtn);
-    this._drawer.addPanel("add", palette, "Add Instrument", { tabLabel: "+ Add" });
+    this._addMenuEl = palette;
 
     // Workspace view bar: 4 independent toggles (Rack, Tracker, Mixer, Visuals) on the left
     this._showRack = true;
@@ -1962,9 +1966,16 @@ export default class PlaygroundApp extends HTMLElement {
     rackAddBtn.dataset.rackAdd = "";
     rackAddBtn.innerHTML = iconLabel("plus", "Add Instrument");
     rackAddBtn.title = "Add an instrument to this song";
-    rackAddBtn.addEventListener("click", () => this._drawer.toggle("add"));
+    rackAddBtn.setAttribute("aria-expanded", "false");
+    rackAddBtn.setAttribute("aria-controls", palette.id);
+    rackAddBtn.addEventListener("click", () => this._toggleAddMenu());
     this._rackAddBtn = rackAddBtn;
-    listWrap.append(this._instrumentList, rackAddBtn);
+    // The button and its menu share one dashed box; the menu opens under the button.
+    const rackAdd = document.createElement("div");
+    rackAdd.className = "wam-rack-add-wrap";
+    rackAdd.append(rackAddBtn, palette);
+    this._rackAddWrap = rackAdd;
+    listWrap.append(this._instrumentList, rackAdd);
     this._listWrap = listWrap;
     main.appendChild(listWrap);
     this._syncWorkspaceViews();
@@ -2987,6 +2998,46 @@ export default class PlaygroundApp extends HTMLElement {
       this._debouncedSave();
     }
     return entry;
+  }
+
+  /** Open / close the instrument menu inside the rack's "+ Add Instrument" button. */
+  _toggleAddMenu(open = this._addMenuEl?.hidden) {
+    if (open) this._openAddMenu();
+    else this._closeAddMenu();
+  }
+
+  _openAddMenu() {
+    const menu = this._addMenuEl;
+    if (!menu || !menu.hidden) return;
+    menu.hidden = false;
+    this._rackAddWrap.toggleAttribute("data-open", true);
+    this._rackAddBtn.setAttribute("aria-expanded", "true");
+    this._rackAddWrap.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    // Close on Esc or a press outside the box.
+    const onDown = (e) => {
+      if (!this._rackAddWrap.contains(e.target)) this._closeAddMenu();
+    };
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      this._closeAddMenu();
+      this._rackAddBtn.focus();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    this._addMenuTeardown = () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }
+
+  _closeAddMenu() {
+    const menu = this._addMenuEl;
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    this._rackAddWrap.removeAttribute("data-open");
+    this._rackAddBtn.setAttribute("aria-expanded", "false");
+    this._addMenuTeardown?.();
+    this._addMenuTeardown = null;
   }
 
   _addInstrument(def, triggerSave = true, { recordUndo = true } = {}) {

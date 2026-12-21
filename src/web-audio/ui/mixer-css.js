@@ -182,8 +182,12 @@ export function injectMixerCSS() {
       all: unset;
       box-sizing: border-box;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-width: 22px;
       height: 17px;
+      line-height: 1;
       text-align: center;
       font-size: 0.58rem;
       font-weight: 700;
