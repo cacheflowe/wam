@@ -41,8 +41,9 @@ Phase 1 offers only targets that are already scheduled smoothly on the audio clo
 ## Not in phase 1
 
 - Per-note (trigger-time) targets and synth AudioParams (phase 2).
-- Dotted / triplet rates, retrigger on note, fade-in.
-- Making LFO rate / depth p-lockable, LCXL-mappable or MIDI-learnable. They're card controls today, not schema params.
+- **Retrigger on note** (wanted next, Justin 2026-12-21): an option per LFO to restart its phase at each note on the track.
+- Dotted / triplet rates, fade-in (not needed for now).
+- **Not planned:** LCXL / MIDI learn / p-locks for LFO rate and depth (Justin 2026-12-21). They stay card controls, not schema params.
 - Scene snapshots carrying `mods` and scene-vs-pattern ownership (deferred by design; see the roadmap notes).
 - Sending modulated values on the performance stream.
 - The filter-sweep control (`wam-filter-sweep`) can be assigned but has no modulation indicator yet.
