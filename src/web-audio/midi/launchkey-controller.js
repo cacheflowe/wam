@@ -102,7 +102,7 @@ export class LaunchkeyController {
     this._heldStepEdited = new Set();
     this._latchedStep = null;
     this._heldLiveNotes = new Map();
-    this._flashUntil = new Map();
+    this._flashUntil = new WeakMap(); // ctrl → timestamp (weak: a removed track must be freed)
     this._flashSlice = -1;
     this._flashSliceUntil = 0;
     this._flashTimer = null;

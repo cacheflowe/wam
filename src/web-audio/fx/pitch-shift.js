@@ -37,6 +37,7 @@ export default class WebAudioPitchShift {
     this._bypass = null;
     this._ready = false;
     this._failed = false;
+    this._destroyed = false;
 
     this._initPromise = this._init();
   }
@@ -45,6 +46,7 @@ export default class WebAudioPitchShift {
     try {
       const url = new URL("./pitch-shift.worklet.js", import.meta.url);
       await this.ctx.audioWorklet.addModule(url);
+      if (this._destroyed) return;
 
       this._node = new AudioWorkletNode(this.ctx, "pitch-shift-processor", {
         numberOfInputs: 1,
@@ -102,5 +104,14 @@ export default class WebAudioPitchShift {
 
   disconnect() {
     this._node?.disconnect();
+  }
+
+  /** Disconnect and end the processor (it runs forever otherwise). */
+  destroy() {
+    this._destroyed = true;
+    this._ready = false;
+    try { this._node?.port?.postMessage({ type: "destroy" }); } catch {}
+    try { this._node?.disconnect(); } catch {}
+    this._node = null;
   }
 }

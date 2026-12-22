@@ -1054,10 +1054,20 @@ export class WebAudioControlsBase extends HTMLElement {
     this._fxUnit?.setSidechainHostId?.(id);
   }
 
+  /**
+   * Permanent teardown when the track is removed. Everything that could keep the
+   * track's audio graph rendering, or reachable from page-wide objects, lets go
+   * here: a removed track that lingers still costs audio-thread time.
+   */
   disconnect() {
-    this._fxUnit?.destroy?.();
+    this._presetPanel?.destroy();
+    this._seqPanel?.disconnect();
     this._instrument?.destroy?.();
-    (this._pan ?? this._out)?.disconnect();
+    this._fxUnit?.destroy?.();
+    this._channel?.destroy();
+    for (const n of [this._pan, this._out, this._analyser, this._meterAnalyser]) {
+      try { n?.disconnect(); } catch {}
+    }
   }
 }
 

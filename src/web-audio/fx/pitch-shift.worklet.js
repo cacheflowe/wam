@@ -66,6 +66,10 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 
   constructor() {
     super();
+    this._dead = false;
+    this.port.onmessage = (e) => {
+      if (e.data?.type === "destroy") this._dead = true;
+    };
 
     // Circular buffer per channel (up to stereo)
     this._bufL = new Float32Array(BUFFER_SIZE);
@@ -85,6 +89,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    if (this._dead) return false; // lets the browser free the node
     const input = inputs[0];
     const output = outputs[0];
     if (!input || !input[0] || !output || !output[0]) return true;

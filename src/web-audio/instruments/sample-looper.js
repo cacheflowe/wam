@@ -222,9 +222,12 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     // Initialize pitch-shift effect node (lazy — only on first load when enabled)
     if (this._useTimeStretch && !this._pitchShiftNode) {
       const { default: WebAudioPitchShift } = await import("../fx/pitch-shift.js");
-      this._pitchShiftNode = new WebAudioPitchShift(this.ctx);
-      await this._pitchShiftNode.ready;
-      this._pitchShiftNode.connect(this._out);
+      if (this._destroyed) return this; // track removed while loading
+      const shifter = new WebAudioPitchShift(this.ctx);
+      this._pitchShiftNode = shifter;
+      await shifter.ready;
+      if (this._destroyed) return this;
+      shifter.connect(this._out);
     }
 
     this.dispatchEvent(new CustomEvent("buffer-loaded", { detail: { url } }));
@@ -559,6 +562,15 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
   reset() {
     this._returnAtStep = -1;
     this.stop();
+  }
+
+  /** The loop source runs until told to stop, so a removed track must stop it. */
+  destroy() {
+    this._destroyed = true;
+    this.stop();
+    this._pitchShiftNode?.destroy();
+    this._pitchShiftNode = null;
+    super.destroy();
   }
 }
 

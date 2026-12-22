@@ -86,6 +86,12 @@ export class PresetPanel {
     userPresets.addEventListener("change", this._onUserPresets);
   }
 
+  /** The track is gone: leave the page-wide preset store, or it keeps the whole track (panel + audio graph) alive. */
+  destroy() {
+    if (this._onUserPresets) userPresets.removeEventListener("change", this._onUserPresets);
+    this._onUserPresets = null;
+  }
+
   /**
    * Build the preset controls split into three independent collapsible sections:
    * - `Preset`: ◀ [Select] ▶

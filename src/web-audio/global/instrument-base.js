@@ -62,7 +62,9 @@ export default class WebAudioInstrumentBase extends EventTarget {
   onTick(step) {}
 
   /** Release any persistent AudioWorklet / oscillator resources on track removal. */
-  destroy() {}
+  destroy() {
+    try { this._out?.disconnect(); } catch {}
+  }
 
   // ---- Live params & modulation ----
   //

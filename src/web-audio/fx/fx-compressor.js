@@ -199,7 +199,10 @@ export default class WebAudioFxCompressor {
     }
     this._sidechainTap = null;
     this._onReduction = null;
-    if (this._node) this._node.port.onmessage = null;
+    if (this._node) {
+      this._node.port.onmessage = null;
+      try { this._node.port.postMessage?.({ type: "destroy" }); } catch {}
+    }
     try { this._node?.disconnect(); } catch {}
     try { this._bypass.disconnect(); } catch {}
     try { this._in.disconnect(); } catch {}

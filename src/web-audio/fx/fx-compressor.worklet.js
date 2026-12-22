@@ -46,6 +46,10 @@ class SidechainCompressorProcessor extends AudioWorkletProcessor {
 
   constructor() {
     super();
+    this._dead = false;
+    this.port.onmessage = (e) => {
+      if (e.data?.type === "destroy") this._dead = true;
+    };
     this._env = 0;
     // Gain-reduction metering — post the peak reduction roughly every 30ms.
     this._grMax = 0;
@@ -63,6 +67,7 @@ class SidechainCompressorProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    if (this._dead) return false; // lets the browser free the node
     const output = outputs[0];
     if (!output || !output[0]) return true;
     const outL = output[0];

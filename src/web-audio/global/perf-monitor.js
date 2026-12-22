@@ -126,6 +126,8 @@ export class PerfMonitor {
     this._getMasterAnalyser = () => null;
     this._isOutputExpected = () => false;
     this._getInstrumentCount = () => 0;
+    this._getOutputRoute = () => null;
+    this._resetOutput = null;
 
     this._timer = null;
     this._intervalMs = 1000;
@@ -186,8 +188,10 @@ export class PerfMonitor {
    * @param {() => AnalyserNode|null} [o.getMasterAnalyser]
    * @param {() => boolean} [o.isOutputExpected]  playing, unmuted, volume > 0
    * @param {() => number} [o.getInstrumentCount]
+   * @param {() => string|null} [o.getOutputRoute]  "direct" | "element" (global/media-session.js)
+   * @param {() => Promise<string>} [o.resetOutput]  rebuild the audio output without a reload
    */
-  attach({ ctx, sequencer, getMasterAnalyser, isOutputExpected, getInstrumentCount } = {}) {
+  attach({ ctx, sequencer, getMasterAnalyser, isOutputExpected, getInstrumentCount, getOutputRoute, resetOutput } = {}) {
     if (ctx && ctx !== this._ctx) {
       this._ctx = ctx;
       this._lastState = ctx.state;
@@ -216,7 +220,20 @@ export class PerfMonitor {
       sharedPlaying = isOutputExpected;
     }
     if (getInstrumentCount) this._getInstrumentCount = getInstrumentCount;
+    if (getOutputRoute) this._getOutputRoute = getOutputRoute;
+    if (resetOutput) this._resetOutput = resetOutput;
     return this;
+  }
+
+  /** Rebuild the audio output (Health panel button). Logged, so a report shows when it was tried. */
+  async resetOutput() {
+    if (!this._resetOutput) return;
+    try {
+      const route = await this._resetOutput();
+      this.incident(HEALTH.OK, `Audio output reset by hand (${route} route)`);
+    } catch (err) {
+      this.incident(HEALTH.BAD, `Audio output reset failed: ${err?.message ?? err}`);
+    }
   }
 
   /**
@@ -549,6 +566,7 @@ export class PerfMonitor {
       audio: {
         state: ctx?.state ?? "none",
         sampleRate: ctx?.sampleRate ?? null,
+        outputRoute: this._getOutputRoute(),
         baseLatencyMs: ctx?.baseLatency != null ? ctx.baseLatency * 1000 : null,
         outputLatencyMs: ctx?.outputLatency != null ? ctx.outputLatency * 1000 : null,
         clockRate: audioClockRate,

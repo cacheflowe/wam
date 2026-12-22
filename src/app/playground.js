@@ -72,7 +72,7 @@ import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import "../web-audio/ui/loop-exporter-modal.js";
 import "../web-audio/ui/slider.js";
-import { MediaSessionBridge } from "../web-audio/global/media-session.js";
+import { MediaSessionBridge, backgroundAudioAvailable, getBackgroundAudio, setBackgroundAudio } from "../web-audio/global/media-session.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
 import { getUiSoundsEnabled, setUiSoundsEnabled, setUiSoundContext, playUiSound } from "../web-audio/ui/ui-sounds.js";
 
@@ -689,10 +689,7 @@ export default class PlaygroundApp extends HTMLElement {
         font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
         line-height: 1; cursor: pointer;
       }
-      .wam-topbar-menu-toggle:hover { border-color: var(--wam-border-ctrl-hover, #556); color: #fff; }
-      .wam-topbar-menu-toggle[data-active] {
-        background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff;
-      }
+      @media (hover: hover) { .wam-topbar-menu-toggle:hover:not([data-active]) { border-color: var(--wam-border-ctrl-hover, #556); color: #fff; } }
       .wam-topbar-menu-toggle .wam-menu-chev { display: inline-flex; transition: transform .15s; }
       .wam-topbar-menu-toggle:not([data-active]) .wam-menu-chev { transform: rotate(-90deg); }
       .wam-topbar-menu-bar .wam-song-label { margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -711,9 +708,26 @@ export default class PlaygroundApp extends HTMLElement {
         background: var(--wam-bg-elevated, #1a1a2e); border: 1px solid var(--wam-border-ctrl, #3a3a5a); color: var(--wam-text-primary, #cfcff0);
         padding: 0 .7rem; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer; font-size: .8rem; line-height: 1; margin: 0; width: auto;
       }
-      .wam-launcher:hover:not(:disabled) { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      /* Mouse only: on touch, :hover sticks after a tap and would make "off" look like "on". */
+      @media (hover: hover) {
+        .wam-launcher:hover:not(:disabled, [data-active]) { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      }
       .wam-launcher:disabled { opacity: 0.4; cursor: default; }
-      .wam-launcher[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
+      /* "On" / "open" state shared by the menu launchers, view chips and footer buttons. */
+      .wam-topbar-menu-toggle[data-active], .wam-launcher[data-active], .wam-view-chip[data-active], .wam-footer-btn[data-active] {
+        background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 36%, var(--wam-bg-elevated, #1a1a2e));
+        border-color: var(--wam-ui-accent, #818cf8); color: #fff;
+        box-shadow: inset 0 -2px 0 var(--wam-ui-accent, #818cf8);
+      }
+      /* On/off settings (UI SFX, Background): an indicator light, hollow when off, lit when on. */
+      .wam-launcher[data-led]::before {
+        content: ""; box-sizing: border-box; flex: none; width: 8px; height: 8px; border-radius: 50%;
+        border: 1.5px solid var(--wam-text-secondary, #9aa3c2);
+      }
+      .wam-launcher[data-led]:not([data-active]) { color: var(--wam-text-secondary, #9aa3c2); }
+      .wam-launcher[data-led][data-active]::before {
+        background: #fff; border-color: #fff; box-shadow: 0 0 6px 1px var(--wam-ui-accent, #818cf8);
+      }
       select.wam-launcher.wam-theme-select {
         display: inline-block; max-width: 155px; min-width: 0; width: auto;
         padding: 0 20px 0 .55rem; background-color: var(--wam-bg-elevated, #1a1a2e);
@@ -788,7 +802,9 @@ export default class PlaygroundApp extends HTMLElement {
         padding: 0 9px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 4px); cursor: pointer;
         background: var(--wam-bg-elevated, #171726); border: 1px solid var(--wam-border-ctrl, #30304d); color: var(--wam-text-secondary, #bcbce0); white-space: nowrap; display: inline-flex; align-items: center; gap: .35em;
       }
-      .wam-view-chip:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      @media (hover: hover) {
+        .wam-view-chip:hover:not([data-active]) { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+      }
       .wam-auto-pop {
         grid-column: 1 / -1; margin: 2px 0; padding: 8px 10px;
         background: var(--wam-bg-panel, #15151f); color: var(--wam-text-primary, #cfcff0);
@@ -807,7 +823,7 @@ export default class PlaygroundApp extends HTMLElement {
       [data-auto-next="in"] { box-shadow: inset 3px 0 0 var(--wam-accent-default, #3c6); }
       [data-auto-next="out"] { box-shadow: inset 3px 0 0 #e8a040; }
       @keyframes wam-auto-next { to { box-shadow: none; } }
-      .wam-view-chip[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600; }
+      .wam-view-chip[data-active] { font-weight: 600; }
       .wam-main-visuals-slot { margin-bottom: 8px; }
       .wam-vis-panel {
         border: 1px solid var(--wam-border-panel, #282840);
@@ -859,7 +875,6 @@ export default class PlaygroundApp extends HTMLElement {
         display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto;
         touch-action: manipulation;
       }
-      .wam-footer-btn[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
       .wam-footer-play[data-playing] { background: #193824; border-color: #3cb54f; color: #8ef5a2; }
       .wam-footer-focus {
         flex: 1 0 auto; min-width: 72px; max-width: 40vw; overflow: hidden; justify-content: flex-start;
@@ -1005,6 +1020,7 @@ export default class PlaygroundApp extends HTMLElement {
     uiSoundsBtn.type = "button";
     uiSoundsBtn.className = "wam-launcher wam-ui-sounds-toggle";
     uiSoundsBtn.dataset.uiSoundsToggle = "";
+    uiSoundsBtn.dataset.led = "";
     uiSoundsBtn.dataset.uiSound = "off";
     uiSoundsBtn.title = "Toggle subtle UI click & knob sounds";
     const syncUiSoundsBtn = (enabled = getUiSoundsEnabled()) => {
@@ -1022,6 +1038,30 @@ export default class PlaygroundApp extends HTMLElement {
     document.addEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
     this._teardownUiSoundsSync = () => document.removeEventListener(Events.UI_SOUNDS_CHANGE, onUiSoundsSync);
     toolbar.appendChild(uiSoundsBtn);
+    // Keep playing while the phone is locked (global/media-session.js). iPhone / iPad only.
+    let backgroundBtn = null;
+    if (backgroundAudioAvailable()) {
+      backgroundBtn = document.createElement("button");
+      backgroundBtn.type = "button";
+      backgroundBtn.className = "wam-launcher wam-background-audio-toggle";
+      backgroundBtn.dataset.backgroundAudioToggle = "";
+      backgroundBtn.dataset.led = "";
+      const syncBackgroundBtn = (on = getBackgroundAudio()) => {
+        setIcon(backgroundBtn, "lock", "Background");
+        backgroundBtn.title = on
+          ? "Music keeps playing when the phone locks. Turn off if the sound starts to crackle."
+          : "Music stops when the phone locks. Turn on to keep playing in the background.";
+        backgroundBtn.setAttribute("aria-pressed", String(on));
+        backgroundBtn.toggleAttribute("data-active", on);
+      };
+      syncBackgroundBtn();
+      backgroundBtn.addEventListener("click", () => {
+        const on = setBackgroundAudio(!getBackgroundAudio());
+        this._media?.setBackground(on);
+        syncBackgroundBtn(on);
+      });
+      toolbar.appendChild(backgroundBtn);
+    }
     // Jam timing (global/jam-mode.js): on the next beat (default) or right away.
     const jamModeBtn = document.createElement("button");
     jamModeBtn.type = "button";
@@ -1128,7 +1168,7 @@ export default class PlaygroundApp extends HTMLElement {
       ["Perform", "perform", [jamModeBtn, q('[data-drawer-launcher="evolve"]')]],
       // MIDI: devices drawer + (wide screens) the LCXL / Launchpad / Launchkey side-column views, added below.
       ["MIDI", "midi", [q('[data-drawer-launcher="midi"]')]],
-      ["Setup", "setup", [q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, this._perfEl]],
+      ["Setup", "setup", [q('[data-drawer-launcher="sync"]'), themeSel, uiSoundsBtn, backgroundBtn, this._perfEl]],
       ["Open", "open", [q('[data-viz-link="3d"]'), q('[data-viz-link="hud"]'), presetLabLink]],
     ];
     for (const [label, key, items] of groups) {
@@ -2770,6 +2810,8 @@ export default class PlaygroundApp extends HTMLElement {
           !this._transportEl._muteHandle?.isMuted?.() &&
           (this._transportEl.masterVolume ?? 1) > 0,
         getInstrumentCount: () => this._instruments.length,
+        getOutputRoute: () => this._media?.route ?? null,
+        resetOutput: () => this._media?.resetOutput(),
       })
       .start();
 

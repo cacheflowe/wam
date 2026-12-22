@@ -23,6 +23,35 @@ mono/poly parts, and FM `unison` triples the voices.
 `rewind()`, call `tick(i, time)` for every 16th, then time `startRendering()`.
 Render each track solo to find the expensive one.
 
+## Removed tracks never freed (page gets worse until refresh)
+
+**Symptom:** the longer a session runs and the more songs are loaded, the worse
+the page's health gets; a refresh fixes it. Soak test (live song switches in
+headless Chrome): 1,939 audio nodes and 13 convolvers for the first song,
+18,613 nodes and 139 convolvers after 12 switches.
+
+**Root cause:** page-lifetime objects still pointed at removed tracks, and one
+reference keeps a whole track (panel + audio graph) alive:
+- `PresetPanel` listened to the page-wide `userPresets` store and only
+  unsubscribed if a preset happened to change later.
+- `LaunchpadSequencer._playheads` was a `Map` keyed by step grid, filled even
+  with no Launchpad connected.
+- The sidechain and pitch-shift worklets always returned `true` from
+  `process()`, and a removed Loop Player never stopped its looping source.
+
+**Fix:** `WebAudioControlsBase.disconnect()` is the permanent teardown: it
+unsubscribes, calls `destroy()` on the instrument and FX, and cuts the channel
+(`Channel.destroy()`). Rules: anything keyed by a track in a page-lifetime
+object is a `WeakMap`; every listener on a page-wide object is removed in
+`disconnect()`; every worklet handles `{ type: "destroy" }` by returning
+`false`. Pinned by `tests/track-teardown.test.js`.
+
+**How to measure:** over the DevTools protocol, enable the `WebAudio` domain and
+count `audioNodeCreated` minus `audioNodeWillBeDestroyed` after
+`HeapProfiler.collectGarbage`, while switching songs **during playback** (the
+stopped path hid the second leak). For what holds a track, take a heap snapshot
+and walk the shortest path from the root, ignoring weak edges.
+
 ## Web Audio envelopes: post-release "swell" on short notes
 
 **Symptom:** Long-attack sounds (pads) on short sequenced steps are silent during

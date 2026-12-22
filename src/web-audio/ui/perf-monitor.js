@@ -223,6 +223,7 @@ export class WamPerfMonitor extends HTMLElement {
         </details>
         <div class="wpm-actions">
           <button type="button" class="secondary outline" data-act="copy">Copy report</button>
+          <button type="button" class="secondary outline" data-act="reset-output" title="Crackling or silent? Rebuild the audio output without reloading (short gap).">Reset audio</button>
           <button type="button" class="secondary outline" data-act="clear">Clear</button>
           <span class="wpm-note"></span>
         </div>
@@ -291,6 +292,7 @@ export class WamPerfMonitor extends HTMLElement {
     this._head.addEventListener("click", () => (this.open = !this.open));
     b.querySelector('[data-act="close"]').addEventListener("click", () => (this.open = false));
     b.querySelector('[data-act="copy"]').addEventListener("click", () => this._copyReport());
+    b.querySelector('[data-act="reset-output"]').addEventListener("click", () => this.monitor.resetOutput());
     b.querySelector('[data-act="clear"]').addEventListener("click", () => {
       this.monitor.clear();
       this._note.textContent = "Cleared.";
@@ -352,6 +354,7 @@ ${bits.join(" · ")}`;
         [
           ["State", a.state, lvl(a.state !== "running", false)],
           ["Sample rate", fmt(a.sampleRate, 0, " Hz")],
+          ["Output route", a.outputRoute ?? "–"],
           ["Latency base / out", `${fmt(a.baseLatencyMs, 1)} / ${fmt(a.outputLatencyMs, 1)} ms`],
           ["Clock rate", a.clockRate == null ? "–" : `${(a.clockRate * 100).toFixed(1)}%`, lvl(a.clockRate != null && Math.abs(a.clockRate - 1) > 0.03, false)],
           ["Live voices (peak)", `${a.liveSources} (${a.peakLiveSources})`, lvl(a.liveSources > 600, a.liveSources > 250)],

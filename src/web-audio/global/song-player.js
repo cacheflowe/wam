@@ -208,7 +208,7 @@ export class SongPlayer {
   dispose() {
     this.stop();
     for (const tr of this.tracks) {
-      tr.channel.disconnect();
+      tr.channel.destroy();
       tr.instrument?.destroy?.();
       tr.fx?.destroy();
     }

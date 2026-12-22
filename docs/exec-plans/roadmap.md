@@ -42,6 +42,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **Click-free voice chokes & glide (`ParamTimeline`)** | — | *Done (2026-12-08)* — shared [param-timeline.js](../../src/web-audio/global/dsp/param-timeline.js) fixes the old note popping back up on choke (808 Bass, hi-hat, sampler, slicer, pad filter retrigger) and glide jumps (808, mono, poly) |
 | **808 Follow (sub layer under another track)** | — | *Done (2026-12-08)* — 808 plays a sub under another track's notes via `wam-note-out`; song load now remaps cross-track link ids (also fixes sidechain sources) ([synth-808.js](../../src/web-audio/instruments/synth-808.js)) |
 | **16 / 32 / 64-step patterns** | — | *Built (2026-12-08), pending Justin's testing* — one length per track (Length select, undoable; growing repeats bars), bar-paged step grid with Follow, page-aware LCXL / Launchpad / Launchkey, length-aware Randomize / Evolve, tracker rows per step |
+| **Live-performance hardening (play a show without a refresh)** | High | *Raised (2026-12-22)* — wam should run a full set in front of a crowd: no artifacts that build up, and a way to recover without reloading. First fixes landed *(notes below)* |
 | **Finish the sequencer-length conversation (discuss)** | High | Pick up after testing 32/64-step patterns. Open points: Follow default (currently off, so the grid doesn't jump while editing during playback); whether Randomize / Evolve should vary later bars instead of repeating the first; whether density / rotation / trig conditions should count bars rather than whole passes on long patterns (today "every 2" on a 64-step pattern = every 8 bars); per-step `length` is still capped at 16; mobile UX (bar tabs, a scrollable pattern-tab strip, long-press in place of Shift-click shortcuts); LCXL Perform's pattern-launch buttons are still A–D only |
 | **Shared sample folders; one Loop Player** | — | *Built (2026-12-09), pending testing* — Sampler, Break Slicer and Loop Player share one Folder + Sample picker ([sample-folder-picker.js](../../src/web-audio/ui/sample-folder-picker.js)) and lazy catalog ([sample-folders.js](../../src/web-audio/global/sample-folders.js)); the three loop players are one `loop` type (old ids migrate); the dev library merges samples2 + `_assets/samples` into one folder list; bundled songs migrated to `{ folder, file }`. **TODO: test the Sampler more** (folder switching, melodic folders, ◀ ▶ / PICK, dropped files, old `sampler-*` songs) |
 | **Song name survives edits; created / modified in song JSON** | — | *Built (2026-12-09), pending testing* — edits mark the song "(edited)" instead of clearing its name, so the Songs panel title / 💾 Overwrite keep targeting it; songs carry ISO `created` / `modified` (repo save keeps `created`, stamps `modified`; [wam-song-store.js](../../vite-plugins/wam-song-store.js) `stampSongDates`), and song-meta prefers them over git/mtime; all bundled songs backfilled |
@@ -206,6 +207,23 @@ Arpeggiator, Karplus-Strong pluck, melodic sampler, granular synth, standalone b
 ### Production synth consolidation
 
 `synth-poly.js` covers the polysynth goal (including stereo unison width, 12dB/24dB filter slope, pre-filter drive, and pitch transient envelope). Still open: wavetables via `PeriodicWave`, and presets that reproduce Mono/Pad/Acid before deciding whether to retire them.
+
+### Live-Performance Hardening Notes (2026-12-22)
+
+**Goal:** play a show in front of a crowd. Nothing degrades over a set, and anything that does go wrong recovers without a page refresh.
+
+**Landed (pending testing):** removed tracks are freed (they used to pile up on every song switch); **● Health → Reset audio** rebuilds the output without a reload; the iOS output rebuilds itself after interruptions and device changes. See [RELIABILITY.md](../RELIABILITY.md) and [learnings/web-audio-dsp.md](../learnings/web-audio-dsp.md).
+
+**Next, roughly in order:**
+
+1. **Confirm the phone crackle fix.** On iPhone it starts when the screen sleeps during background playback. The output now rebuilds on wake, and **Setup → Background** turns the feature off. Check on the phone that waking clears it, and that it never starts with Background off.
+2. **Cut the audio load.** Shared reverb returns ([tech debt #15](tech-debt-tracker.md)); stop rendering muted tracks (today they cost the same as audible ones). Set a load budget per song and show it.
+3. **Latency setting.** `new AudioContext()` uses the smallest buffer. A "Stable / Responsive" choice (`latencyHint`) would trade jam latency for headroom, likely with Stable as the phone default.
+4. **Rebuild the audio engine in place.** Recreate the AudioContext and reload the current song at the next bar, for faults a new output can't fix (wrong sample rate, NaN in a filter).
+5. **Contain faults per track.** Detect NaN / runaway level on a channel, mute and rebuild that track only.
+6. **Protect the clock.** Drive the sequencer tick from a Worker so a busy page can't delay notes.
+7. **Automated soak test.** Hours of playback and song switches in headless Chrome, failing on node growth, underruns or late steps.
+8. **Show mode.** Screen wake lock, confirm before leaving the page, no autosave / UI work that can stall playback, everything available offline.
 
 ### Track LFO Notes (2026-12-20)
 

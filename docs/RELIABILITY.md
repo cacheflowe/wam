@@ -50,6 +50,7 @@ The playground has a **● Health** launcher among the top-bar toolbar buttons; 
 |---|---|
 | Glitch / dropped notes | Scheduler **late steps** > 0, low **headroom**, large **timer gap** (main thread stalled), **long frames** with the worst script |
 | Audio slowly degrades ("tired") | **Live voices** climbing and never falling (sources started without `stop()`), heap / DOM growth, **clock rate** off 100% |
+| Crackle on every track, lasting until refresh | **Output route** and **Sample rate**; try **Reset audio** (see *Background playback & lock screen*) |
 | Audio dead, context running | **NaN/Infinity on master bus** (a filter blew up), or **silent while playing** |
 | Audio dead, context not running | `AudioContext` state change in the incident log; **media device list changed** |
 | Fine after a Chrome restart, bad after hours | **Tabs**: other wam tabs running audio (all tabs share Chrome's audio output); more than 1 AudioContext in this page. For non-wam tabs, check `chrome://media-internals` → Audio and Chrome's Task Manager (Shift+Esc) |
@@ -117,6 +118,9 @@ To reinstate offline support, restore the caching worker from git history, but u
   - To force a route for testing, add `?mediaRoute=element` or `?mediaRoute=direct` to the URL.
 - **`navigator.audioSession.type = "playback"`** is set where the browser supports it (newer Safari). It plays through the silent switch.
 - **Clock while hidden:** browsers slow timers on hidden pages. While `document.visibilityState === "hidden"`, the sequencer ([`sequencer.js`](../src/web-audio/global/sequencer.js)) schedules 1.5 s ahead instead of 0.1 s. Trade-off: knob changes and Stop take up to 1.5 s to be heard while the page is hidden.
+- **Resetting a bad output without a reload:** `resetOutput()` builds a new stream and `<audio>`, then suspends and resumes the context. **● Health → Reset audio** runs it. On the element route the stream and `<audio>` are also rebuilt automatically after waking from screen sleep, an interruption (call, Siri) or an audio device change. If iOS blocks the new element without a gesture, output goes direct and the next tap restores the element.
+- **Turning it off:** **Setup → Background** (shown on iPhone / iPad only, on by default, saved per device in `wam_background_audio`). Off means sound always goes direct and is expected to stop when the phone locks [UNVERIFIED on a device]. It applies immediately. On wake the context is resumed. This does not change the context's sample rate, which is fixed when the page creates it.
+- **Phone crackle that lasts until refresh (open, 2026-12-22):** cause [UNVERIFIED]. Seen starting the moment the screen went to sleep, with audio continuing in the background. Suspects: this element route, a sample-rate change after the page loaded, or plain overload (muted tracks still render). To tell them apart: press **Reset audio** while it crackles, **Copy report** (it includes the output route and sample rate), and compare a session with `?mediaRoute=direct`.
 - **Status:** tested in desktop Chrome with `?mediaRoute=element`. Behavior on an actual iPhone (locked screen, background, Control Center) is [UNVERIFIED]. If timers stall completely in the background, the next step is driving the sequencer tick from a Web Worker.
 
 ## Browser support

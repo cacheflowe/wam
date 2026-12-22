@@ -124,6 +124,13 @@ export class Channel {
     this.panner.disconnect();
   }
 
+  /** Permanent teardown: cut every link, including taps and analysers hanging off the channel. */
+  destroy() {
+    for (const n of [this.input, this.preFader, this.fader, this.panner]) {
+      try { n.disconnect(); } catch {}
+    }
+  }
+
   toJSON() {
     return { volume: this._volume, pan: this.pan, muted: this._muted };
   }

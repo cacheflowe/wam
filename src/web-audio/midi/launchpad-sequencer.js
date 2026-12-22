@@ -114,9 +114,9 @@ export class LaunchpadSequencer {
     this._lastSentByOut = new Map(); // outputPort → Map(ledNumber → "r,g,b")
     this._swapped = this._loadSwapped();
     this._frame = null;
-    this._playheads = new Map(); // step-seq element → playing index
-    this._flashUntil = new Map(); // ctrl → timestamp
-    this._subFlashUntil = new Map(); // ctrl → { sub, until }
+    this._playheads = new WeakMap(); // step-seq element → playing index (weak: a removed track must be freed)
+    this._flashUntil = new WeakMap(); // ctrl → timestamp
+    this._subFlashUntil = new WeakMap(); // ctrl → { sub, until }
     this._muteHolds = new Map(); // ctrl → { timer, soloedByHold, held }
     this._started = false;
 
