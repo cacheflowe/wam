@@ -103,7 +103,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 **Next, roughly in order:**
 
 1. **Confirm the phone crackle fix.** On iPhone it starts when the screen sleeps during background playback. The output now rebuilds on wake, and **Setup → Background** turns the feature off. Check on the phone that waking clears it, and that it never starts with Background off.
-2. **Cut the audio load.** Shared reverb returns ([tech debt #15](tech-debt-tracker.md)); stop rendering muted tracks (today they cost the same as audible ones). Set a load budget per song and show it.
+2. **Cut the audio load.** Shared reverb returns ([tech debt #15](tech-debt-tracker.md)); stop rendering muted tracks (today they cost the same as audible ones). The load meter exists now (**● Health → Audio engine**, 2026-12-23): `acidance` alone reads about 97–99% with underruns on the desktop, `duster` 82–86%, so this is the most urgent item.
 3. **Latency setting.** `new AudioContext()` uses the smallest buffer. A "Stable / Responsive" choice (`latencyHint`) would trade jam latency for headroom, likely with Stable as the phone default.
 4. **Rebuild the audio engine in place.** Recreate the AudioContext and reload the current song at the next bar, for faults a new output can't fix (wrong sample rate, NaN in a filter).
 5. **Contain faults per track.** Detect NaN / runaway level on a channel, mute and rebuild that track only.

@@ -18,7 +18,7 @@
  * button sits in the host's flex/grid row, and it takes the `wam-launcher`
  * class (plus `data-active` while open). Pair it with a bodyHost.
  */
-import { perfMonitor as sharedMonitor, HEALTH } from "../global/perf-monitor.js";
+import { perfMonitor as sharedMonitor, HEALTH, LOAD_BAD, LOAD_WARN } from "../global/perf-monitor.js";
 import { icon } from "./icons.js";
 
 const OPEN_KEY = "wam_perf_monitor_open";
@@ -86,6 +86,18 @@ function injectCSS() {
     .wpm-body .wpm-body-head button {
       margin: 0 0 0 auto; height: 21px; min-height: 21px; padding: 0 8px; font-size: 0.66rem; width: auto;
     }
+    /* Load meter: the right edge is the ceiling; the ticks are the warn / alarm levels. */
+    .wpm-body .wpm-load { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 6px 0; }
+    .wpm-body .wpm-load-bar {
+      position: relative; height: 12px; overflow: hidden; border-radius: 3px;
+      background: var(--wam-bg-well, #0a0a12); border: 1px solid var(--wam-border-panel, #222236);
+    }
+    .wpm-body .wpm-load-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #3cb54f; transition: width .3s; }
+    .wpm-body .wpm-load[data-level="warn"] .wpm-load-fill { background: #e6b422; }
+    .wpm-body .wpm-load[data-level="bad"] .wpm-load-fill { background: #e5484d; }
+    .wpm-body .wpm-load-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.3); }
+    .wpm-body .wpm-load-peak { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--wam-text-primary, #d8d8f0); }
+    .wpm-body .wpm-load-value { font-variant-numeric: tabular-nums; text-align: right; }
     .wpm-body .wpm-issues { margin: 6px 0; padding: 0; list-style: none; }
     .wpm-body .wpm-issues li { padding: 1px 0; }
     .wpm-body .wpm-issues li[data-level="bad"] { color: #ff8a8d; }
@@ -138,6 +150,7 @@ function injectCSS() {
 }
 
 const SPARKS = [
+  { key: "load", label: "Audio engine %", get: (s) => (s.audio.load == null ? null : s.audio.load * 100), fmt: (v) => v.toFixed(0), color: "#f97316", floor: 0, ceil: 100 },
   { key: "voices", label: "Live voices", get: (s) => s.audio.liveSources, fmt: (v) => v.toFixed(0), color: "#6366f1" },
   { key: "lead", label: "Sched. headroom ms", get: (s) => s.scheduler?.running ? s.scheduler.minLeadMs : null, fmt: (v) => v.toFixed(0), color: "#3cb54f", floor: 0 },
   { key: "longtask", label: "Long tasks ms/s", get: (s) => s.main.longTaskMs, fmt: (v) => v.toFixed(0), color: "#e6b422", floor: 0 },
@@ -158,6 +171,7 @@ export class WamPerfMonitor extends HTMLElement {
     injectCSS();
     if (!this._built) this._build();
     this._off?.();
+    this.monitor.watchLoad = this.open;
     this._off = this.monitor.onSample((s) => this._render(s));
     if (this.monitor.latest) this._render(this.monitor.latest);
   }
@@ -165,6 +179,7 @@ export class WamPerfMonitor extends HTMLElement {
   disconnectedCallback() {
     this._off?.();
     this._off = null;
+    this.monitor.watchLoad = false;
   }
 
   get open() {
@@ -176,6 +191,7 @@ export class WamPerfMonitor extends HTMLElement {
     this._head?.setAttribute("aria-expanded", String(!!v));
     this._head?.toggleAttribute("data-active", !!v);
     if (this._body) this._body.hidden = !v;
+    this.monitor.watchLoad = !!v && this.isConnected;
     this._placeBody();
     try {
       localStorage.setItem(OPEN_KEY, v ? "1" : "0");
@@ -212,6 +228,15 @@ export class WamPerfMonitor extends HTMLElement {
       </button>
       <div class="wpm-body" hidden>
         <div class="wpm-body-head"><strong>App health</strong><button type="button" class="secondary outline" data-act="close">Close</button></div>
+        <div class="wpm-load" title="How much of its time the audio engine needs to compute the sound. At 100% it can't keep up and the output crackles. White line: busiest moment in the last second.">
+          <span>Audio engine</span>
+          <div class="wpm-load-bar" role="meter" aria-label="Audio engine load" aria-valuemin="0" aria-valuemax="100">
+            <div class="wpm-load-fill"></div>
+            <span class="wpm-load-tick" style="left:${LOAD_WARN * 100}%"></span><span class="wpm-load-tick" style="left:${LOAD_BAD * 100}%"></span>
+            <span class="wpm-load-peak" hidden></span>
+          </div>
+          <span class="wpm-load-value">–</span>
+        </div>
         <ul class="wpm-issues"></ul>
         <div class="wpm-grid"></div>
         <div class="wpm-sparks"></div>
@@ -233,6 +258,7 @@ export class WamPerfMonitor extends HTMLElement {
     this._body = this.querySelector(".wpm-body");
     this._summary = this.querySelector(".wpm-summary");
     const b = this._body;
+    this._load = b.querySelector(".wpm-load");
     this._issues = b.querySelector(".wpm-issues");
     this._grid = b.querySelector(".wpm-grid");
     this._log = b.querySelector(".wpm-log");
@@ -324,6 +350,7 @@ export class WamPerfMonitor extends HTMLElement {
     const m = s.main;
     const bits = [];
     if (a.state !== "running") bits.push(`audio ${a.state}`);
+    if (a.load != null) bits.push(`audio ${Math.round(a.load * 100)}%`);
     bits.push(`${a.liveSources} voices`);
     if (sc?.running && sc.minLeadMs != null) bits.push(`headroom ${sc.minLeadMs.toFixed(0)}ms`);
     if (sc?.running && sc.late) bits.push(`${sc.late} late`);
@@ -336,6 +363,7 @@ ${bits.join(" · ")}`;
 
     if (!this.open) return; // body only renders while expanded
 
+    this._renderLoad(a);
     this._issues.replaceChildren(
       ...s.issues.map((i) => {
         const li = document.createElement("li");
@@ -455,6 +483,22 @@ ${bits.join(" · ")}`;
     }
   }
 
+  _renderLoad({ load, loadPeak }) {
+    const bar = this._load.querySelector(".wpm-load-bar");
+    const peak = this._load.querySelector(".wpm-load-peak");
+    const pct = (v) => Math.round(v * 100);
+    const at = (v) => `${Math.min(100, v * 100)}%`;
+    const known = load != null;
+    this._load.dataset.level = !known ? "" : load >= LOAD_BAD ? "bad" : load >= LOAD_WARN ? "warn" : "ok";
+    this._load.querySelector(".wpm-load-fill").style.width = known ? at(load) : "0";
+    peak.hidden = !known;
+    if (known) {
+      peak.style.left = at(loadPeak);
+      bar.setAttribute("aria-valuenow", String(Math.min(100, pct(load))));
+    } else bar.removeAttribute("aria-valuenow");
+    this._load.querySelector(".wpm-load-value").textContent = known ? `${pct(load)}% (peak ${pct(loadPeak)}%)` : "not measured";
+  }
+
   _drawSpark({ def, canvas, value }) {
     const vals = this.monitor.history.map(def.get);
     const nums = vals.filter((v) => v != null && Number.isFinite(v));
@@ -469,6 +513,7 @@ ${bits.join(" · ")}`;
     let lo = Math.min(...nums);
     let hi = Math.max(...nums);
     if (def.floor != null) lo = Math.min(lo, def.floor);
+    if (def.ceil != null) hi = Math.max(hi, def.ceil);
     if (hi - lo < 1e-6) hi = lo + 1;
     const n = 120;
     g.strokeStyle = def.color;

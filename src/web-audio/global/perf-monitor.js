@@ -7,7 +7,8 @@
  *   Audio      context state, base/output latency, audio-clock rate vs wall
  *              clock, live source voices (started − ended), master peak/RMS,
  *              NaN/Infinity on the master bus, silent-while-playing,
- *              AudioContext.playbackStats underruns where the browser has them
+ *              AudioContext.playbackStats underruns where the browser has them,
+ *              audio-thread load vs its ceiling (global/render-load.js)
  *   Scheduler  late steps (scheduled in the past = audible glitch), minimum
  *              lead time, longest timer gap (main-thread stall), time spent in
  *              step callbacks (WebAudioSequencer.stats)
@@ -27,10 +28,15 @@
  *   perfMonitor.report(); // JSON-friendly object for "Copy report"
  */
 
+import { RenderLoad } from "./render-load.js";
+
 const HISTORY = 120; // samples (≈ 2 minutes at 1 Hz)
 const MAX_INCIDENTS = 100;
 const SILENT_RMS = 1e-5;
 const MIDI_BURST_BUCKET_MS = 50;
+/** Audio-thread load (1 = the ceiling, crackling) where the health panel warns / alarms. */
+export const LOAD_WARN = 0.7;
+export const LOAD_BAD = 0.9;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
@@ -128,6 +134,8 @@ export class PerfMonitor {
     this._getInstrumentCount = () => 0;
     this._getOutputRoute = () => null;
     this._resetOutput = null;
+    this._renderLoad = null;
+    this._watchLoad = false;
 
     this._timer = null;
     this._intervalMs = 1000;
@@ -198,6 +206,9 @@ export class PerfMonitor {
       this._lastAudioTime = ctx.currentTime;
       this._lastAudioWall = now();
       this._patchSourceCreation(ctx);
+      this._renderLoad?.destroy();
+      this._renderLoad = null;
+      if (this.running) this._startRenderLoad();
       const onState = () => {
         const prev = this._lastState;
         this._lastState = ctx.state;
@@ -223,6 +234,18 @@ export class PerfMonitor {
     if (getOutputRoute) this._getOutputRoute = getOutputRoute;
     if (resetOutput) this._resetOutput = resetOutput;
     return this;
+  }
+
+  _startRenderLoad() {
+    if (!this._ctx || this._renderLoad) return;
+    this._renderLoad = new RenderLoad(this._ctx);
+    this._renderLoad.continuous = this._watchLoad;
+  }
+
+  /** Measure the audio load every second (panel open) instead of now and then. */
+  set watchLoad(on) {
+    this._watchLoad = !!on;
+    if (this._renderLoad) this._renderLoad.continuous = this._watchLoad;
   }
 
   /** Rebuild the audio output (Health panel button). Logged, so a report shows when it was tried. */
@@ -466,6 +489,7 @@ export class PerfMonitor {
     this._lastSampleWall = now();
     this._patchMidiOut();
     this._observePage();
+    this._startRenderLoad();
     this._timer = setInterval(() => this.sample(), intervalMs);
     return this;
   }
@@ -473,6 +497,8 @@ export class PerfMonitor {
   stop() {
     clearInterval(this._timer);
     this._timer = null;
+    this._renderLoad?.destroy();
+    this._renderLoad = null;
     for (const fn of this._cleanups.splice(0)) fn();
   }
 
@@ -577,6 +603,8 @@ export class PerfMonitor {
         rmsDb: out.rmsDb,
         nonFinite: out.nonFinite,
         playbackStats,
+        load: this._renderLoad?.latest?.load ?? null,
+        loadPeak: this._renderLoad?.latest?.peak ?? null,
       },
       scheduler: seqStats
         ? {
@@ -706,6 +734,12 @@ export class PerfMonitor {
     const ps = a.playbackStats;
     if (ps?.underrunEventsDelta > 0) add(HEALTH.BAD, `${ps.underrunEventsDelta} audio underrun(s) (output glitched)`, true);
 
+    if (a.load != null) {
+      const pct = `${Math.round(a.load * 100)}%`;
+      if (a.load >= LOAD_BAD) add(HEALTH.BAD, `Audio engine at ${pct} of its limit: expect crackling. Removing a heavy track helps (muting doesn't)`, true);
+      else if (a.load >= LOAD_WARN) add(HEALTH.WARN, `Audio engine at ${pct} of its limit`);
+    }
+
     if (sc?.running) {
       if (sc.late > 0) add(HEALTH.BAD, `${sc.late} step(s) scheduled late (notes dropped or glitched)`, true);
       else if (sc.minLeadMs != null && sc.minLeadMs < 25) add(HEALTH.WARN, `Scheduler headroom low (${sc.minLeadMs.toFixed(0)} ms)`);
@@ -761,6 +795,8 @@ export class PerfMonitor {
       trends: {
         windowSec: h.length,
         liveSources: stat(pick((s) => s.audio.liveSources)),
+        audioLoad: stat(pick((s) => s.audio.load)),
+        audioLoadPeak: stat(pick((s) => s.audio.loadPeak)),
         clockRate: stat(pick((s) => s.audio.clockRate)),
         minLeadMs: stat(pick((s) => s.scheduler?.minLeadMs)),
         maxGapMs: stat(pick((s) => s.scheduler?.maxGapMs)),

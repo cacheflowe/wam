@@ -49,6 +49,7 @@ The playground has a **● Health** launcher among the top-bar toolbar buttons; 
 | Symptom | Stat to check |
 |---|---|
 | Glitch / dropped notes | Scheduler **late steps** > 0, low **headroom**, large **timer gap** (main thread stalled), **long frames** with the worst script |
+| Crackle that comes and goes with how busy the song is | **Audio engine** load near 100%, **Underruns** (Chrome only) |
 | Audio slowly degrades ("tired") | **Live voices** climbing and never falling (sources started without `stop()`), heap / DOM growth, **clock rate** off 100% |
 | Crackle on every track, lasting until refresh | **Output route** and **Sample rate**; try **Reset audio** (see *Background playback & lock screen*) |
 | Audio dead, context running | **NaN/Infinity on master bus** (a filter blew up), or **silent while playing** |
@@ -57,6 +58,8 @@ The playground has a **● Health** launcher among the top-bar toolbar buttons; 
 | MIDI wedge / crash | **Worst burst** per 50 ms, sysex per second, **send errors**, port connect/disconnect |
 
 How it measures: it wraps the playground context's `createOscillator` / `createBufferSource` / `createConstantSource` to count started vs. ended sources. It wraps `MIDIOutput.prototype.send` once to count output from every module. It adds input listeners only to ports that another module already opened (adding a listener opens a port). `installPageAudioTracker()` (called first thing in `src/site/app.js`) wraps the global `AudioContext` constructor to count this page's contexts and announces them to other wam tabs over a `BroadcastChannel`. It reads `WebAudioSequencer.stats`, which the monitor resets each sample. Underrun counts come from `AudioContext.playbackStats` and show "n/a" where the browser doesn't expose it. The clock-rate check is a heuristic.
+
+**Audio engine load** ([global/render-load.js](../src/web-audio/global/render-load.js)) is the meter at the top of the panel. 100% is the ceiling: computing the sound takes as long as playing it, and the output crackles. It warns at 70% and alarms at 90% (`LOAD_WARN` / `LOAD_BAD`). No browser gives pages this number (`renderCapacity` never shipped), so a silent worklet times it: blocks for one device buffer render back to back, so the gaps between them are compute time. It tracked DevTools → WebAudio's render capacity within about 6 points from 0 to 100% in desktop Chrome. It says "not measured" where the device renders one block at a time or the timings don't fit a known buffer size. Muted tracks count in full. The probe costs about 4 points of load itself, so it runs all the time only while the panel is open, else 1 second in every 10. Tests: [tests/render-load.test.js](../tests/render-load.test.js).
 
 ## Resilience patterns
 - **Idempotent CSS injection:** each component injects its CSS once per page, behind a static flag.
