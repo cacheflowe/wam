@@ -103,7 +103,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 **Next, roughly in order:**
 
 1. **Confirm the phone crackle fix.** On iPhone it starts when the screen sleeps during background playback. The output now rebuilds on wake, and **Setup → Background** turns the feature off. Check on the phone that waking clears it, and that it never starts with Background off.
-2. **Cut the audio load.** Under way: switched-off effects are free now. What's left is in **Audio load: what's left** below.
+2. **Cut the audio load.** Under way: switched-off effects are free now. So are muted tracks. What's left is in **Audio load: what's left** below.
 3. **Latency setting.** `new AudioContext()` uses the smallest buffer. A "Stable / Responsive" choice (`latencyHint`) would trade jam latency for headroom, likely with Stable as the phone default.
 4. **Rebuild the audio engine in place.** Recreate the AudioContext and reload the current song at the next bar, for faults a new output can't fix (wrong sample rate, NaN in a filter).
 5. **Contain faults per track.** Detect NaN / runaway level on a channel, mute and rebuild that track only.
@@ -124,9 +124,10 @@ Earlier single readings of the old code were much higher (97–99% with underrun
 
 **To do, roughly in order:**
 
-- [ ] **Stop rendering muted tracks.** They cost the same as audible ones. Unplug a muted (or solo-suppressed) channel once its tails end, and stop starting its voices. Watch for: a muted track that is still a sidechain source or a **Follow** source must keep working; unmuting must be instant and in time (loops and long samples pick up at the right position); recording and the stream's `audible` flag.
+- [x] **Stop rendering muted tracks** (2026-12-23). A track silenced by Mute or another track's Solo for 4 s rests: its notes are skipped and its FX unplugged; loops and samples keep running to hold their place. `acidance` with every track audible reads ~72%, with every track muted ~3%. How it works: "Resting channels" in [BACKEND.md](../BACKEND.md).
+- [ ] **Scene-silent tracks** (sitting out a scene) already skip notes, but their FX keep running. They could rest the same way, once their tails end.
 - [ ] **Shared reverbs** ([tech debt #15](tech-debt-tracker.md)). A 2.5 s reverb costs ~3%, a 6 s one ~4–5.5%, and each track runs its own. It changes how songs sound (the fader, pan and mute stop shaping the tail), so decide by ear first. Overlaps with the global send effects idea below.
-- [ ] **The heavy synths:** FM (~7.7%), West Coast (~5.6%), Neuro (~2.3%), Pad (~2.2%); most others are under 1%. Not looked into yet. Start with what they cost while silent, and how many voices ring at once.
+- [ ] **The heavy synths:** FM (~7.7%), West Coast (~5.6%), Neuro (~2.3%), Pad (~2.2%); most others are under 1%. While silent they cost almost nothing (FM 0.5%, the rest less), so the cost is in the voices: look at how many ring at once and what each one computes.
 - [ ] **What's left of an idle FX chain:** ten still take ~3%. Phaser (~1%) and Chorus (~0.6%) are the priciest after reverb when on.
 - [ ] **The load meter itself** costs ~4 points while the Health panel is open (1 s in 10 otherwise). Close it for a show.
 

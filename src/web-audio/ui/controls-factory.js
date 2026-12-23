@@ -255,10 +255,10 @@ export function createChannelStrip(
   // Group 4: Mix — volume, pan, mute
   const mixGroup = document.createElement("div");
   mixGroup.className = "wam-strip-mix-group";
-  // Instrument strips: the header row is identical collapsed and open (name, viz,
-  // jam, mute/solo, nav). Everything extra (vol/pan knobs, ▲▼, copy, ✕) sits in a
-  // second row that only shows when the panel is open. The transport (noCollapse)
-  // keeps its knobs inline.
+  // Instrument strips: the open header puts nav before viz, jam and mute/solo so
+  // the right-side performance controls align with collapsed strips. Everything extra
+  // (vol/pan knobs, ▲▼, copy, ✕) sits in a second row that only shows when the panel
+  // is open. The transport (noCollapse) keeps its knobs inline.
   const extraGroup = noCollapse ? null : document.createElement("div");
   if (extraGroup) extraGroup.className = "wam-strip-extra-group";
   const levelGroup = noCollapse ? mixGroup : document.createElement("div");

@@ -17,6 +17,7 @@
 
 import WebAudioVocoder from "../instruments/vocoder.js";
 import { WebAudioControlsBase, createSection, createCtrl } from "../ui/controls-base.js";
+import { holdTap, releaseTap } from "../global/channel.js";
 import { sliderDefs } from "../global/param-schema.js";
 import "../ui/instrument-source-picker.js";
 
@@ -85,6 +86,8 @@ class WebAudioVocoderFx {
     // The source track may already be gone (song load / track removal disconnects its tap
     // from everything), so a targeted disconnect can throw; same guard as the sidechain.
     if (this._modulatorTap) try { this._modulatorTap.disconnect(this._vocoder.modulatorInput); } catch {}
+    holdTap(tapNode); // a muted source must keep running
+    releaseTap(this._modulatorTap);
     this._modulatorTap = tapNode;
     if (tapNode) tapNode.connect(this._vocoder.modulatorInput);
   }
@@ -92,6 +95,8 @@ class WebAudioVocoderFx {
   /** Connect a tap GainNode as the carrier (resynthesis) input. Pass null to disconnect. */
   setCarrierSource(tapNode) {
     if (this._carrierTap) try { this._carrierTap.disconnect(this._carrierBoost); } catch {}
+    holdTap(tapNode);
+    releaseTap(this._carrierTap);
     this._carrierTap = tapNode;
     if (tapNode) tapNode.connect(this._carrierBoost);
   }

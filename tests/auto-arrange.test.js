@@ -58,6 +58,16 @@ describe("AutoArranger boundaries", () => {
     expect(aa.isPreview(4 * STEPS)).toBe(false);
   });
 
+  it("introTicks holds the first change until a phrase boundary at or after it; reset keeps it", () => {
+    const aa = new AutoArranger({ seed: 1 });
+    aa.on = true;
+    aa.introTicks = 22 * STEPS; // 22-bar song, 4-bar phrases → first change at bar 24
+    aa.reset();
+    const at = (fn) => Array.from({ length: 33 * STEPS }, (_, t) => t).filter((t) => fn.call(aa, t)).map((t) => t / STEPS);
+    expect(at(aa.isBoundary)).toEqual([24, 28, 32]);
+    expect(at(aa.isPreview)).toEqual([23, 27, 31]);
+  });
+
   it("rejects unknown phrase lengths", () => {
     const aa = new AutoArranger();
     aa.bars = 3;

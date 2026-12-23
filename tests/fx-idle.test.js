@@ -98,4 +98,37 @@ describe("switched-off effects are unplugged from the output", () => {
     for (const p of [fx.reverb._preDelay.delayTime, fx.reverb._hp.frequency, fx.reverb._lp.frequency, fx.chorus._feedbackGain.gain]) p.value = 0;
     expect(fx.toJSON()).toMatchObject({ reverbPreDelay: 30, reverbHpFreq: 200, reverbLpFreq: 3000, chorusFeedback: 0.4 });
   });
+
+  it("allocates zero StageBypass wrappers until a stage is bypassed, then unplugs it at both ends", () => {
+    expect(fx._stageSlots.every((s) => s.bp === null)).toBe(true);
+
+    fx.fromJSON({ eqLowGain: 4, wahWet: 0.5, reverbWet: 0.4 });
+    fx.setStageBypassed("eq", true);
+    fx.setStageBypassed("wah", true);
+    fx.setStageBypassed("reverb", true);
+
+    const eqSlot = fx._stageSlotById.get("eq");
+    const wahSlot = fx._stageSlotById.get("wah");
+    const revSlot = fx._stageSlotById.get("reverb");
+    expect(eqSlot.bp).toBeTruthy();
+    expect(wahSlot.bp).toBeTruthy();
+    expect(revSlot.bp).toBeTruthy();
+
+    run(0.2);
+    for (const slot of [eqSlot, wahSlot, revSlot]) {
+      expect(slot.bpIn.links.has(slot.stage.input), `${slot.id} input unplugged`).toBe(false);
+      expect(slot.bp._wet.links.has(slot.bpOut), `${slot.id} output unplugged`).toBe(false);
+      expect(slot.bp.pathConnected, `${slot.id} pathConnected`).toBe(false);
+    }
+
+    // Re-enabling reconnects the stage at both ends
+    fx.setStageBypassed("eq", false);
+    fx.setStageBypassed("wah", false);
+    fx.setStageBypassed("reverb", false);
+    for (const slot of [eqSlot, wahSlot, revSlot]) {
+      expect(slot.bpIn.links.has(slot.stage.input), `${slot.id} input reconnected`).toBe(true);
+      expect(slot.bp._wet.links.has(slot.bpOut), `${slot.id} output reconnected`).toBe(true);
+      expect(slot.bp.pathConnected, `${slot.id} pathConnected`).toBe(true);
+    }
+  });
 });

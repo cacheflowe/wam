@@ -398,7 +398,10 @@ export class WebAudioTransportControls extends HTMLElement {
 
     waveform.init(analyser, color, {
       storageKey: "wam_master_viz",
-      master: { reduction: () => (this._limiter?.enabled ? this._limiter.reduction : 0) },
+      master: {
+        reduction: () =>
+          this._limiter?.enabled && !this._fxUnit?.chain?.isStageBypassed("limiter") ? this._limiter.reduction : 0,
+      },
     });
 
     // Recorder — taps the post-FX output

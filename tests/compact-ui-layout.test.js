@@ -296,22 +296,35 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     const volKnob = ctrl.querySelector('.wam-strip-extra-group wam-slider[param="volume"]');
     const panKnob = ctrl.querySelector('.wam-strip-extra-group wam-slider[param="pan"]');
     const muteSoloGroup = ctrl.querySelector(".wam-strip-mute-solo-group");
+    const navGroup = ctrl.querySelector(".wam-strip-nav-group");
+    const vizGroup = ctrl.querySelector(".wam-strip-viz-group");
+    const jamGroup = ctrl.querySelector(".wam-strip-jam-group");
+    const mixGroup = ctrl.querySelector(".wam-strip-mix-group");
     const extraRow = ctrl.querySelector(".wam-strip-extra-group");
-    // Vol / pan / ✕ live in the extra row under the header; the header row itself is the same collapsed or open.
+    // Vol / pan / ✕ live in the extra row under the header; nav hides when collapsed.
     for (const el of [removeBtn, volKnob, panKnob]) expect(el.closest(".wam-strip-extra-group")).toBe(extraRow);
     expect(muteSoloGroup.closest(".wam-strip-extra-group")).toBeNull();
     expect(ctrl.hasAttribute("data-collapsed")).toBe(true);
     expect(getComputedStyle(extraRow).display).toBe("none");
     expect(getComputedStyle(renameBtn).display).toBe("none");
+    expect(getComputedStyle(navGroup).display).toBe("none");
     expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
 
     ctrl.removeAttribute("data-collapsed");
     expect(getComputedStyle(extraRow).display).not.toBe("none");
     expect(getComputedStyle(removeBtn).display).not.toBe("none");
     expect(getComputedStyle(renameBtn).display).not.toBe("none");
+    expect(getComputedStyle(navGroup).display).not.toBe("none");
     expect(getComputedStyle(volKnob).display).not.toBe("none");
     expect(getComputedStyle(panKnob).display).not.toBe("none");
     expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
+
+    // Open header puts nav before viz, jam (with trigger LED), and mute/solo so they align with collapsed strips.
+    const orderOf = (el) => Number(getComputedStyle(el).order);
+    expect(orderOf(navGroup)).toBeLessThan(orderOf(vizGroup));
+    expect(orderOf(vizGroup)).toBeLessThan(orderOf(jamGroup));
+    expect(orderOf(jamGroup)).toBeLessThan(orderOf(mixGroup));
+    expect(orderOf(mixGroup)).toBeLessThan(orderOf(extraRow));
   });
 
   it("toggles the main menu toolbar (.wam-topbar-tools), persists state, keeps song label visible, and flashes on open", () => {

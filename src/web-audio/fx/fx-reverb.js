@@ -76,7 +76,7 @@ export default class WebAudioFxReverb {
     this._preDelay.connect(this._convolver);
     this._convolver.connect(this._hp);
     this._hp.connect(this._lp);
-    this._wetOut = new PathOutput(ctx, { from: [this._lp], to: this._out, tail: () => this._decay + this._preDelayMs / 1000 + 0.25 });
+    this._wetOut = new PathOutput(ctx, { from: [this._lp], to: this._out, tail: () => this._tailSeconds() });
 
     this._wetConnected = false;
     this._wetVal = 0;
@@ -299,6 +299,15 @@ export default class WebAudioFxReverb {
   /** Entry point — upstream sources connect here. */
   get input() {
     return this._in;
+  }
+
+  _tailSeconds() {
+    return this._decay + this._preDelayMs / 1000 + 0.25;
+  }
+
+  /** Seconds the wet path rings once its input is cut (0 while it's unplugged). */
+  tailSeconds() {
+    return this._wetOut.plugged ? this._tailSeconds() : 0;
   }
 
   connect(node) {

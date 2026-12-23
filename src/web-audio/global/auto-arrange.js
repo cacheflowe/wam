@@ -75,6 +75,8 @@ export class AutoArranger extends EventTarget {
   constructor({ seed } = {}) {
     super();
     this._s = { ...DEFAULTS, seed: seed ?? newSeed() };
+    /** Every track stays in until the first phrase boundary at or after this tick (0 = off). Not saved. */
+    this.introTicks = 0;
     this.reset();
   }
 
@@ -127,11 +129,11 @@ export class AutoArranger extends EventTarget {
   }
   /** True when `tick` starts a new phrase (not the very first one). */
   isBoundary(tick) {
-    return this._s.on && tick > 0 && tick % this.phraseTicks === 0;
+    return this._s.on && tick > 0 && tick >= this.introTicks && tick % this.phraseTicks === 0;
   }
   /** True on the first tick of a phrase's last bar: time to plan the next phrase (and show what's coming). */
   isPreview(tick) {
-    return this._s.on && tick + STEPS >= this.phraseTicks && (tick + STEPS) % this.phraseTicks === 0;
+    return this._s.on && this.isBoundary(tick + STEPS);
   }
 
   /**

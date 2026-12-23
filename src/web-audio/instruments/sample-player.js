@@ -42,6 +42,9 @@ function samplerNoteOptions(rootMidi, scaleName) {
  *   sampler.trigger(60, 0.5, 0.9, ctx.currentTime);   // melodic mode (C4)
  */
 export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
+  /** Muted for a while, it still plays silently: a loop or long sample keeps its place for the unmute. */
+  static PLAYS_WHILE_MUTED = true;
+
   /** Presets live in ../presets/sample-player.json (written by the dev preset store). */
   static PRESET_DATA = presetData;
   static PRESETS = presetMap(presetData);

@@ -138,7 +138,8 @@ Measured 2026-12-23 in desktop Chrome with [global/track-cost.js](../../src/web-
 - **Fix:** also unplug the wet path's *output* once its tail has ended (`PathOutput` and `StageBypass` in [stage-bypass.js](../../src/web-audio/fx/stage-bypass.js)). Ten chains now take ~3%.
 - **Trap:** AudioParam ramps on an unplugged node aren't processed. A `setTargetAtTime` queued while unplugged makes the next ramp start from an old value (Drive came in at full level for a moment), and `.value` reads back stale. While unplugged, `cancelScheduledValues(0)` and set `.value` directly (`glide()` does this), and keep getter values in JS.
 - To measure "without FX", take the chain out (`channel.setFx(null)`). Neutral settings still include its idle cost.
-- What to do about the rest (muted tracks, shared reverbs, heavy synths): [roadmap → Audio load: what's left](../exec-plans/roadmap.md#audio-load-whats-left-2026-12-23).
+- **Muted tracks** cost as much as audible ones until something unplugs them. Synths are cheap once they get no notes (FM 12% playing, 0.5% silent), so resting a channel means skipping its notes and unplugging its FX, not the instrument. Don't unplug a playing source: Chrome freezes it, so a loop loses its place and `onended` never fires (voices pile up).
+- What to do about the rest (shared reverbs, heavy synths): [roadmap → Audio load: what's left](../exec-plans/roadmap.md#audio-load-whats-left-2026-12-23).
 - An empty offline render also costs something (~2% here): subtract it.
 
 ## Web Audio API gotchas (quick list)

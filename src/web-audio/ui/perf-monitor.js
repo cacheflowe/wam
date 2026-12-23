@@ -274,7 +274,7 @@ export class WamPerfMonitor extends HTMLElement {
         <ul class="wpm-issues"></ul>
         <div class="wpm-tracks" hidden>
           <h6>Load by track</h6>
-          <button type="button" class="secondary outline" data-act="measure" title="Play each track by itself in the background (silently) and time it. Muted tracks cost the same as audible ones.">Measure</button>
+          <button type="button" class="secondary outline" data-act="measure" title="Play each track by itself in the background (silently) and time it. Muted tracks show what they cost when unmuted.">Measure</button>
           <div class="wpm-track-list"></div>
         </div>
         <div class="wpm-grid"></div>

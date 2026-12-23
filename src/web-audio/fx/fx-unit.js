@@ -25,7 +25,7 @@ import "../ui/slider.js";
 import "../ui/filter-sweep.js";
 import { injectThemeCSS } from "../ui/theme-css.js";
 import "../ui/instrument-source-picker.js";
-import { FxChain, FX_DEFAULTS } from "./fx-chain.js";
+import { FxChain, FX_DEFAULTS, FX_STAGE_IDS } from "./fx-chain.js";
 import { undoHistory } from "../global/undo-history.js";
 import { recordAction } from "../global/undo-recorder.js";
 import { injectControlsCSS, createSection, createCtrl, enumStack, flashPanel } from "../ui/controls-factory.js";
@@ -39,6 +39,7 @@ const EQ_GRAPH_FREQS = Float32Array.from({ length: 96 }, (_, i) => {
 
 const STAGE_DEFAULTS = {
   eq: {
+    eqBypass: 0,
     eqLowGain: 0,
     eqLowFreq: 120,
     eqMidGain: 0,
@@ -48,6 +49,7 @@ const STAGE_DEFAULTS = {
     eqHighFreq: 6000,
   },
   wah: {
+    wahBypass: 0,
     wahWet: 0,
     wahBaseFreq: 320,
     wahSensitivity: 0.65,
@@ -56,6 +58,7 @@ const STAGE_DEFAULTS = {
     wahRate: 1.5,
   },
   phaser: {
+    phaserBypass: 0,
     phaserWet: 0,
     phaserRate: 0.4,
     phaserDepth: 0.7,
@@ -64,6 +67,7 @@ const STAGE_DEFAULTS = {
     phaserSpread: 1,
   },
   tremolo: {
+    tremoloBypass: 0,
     tremoloDepth: 0,
     tremoloRate: 4,
     tremoloSync: 0,
@@ -72,6 +76,7 @@ const STAGE_DEFAULTS = {
     tremoloSpread: 0,
   },
   reverb: {
+    reverbBypass: 0,
     reverbWet: 0,
     reverbDecay: 2.5,
     reverbPreDelay: 0,
@@ -81,6 +86,7 @@ const STAGE_DEFAULTS = {
     reverbWidth: 1,
   },
   delay: {
+    delayBypass: 0,
     delayInterval: 0.75,
     delayFeedback: 0.35,
     delayMix: 0,
@@ -89,6 +95,7 @@ const STAGE_DEFAULTS = {
     delayPingPong: 0,
   },
   chorus: {
+    chorusBypass: 0,
     chorusVoices: 3,
     chorusRate: 0.8,
     chorusDepth: 0.5,
@@ -99,16 +106,19 @@ const STAGE_DEFAULTS = {
     chorusShape: 0,
   },
   filter: {
+    filterBypass: 0,
     filterSweep: 0,
     filterQ: 0.7,
   },
   drive: {
+    driveBypass: 0,
     driveMix: 0,
     driveAmount: 0.35,
     driveTone: 12000,
     driveMode: 0,
   },
   punch: {
+    punchBypass: 0,
     punchMix: 0,
     punchThreshold: -18,
     punchRatio: 4,
@@ -117,12 +127,14 @@ const STAGE_DEFAULTS = {
     punchMakeup: 0,
   },
   width: {
+    widthBypass: 0,
     widthAmount: 1,
     widthHaas: 0,
     widthMonoBass: 0,
     widthMonoFreq: 120,
   },
   sidechain: {
+    sidechainBypass: 0,
     compAmount: 0.7,
     compAttack: 10,
     compRelease: 200,
@@ -132,6 +144,7 @@ const STAGE_DEFAULTS = {
     compSourceId: null,
   },
   limiter: {
+    limiterBypass: 0,
     limiterEnabled: 0,
     limiterThreshold: -1.5,
     limiterDrive: 0,
@@ -398,6 +411,10 @@ export default class WebAudioFxUnit extends HTMLElement {
       if (this._sidechainPicker) this._sidechainPicker.value = "";
       this._compressor?.setSidechainSource(null);
     }
+    for (const id of FX_STAGE_IDS) {
+      const bypassVal = obj[`${id}Bypass`];
+      if (bypassVal != null) this.chain.setStageBypassed(id, bypassVal);
+    }
     if (syncVisibility) {
       this._syncStagesToEngaged();
     } else {
@@ -424,8 +441,39 @@ export default class WebAudioFxUnit extends HTMLElement {
     }
   }
 
-  /** True when the FX stage currently has a non-bypassed / active setting. */
-  isStageEngaged(id) {
+  /** True when FX stage `id` is bypassed (settings preserved, audio routed around it). */
+  isStageBypassed(id) {
+    return !!this.chain?.isStageBypassed(id);
+  }
+
+  /** Bypass or re-enable a single FX stage (preserving all knobs; optionally recording undo). */
+  setStageBypassed(id, bypassed, { recordUndo = false, emit = true } = {}) {
+    if (!this.chain) return;
+    const prev = this.isStageBypassed(id);
+    const next = bypassed === true || Number(bypassed) >= 0.5;
+    if (next === prev && recordUndo) return;
+    const apply = (val) => {
+      this.chain?.setStageBypassed(id, val);
+      if (id === "sidechain" && val && this._grFill) this._grFill.style.width = "0%";
+      this._syncStageIndicators();
+      if (emit) this.dispatchEvent(new CustomEvent("controls-change", { bubbles: true }));
+    };
+    apply(next);
+    const entry = this._stages.get(id);
+    if (recordUndo && entry) {
+      recordAction({
+        label: `Bypass ${entry.label}`,
+        display: next ? "Bypassed" : "Active",
+        beforeDisplay: next ? "Active" : "Bypassed",
+        undo: () => apply(prev),
+        redo: () => apply(next),
+        valid: () => this.isConnected,
+      });
+    }
+  }
+
+  /** True when the FX stage currently has a non-neutral / active setting (ignoring bypass). */
+  _hasStageActivity(id) {
     switch (id) {
       case "eq":
         return (
@@ -464,6 +512,11 @@ export default class WebAudioFxUnit extends HTMLElement {
       default:
         return false;
     }
+  }
+
+  /** True when the FX stage currently has a non-bypassed / active setting. */
+  isStageEngaged(id) {
+    return !this.isStageBypassed(id) && this._hasStageActivity(id);
   }
 
   isStageOpen(id) {
@@ -549,8 +602,8 @@ export default class WebAudioFxUnit extends HTMLElement {
   /** Reset all FX stages back to neutral/dry defaults (optionally recording an undo entry). */
   resetFx({ recordUndo = false } = {}) {
     if (!this.chain) return;
-    const anyEngaged = [...this._stages.keys()].some((id) => this.isStageEngaged(id));
-    if (recordUndo && !anyEngaged) return;
+    const anyDirty = [...this._stages.keys()].some((id) => this.isStageDirty(id));
+    if (recordUndo && !anyDirty) return;
     const before = this.chain.toFullJSON();
     const src = this._sidechainPicker?.value;
     if (src) before.compSourceId = src;
@@ -585,10 +638,17 @@ export default class WebAudioFxUnit extends HTMLElement {
 
   _syncStageIndicators() {
     for (const [id, entry] of this._stages) {
+      const bypassed = this.isStageBypassed(id);
       const engaged = this.isStageEngaged(id);
       entry.btn.toggleAttribute("data-engaged", engaged);
+      entry.btn.toggleAttribute("data-bypassed", bypassed);
       entry.btn.toggleAttribute("data-open", !entry.el.hidden);
       entry.btn.setAttribute("aria-expanded", String(!entry.el.hidden));
+      entry.el.toggleAttribute("data-bypassed", bypassed);
+      if (entry.bypassBtn) {
+        entry.bypassBtn.toggleAttribute("data-active", bypassed);
+        entry.bypassBtn.setAttribute("aria-pressed", String(bypassed));
+      }
       if (entry.resetBtn) entry.resetBtn.disabled = !this.isStageDirty(id);
     }
     this._syncFxAllBtn();
@@ -629,6 +689,7 @@ export default class WebAudioFxUnit extends HTMLElement {
       el.setAttribute("data-fx-section", "");
       el.setAttribute("data-fx-stage", id);
       const titleRow = el.querySelector(".wam-title");
+      let bypassBtn = null;
       let resetBtn = null;
       if (titleRow) {
         titleRow.textContent = "";
@@ -636,6 +697,18 @@ export default class WebAudioFxUnit extends HTMLElement {
         const titleText = document.createElement("span");
         titleText.className = "wam-title-text";
         titleText.textContent = label;
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "wam-fx-stage-actions";
+        bypassBtn = document.createElement("button");
+        bypassBtn.type = "button";
+        bypassBtn.className = "wam-toggle-btn wam-title-toggle wam-fx-stage-bypass";
+        bypassBtn.setAttribute("data-fx-bypass", id);
+        bypassBtn.setAttribute("aria-pressed", "false");
+        bypassBtn.textContent = "Bypass";
+        bypassBtn.title = `Bypass ${label} (preserves settings; undoable)`;
+        bypassBtn.addEventListener("click", () =>
+          this.setStageBypassed(id, !this.isStageBypassed(id), { recordUndo: true }),
+        );
         resetBtn = document.createElement("button");
         resetBtn.type = "button";
         resetBtn.className = "wam-toggle-btn wam-title-toggle wam-fx-stage-reset";
@@ -644,7 +717,8 @@ export default class WebAudioFxUnit extends HTMLElement {
         resetBtn.title = `Reset ${label} to default (undoable)`;
         resetBtn.disabled = true;
         resetBtn.addEventListener("click", () => this.resetStage(id, { recordUndo: true }));
-        titleRow.append(titleText, resetBtn);
+        actionsWrap.append(bypassBtn, resetBtn);
+        titleRow.append(titleText, actionsWrap);
       }
       if (allowed) {
         const btn = document.createElement("button");
@@ -658,7 +732,7 @@ export default class WebAudioFxUnit extends HTMLElement {
           this.dispatchEvent(new CustomEvent("fx-layout-change", { bubbles: true }));
         });
         barCtrls.appendChild(btn);
-        this._stages.set(id, { el, btn, label, resetBtn });
+        this._stages.set(id, { el, btn, label, bypassBtn, resetBtn });
       }
       return { el, controls, allowed };
     };
@@ -1109,7 +1183,9 @@ export default class WebAudioFxUnit extends HTMLElement {
       mountStage(scEl, true);
 
       this._compressor.onReduction = (gr) => {
-        if (this._grFill) this._grFill.style.width = `${Math.min(100, gr * 100)}%`;
+        if (this._grFill) {
+          this._grFill.style.width = this.isStageBypassed("sidechain") ? "0%" : `${Math.min(100, gr * 100)}%`;
+        }
       };
       this._sidechainPicker.addEventListener("source-change", (e) => {
         this._compressor?.setSidechainSource(e.detail.tapNode);
@@ -1400,11 +1476,38 @@ export default class WebAudioFxUnit extends HTMLElement {
         color: var(--fx-accent, var(--wam-accent-default, #0f0));
         background: color-mix(in srgb, var(--fx-accent, var(--wam-accent-default, #0f0)) 14%, var(--wam-bg-panel, #111));
       }
+      wam-fx-unit .wam-fx-pill[data-bypassed]::before {
+        background: transparent;
+        border: 1.5px solid #e59a24;
+        box-sizing: border-box;
+      }
       wam-fx-unit .wam-fx-pill-all::before {
         display: none;
       }
       wam-fx-unit .wam-fx-pill-all:not([data-open]) {
         border-style: dashed;
+      }
+      wam-fx-unit .wam-fx-stage-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+      }
+      wam-fx-unit .wam-fx-stage-bypass[data-active] {
+        background: color-mix(in srgb, #e59a24 22%, transparent);
+        color: #f5b942;
+        border-color: #e59a24;
+      }
+      @media (hover: hover) {
+        wam-fx-unit .wam-fx-stage-bypass[data-active]:hover {
+          background: color-mix(in srgb, #e59a24 32%, transparent);
+        }
+      }
+      wam-fx-unit .wam-section[data-fx-stage][data-bypassed] {
+        border-style: dashed;
+      }
+      wam-fx-unit .wam-section[data-fx-stage][data-bypassed] > .wam-section-controls {
+        opacity: 0.45;
       }
       wam-fx-unit .wam-fx-stage-reset:disabled {
         opacity: 0.3;

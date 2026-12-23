@@ -5,7 +5,9 @@
  *   #playground-app&song=<id>   a bundled song, unchanged   (short)
  *   #playground-app&z=<b64>     any session, deflate-compressed JSON
  *   #playground-app&s=<b64>     any session, plain JSON (legacy links + browsers without CompressionStream)
- * Any of them can add &mode=song: Play runs the scene list from the top (Song mode).
+ * Any of them can add:
+ *   &mode=song                  Play runs the scene list from the top (Song mode)
+ *   &mode=auto&auto=<settings>  the song plays through once, then Auto-arrange takes over
  *
  * Opening a link shows a full-screen ▶ overlay (the browser needs a tap before
  * audio can play anyway). On small screens a floating play/stop button stays
@@ -52,14 +54,26 @@ export async function encodeState(state) {
   return `s=${bytesToB64url(bytes)}`;
 }
 
+/** Auto-arrange settings as a hash param: "auto=<bars>-<density %>-<energy curve 0|1>-<seed>". */
+export function encodeAuto({ bars, density, energyCurve, seed }) {
+  return `auto=${bars}-${Math.round(density * 100)}-${energyCurve ? 1 : 0}-${seed}`;
+}
+
+/** Settings from an `auto=` value (for AutoArranger.fromJSON). Missing / malformed → just on, with defaults. */
+function decodeAuto(value) {
+  const m = /^(\d+)-(\d+)-([01])-(\d+)$/.exec(value ?? "");
+  return m ? { on: true, bars: +m[1], density: +m[2] / 100, energyCurve: m[3] === "1", seed: +m[4] } : { on: true };
+}
+
 /**
  * Read a share link from a location hash.
- * @returns {Promise<{ songId: string, songMode?: true } | { state: object, songMode?: true } | null>}
+ * @returns {Promise<({ songId: string } | { state: object }) & { songMode?: true, auto?: object } | null>}
  */
 export async function parseShareHash(hash) {
   const parts = String(hash ?? "").replace(/^#/, "").replace("%26", "&").split("&");
   const get = (k) => parts.find((p) => p.startsWith(`${k}=`))?.slice(k.length + 1);
-  const mode = get("mode") === "song" ? { songMode: true } : {};
+  const m = get("mode");
+  const mode = m === "song" ? { songMode: true } : m === "auto" ? { auto: decodeAuto(get("auto")) } : {};
   const id = get("song");
   if (id) return { songId: decodeURIComponent(id), ...mode };
   const z = get("z");
@@ -82,7 +96,7 @@ export async function parseShareHash(hash) {
 }
 
 /** Hash params that belong to a share link (stripped from the URL after loading). */
-export const SHARE_KEYS = ["song", "z", "s", "mode"];
+export const SHARE_KEYS = ["song", "z", "s", "mode", "auto"];
 
 /**
  * Hand a link to the platform: native share sheet where there is one (phones),

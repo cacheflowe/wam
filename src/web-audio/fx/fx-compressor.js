@@ -13,6 +13,8 @@
  * Standard effect interface: `get input()`, `connect(node)`.
  */
 
+import { holdTap, releaseTap } from "../global/channel.js";
+
 const loadedWorkletCtxs = new WeakMap();
 
 export default class WebAudioFxCompressor {
@@ -152,6 +154,9 @@ export default class WebAudioFxCompressor {
         // already disconnected
       }
     }
+    // The source must keep running while it's muted.
+    holdTap(tapNode);
+    releaseTap(this._sidechainTap);
     this._sidechainTap = tapNode ?? null;
     if (!this._sidechainTap) {
       this._revertToBypass();
@@ -197,6 +202,7 @@ export default class WebAudioFxCompressor {
     if (this._sidechainTap && this._node) {
       try { this._sidechainTap.disconnect(this._node, 0, 1); } catch {}
     }
+    releaseTap(this._sidechainTap);
     this._sidechainTap = null;
     this._onReduction = null;
     if (this._node) {

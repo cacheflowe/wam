@@ -905,6 +905,12 @@ export class WebAudioControlsBase extends HTMLElement {
   _setupRouting(instrument, ctx, strip, waveform, color) {
     const ch = this._channel;
     ch.setFx(this._fxUnit?.chain ?? null);
+    // Muted for a while: LFOs and step locks let go (their FX get unplugged); on wake, pick up what's playing.
+    ch.onRest = (resting) => {
+      if (!resting) return this._skippedNotes.resume(ctx.currentTime);
+      this._fxUnit?.chain?.clearStepLocks?.();
+      this._releaseMods?.();
+    };
     ch.attach(instrument);
     // Aliases kept for existing readers (bus taps, analysis bus, connect()).
     this._preFader = ch.preFader; // post-FX, pre-volume/mute — bus sends tap here
@@ -934,6 +940,11 @@ export class WebAudioControlsBase extends HTMLElement {
   /** Post-FX, pre-volume tap point. Connect bus sends here so muting doesn't kill the tap. */
   get preFaderOutput() {
     return this._preFader;
+  }
+
+  /** A bus tap (post-FX, pre-volume) that keeps this track running while something listens to it, muted or not. */
+  createTap() {
+    return this._channel.createTap();
   }
 
   /** Show/hide one section and sync its toggle button's active state. */

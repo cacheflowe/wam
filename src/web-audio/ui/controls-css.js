@@ -671,11 +671,13 @@ export function injectControlsCSS() {
       flex-wrap: wrap; padding: 2px 8px; gap: 2px 6px; min-height: 28px;
       border-left: 3px solid var(--slider-accent, #0f0);
     }
-    /* Header row = name · viz · jam · mute/solo · nav, the same collapsed and open.
+    /* Header row = name · nav (open only) · viz · jam · mute/solo, so the right-side
+       performance controls stay aligned across open and collapsed tracks.
        The extra row (vol/pan, ▲▼, copy, ✕) wraps below and only shows when open. */
     .wam-channel-strip[data-instrument-strip] > :not(.wam-strip-extra-group) { flex-shrink: 0; }
     .wam-channel-strip[data-instrument-strip] > .wam-strip-name-group { flex-shrink: 1; }
     .wam-strip-extra-group {
+      order: 6;
       display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0;
       padding: 2px 0 1px; border-top: 1px solid var(--wam-border-divider, #1d1d1d);
     }
@@ -688,7 +690,7 @@ export function injectControlsCSS() {
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-rename-btn { display: none; }
     /* Section toggles (Ctrl / FX / Seq / Scope) only show on the open track; click the title to open one. */
     [data-collapsed] > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { display: none; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-name-group { order: 0; flex: 1 1 80px; width: auto; min-width: 56px; padding-bottom: 0; gap: 4px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-name { font-size: 0.76rem; letter-spacing: 0.06em; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wam-focused > .wam-channel-strip[data-instrument-strip] .wam-strip-name { opacity: 1; font-weight: 600; }
     .wam-strip-type {
@@ -707,9 +709,9 @@ export function injectControlsCSS() {
       font-size: 0.72rem; background: #0c0c12; color: #fff; border: 1px solid var(--slider-accent, #0f0); border-radius: 3px;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-chevron { font-size: 0.8rem; }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { flex: 0 0 54px; width: 54px; max-width: 54px; min-width: 0; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group { order: 2; flex: 0 0 54px; width: 54px; max-width: 54px; min-width: 0; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-viz-group wam-waveform { height: var(--wam-btn-h-xs, 20px); }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { flex: 0 0 74px; width: 74px; gap: 3px; overflow: hidden; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group { order: 3; flex: 0 0 74px; width: 74px; gap: 3px; overflow: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group:empty { display: flex; visibility: hidden; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group .wam-jam-btn {
       flex: 1 1 0; width: 0; min-width: 0; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px;
@@ -719,7 +721,7 @@ export function injectControlsCSS() {
     .wam-channel-strip[data-instrument-strip] .wam-strip-jam-group[data-jam-slots="4"] .wam-jam-btn {
       padding: 0; font-size: 0.6rem; letter-spacing: 0;
     }
-    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { flex: 0 0 auto; min-width: max-content; gap: 6px; }
+    .wam-channel-strip[data-instrument-strip] .wam-strip-mix-group { order: 4; flex: 0 0 auto; min-width: max-content; gap: 6px; }
     .wam-channel-strip[data-instrument-strip] .wam-strip-level-group wam-slider {
       height: var(--wam-btn-h-xs, 20px); min-width: 68px;
     }
@@ -731,7 +733,7 @@ export function injectControlsCSS() {
       min-width: 38px; height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 5px; font-size: 0.64rem; text-align: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
-      flex: 0 0 232px; min-width: 232px; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
+      order: 1; flex: 0 0 auto; min-width: 0; gap: 3px; margin-left: 0; justify-content: flex-end; align-items: center;
     }
     .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group .wam-toggle-btn {
       height: var(--wam-btn-h-xs, 20px); min-height: var(--wam-btn-h-xs, 20px); padding: 0 6px; font-size: 0.64rem;
@@ -782,8 +784,13 @@ export function injectControlsCSS() {
         font-size: 0.76em;
       }
       :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] { flex-wrap: wrap; }
-      :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; margin-left: auto; }
+      :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group { width: auto; flex: 0 0 auto; }
       .wam-strip-nav-group .wam-toggle-btn[data-placeholder] { display: none; }
+    }
+    @media (max-width: 640px) {
+      :not([data-collapsed]) > .wam-channel-strip[data-instrument-strip] .wam-strip-nav-group {
+        order: 5; flex: 1 0 100%; justify-content: flex-end;
+      }
     }
     /* ---- Expanded / collapsed ---- */
     /* Sections are hidden via data-hidden (setAllPanels). data-collapsed only

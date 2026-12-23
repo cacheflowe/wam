@@ -118,6 +118,9 @@ function injectLooperCSS() {
  *   looper.trigger(globalStep, bpm, time);
  */
 export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
+  /** Muted for a while, it still plays silently: a loop or long sample keeps its place for the unmute. */
+  static PLAYS_WHILE_MUTED = true;
+
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
    * UI, serialization, randomize/mutate, and hardware mapping.

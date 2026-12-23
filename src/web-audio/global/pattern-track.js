@@ -260,6 +260,11 @@ export class PatternTrack {
     return patternLength(this.patterns);
   }
 
+  /** Ticks for one pass of the whole chain (density included). */
+  get loopTicks() {
+    return cycleLength(this.speed, this.steps) * Math.max(1, this.params?.playEvery | 0) * this.activeChain.length;
+  }
+
   position(tick) {
     return trackPosition(this.localTick(tick), { ...this.params, speed: this.speed, steps: this.steps, chainLength: this.activeChain.length });
   }

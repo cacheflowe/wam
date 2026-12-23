@@ -307,6 +307,11 @@ export class Playback {
   get sceneSilent() {
     return !!this._track?.silent;
   }
+
+  /** Ticks for one pass of this track's pattern chain (0 = no sequencer). */
+  get loopTicks() {
+    return this._track?.loopTicks ?? 0;
+  }
   /** Bring a scene-silenced track back in (live override or leaving scene mode). */
   clearSceneSilent() {
     if (!this._track?.silent) return false;
@@ -413,7 +418,7 @@ export class Playback {
       this._seqPanel.seq.setActiveStep(index);
       const s = this._instrument.steps[index];
       if (s) {
-        this._fxUnit?.chain?.applyStepLocks?.(s, time, stepDurationSec);
+        if (!this._channel?.resting) this._fxUnit?.chain?.applyStepLocks?.(s, time, stepDurationSec);
         this._instrument.triggerSequenceStep(index, s, time, stepDurationSec);
       }
       return;
@@ -425,7 +430,7 @@ export class Playback {
     this._syncTrack();
     const tick = this.clock?.current ? this.clock.current.tick : this._tick;
     this._tick++;
-    this._mods?.tick(tick, time, stepDurationSec); // track LFOs (controls/mods.js)
+    if (!this._channel?.resting) this._mods?.tick(tick, time, stepDurationSec); // track LFOs (controls/mods.js)
     const result = this._track.tick(tick, time, stepDurationSec);
     if (result.launched) this._onPatternLaunched(result.launched);
 
@@ -446,7 +451,7 @@ export class Playback {
   }
   /** Execute one PatternTrack slot; returns true if the instrument fired. */
   _runStepSlot(slot, _result) {
-    this._fxUnit?.chain?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
+    if (!this._channel?.resting) this._fxUnit?.chain?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
     if (!slot.fires) {
       if (slot.silentFire) {
         this._silentTrigger = true;

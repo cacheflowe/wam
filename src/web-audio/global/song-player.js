@@ -130,13 +130,18 @@ export class SongPlayer {
     const fx = def.noFx ? null : new FxChain(ctx, { bpm: transport.bpm ?? 120, ...(def.fx ?? {}) });
     fx?.fromJSON(state.fx);
     const channel = new Channel(ctx, { volume: state.params?.volume ?? 1, pan: state.pan ?? 0, fx });
-    channel.muted = !!state.muted;
     channel.attach(instrument);
     channel.connect(this.masterGain);
 
     const targets = lfoTargets({ channel, instrument, chain: fx });
     const mods = new TrackLfos({ targets: () => targets });
     mods.fromJSON(state.mods);
+    channel.onRest = (resting) => {
+      if (!resting) return;
+      fx?.clearStepLocks();
+      mods.release();
+    };
+    channel.muted = !!state.muted;
 
     const patterns = state.patterns ?? (state.steps ? { A: { steps: state.steps } } : { A: { steps: [] } });
     if ("loopBars" in instrument) {
@@ -224,12 +229,12 @@ export class SongPlayer {
     for (const tr of this.tracks) {
       perfMonitor.withOwner(tr.title, () => {
         tr.instrument.onTick(step);
-        tr.mods.tick(tick, time, dur);
+        if (!tr.channel.resting) tr.mods.tick(tick, time, dur);
         if (!tr.def.sequenced) return tr.instrument.trigger(tick, this.bpm, time); // loops follow the clock
         const r = tr.track.tick(tick, time, dur);
         for (const slot of r.slots) {
-          tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
-          if (!slot.fires) continue;
+          if (!tr.channel.resting) tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
+          if (!slot.fires || tr.channel.skipsNotes(tr.instrument)) continue;
           tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
           tr.mods.noteOn(slot.time); // restarts LFOs set to retrigger
         }

@@ -33,13 +33,14 @@ Everything uses the routing protocol `connect(node) { out.connect(node.input ?? 
 3. **Wire it into `FxChain`** (all in [fx-chain.js](src/web-audio/fx/fx-chain.js)):
    - construct it from `options.<flatName> ?? default` in the constructor;
    - splice it into the serial `connect` chain at the right point;
+   - add it to `STAGE_SPECS` (serial chain order) and add its `<stageId>Bypass: 0` default to `FX_DEFAULTS` and `toFullJSON()` so per-stage lazy `StageBypass` works automatically;
    - add a `case` for every flat param name in `set(param, value)`. Names are prefixed per stage (`reverbWet`, `delayInterval`, `compThreshold`). Values arrive as numbers, so map enums to indices (see `chorusShape` / `CHORUS_SHAPES`);
    - add every param to `toJSON()` with a `?? default`.
    - If you rename or retype a param, translate the old value in `FxChain.normalize()` so old songs still load.
    - Clean up in `destroy()` if the effect holds worklets, timers or listeners.
 4. **UI in `<wam-fx-unit>`** ([fx-unit.js](src/web-audio/fx/fx-unit.js) `_buildUI`):
-   - make a section with `mkFxSection(label, stageId)` (adds `data-fx-section` and `data-fx-stage="<stageId>"`);
-   - register `<stageId>` in the collapsible `.wam-fx-bar` pill list and implement its `isStageEngaged(id)` check (idle stages start hidden by default and show an indicator dot when non-bypassed; engaged stages auto-open in `_buildUI()` and `fromJSON()`, and toggling pills dispatches `"fx-layout-change"` so `SectionMasonry` re-packs);
+   - make a section with `mkFxSection(label, stageId)` (adds `data-fx-section`, `data-fx-stage="<stageId>"`, and the header `Bypass` + `Reset` buttons);
+   - register `<stageId>` in `STAGE_DEFAULTS` (with `<stageId>Bypass: 0`) and in the collapsible `.wam-fx-bar` pill list, and implement its `_hasStageActivity(id)` check (`isStageEngaged(id)` combines that with `!isStageBypassed(id)`); idle stages start hidden by default and show an indicator dot when non-bypassed (amber ring when bypassed), engaged stages auto-open in `_buildUI()` and `fromJSON()`, and toggling pills dispatches `"fx-layout-change"` so `SectionMasonry` re-packs;
    - add knobs with `this._addSlider(param, label, min, max, step, value, { tooltip, scale })`; every knob needs a tooltip;
    - **add a `restore("<param>", obj.<param>)` line in `fromJSON()`**. Without it the chain loads the value, but the knob stays where it was.
 

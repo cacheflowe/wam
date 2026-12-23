@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import "../src/app/playground.js";
-import { songId, encodeState, parseShareHash } from "../src/app/playground-share.js";
+import { Events } from "../src/web-audio/global/events.js";
+import { songId, encodeState, encodeAuto, parseShareHash } from "../src/app/playground-share.js";
 
 const state = { v: 1, songName: "Wobbler ∿ 🎛", transport: { bpm: 128 }, instruments: [{ type: "acid", steps: Array(16).fill({ active: true }) }] };
 
@@ -41,6 +42,12 @@ describe("playground share links", () => {
     expect(await parseShareHash("#playground-app&song=x&mode=song")).toEqual({ songId: "x", songMode: true });
     expect(await parseShareHash(`#playground-app&${await encodeState(state)}&mode=song`)).toEqual({ state, songMode: true });
     expect(await parseShareHash("#playground-app&mode=song")).toBeNull();
+  });
+
+  it("&mode=auto carries the Auto settings; bad ones fall back to defaults", async () => {
+    const s = { bars: 8, density: 0.7, energyCurve: true, seed: 123 };
+    expect(await parseShareHash(`#playground-app&song=x&mode=auto&${encodeAuto(s)}`)).toEqual({ songId: "x", auto: { on: true, ...s } });
+    expect(await parseShareHash("#playground-app&song=x&mode=auto&auto=<b>")).toEqual({ songId: "x", auto: { on: true } });
   });
 
   it("no share params → null", async () => {
@@ -126,6 +133,43 @@ describe("shared song intro screen", () => {
       close(app);
     }
   });
+
+  it("an Auto link plays every unmuted track through the longest loop, then arranges; Play again repeats that", async () => {
+    const steps = Array.from({ length: 16 }, (_, i) => ({ active: i % 8 === 0 }));
+    const ids = ["kick", "snare", "hihat", "acid", "pad", "mono"];
+    const instruments = ids.map((id, i) => ({
+      id,
+      instanceId: i + 1,
+      state: { patterns: { A: { steps } }, chain: i === 3 ? [0, 0, 0, 0, 0] : [0], muted: i === 5 }, // longest loop: 5 bars
+    }));
+    const session = await encodeState({ v: 1, songName: "Auto Song", instruments });
+    const auto = encodeAuto({ bars: 2, density: 0.3, energyCurve: false, seed: 99 });
+    const { app } = await open(`#playground-app&${session}&mode=auto&${auto}`);
+    try {
+      expect(app._autoArr).toMatchObject({ on: true, bars: 2, density: 0.3, seed: 99 });
+      const silent = () => app._instruments.filter((e) => e.ctrl.sceneSilent).length;
+      for (let pass = 0; pass < 2; pass++) {
+        app._transportEl.dispatchEvent(new CustomEvent(Events.TRANSPORT_PLAY));
+        app._clock.rewind();
+        expect(app._autoArr.introTicks).toBe(5 * 16);
+        for (let t = 0; t < 6 * 16; t++) app._clock.advance(t * 0.01);
+        expect(silent()).toBe(0); // the 5-bar pass, up to the next 2-bar boundary
+        for (let t = 6 * 16; t < 14 * 16; t++) app._clock.advance(t * 0.01);
+        expect(silent()).toBeGreaterThan(0);
+      }
+      expect(app._instruments[5].ctrl.muted).toBe(true);
+
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText }, share: undefined }));
+      await app._share();
+      expect(writeText.mock.calls[0][0].endsWith(`&mode=auto&${auto}`)).toBe(true);
+      app.setAutoArrange(false);
+      app.setAutoArrange(true);
+      expect(app._autoIntro).toBe(false);
+    } finally {
+      close(app);
+    }
+  }, 20000);
 
   it("without the flag, or without scenes, a link opens in Free mode", async () => {
     for (const [s, flag] of [[scenes, ""], [undefined, "&mode=song"]]) {

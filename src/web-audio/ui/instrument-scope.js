@@ -284,6 +284,8 @@ export default class WebAudioInstrumentScope extends HTMLElement {
     an.fftSize = FFT_SIZE;
     an.smoothingTimeConstant = 0.75;
     node.connect(an);
+    ch.hold?.(); // a muted track keeps drawing while its scope is open
+    this._held = ch;
     this._an = an;
     this._tapNode = node;
     this._time = new Float32Array(an.fftSize);
@@ -296,6 +298,8 @@ export default class WebAudioInstrumentScope extends HTMLElement {
     try {
       this._tapNode?.disconnect(this._an);
     } catch {}
+    this._held?.release?.();
+    this._held = null;
     this._an = null;
     this._tapNode = null;
   }

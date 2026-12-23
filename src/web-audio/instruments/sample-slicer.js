@@ -146,6 +146,9 @@ function injectSlicerCSS() {
  * continuing through the rest of the loop.
  */
 export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
+  /** Muted for a while, it still plays silently: a loop or long sample keeps its place for the unmute. */
+  static PLAYS_WHILE_MUTED = true;
+
   static BASE_MIDI = SLICER_BASE_MIDI;
   static PRESET_DATA = presetData;
   static PRESETS = presetMap(presetData);

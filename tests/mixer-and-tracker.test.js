@@ -74,6 +74,16 @@ describe("Draggable LCXL Hardware Map, Dedicated <wam-mixer> & Interactive <wam-
     expect(mixer.querySelector(".wam-mix-name").textContent).toBe("Lead 303");
     expect(mixer.querySelector(".wam-mix-sub").textContent).toBe("Acid");
 
+    // Channels with and without custom names keep identical fixed text-row heights
+    const [namedStrip, unnamedStrip] = mixer.querySelectorAll(".wam-mix-strip");
+    for (const sel of [".wam-mix-name", ".wam-mix-sub", ".wam-mix-val"]) {
+      const a = getComputedStyle(namedStrip.querySelector(sel));
+      const b = getComputedStyle(unnamedStrip.querySelector(sel));
+      expect(a.height, `${sel} height fixed`).not.toBe("auto");
+      expect(a.height, `${sel} height match`).toBe(b.height);
+      expect(a.lineHeight, `${sel} lineHeight match`).toBe(b.lineHeight);
+    }
+
     // Click +15% All-Tracks Trim button
     const up15 = mixer.querySelector('[data-trim-factor="1.15"]');
     up15.click();

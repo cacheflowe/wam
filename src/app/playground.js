@@ -65,7 +65,7 @@ import "../web-audio/ui/media-editor.js";
 import "../web-audio/ui/mic-recorder.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "../web-audio/ui/confirm-popover.js";
-import { songId, encodeState, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
+import { songId, encodeState, encodeAuto, parseShareHash, shareLink, showPlayOverlay, mountPlayFab, toast } from "./playground-share.js";
 
 const SHOW_PLAY_FAB = false;
 import "../web-audio/ui/midi-monitor.js";
@@ -197,6 +197,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Auto-arrange: tracks come and go every phrase (global/auto-arrange.js). Screen-only.
     this._autoArr = new AutoArranger();
     this._autoPending = null;
+    this._autoIntro = false; // shared Auto link: play the song through once before Auto changes anything
     this._autoArr.addEventListener("change", (e) => {
       if (!this._isLoadingState && e.detail.key !== "on") this._debouncedSave?.();
       this._syncAutoArrangeUI();
@@ -2591,6 +2592,8 @@ export default class PlaygroundApp extends HTMLElement {
   setAutoArrange(on, { restore = true, reason = null } = {}) {
     const aa = this._autoArr;
     if (!!on === aa.on) return aa.on;
+    this._autoIntro = false;
+    aa.introTicks = 0;
     if (on) {
       const bank = this._scenes;
       if (bank.currentId || bank.pending || bank.song) bank.exit();
@@ -2731,9 +2734,16 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
+  /** One pass of the longest unmuted track's pattern chain, in ticks. */
+  _longestLoopTicks() {
+    return Math.max(0, ...this._slotEntries().map((e) => (e.ctrl.muted ? 0 : (e.ctrl.loopTicks ?? 0))));
+  }
+
   /** Song load: Auto settings come from the song (off when it has none). */
   _loadAutoArrange(json) {
     this._autoArr.fromJSON(json);
+    this._autoIntro = false;
+    this._autoArr.introTicks = 0;
     this._autoPending = null;
     this._clearAutoNext();
     this._syncAutoArrangeUI();
@@ -2990,6 +3000,7 @@ export default class PlaygroundApp extends HTMLElement {
       // Auto-arrange restarts its phrase count (same seed → same arrangement) with every track in.
       if (this._autoArr.on) {
         this._autoArr.reset();
+        this._autoArr.introTicks = this._autoIntro ? this._longestLoopTicks() : 0;
         this._autoPending = null;
         this._setAllAutoIn();
       }
@@ -3155,8 +3166,7 @@ export default class PlaygroundApp extends HTMLElement {
     // Tap node for cross-instrument routing (vocoder carrier, sidechain key, etc.)
     const isBusSource = def.id !== "vocoder";
     if (isBusSource) {
-      const tapNode = this._ctx.createGain();
-      ctrl.preFaderOutput.connect(tapNode); // pre-fader tap: post-FX, bypasses mute/volume
+      const tapNode = ctrl.createTap(); // pre-fader tap: post-FX, bypasses mute/volume
       entry.tapNode = tapNode;
       this._instrumentBus.set(instanceId, { label: `${def.label} (${instanceId + 1})`, tapNode, ctrl });
       if (!this._isLoadingState) this._dispatchBusUpdate();
@@ -4238,18 +4248,20 @@ export default class PlaygroundApp extends HTMLElement {
   /**
    * Share this song: an unchanged bundled song gets a short "&song=<id>" link,
    * anything else the whole session (compressed). Phones get the native share
-   * sheet; elsewhere the link is copied. With Song mode on, the link opens in
-   * Song mode too. See playground-share.js.
+   * sheet; elsewhere the link is copied. With Song mode or Auto on, the link
+   * opens that way too. See playground-share.js.
    */
   async _share() {
     const name = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
     const bundled = name && sampleSongById(songId(name));
     const param = bundled ? `song=${bundled.slug || songId(name)}` : await encodeState(this._getState());
-    const songMode = !!this._scenes.song;
-    const url = `${location.origin}${location.pathname}#playground-app&${param}${songMode ? "&mode=song" : ""}`;
+    const mode = this._scenes.song ? "song" : this._autoArr.on ? "auto" : null;
+    const modeParam = mode === "song" ? "&mode=song" : mode === "auto" ? `&mode=auto&${encodeAuto(this._autoArr)}` : "";
+    const url = `${location.origin}${location.pathname}#playground-app&${param}${modeParam}`;
     const result = await shareLink({ url, title: name ? `${name} — WAM` : "A song made in WAM" });
     if (result === "copied") {
-      toast((bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song") + (songMode ? " (opens in Song mode)" : ""));
+      const opens = { song: " (opens in Song mode)", auto: " (opens with Auto on)" }[mode] ?? "";
+      toast((bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song") + opens);
     }
   }
 
@@ -4359,6 +4371,10 @@ export default class PlaygroundApp extends HTMLElement {
         // Any Play button now starts the scene list; a listener isn't asked to press Next.
         if (this._autoArr.on) this.setAutoArrange(false, { restore: false });
         this._scenes.armSong(null, 0, { ignoreHold: true });
+      } else if (fromURL && shared.auto) {
+        this._loadAutoArrange(shared.auto);
+        this._autoIntro = true;
+        this._setAllAutoIn();
       }
       overlay?.ready();
       this._autosave.afterStartup();

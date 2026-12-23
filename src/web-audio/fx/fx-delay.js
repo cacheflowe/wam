@@ -112,6 +112,11 @@ export default class WebAudioFxDelay {
     this.wet = options.wet ?? 0.2;
   }
 
+  /** Seconds the wet path rings once its input is cut (0 while it's unplugged). */
+  tailSeconds() {
+    return this._wetOut.plugged ? this._tailSeconds() : 0;
+  }
+
   /** How long the echoes take to fade below -80 dB. */
   _tailSeconds() {
     const repeats = this._feedbackVal > 0 ? Math.log(1e-4) / Math.log(this._feedbackVal) : 0;

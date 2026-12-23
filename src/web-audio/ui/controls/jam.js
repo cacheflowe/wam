@@ -9,6 +9,7 @@
 import { InputLearnMixin, INPUT_LEARN_GESTURES_ENABLED, isUnlearnableBinding } from "../input-learn.js";
 import { bindingsEqual, formatBinding } from "../../input/input-bindings.js";
 import { describeTrigger } from "../../global/note-event.js";
+import { SkippedNotes } from "../../global/skipped-notes.js";
 import { Events } from "../../global/events.js";
 import { playUiSound } from "../ui-sounds.js";
 import { getJamMode } from "../../global/jam-mode.js";
@@ -125,6 +126,7 @@ export class JamControls {
   _wrapTrigger(instrument) {
     const self = this;
     let depth = 0;
+    this._skippedNotes = new SkippedNotes(instrument);
     for (const method of ["trigger", "triggerDrum"]) {
       const orig = instrument[method];
       if (typeof orig === "function") {
@@ -136,6 +138,17 @@ export class JamControls {
             // muted, scene-silent, or another is soloed. Non-bubbling: listeners attach here.
             if (note) self.dispatchEvent(new CustomEvent(Events.NOTE_OUT, { detail: note }));
             if (self._silentTrigger) return;
+            if (self._channel?.skipsNotes?.(instrument)) {
+              self._skippedNotes.add(method, args, self._ctx.currentTime, (a) => {
+                depth++;
+                try {
+                  orig.apply(this, a);
+                } finally {
+                  depth--;
+                }
+              });
+              return;
+            }
           }
           depth++;
           try {

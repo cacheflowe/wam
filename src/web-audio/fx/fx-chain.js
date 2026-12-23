@@ -29,12 +29,33 @@ import WebAudioFxSaturator from "./fx-saturator.js";
 import WebAudioFxPunch from "./fx-punch.js";
 import WebAudioFxWidth from "./fx-width.js";
 import { MasterLimiter } from "./fx-limiter.js";
+import StageBypass from "./stage-bypass.js";
 
 const CHORUS_SHAPES = ["sine", "triangle"];
 const TREMOLO_SHAPES = WebAudioFxTremolo.SHAPES;
 
+const STAGE_SPECS = Object.freeze([
+  Object.freeze({ id: "eq", prop: "eq" }),
+  Object.freeze({ id: "wah", prop: "wah" }),
+  Object.freeze({ id: "filter", prop: "filter" }),
+  Object.freeze({ id: "drive", prop: "saturator" }),
+  Object.freeze({ id: "punch", prop: "punch" }),
+  Object.freeze({ id: "phaser", prop: "phaser" }),
+  Object.freeze({ id: "tremolo", prop: "tremolo" }),
+  Object.freeze({ id: "delay", prop: "delay" }),
+  Object.freeze({ id: "chorus", prop: "chorus" }),
+  Object.freeze({ id: "reverb", prop: "reverb" }),
+  Object.freeze({ id: "width", prop: "width" }),
+  Object.freeze({ id: "sidechain", prop: "compressor" }),
+  Object.freeze({ id: "limiter", prop: "limiter" }),
+]);
+
+/** Ordered stage IDs matching the serial signal path in `FxChain`. */
+export const FX_STAGE_IDS = Object.freeze(STAGE_SPECS.map((s) => s.id));
+
 /** Canonical neutral/dry defaults for every serialized FX parameter. */
 export const FX_DEFAULTS = Object.freeze({
+  eqBypass: 0,
   eqLowGain: 0,
   eqLowFreq: 120,
   eqMidGain: 0,
@@ -42,24 +63,28 @@ export const FX_DEFAULTS = Object.freeze({
   eqMidQ: 1,
   eqHighGain: 0,
   eqHighFreq: 6000,
+  wahBypass: 0,
   wahWet: 0,
   wahBaseFreq: 320,
   wahSensitivity: 0.65,
   wahQ: 6,
   wahLfo: 0,
   wahRate: 1.5,
+  phaserBypass: 0,
   phaserWet: 0,
   phaserRate: 0.4,
   phaserDepth: 0.7,
   phaserFeedback: 0.4,
   phaserCenter: 900,
   phaserSpread: 1,
+  tremoloBypass: 0,
   tremoloDepth: 0,
   tremoloRate: 4,
   tremoloSync: 0,
   tremoloDiv: 3,
   tremoloShape: 0,
   tremoloSpread: 0,
+  reverbBypass: 0,
   reverbWet: 0,
   reverbDecay: 2.5,
   reverbPreDelay: 0,
@@ -67,12 +92,14 @@ export const FX_DEFAULTS = Object.freeze({
   reverbLpFreq: 8000,
   reverbDamping: 0.5,
   reverbWidth: 1,
+  delayBypass: 0,
   delayInterval: 0.75,
   delayFeedback: 0.35,
   delayMix: 0,
   delayFilterSweep: 0,
   delayModulation: 0,
   delayPingPong: 0,
+  chorusBypass: 0,
   chorusVoices: 3,
   chorusRate: 0.8,
   chorusDepth: 0.5,
@@ -81,28 +108,34 @@ export const FX_DEFAULTS = Object.freeze({
   chorusWet: 0,
   chorusSpread: 1,
   chorusShape: 0,
+  filterBypass: 0,
   filterSweep: 0,
   filterQ: 0.7,
+  driveBypass: 0,
   driveMix: 0,
   driveAmount: 0.35,
   driveTone: 12000,
   driveMode: 0,
+  punchBypass: 0,
   punchMix: 0,
   punchThreshold: -18,
   punchRatio: 4,
   punchAttack: 15,
   punchRelease: 120,
   punchMakeup: 0,
+  widthBypass: 0,
   widthAmount: 1,
   widthHaas: 0,
   widthMonoBass: 0,
   widthMonoFreq: 120,
+  sidechainBypass: 0,
   compAmount: 0.7,
   compAttack: 10,
   compRelease: 200,
   compSync: 0,
   compReleaseBeats: 3,
   compThreshold: 0.1,
+  limiterBypass: 0,
   limiterEnabled: 0,
   limiterDrive: 0,
   limiterThreshold: -1.5,
@@ -258,22 +291,90 @@ export class FxChain {
     this._compReleaseBeats = options.compReleaseBeats ?? 3;
     this._compReleaseMs = options.compRelease ?? 200;
     this._fxLockUntil = new Map();
+    /** Called before a param changes (Channel wakes a resting chain). */
+    this.onEdit = null;
 
-    this._in.connect(this.eq.input);
-    this.eq.connect(this.wah.input);
-    this.wah.connect(this.filter.input);
-    this.filter.connect(this.saturator.input);
-    this.saturator.connect(this.punch.input);
-    this.punch.connect(this.phaser.input);
-    this.phaser.connect(this.tremolo.input);
-    this.tremolo.connect(this.delay.input);
-    this.delay.connect(this.chorus.input);
-    this.chorus.connect(this.reverb.input);
-    this.reverb.connect(this.width.input);
-    this.width.connect(this.compressor.input);
-    this.compressor.connect(this.limiter.input);
-    this.limiter.connect(this._out);
+    this._stageSlots = STAGE_SPECS.map((spec, index) => {
+      const stage = this[spec.prop];
+      const bypassed = Number(options[`${spec.id}Bypass`] ?? 0) >= 0.5;
+      let inNode = stage.input;
+      let outNode = stage._out;
+      let bp = null;
+      let bpIn = null;
+      let bpOut = null;
+      if (bypassed) {
+        bpIn = ctx.createGain();
+        bpOut = ctx.createGain();
+        bp = new StageBypass(ctx, {
+          input: bpIn,
+          output: bpOut,
+          pathIn: stage.input,
+          pathOut: stage._out,
+          engaged: false,
+        });
+        inNode = bpIn;
+        outNode = bpOut;
+      }
+      return {
+        id: spec.id,
+        index,
+        stage,
+        bypassed,
+        inNode,
+        outNode,
+        bp,
+        bpIn,
+        bpOut,
+      };
+    });
+    this._stageSlotById = new Map(this._stageSlots.map((slot) => [slot.id, slot]));
+
+    let prev = this._in;
+    for (const slot of this._stageSlots) {
+      prev.connect(slot.inNode);
+      prev = slot.outNode;
+    }
+    prev.connect(this._out);
     this._applyCompRelease();
+  }
+
+  // ---- Per-stage bypass ----
+
+  isStageBypassed(id) {
+    return !!this._stageSlotById.get(id)?.bypassed;
+  }
+
+  setStageBypassed(id, bypassed) {
+    const slot = this._stageSlotById.get(id);
+    if (!slot) return;
+    const next = bypassed === true || Number(bypassed) >= 0.5;
+    if (next === slot.bypassed) return;
+    this.onEdit?.();
+    slot.bypassed = next;
+    if (!slot.bp) {
+      const prevOut = slot.index === 0 ? this._in : this._stageSlots[slot.index - 1].outNode;
+      const nextIn = slot.index === this._stageSlots.length - 1 ? this._out : this._stageSlots[slot.index + 1].inNode;
+      try { prevOut.disconnect(slot.inNode); } catch {}
+      try { slot.outNode.disconnect(nextIn); } catch {}
+      const bpIn = this.ctx.createGain();
+      const bpOut = this.ctx.createGain();
+      const bp = new StageBypass(this.ctx, {
+        input: bpIn,
+        output: bpOut,
+        pathIn: slot.stage.input,
+        pathOut: slot.stage._out,
+        engaged: true,
+      });
+      prevOut.connect(bpIn);
+      bpOut.connect(nextIn);
+      slot.inNode = bpIn;
+      slot.outNode = bpOut;
+      slot.bp = bp;
+      slot.bpIn = bpIn;
+      slot.bpOut = bpOut;
+    }
+    if (next) slot.bp.release();
+    else slot.bp.engage();
   }
 
   // ---- Routing ----
@@ -291,6 +392,18 @@ export class FxChain {
     this._out.disconnect();
   }
 
+  /** Seconds until the echoes and reverb have faded once the input is cut. */
+  tailSeconds() {
+    const delayTail = this.isStageBypassed("delay") ? 0 : this.delay.tailSeconds();
+    const reverbTail = this.isStageBypassed("reverb") ? 0 : this.reverb.tailSeconds();
+    return 0.5 + delayTail + reverbTail;
+  }
+
+  /** A synced tremolo's pulse would come back off the beat if it paused: Channel doesn't unplug the chain then. */
+  get keepsTime() {
+    return !this.isStageBypassed("tremolo") && this.tremolo.depth > 0 && this.tremolo.sync >= 0.5;
+  }
+
   /** Key the sidechain ducker from another channel's tap (null = off). */
   setSidechainSource(tapNode) {
     this.compressor.setSidechainSource(tapNode);
@@ -303,6 +416,11 @@ export class FxChain {
 
   destroy() {
     this._fxLockUntil?.clear();
+    for (const slot of this._stageSlots ?? []) {
+      slot.bp?.destroy();
+      try { slot.bpIn?.disconnect(); } catch {}
+      try { slot.bpOut?.disconnect(); } catch {}
+    }
     this.eq?.destroy();
     this.wah?.destroy();
     this.phaser?.destroy();
@@ -324,6 +442,7 @@ export class FxChain {
   }
 
   set bpm(v) {
+    if (v !== this._bpm) this.onEdit?.();
     this._bpm = v;
     this.delay.bpm = v;
     this.tremolo.bpm = v;
@@ -345,6 +464,14 @@ export class FxChain {
 
   /** Set one param by its flat name. Unknown names are ignored. */
   set(param, value) {
+    this.onEdit?.(); // the channel may have unplugged a muted track's chain
+    if (typeof param === "string" && param.endsWith("Bypass")) {
+      const stageId = param.slice(0, -6);
+      if (this._stageSlotById.has(stageId)) {
+        this.setStageBypassed(stageId, value);
+        return;
+      }
+    }
     switch (param) {
       case "eqLowGain": this.eq.lowGain = value; break;
       case "eqLowFreq": this.eq.lowFreq = value; break;
@@ -512,6 +639,7 @@ export class FxChain {
   /** Full object with every flat FX param (including neutral defaults). */
   toFullJSON() {
     return {
+      eqBypass: this.isStageBypassed("eq") ? 1 : 0,
       eqLowGain: this.eq.lowGain ?? 0,
       eqLowFreq: this.eq.lowFreq ?? 120,
       eqMidGain: this.eq.midGain ?? 0,
@@ -519,24 +647,28 @@ export class FxChain {
       eqMidQ: this.eq.midQ ?? 1,
       eqHighGain: this.eq.highGain ?? 0,
       eqHighFreq: this.eq.highFreq ?? 6000,
+      wahBypass: this.isStageBypassed("wah") ? 1 : 0,
       wahWet: this.wah.wet ?? 0,
       wahBaseFreq: this.wah.baseFreq ?? 320,
       wahSensitivity: this.wah.sensitivity ?? 0.65,
       wahQ: this.wah.q ?? 6,
       wahLfo: this.wah.lfoAmount ?? 0,
       wahRate: this.wah.rate ?? 1.5,
+      phaserBypass: this.isStageBypassed("phaser") ? 1 : 0,
       phaserWet: this.phaser.wet ?? 0,
       phaserRate: this.phaser.rate ?? 0.4,
       phaserDepth: this.phaser.depth ?? 0.7,
       phaserFeedback: this.phaser.feedback ?? 0.4,
       phaserCenter: this.phaser.center ?? 900,
       phaserSpread: this.phaser.spread ?? 1,
+      tremoloBypass: this.isStageBypassed("tremolo") ? 1 : 0,
       tremoloDepth: this.tremolo.depth ?? 0,
       tremoloRate: this.tremolo.rate ?? 4,
       tremoloSync: this.tremolo.sync ?? 0,
       tremoloDiv: this.tremolo.div ?? 3,
       tremoloShape: this.tremolo.shape ?? 0,
       tremoloSpread: this.tremolo.spread ?? 0,
+      reverbBypass: this.isStageBypassed("reverb") ? 1 : 0,
       reverbWet: this.reverb.wet ?? 0,
       reverbDecay: this.reverb.decay ?? 2.5,
       reverbPreDelay: this.reverb.preDelay ?? 0,
@@ -544,12 +676,14 @@ export class FxChain {
       reverbLpFreq: this.reverb.lpFreq ?? 8000,
       reverbDamping: this.reverb.damping ?? 0.5,
       reverbWidth: this.reverb.width ?? 1,
+      delayBypass: this.isStageBypassed("delay") ? 1 : 0,
       delayInterval: this.delay.interval ?? 0.75,
       delayFeedback: this.delay.feedback ?? 0.35,
       delayMix: this.delay.wet ?? 0,
       delayFilterSweep: this.delay.filterSweep ?? 0,
       delayModulation: this.delay.modulation ?? 0,
       delayPingPong: this.delay.pingPong ?? 0,
+      chorusBypass: this.isStageBypassed("chorus") ? 1 : 0,
       chorusVoices: this.chorus.voices ?? 3,
       chorusRate: this.chorus.rate ?? 0.8,
       chorusDepth: this.chorus.depth ?? 0.5,
@@ -558,28 +692,34 @@ export class FxChain {
       chorusWet: this.chorus.wet ?? 0,
       chorusSpread: this.chorus.spread ?? 1,
       chorusShape: CHORUS_SHAPES.indexOf(this.chorus.shape ?? "sine"),
+      filterBypass: this.isStageBypassed("filter") ? 1 : 0,
       filterSweep: this.filter.sweep ?? 0,
       filterQ: this.filter.q ?? 0.7,
+      driveBypass: this.isStageBypassed("drive") ? 1 : 0,
       driveMix: this.saturator.wet ?? 0,
       driveAmount: this.saturator.amount ?? 0.35,
       driveTone: this.saturator.tone ?? 12000,
       driveMode: this.saturator.mode ?? 0,
+      punchBypass: this.isStageBypassed("punch") ? 1 : 0,
       punchMix: this.punch.mix ?? 0,
       punchThreshold: this.punch.threshold ?? -18,
       punchRatio: this.punch.ratio ?? 4,
       punchAttack: Math.round((this.punch.attack ?? 0.015) * 1000),
       punchRelease: Math.round((this.punch.release ?? 0.12) * 1000),
       punchMakeup: this.punch.makeup ?? 0,
+      widthBypass: this.isStageBypassed("width") ? 1 : 0,
       widthAmount: this.width.width ?? 1,
       widthHaas: this.width.haasMs ?? 0,
       widthMonoBass: this.width.monoBass ?? 0,
       widthMonoFreq: this.width.monoFreq ?? 120,
+      sidechainBypass: this.isStageBypassed("sidechain") ? 1 : 0,
       compAmount: this.compressor.amount ?? 0.7,
       compAttack: Math.round((this.compressor.attack ?? 0.01) * 1000),
       compRelease: this._compReleaseMs ?? 200,
       compSync: this._compSync ? 1 : 0,
       compReleaseBeats: this._compReleaseBeats ?? 3,
       compThreshold: this.compressor.threshold ?? 0.1,
+      limiterBypass: this.isStageBypassed("limiter") ? 1 : 0,
       limiterEnabled: this.limiter.enabled ? 1 : 0,
       limiterDrive: this.limiter.drive ?? 0,
       limiterThreshold: this.limiter.threshold ?? -1.5,
@@ -620,6 +760,7 @@ export class FxChain {
 
   /** Apply legacy-only values (see normalize). */
   applyLegacy(legacy) {
+    this.onEdit?.();
     if (legacy.delayFilterFreq != null) this.delay.filterFreq = legacy.delayFilterFreq;
     if (legacy.lpFreq != null) this.filter.lpFreq = legacy.lpFreq;
     if (legacy.hpFreq != null) this.filter.hpFreq = legacy.hpFreq;

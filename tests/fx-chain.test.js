@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { FxChain } from "../src/web-audio/fx/fx-chain.js";
+import { FxChain, FX_STAGE_IDS } from "../src/web-audio/fx/fx-chain.js";
+import { undoHistory } from "../src/web-audio/global/undo-history.js";
 import "../src/web-audio/fx/fx-unit.js";
 import "../src/web-audio/ui/transport.js";
 
@@ -319,5 +320,82 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     fx.reverb.wet = 0.5;
     expect(cancelSpy).toHaveBeenCalledWith(ctx.currentTime);
     expect(targetSpy).toHaveBeenCalledWith(0.5, ctx.currentTime, 0.02);
+  });
+
+  it("exposes a per-stage Bypass toggle next to Reset with undo/redo and sparse serialization", () => {
+    const el = mount();
+    const master = mount({ stages: ["eq", "filter", "delay", "reverb", "limiter"] });
+    const checkHeader = (unit, ids) => {
+      for (const id of ids) {
+        const titleRow = unit.querySelector(`[data-fx-stage="${id}"].wam-section .wam-title-row`);
+        const bypassBtn = titleRow?.querySelector(`[data-fx-bypass="${id}"]`);
+        const resetBtn = titleRow?.querySelector(`[data-fx-reset="${id}"]`);
+        expect(bypassBtn, `${id} bypass btn`).toBeTruthy();
+        expect(resetBtn, `${id} reset btn`).toBeTruthy();
+        expect(bypassBtn.nextElementSibling, `${id} order`).toBe(resetBtn);
+      }
+    };
+    checkHeader(el, FX_STAGE_IDS);
+    checkHeader(master, ["eq", "filter", "delay", "reverb", "limiter"]);
+
+    // Default state: no bypass flags serialized
+    expect(el.toJSON()).toEqual({});
+
+    // Engage reverb, then click Bypass
+    el.fromJSON({ reverbWet: 0.45 });
+    const revStage = el.querySelector('[data-fx-stage="reverb"].wam-section');
+    const revPill = el.querySelector('.wam-fx-pill[data-fx-stage="reverb"]');
+    const revBypass = revStage.querySelector('[data-fx-bypass="reverb"]');
+    const revReset = revStage.querySelector('[data-fx-reset="reverb"]');
+    const changes = vi.fn();
+    el.addEventListener("controls-change", changes);
+    undoHistory.clear();
+
+    revBypass.click();
+    expect(el.chain.isStageBypassed("reverb")).toBe(true);
+    expect(el.chain.reverb.wet).toBeCloseTo(0.45, 5);
+    expect(revBypass.hasAttribute("data-active")).toBe(true);
+    expect(revBypass.getAttribute("aria-pressed")).toBe("true");
+    expect(revStage.hasAttribute("data-bypassed")).toBe(true);
+    expect(revPill.hasAttribute("data-bypassed")).toBe(true);
+    expect(el.isStageEngaged("reverb")).toBe(false);
+    expect(el.isStageOpen("reverb")).toBe(true);
+    expect(revReset.disabled).toBe(false);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(el.toJSON()).toEqual({ reverbBypass: 1, reverbWet: 0.45 });
+
+    // Undo / redo bypass
+    undoHistory.undo();
+    expect(el.chain.isStageBypassed("reverb")).toBe(false);
+    expect(el.isStageEngaged("reverb")).toBe(true);
+    expect(revBypass.getAttribute("aria-pressed")).toBe("false");
+    expect(revStage.hasAttribute("data-bypassed")).toBe(false);
+    expect(revPill.hasAttribute("data-bypassed")).toBe(false);
+
+    undoHistory.redo();
+    expect(el.chain.isStageBypassed("reverb")).toBe(true);
+    expect(el.isStageEngaged("reverb")).toBe(false);
+
+    // Reset stage clears bypass and params; undo restores both
+    el.resetStage("reverb", { recordUndo: true });
+    expect(el.chain.isStageBypassed("reverb")).toBe(false);
+    expect(el.chain.reverb.wet).toBeCloseTo(0, 5);
+    expect(el.toJSON()).toEqual({});
+
+    undoHistory.undo();
+    expect(el.chain.isStageBypassed("reverb")).toBe(true);
+    expect(el.chain.reverb.wet).toBeCloseTo(0.45, 5);
+
+    // Round-trip bypass flags through fromJSON (including unmounted stages in allowlist) and clear with {}
+    master.fromJSON({ chorusBypass: 1, reverbBypass: 1, reverbWet: 0.3 });
+    expect(master.chain.isStageBypassed("chorus")).toBe(true);
+    expect(master.chain.isStageBypassed("reverb")).toBe(true);
+    expect(master.toJSON()).toMatchObject({ chorusBypass: 1, reverbBypass: 1, reverbWet: 0.3 });
+    master.fromJSON({});
+    expect(master.chain.isStageBypassed("chorus")).toBe(false);
+    expect(master.chain.isStageBypassed("reverb")).toBe(false);
+    expect(master.toJSON()).toEqual({});
+
+    document.body.innerHTML = "";
   });
 });

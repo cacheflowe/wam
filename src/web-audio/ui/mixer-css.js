@@ -91,6 +91,9 @@ export function injectMixerCSS() {
     .wam-mix-strip[data-master] { margin-left: auto; border-top-color: var(--wam-ui-accent, #a5b4fc); background: var(--wam-bg-elevated, #191b2b); }
     .wam-mix-name {
       width: 100%;
+      height: 1rem;
+      line-height: 1rem;
+      flex: 0 0 auto;
       text-align: center;
       font-size: 0.66rem;
       font-weight: 600;
@@ -102,10 +105,12 @@ export function injectMixerCSS() {
     }
     .wam-mix-sub {
       width: 100%;
+      height: 0.85rem;
+      line-height: 0.85rem;
+      flex: 0 0 auto;
       text-align: center;
       font-size: 0.55rem;
       color: var(--wam-text-muted, #7c84a3);
-      min-height: 0.7rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -147,7 +152,14 @@ export function injectMixerCSS() {
       pointer-events: none;
     }
     .wam-mix-strip[data-muted] .wam-mix-fader-fill { background: #993b44; opacity: 0.45; }
-    .wam-mix-val { font-size: 0.6rem; color: var(--wam-text-secondary, #a3acc9); font-variant-numeric: tabular-nums; }
+    .wam-mix-val {
+      height: 0.85rem;
+      line-height: 0.85rem;
+      flex: 0 0 auto;
+      font-size: 0.6rem;
+      color: var(--wam-text-secondary, #a3acc9);
+      font-variant-numeric: tabular-nums;
+    }
     .wam-mix-pan-track {
       width: 52px;
       height: 10px;
@@ -177,7 +189,7 @@ export function injectMixerCSS() {
       background: var(--c, var(--wam-ui-accent, #6366f1));
       pointer-events: none;
     }
-    .wam-mix-btns { display: flex; gap: 3px; width: 100%; justify-content: center; }
+    .wam-mix-btns { display: flex; gap: 3px; width: 100%; justify-content: center; margin-top: auto; }
     .wam-mix-ms {
       all: unset;
       box-sizing: border-box;

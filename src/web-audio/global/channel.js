@@ -11,7 +11,31 @@
  *
  * Controls render a Channel (strip knobs + mute/solo buttons); the headless
  * song player uses it directly (architecture-refactor Phase 1).
+ *
+ * Resting: a channel silenced (mute, or another track's solo) for REST_AFTER
+ * seconds stops costing audio time. Its FX chain is cut from the input, rings
+ * out, and is then unplugged; the instrument stays connected straight to the
+ * (silent) fader, so loops and samples keep their place. Whoever plays the notes
+ * skips them while `resting` (see `skipsNotes`). Unmuting restores it all at once.
+ * It doesn't rest while something listens to it (`hold()`, or a tap in use), and
+ * an FX edit wakes it for another REST_AFTER.
  */
+
+/** Seconds a channel stays silenced before it rests: quick mutes in a performance change nothing. */
+export const REST_AFTER = 4;
+/** Longest wait for the FX to ring out. */
+const MAX_TAIL = 60;
+
+const tapOwner = new WeakMap(); // tap node → Channel
+
+/** Call when something starts listening to a bus tap (Channel.createTap), and when it stops. */
+export function holdTap(node) {
+  if (node) tapOwner.get(node)?.hold();
+}
+export function releaseTap(node) {
+  if (node) tapOwner.get(node)?.release();
+}
+
 export class Channel {
   /**
    * @param {AudioContext} ctx
@@ -28,6 +52,14 @@ export class Channel {
     this._volume = volume;
     this._muted = false;
     this._soloSuppressed = false;
+    this._holds = 0;
+    this._rest = "off"; // "off" | "tail" (FX ringing out) | "on" (FX unplugged)
+    this._fxCut = false;
+    this._restTimer = null;
+    /** Offline renders never rest: timers don't follow their clock. */
+    this.canRest = typeof ctx.startRendering !== "function";
+    /** Called with true when the channel starts resting, false when it wakes. */
+    this.onRest = null;
     this.fx = null;
     this.setFx(fx);
     this.pan = pan;
@@ -36,15 +68,110 @@ export class Channel {
 
   /** Insert (or remove, with null) the FX chain between input and preFader. */
   setFx(fx) {
+    this._wake();
     this.input.disconnect();
-    if (this.fx) this.fx.disconnect?.();
+    if (this.fx) {
+      this.fx.disconnect?.();
+      this.fx.onEdit = null;
+    }
     this.fx = fx;
+    // Param changes need the chain running (unplugged nodes don't process ramps).
+    if (fx) fx.onEdit = () => this._touch();
     if (fx) {
       this.input.connect(fx.input);
       fx.connect(this.preFader);
     } else {
       this.input.connect(this.preFader);
     }
+    this._syncRest();
+  }
+
+  // ---- Resting (see the header) ----
+
+  /** True while silenced long enough that notes are skipped and the FX are out of the path. */
+  get resting() {
+    return this._rest !== "off";
+  }
+
+  /** Should notes for this instrument be skipped now? Loops and samples play on, silently, to keep their place. */
+  skipsNotes(instrument) {
+    return this.resting && !instrument?.constructor?.PLAYS_WHILE_MUTED;
+  }
+
+  /** Someone listens to this channel (sidechain, vocoder, scope): keep it running. Pair with release(). */
+  hold() {
+    this._holds++;
+    this._syncRest();
+  }
+
+  release() {
+    this._holds = Math.max(0, this._holds - 1);
+    this._syncRest();
+  }
+
+  /** A post-FX, pre-fader output for other tracks (sidechain key, vocoder). Users call holdTap / releaseTap. */
+  createTap() {
+    const node = this.ctx.createGain();
+    this.preFader.connect(node);
+    tapOwner.set(node, this);
+    return node;
+  }
+
+  _syncRest() {
+    if (!this.canRest || this._holds || !(this._muted || this._soloSuppressed)) return this._wake();
+    if (this._rest === "off" && this._restTimer == null) this._after(REST_AFTER, () => this._startRest());
+  }
+
+  /** Something changed that needs the FX running: wake, and rest again later. */
+  _touch() {
+    if (this._rest === "off" && this._restTimer == null) return;
+    this._wake();
+    this._syncRest();
+  }
+
+  _startRest() {
+    this._rest = "tail";
+    this.onRest?.(true);
+    if (!this.fx || this.fx.keepsTime) {
+      this._rest = "on"; // only the notes are skipped
+      return;
+    }
+    this._fxCut = true;
+    this.input.disconnect(this.fx.input);
+    this.input.connect(this.preFader);
+    this._after(Math.min(MAX_TAIL, this.fx.tailSeconds?.() ?? 1), () => {
+      this.fx.disconnect();
+      this._rest = "on";
+    });
+  }
+
+  _wake() {
+    clearTimeout(this._restTimer);
+    this._restTimer = null;
+    if (this._rest === "off") return;
+    if (this._fxCut) {
+      this._fxCut = false;
+      if (this._rest === "on") this.fx.connect(this.preFader);
+      this.input.disconnect(this.preFader);
+      this.input.connect(this.fx.input);
+    }
+    this._rest = "off";
+    this.onRest?.(false);
+  }
+
+  /** Run `fn` after `seconds` of audio time (a suspended context waits). */
+  _after(seconds, fn) {
+    const end = this.ctx.currentTime + seconds;
+    const wait = () => {
+      const left = end - this.ctx.currentTime;
+      if (left > 0) {
+        this._restTimer = setTimeout(wait, Math.min(1000, left * 1000 + 20));
+        return;
+      }
+      this._restTimer = null;
+      fn();
+    };
+    wait();
   }
 
   /** Feed a source (instrument) into the channel. */
@@ -72,6 +199,7 @@ export class Channel {
   set muted(v) {
     this._muted = !!v;
     this._apply();
+    this._syncRest();
   }
 
   /** Set by the mixer when another channel is soloed. Independent of mute. */
@@ -81,6 +209,7 @@ export class Channel {
   set soloSuppressed(v) {
     this._soloSuppressed = !!v;
     this._apply();
+    this._syncRest();
   }
 
   /** Is the channel actually audible right now? */
@@ -126,6 +255,11 @@ export class Channel {
 
   /** Permanent teardown: cut every link, including taps and analysers hanging off the channel. */
   destroy() {
+    clearTimeout(this._restTimer);
+    this._restTimer = null;
+    this.canRest = false;
+    this.onRest = null;
+    if (this.fx) this.fx.onEdit = null;
     for (const n of [this.input, this.preFader, this.fader, this.panner]) {
       try { n.disconnect(); } catch {}
     }

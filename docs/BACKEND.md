@@ -87,6 +87,14 @@ Everything that makes sound is plain classes; Web Components are UI over them.
 
 **Instrument musical context (public API, `instrument-base.js`):** `setScale(root, scaleName)`, `scaleName`, `scaleRoot`, `chordSize`, `bpm`, and `onTick(step)` (per-tick hook, a no-op by default). Sampler adds `melodicMode`. Controls and the song player both use these — no more writing `instrument._scaleName` / `_chordSize` / `_bpm` from outside.
 
+**Resting channels** ([global/channel.js](../src/web-audio/global/channel.js)): a channel silenced by mute or solo for `REST_AFTER` (4 s) stops costing audio time. Shorter mutes change nothing.
+- Its FX chain is cut from the input, rings out (`FxChain.tailSeconds()`) and is unplugged. The instrument stays connected, straight to the silent fader.
+- Notes are skipped (`channel.skipsNotes(instrument)`), but `wam-note-out` still fires for followers. Loops and samplers set `static PLAYS_WHILE_MUTED = true` and play on silently, so they come back in time. Set it on any instrument whose sound runs longer than its notes.
+- LFOs and step locks let go. Phaser and chorus sweeps pause; a chain with a tempo-synced tremolo keeps running, so its pulse stays where it was.
+- Unmuting restores it at once. A held note restarts for the time it has left if the sound sustains ([global/skipped-notes.js](../src/web-audio/global/skipped-notes.js)); drums and plucks wait for their next hit.
+- It stays awake while something listens: a sidechain, a vocoder, or its own open Scope. Make cross-track taps with `ctrl.createTap()` and call `holdTap` / `releaseTap` where you connect them. Any FX edit wakes it for 4 s.
+- Offline renders never rest.
+
 **Removing or renaming a saved param:** add `static migrateState(state)` to the instrument. It's pure and returns the state in today's shape. Song load, scene cells, user presets and `SongPlayer` all call it. Example: Acid turns its old filter LFO params into a track LFO (`synth-acid.js`, [tests/acid-lfo-migration.test.js](../tests/acid-lfo-migration.test.js)).
 
 ### Sample folders (`global/sample-folders.js`)
