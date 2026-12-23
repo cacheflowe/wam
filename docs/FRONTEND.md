@@ -368,9 +368,9 @@ Each track has **one** pattern length, set with the **Length** select in the Ste
 ## Waveform Visualizer
 
 `<wam-waveform>` connects to an `AnalyserNode` and renders via `<canvas>`. Click to cycle modes:
-1. **FFT bars** (`bars`, default) — frequency magnitude bars
-2. **Oscilloscope** (`waveform`) — time-domain waveform
-3. **History** (`history`) — scrolling waveform of the last 6 s
+1. **History** (`history`, default) — scrolling waveform of the last 6 s
+2. **FFT bars** (`bars`) — frequency magnitude bars
+3. **Oscilloscope** (`waveform`) — time-domain waveform
 4. **Spectrogram waterfall** (`spectrogram`) — scrolling frequency content over time
 
 **History** shares its drawing with the instrument scope's Wave view ([ui/scope-views/rolling-wave.js](../src/web-audio/ui/scope-views/rolling-wave.js) over `RollingPeaks`). It reads the analyser and redraws only when a new pixel column is due (about 20 times a second on the transport strip, not 60). Track strips scale to their own peak.

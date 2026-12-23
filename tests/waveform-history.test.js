@@ -71,12 +71,11 @@ describe("<wam-waveform> history mode", () => {
       wf.click();
       seen.push(wf.mode);
     }
-    expect(seen).toEqual(["bars", "waveform", "history", "spectrogram"]);
+    expect(seen).toEqual(["history", "bars", "waveform", "spectrogram"]);
     wf.click();
     wf.click();
-    wf.click();
-    expect(mount({ storageKey: "viz" }).wf.mode).toBe("history");
-    expect(mount({}).wf.mode).toBe("bars");
+    expect(mount({ storageKey: "viz" }).wf.mode).toBe("bars");
+    expect(mount({}).wf.mode).toBe("history");
   });
 
   it("reads the analyser only when a column is due, and records the limiter's work", () => {

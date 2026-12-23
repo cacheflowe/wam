@@ -2,11 +2,11 @@
  * WebAudioWaveform — audio visualizer web component.
  *
  * Four display modes, cycled by clicking:
- *   - "bars"        — responsive FFT EQ bar graph (default)
- *   - "waveform"    — oscilloscope-style time-domain display
- *   - "history"     — scrolling waveform of the last few seconds. With the
- *                     `master` option it's drawn against the 0 dBFS ceiling,
+ *   - "history"     — scrolling waveform of the last few seconds (default). With
+ *                     the `master` option it's drawn against the 0 dBFS ceiling,
  *                     colored where the limiter works, with an average level
+ *   - "bars"        — responsive FFT EQ bar graph
+ *   - "waveform"    — oscilloscope-style time-domain display
  *   - "spectrogram" — scrolling frequency waterfall
  *
  * Reads data from an AnalyserNode and draws to a canvas at ~60fps via
@@ -17,7 +17,7 @@
  *   parentEl.appendChild(vis);
  *   const analyser = ctx.createAnalyser();
  *   someNode.connect(analyser);
- *   vis.init(analyser, "#0f0");                          // default waveform
+ *   vis.init(analyser, "#0f0");                          // scrolling waveform
  *   vis.init(analyser, "#0f0", { mode: "bars" });        // start as EQ bars
  *   vis.mode = "spectrogram";                            // toggle at runtime
  */
@@ -103,7 +103,7 @@ export default class WebAudioWaveform extends HTMLElement {
     this._color = "#00ff00";
     this._colorRGB = [0, 255, 0]; // parsed RGB for spectrogram pixel fills
     this._ro = null;
-    this._mode = "bars";
+    this._mode = WebAudioWaveform.DEFAULT_MODE;
     this._inViewport = true;
     this._silentFrames = 0;
     this._idleDrawn = false;
@@ -159,7 +159,9 @@ export default class WebAudioWaveform extends HTMLElement {
     this._canvas.height = Math.round(this.clientHeight * this._dpr);
   }
 
-  static MODES = ["bars", "waveform", "history", "spectrogram"];
+  /** In click order. */
+  static MODES = ["history", "bars", "waveform", "spectrogram"];
+  static DEFAULT_MODE = "history";
 
   static barCountForWidth(w) {
     return Number(w) >= 260 ? 64 : 32;
@@ -198,7 +200,7 @@ export default class WebAudioWaveform extends HTMLElement {
    * @param {AnalyserNode} analyserNode
    * @param {string} [color="#00ff00"]
    * @param {object} [options]
-   * @param {"bars"|"waveform"|"spectrogram"} [options.mode="bars"]
+   * @param {"history"|"bars"|"waveform"|"spectrogram"} [options.mode="history"]
    * @param {boolean} [options.fixed]   Fix canvas at a small resolution; CSS controls display size.
    *   When true the ResizeObserver is disconnected so canvas pixel dimensions never change.
    *   Keeps per-frame drawing work constant regardless of how CSS stretches the element.
@@ -212,7 +214,7 @@ export default class WebAudioWaveform extends HTMLElement {
     this._analyser = analyserNode;
     this._color = color;
     this._colorRGB = WebAudioWaveform._parseColor(color);
-    this._mode = options.mode ?? "bars";
+    this._mode = options.mode ?? WebAudioWaveform.DEFAULT_MODE;
     this._master = options.master ?? null;
     this._storageKey = options.storageKey ?? null;
     if (this._storageKey) {
@@ -224,6 +226,7 @@ export default class WebAudioWaveform extends HTMLElement {
 
     this._fixed = !!options.fixed;
     if (options.fixed && this._canvas) {
+      this._dpr = 1;
       this._ro?.disconnect();
       this._canvas.width  = options.fixedWidth  ?? 128;
       this._canvas.height = options.fixedHeight ?? 36;

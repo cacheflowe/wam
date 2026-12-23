@@ -93,8 +93,8 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     expect(wf._idleDrawn).toBe(false);
   });
 
-  it("defaults to EQ bars locked to 32 or 64 bins based on canvas width", () => {
-    expect(WebAudioWaveform.MODES[0]).toBe("bars");
+  it("scrolls by default; EQ bars are locked to 32 or 64 bins based on canvas width", () => {
+    expect(WebAudioWaveform.MODES[0]).toBe("history");
     expect(WebAudioWaveform.barCountForWidth(64)).toBe(32);
     expect(WebAudioWaveform.barCountForWidth(128)).toBe(32);
     expect(WebAudioWaveform.barCountForWidth(260)).toBe(64);
@@ -113,7 +113,7 @@ describe("<wam-waveform> pooled rAF & idle gating", () => {
     const fillRect = vi.fn();
     const clearRect = vi.fn();
     wf._ctx2d = { clearRect, fillRect, fillStyle: "" };
-    wf.init(analyser, "#0f0", { fixed: true, fixedWidth: 64, fixedHeight: 20 });
+    wf.init(analyser, "#0f0", { mode: "bars", fixed: true, fixedWidth: 64, fixedHeight: 20 });
 
     expect(wf.mode).toBe("bars");
     expect(wf._idleDrawn).toBe(true);
