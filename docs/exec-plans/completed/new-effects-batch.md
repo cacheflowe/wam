@@ -6,7 +6,7 @@ Created: 2026-12-01
 
 ## Goal
 
-Expand `FxChain` ([`src/web-audio/fx/fx-chain.js`](../../../src/web-audio/fx/fx-chain.js)) and `<wam-fx-unit>` ([`src/web-audio/fx/fx-unit.js`](../../../src/web-audio/fx/fx-unit.js)) with the five effects on the [Roadmap](../roadmap.md#new-effects):
+Expand `FxChain` ([`src/web-audio/fx/fx-chain.js`](../../../src/web-audio/fx/fx-chain.js)) and `<wam-fx-unit>` ([`src/web-audio/fx/fx-unit.js`](../../../src/web-audio/fx/fx-unit.js)) with the five effects on the [Completed Roadmap](roadmap-completed.md#new-effects):
 1. **3-Band Parametric EQ** (`fx-eq.js`) — first in the chain for tone sculpting.
 2. **Ping-Pong Stereo Mode** (`fx-delay.js`) — alternating L/R repeats on the existing dub delay (+ click-free BPM ramp).
 3. **Stereo Phaser** (`fx-phaser.js`) — 4-stage all-pass notch sweep with feedback and stereo LFO phase spread.

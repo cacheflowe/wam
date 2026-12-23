@@ -1,6 +1,6 @@
 # Plan: Toggleable Sequence Control Sections
 
-Status: Active (implemented; tests green)
+Status: Completed (2026-12-05; implemented and tests green)
 Owner: Justin Gitlin
 Created: 2026-12-05
 

@@ -19,8 +19,9 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), then [DESIGN.md](DESIGN.md). AI a
 ## Plans
 - [exec-plans/roadmap.md](exec-plans/roadmap.md): vision and open backlog
 - [exec-plans/tech-debt-tracker.md](exec-plans/tech-debt-tracker.md)
-- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, media tools, jam surfaces, track LFOs)
-- [exec-plans/completed/](exec-plans/completed/): finished plans (percussion variety, undo & sequencer UI, IndexedDB storage)
+- [exec-plans/active/](exec-plans/active/): in-flight plans (architecture refactor, jammable playground, tracker mode, scenes & arrangement, auto-arrange, instrument scope, video slicer, media tools, jam surfaces, track LFOs, UI normalization)
+- [exec-plans/completed/](exec-plans/completed/): finished plans (percussion variety, undo & sequencer UI, IndexedDB storage, big sound FX, MIDI UI & Launchkey, new effects batch, seq section toggles)
+- [exec-plans/completed/roadmap-completed.md](exec-plans/completed/roadmap-completed.md): archive of shipped roadmap items
 
 ## References
 - [references/audio-routing.md](references/audio-routing.md): buses, sidechain

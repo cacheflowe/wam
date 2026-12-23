@@ -6,7 +6,7 @@
 
 Any number of LFOs on a track, each moving one smooth parameter while the song plays.
 
-- **MOD** toggle in the track header after Ctrl / FX / Seq / Scope. It shows the count ("Mod 2") and opens a `.wam-section-mod` band at the bottom of the panel. It starts closed and is saved per track as `sections.mod`.
+- **MOD** toggle in the track header after Ctrl / FX / Seq / Scope. It shows the count ("Mod 2") and opens a `.wam-section-mod` band at the bottom of the panel. It starts closed and is saved per track as `sections.mod`. On mobile (`≤640px`), each LFO card takes a full row stacked vertically, and the full-width dashed **+ LFO** button sits at the bottom below the list (matching the rack's Add Instrument button).
 - **LFO card:** a shape preview with a moving dot, the target ("LFO 1 → Channel Vol"), ON, ASSIGN, remove, Shape, Rate, Hz (free rate only), Depth (bipolar, a share of the target's range) and Phase.
 - **Shapes:** sine, triangle, saw up, saw down, square, S&H, smooth random. The random shapes are seeded per LFO, so they repeat exactly on every play.
 - **Rates:** 1/32 to 16 bars, tempo-synced, or free in Hz.
