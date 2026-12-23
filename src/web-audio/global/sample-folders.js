@@ -19,7 +19,32 @@
  *
  * The UI half is `ui/sample-folder-picker.js`.
  */
-import { sampleLabelFromFile } from "./sample-utils.js";
+import { sampleLabelFromFile, buildFallbackSamples } from "./sample-utils.js";
+
+/**
+ * Committed fallback sample folders (static builds / no dev library). Folder ids
+ * match the dev library's directory names so saved `folder`s resolve in both.
+ */
+export const FALLBACK_SAMPLE_FOLDERS = [
+  ["01-kick", "Kick", "audio/samples/kicks/", ["B.DRUM_14.wav", "B.DRUM_17.wav", "B.DRUM_23.wav", "B.DRUM_27.wav"]],
+  ["02-snare", "Snare", "audio/samples/snares/", ["CLAP_5.wav", "SNARE_5.wav", "SNARE_7.wav", "SNARE_14.wav"]],
+  ["04-perc", "Perc", "audio/samples/hits/", [
+    "AMINDDR11.wav", "BATA_HI.wav", "BLOCK_1.wav", "BONGO_1.wav", "BOTTLE_1.wav", "COWBELL_1.wav", "ZAP_4.wav",
+  ]],
+  ["09-breaks", "Breaks", "audio/samples/breaks/", [
+    "funky-drummer-loop-8.wav", "shack-up-loop-16.wav", "think-bad-sister-loop-4.wav", "hot-pants-loop-4.wav",
+  ]],
+  ["10-perc-loops", "Perc Loops", "audio/samples/perc-loops/", ["FX_Loops_058_loop_4_.wav", "FX_Loops_068_loop_4_.wav"]],
+  ["11-vocals", "Vocals", "audio/samples/vocals/", ["eek-a-mouse-loop-8.wav"]],
+].map(([id, label, dir, files]) => ({ id, label, melodic: false, files: buildFallbackSamples(dir, files) }));
+// Video Slicer clips (only the Video Slicer offers `video: true` folders).
+FALLBACK_SAMPLE_FOLDERS.push({
+  id: "video",
+  label: "Video",
+  melodic: false,
+  video: true,
+  files: [{ label: "Beat Pattern", file: "video/beat-pattern-loop-8.mp4" }],
+});
 
 /** Pre-2026-12-09 folder names → library folder ids. */
 export const LEGACY_FOLDER_IDS = Object.freeze({

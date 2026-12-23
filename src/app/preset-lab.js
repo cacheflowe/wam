@@ -8,6 +8,7 @@
  */
 import { Clock } from "../web-audio/global/clock.js";
 import { canWritePresets, presetTags } from "../web-audio/global/presets.js";
+import { FALLBACK_SAMPLE_FOLDERS } from "../web-audio/global/sample-folders.js";
 import { INSTRUMENTS, createInstrument, controlsOptions } from "../web-audio/instruments/registry.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
@@ -20,19 +21,19 @@ import "../web-audio/ui/media-editor.js";
 const STORAGE_INST_KEY = "wam_preset_lab_inst";
 const STORAGE_GUIDE_KEY = "wam_preset_lab_guide_open";
 
-/** All synthesized instruments that support sound presets. */
+/** All synthesized instruments that support sound presets (including Granular). */
 export function getCuratableInstruments() {
   return INSTRUMENTS.filter(
     (def) =>
       !def.hidden &&
-      !def.samples &&
+      !MEDIA_INSTRUMENT_IDS.includes(def.id) &&
       def.Instrument?.PRESETS &&
       Object.keys(def.Instrument.PRESETS).length > 0,
   );
 }
 
-/** Sample instruments the Media mode edits (audio only; the Video Slicer isn't edited yet). */
-export const MEDIA_INSTRUMENT_IDS = ["sampler", "slicer", "loop"];
+/** Sample/video instruments listed under Media (Video Slicer opens without the audio-only sample editor). */
+export const MEDIA_INSTRUMENT_IDS = ["sampler", "slicer", "video-slicer", "loop"];
 export function getMediaInstruments() {
   return MEDIA_INSTRUMENT_IDS.map((id) => INSTRUMENTS.find((d) => d.id === id && !d.hidden)).filter(Boolean);
 }
@@ -65,7 +66,7 @@ export function buildMediaNote() {
   setIcon(summary, "folder-open", "Samples & video: loading your own files");
   const intro = document.createElement("p");
   intro.textContent =
-    "The Sampler, Break Slicer, Loop Player, Granular and Video Slicer play files, so they aren't curated here. Load files into them in the Playground:";
+    "The Sampler, Break Slicer, Video Slicer and Loop Player live under Media above (Granular is curated in the synth tabs). Load your own files here or in the Playground:";
   const list = document.createElement("ul");
   for (const text of [
     "Drop an audio file anywhere on the page to add a Sampler, or a video file to add a Video Slicer.",
@@ -887,15 +888,15 @@ export default class PresetLabApp extends HTMLElement {
     return def?.Instrument?.PATTERN_ROLE ?? "keys";
   }
 
-  /** True while a sample instrument (Media mode) is selected. */
+  /** True while a Media-tab instrument (Sampler, Break Slicer, Video Slicer, Loop Player) is selected. */
   get mediaMode() {
-    return !!this._activeDef?.samples;
+    return MEDIA_INSTRUMENT_IDS.includes(this._activeDef?.id);
   }
 
   selectInstrument(id) {
     const def = this._defs.find((d) => d.id === id) ?? getMediaInstruments().find((d) => d.id === id) ?? this._defs[0];
     if (!def) return null;
-    if (def.samples) return this._selectMediaInstrument(def);
+    if (MEDIA_INSTRUMENT_IDS.includes(def.id)) return this._selectMediaInstrument(def);
     this._setMediaLayout(false);
     this._activeDef = def;
     this._activeTag = "all";
@@ -916,7 +917,7 @@ export default class PresetLabApp extends HTMLElement {
     const ctrl = document.createElement(def.controlsTag);
     this._instrumentHost.replaceChildren(ctrl);
     ctrl.bind(instrument, ctx, {
-      ...controlsOptions(def, { bpm: this._bpm }),
+      ...controlsOptions(def, { bpm: this._bpm, folders: this._sampleFolders ?? [] }),
       curationMode: true,
       externalCurator: true,
     });
@@ -946,13 +947,14 @@ export default class PresetLabApp extends HTMLElement {
       this._curatorSlot.replaceChildren();
     }
 
+    if (def.samples) this._loadSampleFolders();
     this._renderInstrumentTabs();
     this._renderGuide();
     this._renderBrowser();
     return ctrl;
   }
 
-  /** Media mode: a sample instrument with the editor bound to it (no curator / browser). */
+  /** Media mode: a sample/video instrument (audio instruments bind the sample editor; Video Slicer shows its guide). */
   _selectMediaInstrument(def) {
     this._activeDef = def;
     localStorage.setItem(STORAGE_INST_KEY, def.id);
@@ -960,7 +962,6 @@ export default class PresetLabApp extends HTMLElement {
     const ctx = this._ensureAudio();
     this.endHold();
     this._teardownInstrument();
-    this._setMediaLayout(true);
 
     const instrument = createInstrument(def, ctx);
     const ctrl = document.createElement(def.controlsTag);
@@ -969,24 +970,33 @@ export default class PresetLabApp extends HTMLElement {
     ctrl.clock = this._clock;
     ctrl.connect(this._masterGain);
     ctrl.collapsed = false;
-    ctrl._applyTopSectionPart?.("ctrl", true); // show the sample picker / waveform
+    ctrl._applyTopSectionPart?.("ctrl", true); // show the sample/clip picker & waveform
     ctrl.setAllCtrlSectionsOpen?.(true);
     this._instrument = instrument;
     this._ctrl = ctrl;
     this._curatorSlot.replaceChildren();
-    this._mediaEditor.bpm = this._bpm;
-    this._mediaEditor.bind(ctrl);
-    this._micRecorder.bind(ctrl);
+
+    const editable = Boolean(ctrl.querySelector("[data-edit-media]"));
+    this._setMediaLayout(true, { editable });
+    if (editable) {
+      this._mediaEditor.bpm = this._bpm;
+      this._mediaEditor.bind(ctrl);
+      this._micRecorder.bind(ctrl);
+    } else {
+      this._renderGuide();
+    }
+
     this._loadSampleFolders();
     this._renderInstrumentTabs();
     return ctrl;
   }
 
-  _setMediaLayout(on) {
+  _setMediaLayout(on, { editable = true } = {}) {
     if (this._workbench) this._workbench.hidden = on;
-    if (this._mediaCard) this._mediaCard.hidden = !on;
-    if (on && this._guideCard) this._guideCard.hidden = true;
-    if (!on) {
+    const showEditor = on && editable;
+    if (this._mediaCard) this._mediaCard.hidden = !showEditor;
+    if (showEditor && this._guideCard) this._guideCard.hidden = true;
+    if (!showEditor) {
       this._mediaEditor?.bind(null);
       this._micRecorder?.bind(null); // closes the mic
     }
@@ -1000,9 +1010,9 @@ export default class PresetLabApp extends HTMLElement {
           const res = await fetch("/__wam/samples", { headers: { Accept: "application/json" } });
           const data = res.ok ? await res.json() : null;
           const folders = data?.available ? (data.folders ?? data.categories ?? []) : [];
-          this._sampleFolders = folders;
+          this._sampleFolders = folders.length ? folders : FALLBACK_SAMPLE_FOLDERS;
         } catch {
-          this._sampleFolders = []; // static build: drop / LOAD a file instead
+          this._sampleFolders = FALLBACK_SAMPLE_FOLDERS; // static build: use committed fallback folders
         }
         return this._sampleFolders;
       })();
@@ -1012,7 +1022,7 @@ export default class PresetLabApp extends HTMLElement {
     if (!folders.length || !def?.samples || typeof this._ctrl?.setSampleFolders !== "function") return;
     const opts = controlsOptions(def, { folders });
     this._ctrl.setSampleFolders(opts.folders, opts.initialFolder);
-    if (!this._mediaEditor?.hasTake) this._mediaEditor?.reload(); // the folder's default sample is now loaded
+    if (this.mediaMode && this._mediaEditor?.ctrl && !this._mediaEditor?.hasTake) this._mediaEditor.reload(); // the folder's default sample is now loaded
   }
 
   _syncGuideVisibility() {
@@ -1097,7 +1107,9 @@ export default class PresetLabApp extends HTMLElement {
       btn.dataset.instId = def.id;
       btn.setAttribute("data-media-tab", "");
       btn.style.setProperty("--inst-color", def.color);
-      btn.title = `Load and edit a sample on the ${def.label}`;
+      btn.title = def.id === "video-slicer"
+        ? "Load, slice and cue a video clip on the Video Slicer"
+        : `Load and edit a sample on the ${def.label}`;
       btn.toggleAttribute("data-active", def.id === this._activeDef?.id);
       btn.textContent = def.label;
       btn.addEventListener("click", () => this.selectInstrument(def.id));
@@ -1224,8 +1236,8 @@ export default class PresetLabApp extends HTMLElement {
 
   async startHold() {
     await this._resumeAudio();
-    if (this.mediaMode) {
-      this._mediaEditor?.preview();
+    if (this.mediaMode && this._mediaEditor?.ctrl) {
+      this._mediaEditor.preview();
       return;
     }
     const midi = this._rootMidi;
@@ -1273,7 +1285,11 @@ export default class PresetLabApp extends HTMLElement {
     const { step, time, dur } = pos;
 
     if (this._phrase === "seq" || this.mediaMode) {
-      this._ctrl.step?.(step, time, dur);
+      if (this._activeDef?.sequenced === false) {
+        this._ctrl.step?.(pos.tick, this._bpm, time);
+      } else {
+        this._ctrl.step?.(step, time, dur);
+      }
       return;
     }
 
@@ -1325,7 +1341,7 @@ export default class PresetLabApp extends HTMLElement {
       if (semi !== null) {
         this._triggerAuditionNote(root + semi, dur * 1.4, semi === 12 ? 0.95 : 0.82, time, step);
       }
-    } else if (this._activeDef?.id === "pad") {
+    } else if (this._activeDef?.id === "pad" || role === "pad") {
       if (step === 0 || step === 8) {
         const base = step === 0 ? root : root + 3;
         this._triggerAuditionNote(base, dur * 7, 0.8, time, step);

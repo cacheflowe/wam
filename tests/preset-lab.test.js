@@ -19,11 +19,11 @@ describe("<preset-lab> dedicated sound curation app", () => {
     document.location.hash = "";
   });
 
-  it("discovers all 13 synthesized preset-capable instruments and excludes sample/loop players", () => {
+  it("discovers all 14 synthesized preset-capable instruments (including granular) and lists all 4 media instruments", () => {
     const ids = getCuratableInstruments().map((d) => d.id);
-    expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "modal", "westcoast", "neuro", "blipfx"]);
-    expect(app.querySelectorAll(".plab-inst-tab:not([data-media-tab])")).toHaveLength(13);
-    expect([...app.querySelectorAll("[data-media-tab]")].map((b) => b.dataset.instId)).toEqual(["sampler", "slicer", "loop"]);
+    expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "modal", "westcoast", "neuro", "blipfx", "granular"]);
+    expect(app.querySelectorAll(".plab-inst-tab:not([data-media-tab])")).toHaveLength(14);
+    expect([...app.querySelectorAll("[data-media-tab]")].map((b) => b.dataset.instId)).toEqual(["sampler", "slicer", "video-slicer", "loop"]);
   });
 
   it("mounts the curator open by default alongside per-section randomize buttons on the active instrument", () => {
@@ -186,5 +186,70 @@ describe("<preset-lab> dedicated sound curation app", () => {
     expect(card.hidden).toBe(true);
     expect(card.querySelector("wam-media-editor").ctrl).toBeNull();
     expect(app.querySelector(".plab-workbench").hidden).toBe(false);
+  });
+
+  it("opens Granular in synth curation mode with its presets, guide, pad audition, and sample folders", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      available: true,
+      folders: [{ id: "11-vocals", label: "Vocals", files: [{ label: "Vox", file: "audio/samples/vocals/vox.wav" }] }],
+    })));
+    app.querySelector('.plab-inst-tab[data-inst-id="granular"]').click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(app.mediaMode).toBe(false);
+    expect(app._ctrl.tagName.toLowerCase()).toBe("wam-synth-granular-controls");
+    expect(app.querySelector(".plab-workbench").hidden).toBe(false);
+    expect(app.querySelector("[data-media-card]").hidden).toBe(true);
+    expect(app.querySelector(".plab-workbench .wam-curate-panel")).toBeTruthy();
+    expect(app.querySelectorAll(".plab-preset-chip")).toHaveLength(12);
+    expect(app.querySelector(".plab-guide-name").textContent).toContain("Granular — How It Works");
+
+    // Pad role Auto Groove triggers held chords on steps 0 and 8
+    const triggerSpy = vi.spyOn(app._instrument, "triggerSequenceStep");
+    for (let s = 0; s < 16; s++) app._clock.advance(s * 0.125);
+    expect(triggerSpy).toHaveBeenCalledTimes(2);
+    expect(triggerSpy.mock.calls.map((c) => c[0])).toEqual([0, 8]);
+  });
+
+  it("opens Video Slicer in Media mode without the audio-only editor, showing its guide and video surface", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ available: false })));
+    app.querySelector('[data-media-tab][data-inst-id="video-slicer"]').click();
+
+    expect(app.mediaMode).toBe(true);
+    expect(app._ctrl.tagName.toLowerCase()).toBe("wam-video-slicer-controls");
+    expect(app._ctrl.querySelector("wam-video-surface")).toBeTruthy();
+    expect(app.querySelector(".plab-workbench").hidden).toBe(true);
+    expect(app.querySelector("[data-media-card]").hidden).toBe(true);
+    expect(app.querySelector("wam-media-editor").ctrl).toBeNull();
+    expect(app.querySelector(".plab-guide-card").hidden).toBe(false);
+    expect(app.querySelector(".plab-guide-name").textContent).toContain("Video Slicer — How It Works");
+
+    const auditionSpy = vi.spyOn(app, "_auditionSingle").mockResolvedValue();
+    await app.startHold();
+    expect(auditionSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("drives Loop Player with (tick, bpm, time) on clock ticks in Media mode", () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ available: false })));
+    app.querySelector('[data-media-tab][data-inst-id="loop"]').click();
+    const stepSpy = vi.spyOn(app._ctrl, "step");
+
+    app._clock.rewind();
+    app._clock.advance(0.5);
+    expect(stepSpy).toHaveBeenCalledTimes(1);
+    expect(stepSpy).toHaveBeenCalledWith(0, app._bpm, 0.5);
+  });
+
+  it("falls back to committed sample folders when /__wam/samples is unavailable", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ available: false })));
+    app.querySelector('[data-media-tab][data-inst-id="sampler"]').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await app._sampleFoldersPromise;
+
+    const folderSel = app._ctrl.querySelector("select[data-sample-folder]");
+    expect(folderSel.options.length).toBeGreaterThanOrEqual(6);
+    expect([...folderSel.options].map((o) => o.value)).toContain("01-kick");
   });
 });
