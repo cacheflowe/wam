@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * MasterLimiter — safety limiter for the end of the master bus.
  *
@@ -64,7 +66,7 @@ export class MasterLimiter {
     this._ceiling.oversample = "4x";
 
     this._comp.connect(this._ceiling);
-    this._ceiling.connect(this._out);
+    this._limitOut = new PathOutput(ctx, { from: [this._ceiling], to: this._out });
     this._enabled = null;
     this.enabled = enabled;
     this.drive = drive;
@@ -90,6 +92,8 @@ export class MasterLimiter {
     }
     this.input.disconnect();
     this.input.connect(v ? this._comp : this._out);
+    if (v) this._limitOut.plug();
+    else this._limitOut.release();
     this._updateInputGain();
   }
 
@@ -110,7 +114,7 @@ export class MasterLimiter {
 
   set threshold(db) {
     this._thresholdDb = Math.max(-24, Math.min(0, Number.isFinite(db) ? db : -1.5));
-    this._comp?.threshold?.setTargetAtTime?.(this._thresholdDb, this.ctx.currentTime, 0.02);
+    if (this._comp.threshold) this._limitOut.glide(this._comp.threshold, this._thresholdDb);
   }
 
   _updateInputGain() {
@@ -134,6 +138,7 @@ export class MasterLimiter {
   }
 
   destroy() {
+    this._limitOut.destroy();
     for (const n of [this.input, this._comp, this._ceiling, this._out]) {
       try { n?.disconnect(); } catch {}
     }

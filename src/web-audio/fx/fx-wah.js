@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * WebAudioFxWah — zero-worklet audio-rate envelope follower + LFO Auto-Wah.
  *
@@ -35,7 +37,7 @@ export default class WebAudioFxWah {
     this._wetIn.connect(this._wahFilter);
     this._wahFilter.connect(this._makeupGain);
     this._makeupGain.connect(this._wetGain);
-    this._wetGain.connect(this._out);
+    this._wetOut = new PathOutput(ctx, { from: [this._wetGain], to: this._out });
 
     // Zero-worklet audio-rate envelope follower
     this._rectifier = ctx.createWaveShaper();
@@ -76,7 +78,7 @@ export default class WebAudioFxWah {
   }
 
   _smooth(param, val) {
-    param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(param, val);
   }
 
   _syncLfo() {
@@ -98,9 +100,11 @@ export default class WebAudioFxWah {
   _syncWetConnection() {
     if (this._wet > 0 && !this._wetConnected) {
       this._in.connect(this._wetIn);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (this._wet === 0 && this._wetConnected) {
       try { this._in.disconnect(this._wetIn); } catch {}
+      this._wetOut.release();
       this._wetConnected = false;
     }
     this._syncLfo();
@@ -109,9 +113,9 @@ export default class WebAudioFxWah {
   get wet() { return this._wet; }
   set wet(v) {
     this._wet = clamp(v, 0, 1);
-    this._smooth(this._dry.gain, 1 - this._wet * 0.7);
-    this._smooth(this._wetGain.gain, this._wet);
     this._syncWetConnection();
+    this._dry.gain.setTargetAtTime(1 - this._wet * 0.7, this.ctx.currentTime, 0.02); // always rendered
+    this._smooth(this._wetGain.gain, this._wet);
   }
 
   get baseFreq() { return this._baseFreq; }
@@ -151,11 +155,12 @@ export default class WebAudioFxWah {
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._wetIn);
+      this._wetOut.plug();
       this._wetConnected = true;
       this._syncLfo();
     }
     this._dry.gain.setTargetAtTime(1 - next * 0.7, t, tc);
-    this._wetGain.gain.setTargetAtTime(next, t, tc);
+    this._wetOut.glide(this._wetGain.gain, next, tc, t);
   }
 
   get input() { return this._in; }
@@ -166,6 +171,7 @@ export default class WebAudioFxWah {
   }
 
   destroy() {
+    this._wetOut.destroy();
     if (this._lfo) {
       try { this._lfo.stop(); } catch {}
     }

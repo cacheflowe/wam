@@ -110,7 +110,7 @@ from wherever the last one was. Keep the knob value in a field.
 **Root cause:** Chrome only updates an AudioParam's computed `.value` when its node is processed. A node not connected to the destination, a ConstantSource whose consumers are gone, and a graph stalled while a worklet module loads all report stale values. The automation itself is time-based and correct.
 **Fix:** to verify sound, render with an `OfflineAudioContext` and measure the samples (e.g. RMS and a first-difference "brightness" ratio). Use whole-number sample indices: `0.55 * 44100` isn't an integer, and `d[24255.000000000004]` is `undefined`, which turns sums into NaN.
 
-## What instruments and effects cost (an unused FX chain costs more than most synths)
+## What instruments and effects cost (and why unused effects weren't free)
 
 Measured 2026-12-23 in desktop Chrome with [global/track-cost.js](../../src/web-audio/global/track-cost.js): % of real time needed to render one track, 8 hits per bar. Compare them with each other; the absolute numbers belong to that PC.
 
@@ -126,14 +126,17 @@ Measured 2026-12-23 in desktop Chrome with [global/track-cost.js](../../src/web-
 
 | Effects | Adds % |
 |---|---|
-| **FX chain with everything off** | **~2** |
+| **FX chain with everything off** | **~2, now ~0.3** |
 | Reverb, 2.5 s decay | ~3 |
 | Reverb, 6 s decay | ~4–5.5 |
 | Phaser | ~1 |
 | Chorus | ~0.6 |
 | Drive, sidechain, the rest | under ~0.5 (within noise) |
 
-- **An `FxChain` isn't free when neutral.** Ten silent chains took ~23–25%; ten silent channels without one took 0.3%. Timed alone, the switched-off Phaser and Drive (~0.5% each) were the largest parts. When dry, both only disconnect their *input*; their nodes stay connected to the output.
+- **Symptom:** ten silent, neutral `FxChain`s took ~23–25%; ten channels without one took 0.3%. Phaser and Drive were the largest parts (~0.5% each).
+- **Root cause:** switched-off effects only disconnected their *input*. Chrome keeps rendering any node that leads to the destination, fed or not.
+- **Fix:** also unplug the wet path's *output* once its tail has ended (`PathOutput` and `StageBypass` in [stage-bypass.js](../../src/web-audio/fx/stage-bypass.js)). Ten chains now take ~3%.
+- **Trap:** AudioParam ramps on an unplugged node aren't processed. A `setTargetAtTime` queued while unplugged makes the next ramp start from an old value (Drive came in at full level for a moment), and `.value` reads back stale. While unplugged, `cancelScheduledValues(0)` and set `.value` directly (`glide()` does this), and keep getter values in JS.
 - To measure "without FX", take the chain out (`channel.setFx(null)`). Neutral settings still include its idle cost.
 - An empty offline render also costs something (~2% here): subtract it.
 

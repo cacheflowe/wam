@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * WebAudioFxWidth — stereo width (Mid/Side), Haas micro-delay, and optional mono-bass crossover.
  *
@@ -52,7 +54,6 @@ export default class WebAudioFxWidth {
     this._lowMonoSum.connect(this._lowMerger, 0, 0);
     this._lowMonoSum.connect(this._lowMerger, 0, 1);
     this._lowMerger.connect(this._lowGain);
-    this._lowGain.connect(this._out);
 
     // Haas micro-delay + Mid/Side gain matrix
     this._splitter = ctx.createChannelSplitter(2);
@@ -74,7 +75,7 @@ export default class WebAudioFxWidth {
     this._lr.connect(this._merger, 0, 0);
     this._rl.connect(this._merger, 0, 1);
     this._rr.connect(this._merger, 0, 1);
-    this._merger.connect(this._out);
+    this._activeOut = new PathOutput(ctx, { from: [this._merger, this._lowGain], to: this._out });
 
     this._width = 1;
     this._haasMs = 0;
@@ -99,6 +100,7 @@ export default class WebAudioFxWidth {
         try { this._in.disconnect(this._fullGain); } catch {}
         try { this._in.disconnect(this._hpFilter); } catch {}
         try { this._in.disconnect(this._lpFilter); } catch {}
+        this._activeOut.release();
         this._activeConnected = false;
       }
     } else {
@@ -106,6 +108,7 @@ export default class WebAudioFxWidth {
         this._in.connect(this._fullGain);
         this._in.connect(this._hpFilter);
         this._in.connect(this._lpFilter);
+        this._activeOut.plug();
         this._activeConnected = true;
       }
       if (this._bypassConnected) {
@@ -117,7 +120,7 @@ export default class WebAudioFxWidth {
 
   _smooth(param, val) {
     if (!param) return;
-    param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+    this._activeOut.glide(param, val);
   }
 
   get width() {
@@ -128,11 +131,11 @@ export default class WebAudioFxWidth {
     this._width = w;
     const same = (1 + w) / 2;
     const cross = (1 - w) / 2;
+    this._syncBypass();
     this._smooth(this._ll.gain, same);
     this._smooth(this._rr.gain, same);
     this._smooth(this._lr.gain, cross);
     this._smooth(this._rl.gain, cross);
-    this._syncBypass();
   }
 
   /** Exposed for unit inspection / diagnostics. */
@@ -151,8 +154,8 @@ export default class WebAudioFxWidth {
   set haasMs(v) {
     const ms = Math.max(0, Math.min(18, Number.isFinite(v) ? v : 0));
     this._haasMs = ms;
-    this._smooth(this._haasDelay.delayTime, ms / 1000);
     this._syncBypass();
+    this._smooth(this._haasDelay.delayTime, ms / 1000);
   }
 
   get monoBass() {
@@ -161,10 +164,10 @@ export default class WebAudioFxWidth {
   set monoBass(v) {
     const active = (Number.isFinite(v) ? v : 0) >= 0.5 ? 1 : 0;
     this._monoBass = active;
+    this._syncBypass();
     this._smooth(this._fullGain.gain, active ? 0 : 1);
     this._smooth(this._highGain.gain, active ? 1 : 0);
     this._smooth(this._lowGain.gain, active ? 1 : 0);
-    this._syncBypass();
   }
 
   get monoFreq() {
@@ -185,6 +188,7 @@ export default class WebAudioFxWidth {
       this._in.connect(this._fullGain);
       this._in.connect(this._hpFilter);
       this._in.connect(this._lpFilter);
+      this._activeOut.plug();
       this._activeConnected = true;
       if (this._bypassConnected) {
         try { this._in.disconnect(this._bypass); } catch {}
@@ -193,10 +197,10 @@ export default class WebAudioFxWidth {
     }
     const same = (1 + w) / 2;
     const cross = (1 - w) / 2;
-    this._ll.gain.setTargetAtTime(same, t, tc);
-    this._rr.gain.setTargetAtTime(same, t, tc);
-    this._lr.gain.setTargetAtTime(cross, t, tc);
-    this._rl.gain.setTargetAtTime(cross, t, tc);
+    this._activeOut.glide(this._ll.gain, same, tc, t);
+    this._activeOut.glide(this._rr.gain, same, tc, t);
+    this._activeOut.glide(this._lr.gain, cross, tc, t);
+    this._activeOut.glide(this._rl.gain, cross, tc, t);
   }
 
   get input() {
@@ -213,6 +217,7 @@ export default class WebAudioFxWidth {
   }
 
   destroy() {
+    this._activeOut.destroy();
     try { this._in.disconnect(); } catch { /* noop */ }
     try { this._out.disconnect(); } catch { /* noop */ }
   }

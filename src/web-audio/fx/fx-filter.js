@@ -71,21 +71,16 @@ export default class WebAudioFxFilter {
     return this._bypass.engaged;
   }
 
-  _changed(engageNow, until = this.ctx.currentTime) {
-    if (engageNow) this._bypass.engage();
-    this._idle.busy(until);
-  }
-
   get sweep() {
     return this._sweep;
   }
   set sweep(v) {
     this._sweep = Math.max(-1, Math.min(1, v));
     this._locked.delete("sweep");
-    const t = this.ctx.currentTime;
-    this._lp.frequency.setTargetAtTime(sweepToLpFreq(this._sweep), t, 0.02);
-    this._hp.frequency.setTargetAtTime(sweepToHpFreq(this._sweep), t, 0.02);
-    this._changed(!this._isNeutral());
+    if (!this._isNeutral()) this._bypass.engage();
+    this._bypass.glide(this._lp.frequency, sweepToLpFreq(this._sweep));
+    this._bypass.glide(this._hp.frequency, sweepToHpFreq(this._sweep));
+    this._idle.busy();
   }
 
   // Direct setters kept for programmatic use / backwards-compat
@@ -94,7 +89,7 @@ export default class WebAudioFxFilter {
   }
   set lpFreq(v) {
     this._bypass.engage(); // direct frequency control keeps the filter in circuit
-    this._lp.frequency.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    this._bypass.glide(this._lp.frequency, v);
   }
 
   get hpFreq() {
@@ -102,7 +97,7 @@ export default class WebAudioFxFilter {
   }
   set hpFreq(v) {
     this._bypass.engage();
-    this._hp.frequency.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    this._bypass.glide(this._hp.frequency, v);
   }
 
   get q() {
@@ -111,32 +106,34 @@ export default class WebAudioFxFilter {
   set q(v) {
     this._q = v;
     this._locked.delete("q");
-    const t = this.ctx.currentTime;
-    this._lp.Q.setTargetAtTime(v, t, 0.02);
-    this._hp.Q.setTargetAtTime(v, t, 0.02);
-    this._changed(!this._isNeutral());
+    if (!this._isNeutral()) this._bypass.engage();
+    this._bypass.glide(this._lp.Q, v);
+    this._bypass.glide(this._hp.Q, v);
+    this._idle.busy();
   }
 
   /** Schedule a click-free sweep lock without mutating user baseline `this._sweep`. */
   scheduleSweep(v, time, tc = 0.008) {
     const s = Math.max(-1, Math.min(1, Number(v) || 0));
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
-    this._lp.frequency.setTargetAtTime(sweepToLpFreq(s), t, tc);
-    this._hp.frequency.setTargetAtTime(sweepToHpFreq(s), t, tc);
+    if (Math.abs(s) >= 1e-4) this._bypass.engage();
+    this._bypass.glide(this._lp.frequency, sweepToLpFreq(s), tc, t);
+    this._bypass.glide(this._hp.frequency, sweepToHpFreq(s), tc, t);
     if (Math.abs(s - this._sweep) >= 1e-4) this._locked.add("sweep");
     else this._locked.delete("sweep");
-    this._changed(Math.abs(s) >= 1e-4, t + tc * 5);
+    this._idle.busy(t + tc * 5);
   }
 
   /** Schedule a click-free resonance lock without mutating stored UI state. */
   scheduleQ(v, time, tc = 0.008) {
     const q = Math.max(0.5, Math.min(12, Number(v) || 0.7));
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
-    this._lp.Q.setTargetAtTime(q, t, tc);
-    this._hp.Q.setTargetAtTime(q, t, tc);
+    if (q > 0.75) this._bypass.engage();
+    this._bypass.glide(this._lp.Q, q, tc, t);
+    this._bypass.glide(this._hp.Q, q, tc, t);
     if (Math.abs(q - this._q) >= 1e-3) this._locked.add("q");
     else this._locked.delete("q");
-    this._changed(q > 0.75, t + tc * 5);
+    this._idle.busy(t + tc * 5);
   }
 
   get input() {

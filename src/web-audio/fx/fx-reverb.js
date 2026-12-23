@@ -29,6 +29,8 @@
  *   reverb.connect(ctx.destination);
  *   reverb.wet = 0.6; // update at any time
  */
+import { PathOutput } from "./stage-bypass.js";
+
 const irCacheByCtx = new WeakMap();
 const MAX_IR_CACHE_PER_CTX = 24;
 
@@ -43,16 +45,19 @@ export default class WebAudioFxReverb {
     this._convolver = ctx.createConvolver();
 
     this._preDelay = ctx.createDelay(0.1);
-    this._preDelay.delayTime.value = (options.preDelay ?? 0) / 1000;
+    this._preDelayMs = options.preDelay ?? 0;
+    this._preDelay.delayTime.value = this._preDelayMs / 1000;
 
     this._hp = ctx.createBiquadFilter();
     this._hp.type = "highpass";
-    this._hp.frequency.value = options.hpFreq ?? 80;
+    this._hpFreq = options.hpFreq ?? 80;
+    this._hp.frequency.value = this._hpFreq;
     this._hp.Q.value = 0.5;
 
     this._lp = ctx.createBiquadFilter();
     this._lp.type = "lowpass";
-    this._lp.frequency.value = options.lpFreq ?? 8000;
+    this._lpFreq = options.lpFreq ?? 8000;
+    this._lp.frequency.value = this._lpFreq;
     this._lp.Q.value = 0.5;
 
     this._decay = Math.max(0.1, options.decay ?? 2.5);
@@ -71,7 +76,7 @@ export default class WebAudioFxReverb {
     this._preDelay.connect(this._convolver);
     this._convolver.connect(this._hp);
     this._hp.connect(this._lp);
-    this._lp.connect(this._out);
+    this._wetOut = new PathOutput(ctx, { from: [this._lp], to: this._out, tail: () => this._decay + this._preDelayMs / 1000 + 0.25 });
 
     this._wetConnected = false;
     this._wetVal = 0;
@@ -202,9 +207,6 @@ export default class WebAudioFxReverb {
   set wet(v) {
     v = Math.max(0, Math.min(1, v));
     this._wetVal = v;
-    const t = this.ctx.currentTime;
-    this._wetGain.gain.cancelScheduledValues?.(t);
-    this._wetGain.gain.setTargetAtTime(v, t, 0.02);
     // Connect/disconnect wet processing chain & synthesize/lookup IR lazily to save CPU/RAM
     if (v > 0 && !this._wetConnected) {
       if (this._irDirty) {
@@ -212,12 +214,16 @@ export default class WebAudioFxReverb {
         this._irDirty = false;
       }
       this._in.connect(this._wetGain);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (v === 0 && this._wetConnected) {
       clearTimeout(this._rebuildTimer);
       try { this._in.disconnect(this._wetGain); } catch {}
+      this._wetOut.release();
       this._wetConnected = false;
     }
+    this._wetGain.gain.cancelScheduledValues?.(this.ctx.currentTime);
+    this._wetOut.glide(this._wetGain.gain, v);
   }
 
   /** Decay tail length in seconds. Rebuilds the impulse response. */
@@ -231,26 +237,29 @@ export default class WebAudioFxReverb {
 
   /** Pre-delay in milliseconds (0–80). */
   get preDelay() {
-    return this._preDelay.delayTime.value * 1000;
+    return this._preDelayMs;
   }
   set preDelay(ms) {
-    this._preDelay.delayTime.setTargetAtTime(Math.max(0, Math.min(80, ms)) / 1000, this.ctx.currentTime, 0.02);
+    this._preDelayMs = Math.max(0, Math.min(80, ms));
+    this._wetOut.glide(this._preDelay.delayTime, this._preDelayMs / 1000);
   }
 
   /** High-pass frequency on wet path (Hz). */
   get hpFreq() {
-    return this._hp.frequency.value;
+    return this._hpFreq;
   }
   set hpFreq(hz) {
-    this._hp.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.02);
+    this._hpFreq = hz;
+    this._wetOut.glide(this._hp.frequency, hz);
   }
 
   /** Low-pass / damping frequency on wet path (Hz). */
   get lpFreq() {
-    return this._lp.frequency.value;
+    return this._lpFreq;
   }
   set lpFreq(hz) {
-    this._lp.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.02);
+    this._lpFreq = hz;
+    this._wetOut.glide(this._lp.frequency, hz);
   }
 
   /** HF damping amount (0 = bright, 1 = dark). Rebuilds the impulse response. */
@@ -281,9 +290,10 @@ export default class WebAudioFxReverb {
         this._irDirty = false;
       }
       this._in.connect(this._wetGain);
+      this._wetOut.plug();
       this._wetConnected = true;
     }
-    this._wetGain.gain.setTargetAtTime(next, t, tc);
+    this._wetOut.glide(this._wetGain.gain, next, tc, t);
   }
 
   /** Entry point — upstream sources connect here. */
@@ -298,6 +308,7 @@ export default class WebAudioFxReverb {
 
   destroy() {
     clearTimeout(this._rebuildTimer);
+    this._wetOut.destroy();
     for (const n of [this._in, this._dry, this._preDelay, this._convolver, this._hp, this._lp, this._wetGain, this._out]) {
       try { n.disconnect(); } catch {}
     }

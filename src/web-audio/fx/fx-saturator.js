@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * WebAudioFxSaturator — warm harmonic saturation (Tape / Tube / Clip).
  *
@@ -36,7 +38,7 @@ export default class WebAudioFxSaturator {
     this._shaper.connect(this._tone);
     this._tone.connect(this._compGain);
     this._compGain.connect(this._wetGain);
-    this._wetGain.connect(this._out);
+    this._wetOut = new PathOutput(ctx, { from: [this._wetGain], to: this._out });
 
     this._dry.gain.value = 1;
     this._wetConnected = false;
@@ -99,8 +101,8 @@ export default class WebAudioFxSaturator {
     // Auto-compensation: pre-gain = 1 + amount * 3; comp = 1 / sqrt(preGain)
     const preGain = 1 + this._amount * 3;
     const comp = 1 / Math.sqrt(preGain);
-    this._preGain.gain.setTargetAtTime(preGain, this.ctx.currentTime, 0.02);
-    this._compGain.gain.setTargetAtTime(comp, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(this._preGain.gain, preGain);
+    this._wetOut.glide(this._compGain.gain, comp);
     clearTimeout(this._curveTimer);
     this._curveTimer = setTimeout(() => this._rebuildCurve(), 60);
   }
@@ -122,7 +124,7 @@ export default class WebAudioFxSaturator {
 
   set tone(v) {
     this._toneHz = Math.max(1200, Math.min(16000, v));
-    this._tone.frequency.setTargetAtTime(this._toneHz, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(this._tone.frequency, this._toneHz);
   }
 
   get wet() {
@@ -132,14 +134,16 @@ export default class WebAudioFxSaturator {
   set wet(v) {
     const next = Math.max(0, Math.min(1, v));
     this._wet = next;
-    this._wetGain.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._preGain);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (next <= 0.001 && this._wetConnected) {
       this._in.disconnect(this._preGain);
+      this._wetOut.release();
       this._wetConnected = false;
     }
+    this._wetOut.glide(this._wetGain.gain, next);
   }
 
   /** Schedule parallel wet gain lock safely without disconnecting wet path on revert. */
@@ -148,9 +152,10 @@ export default class WebAudioFxSaturator {
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._preGain);
+      this._wetOut.plug();
       this._wetConnected = true;
     }
-    this._wetGain.gain.setTargetAtTime(next, t, tc);
+    this._wetOut.glide(this._wetGain.gain, next, tc, t);
   }
 
   /** Schedule drive pre/makeup gain lock only (zero waveshaper LUT rebuilds or timeouts). */
@@ -159,8 +164,8 @@ export default class WebAudioFxSaturator {
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     const preGain = 1 + a * 3;
     const comp = 1 / Math.sqrt(preGain);
-    this._preGain.gain.setTargetAtTime(preGain, t, tc);
-    this._compGain.gain.setTargetAtTime(comp, t, tc);
+    this._wetOut.glide(this._preGain.gain, preGain, tc, t);
+    this._wetOut.glide(this._compGain.gain, comp, tc, t);
   }
 
   get input() {
@@ -174,6 +179,7 @@ export default class WebAudioFxSaturator {
 
   destroy() {
     clearTimeout(this._curveTimer);
+    this._wetOut.destroy();
     try { this._in.disconnect(); } catch { /* noop */ }
     try { this._out.disconnect(); } catch { /* noop */ }
   }

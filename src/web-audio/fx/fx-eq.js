@@ -70,7 +70,7 @@ export default class WebAudioFxEq {
   }
 
   _smooth(param, val) {
-    param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+    this._bypass.glide(param, val);
   }
 
   get lowGain() { return this._lowGain; }
@@ -133,7 +133,7 @@ export default class WebAudioFxEq {
     if (Math.abs(gainDb - this[`_${band}Gain`]) >= 1e-3) this._locked.add(band);
     else this._locked.delete(band);
     if (Math.abs(gainDb) >= 1e-3) this._bypass.engage();
-    node.gain.setTargetAtTime(gainDb, t, tc);
+    this._bypass.glide(node.gain, gainDb, tc, t);
     this._idle.busy(t + tc * 5);
   }
 

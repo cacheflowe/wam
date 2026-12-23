@@ -55,8 +55,8 @@ export default class WebAudioFxChorus {
 
     // wetBus → out (stereo or mono routed during _buildVoices)
     // feedback: wetBus → feedbackGain → in (re-enters delay lines)
+    // wetBus is only connected while voices exist, so a dry chorus costs nothing.
     this._feedbackGain.gain.value = 0;
-    this._wetBus.connect(this._feedbackGain);
     this._feedbackGain.connect(this._in);
 
     // Store params
@@ -248,10 +248,17 @@ export default class WebAudioFxChorus {
   }
 
   get feedback() {
-    return this._feedbackGain.gain.value;
+    return this._feedback;
   }
   set feedback(v) {
-    this._feedbackGain.gain.setTargetAtTime(Math.max(0, Math.min(0.9, v)), this.ctx.currentTime, 0.02);
+    this._feedback = Math.max(0, Math.min(0.9, v));
+    const { gain } = this._feedbackGain;
+    if (this._voices.length) {
+      gain.setTargetAtTime(this._feedback, this.ctx.currentTime, 0.02);
+    } else {
+      gain.cancelScheduledValues(0); // not rendered while dry: a ramp wouldn't be processed
+      gain.value = this._feedback;
+    }
   }
 
   get wet() {
@@ -268,6 +275,7 @@ export default class WebAudioFxChorus {
       clearTimeout(this._rebuildTimer);
       if (this._wetConnected) this._disconnectVoices();
       this._teardownVoices();
+      this._wetBus.disconnect();
     }
   }
 

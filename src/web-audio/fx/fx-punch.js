@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * WebAudioFxPunch - parallel compressor ("punch") stage.
  *
@@ -26,7 +28,7 @@ export default class WebAudioFxPunch {
     this._dry.connect(this._out);
     this._comp.connect(this._makeup);
     this._makeup.connect(this._wetGain);
-    this._wetGain.connect(this._out);
+    this._wetOut = new PathOutput(ctx, { from: [this._wetGain], to: this._out });
 
     this._dry.gain.value = 1;
     this._wetConnected = false;
@@ -41,7 +43,7 @@ export default class WebAudioFxPunch {
 
   _setParam(param, value, min, max) {
     const v = Math.max(min, Math.min(max, value));
-    param.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(param, v);
     return v;
   }
 
@@ -69,22 +71,24 @@ export default class WebAudioFxPunch {
   set makeup(v) {
     this._makeupDb = Math.max(0, Math.min(18, v));
     const gain = Math.pow(10, this._makeupDb / 20);
-    this._makeup.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(this._makeup.gain, gain);
   }
 
   get mix() { return this._mix; }
   set mix(v) {
     const next = Math.max(0, Math.min(1, v));
     this._mix = next;
-    this._wetGain.gain.setTargetAtTime(next, this.ctx.currentTime, 0.02);
     this._dry.gain.setTargetAtTime(1 - next, this.ctx.currentTime, 0.02);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._comp);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (next <= 0.001 && this._wetConnected) {
       this._in.disconnect(this._comp);
+      this._wetOut.release();
       this._wetConnected = false;
     }
+    this._wetOut.glide(this._wetGain.gain, next);
   }
 
   /** Live gain-reduction amount (0..1). */
@@ -102,6 +106,7 @@ export default class WebAudioFxPunch {
   }
 
   destroy() {
+    this._wetOut.destroy();
     try { this._in.disconnect(); } catch { /* noop */ }
     try { this._out.disconnect(); } catch { /* noop */ }
   }

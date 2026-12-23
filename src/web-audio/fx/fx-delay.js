@@ -14,6 +14,7 @@
  *   2. Direct: set `delayTime` in seconds (for non-sequenced use)
  */
 import { sweepToLpFreq, sweepToHpFreq } from "./fx-filter.js";
+import { PathOutput } from "./stage-bypass.js";
 
 export default class WebAudioFxDelay {
   static INTERVALS = [
@@ -87,19 +88,18 @@ export default class WebAudioFxDelay {
 
     // True ping-pong cross-feedback loop (mathematically identical to mono delay when pingPong === 0)
     this._delay.connect(this._panL);
-    this._panL.connect(this._out);
 
     this._delay.connect(this._filter);
     this._filter.connect(this._feedback);
     this._feedback.connect(this._delayR);
 
     this._delayR.connect(this._panR);
-    this._panR.connect(this._out);
 
     this._delayR.connect(this._filterR);
     this._filterR.connect(this._feedbackR);
     this._feedbackR.connect(this._delay);
 
+    this._wetOut = new PathOutput(ctx, { from: [this._panL, this._panR], to: this._out, tail: () => this._tailSeconds() });
     this._wetConnected = false;
     this._wetVal = 0;
     this._lfo = null;
@@ -110,6 +110,12 @@ export default class WebAudioFxDelay {
     this._lfoGain.connect(this._delayR.delayTime);
 
     this.wet = options.wet ?? 0.2;
+  }
+
+  /** How long the echoes take to fade below -80 dB. */
+  _tailSeconds() {
+    const repeats = this._feedbackVal > 0 ? Math.log(1e-4) / Math.log(this._feedbackVal) : 0;
+    return (Math.ceil(repeats) + 1) * this._currentDelayTime + 0.25;
   }
 
   _syncLfo() {
@@ -131,9 +137,8 @@ export default class WebAudioFxDelay {
   _smoothDelayTime(dt) {
     const clamped = Math.max(0, Math.min(2, dt));
     this._currentDelayTime = clamped;
-    const t = this.ctx.currentTime;
-    this._delay.delayTime.setTargetAtTime(clamped, t, 0.02);
-    this._delayR.delayTime.setTargetAtTime(clamped, t, 0.02);
+    this._wetOut.glide(this._delay.delayTime, clamped);
+    this._wetOut.glide(this._delayR.delayTime, clamped);
   }
 
   // ---- BPM-synced mode ----
@@ -170,14 +175,16 @@ export default class WebAudioFxDelay {
   set wet(v) {
     v = Math.max(0, Math.min(1, v));
     this._wetVal = v;
-    this._wetGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
     if (v > 0 && !this._wetConnected) {
       this._in.connect(this._wetGain);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (v === 0 && this._wetConnected) {
       try { this._in.disconnect(this._wetGain); } catch {}
+      this._wetOut.release();
       this._wetConnected = false;
     }
+    this._wetOut.glide(this._wetGain.gain, v);
     this._syncLfo();
   }
 
@@ -187,9 +194,8 @@ export default class WebAudioFxDelay {
   set feedback(v) {
     const clamped = Math.min(0.95, Math.max(0, v));
     this._feedbackVal = clamped;
-    const t = this.ctx.currentTime;
-    this._feedback.gain.setTargetAtTime(clamped, t, 0.02);
-    this._feedbackR.gain.setTargetAtTime(clamped, t, 0.02);
+    this._wetOut.glide(this._feedback.gain, clamped);
+    this._wetOut.glide(this._feedbackR.gain, clamped);
   }
 
   get delayTime() {
@@ -204,9 +210,8 @@ export default class WebAudioFxDelay {
   }
   set pingPong(v) {
     this._pingPong = Number(v) >= 0.5 ? 1 : 0;
-    const t = this.ctx.currentTime;
-    this._panL.pan.setTargetAtTime(this._pingPong ? -this._pingPong : 0, t, 0.02);
-    this._panR.pan.setTargetAtTime(this._pingPong, t, 0.02);
+    this._wetOut.glide(this._panL.pan, this._pingPong ? -this._pingPong : 0);
+    this._wetOut.glide(this._panR.pan, this._pingPong);
   }
 
   // ---- Dub features ----
@@ -215,9 +220,8 @@ export default class WebAudioFxDelay {
     return this._filter.frequency.value;
   }
   set filterFreq(v) {
-    const t = this.ctx.currentTime;
-    this._filter.frequency.setTargetAtTime(v, t, 0.02);
-    this._filterR.frequency.setTargetAtTime(v, t, 0.02);
+    this._wetOut.glide(this._filter.frequency, v);
+    this._wetOut.glide(this._filterR.frequency, v);
   }
 
   /** Bipolar sweep -1..+1 (LP<-0->HP). Negative = LP, positive = HP, 0 = bypass. */
@@ -226,24 +230,23 @@ export default class WebAudioFxDelay {
   }
   set filterSweep(v) {
     this._filterSweep = Math.max(-1, Math.min(1, v));
-    const t = this.ctx.currentTime;
     if (Math.abs(this._filterSweep) < 0.005) {
       this._filter.type = "lowpass";
       this._filterR.type = "lowpass";
-      this._filter.frequency.setTargetAtTime(20000, t, 0.02);
-      this._filterR.frequency.setTargetAtTime(20000, t, 0.02);
+      this._wetOut.glide(this._filter.frequency, 20000);
+      this._wetOut.glide(this._filterR.frequency, 20000);
     } else if (this._filterSweep < 0) {
       const f = sweepToLpFreq(this._filterSweep);
       this._filter.type = "lowpass";
       this._filterR.type = "lowpass";
-      this._filter.frequency.setTargetAtTime(f, t, 0.02);
-      this._filterR.frequency.setTargetAtTime(f, t, 0.02);
+      this._wetOut.glide(this._filter.frequency, f);
+      this._wetOut.glide(this._filterR.frequency, f);
     } else {
       const f = sweepToHpFreq(this._filterSweep);
       this._filter.type = "highpass";
       this._filterR.type = "highpass";
-      this._filter.frequency.setTargetAtTime(f, t, 0.02);
-      this._filterR.frequency.setTargetAtTime(f, t, 0.02);
+      this._wetOut.glide(this._filter.frequency, f);
+      this._wetOut.glide(this._filterR.frequency, f);
     }
   }
 
@@ -253,7 +256,7 @@ export default class WebAudioFxDelay {
   }
   set modulation(v) {
     this._modVal = Math.max(0, Math.min(1, v));
-    this._lfoGain.gain.setTargetAtTime(this._modVal * 0.003, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(this._lfoGain.gain, this._modVal * 0.003);
     this._syncLfo();
   }
 
@@ -263,18 +266,19 @@ export default class WebAudioFxDelay {
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._wetGain);
+      this._wetOut.plug();
       this._wetConnected = true;
       this._syncLfo();
     }
-    this._wetGain.gain.setTargetAtTime(next, t, tc);
+    this._wetOut.glide(this._wetGain.gain, next, tc, t);
   }
 
   /** Schedule feedback gain lock without mutating baseline `this._feedbackVal`. */
   scheduleFeedback(v, time, tc = 0.008) {
     const fb = Math.min(0.95, Math.max(0, Number(v) || 0));
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
-    this._feedback.gain.setTargetAtTime(fb, t, tc);
-    this._feedbackR.gain.setTargetAtTime(fb, t, tc);
+    this._wetOut.glide(this._feedback.gain, fb, tc, t);
+    this._wetOut.glide(this._feedbackR.gain, fb, tc, t);
   }
 
   // ---- Routing ----
@@ -289,6 +293,7 @@ export default class WebAudioFxDelay {
   }
 
   destroy() {
+    this._wetOut.destroy();
     if (this._lfo) {
       try { this._lfo.stop(); } catch {}
     }

@@ -1,3 +1,5 @@
+import { PathOutput } from "./stage-bypass.js";
+
 /**
  * WebAudioFxPhaser — stereo 4-stage all-pass phaser with feedback and stereo LFO spread.
  *
@@ -53,7 +55,7 @@ export default class WebAudioFxPhaser {
 
     this._panL.connect(this._wetGain);
     this._panR.connect(this._wetGain);
-    this._wetGain.connect(this._out);
+    this._wetOut = new PathOutput(ctx, { from: [this._wetGain], to: this._out });
 
     this._lfo = null;
     this._lfoGainL = ctx.createGain();
@@ -83,7 +85,7 @@ export default class WebAudioFxPhaser {
   }
 
   _smooth(param, val) {
-    param.setTargetAtTime(val, this.ctx.currentTime, 0.02);
+    this._wetOut.glide(param, val);
   }
 
   _syncLfo() {
@@ -105,9 +107,11 @@ export default class WebAudioFxPhaser {
   _syncWetConnection() {
     if (this._wet > 0 && !this._wetConnected) {
       this._in.connect(this._wetIn);
+      this._wetOut.plug();
       this._wetConnected = true;
     } else if (this._wet === 0 && this._wetConnected) {
       try { this._in.disconnect(this._wetIn); } catch {}
+      this._wetOut.release();
       this._wetConnected = false;
     }
     this._syncLfo();
@@ -133,8 +137,8 @@ export default class WebAudioFxPhaser {
   get wet() { return this._wet; }
   set wet(v) {
     this._wet = clamp(v, 0, 1);
-    this._smooth(this._wetGain.gain, this._wet);
     this._syncWetConnection();
+    this._smooth(this._wetGain.gain, this._wet);
   }
 
   get rate() { return this._rate; }
@@ -176,10 +180,11 @@ export default class WebAudioFxPhaser {
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     if (next > 0.001 && !this._wetConnected) {
       this._in.connect(this._wetIn);
+      this._wetOut.plug();
       this._wetConnected = true;
       this._syncLfo();
     }
-    this._wetGain.gain.setTargetAtTime(next, t, tc);
+    this._wetOut.glide(this._wetGain.gain, next, tc, t);
   }
 
   get input() { return this._in; }
@@ -190,6 +195,7 @@ export default class WebAudioFxPhaser {
   }
 
   destroy() {
+    this._wetOut.destroy();
     if (this._lfo) {
       try { this._lfo.stop(); } catch {}
     }
