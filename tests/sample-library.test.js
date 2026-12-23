@@ -6,6 +6,7 @@ import {
   categoryLabelFromDir,
   sampleLabelFromFilename,
   scanSampleCategories,
+  scanSampleLibrary,
 } from "../vite-plugins/wam-sample-library.js";
 import WebAudioSamplePlayer, { WebAudioSamplePlayerControls } from "../src/web-audio/instruments/sample-player.js";
 import { INSTRUMENTS, instrumentDef, controlsOptions } from "../src/web-audio/instruments/registry.js";
@@ -50,6 +51,17 @@ describe("wam-sample-library manifest scanner", () => {
     // '#' must be percent-encoded so fetch() doesn't treat it as URL fragment
     expect(res.categories[1].files[0].file).toContain("%23");
     expect(res.categories[0].files.length).toBe(2);
+  });
+
+  it("encodes #, ?, % in local _assets/samples URLs while preserving spaces", async () => {
+    const localRoot = path.join(tmpDir, "project");
+    const localBass = path.join(localRoot, "_assets", "samples", "06-bass");
+    await fsp.mkdir(localBass, { recursive: true });
+    await fsp.writeFile(path.join(localBass, "My Bass D#.wav"), "RIFF");
+
+    const res = await scanSampleLibrary(path.join(tmpDir, "missing-samples2"), localRoot);
+    const file = res.folders.find((f) => f.id === "06-bass")?.files[0]?.file;
+    expect(file).toBe("_assets/samples/06-bass/My Bass D%23.wav");
   });
 });
 
@@ -268,5 +280,87 @@ describe("WebAudioSamplePlayer lazy categories & controls", () => {
     expect(ctrl.randomize().role).toBe("keys");
 
     ctrl.remove();
+  });
+
+  it("handles sustain=0 with missing duration without exponential ramp from 0 and disconnects ended voice gains", async () => {
+    const sources = [];
+    const gains = [];
+    const origCreateSource = ctx.createBufferSource.bind(ctx);
+    const origCreateGain = ctx.createGain.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = origCreateSource();
+      sources.push(s);
+      return s;
+    };
+    ctx.createGain = () => {
+      const g = origCreateGain();
+      g.disconnect = vi.fn(g.disconnect?.bind(g) ?? (() => {}));
+      g.gain.exponentialRampToValueAtTime = vi.fn(g.gain.exponentialRampToValueAtTime?.bind(g.gain) ?? (() => {}));
+      g.gain.linearRampToValueAtTime = vi.fn(g.gain.linearRampToValueAtTime?.bind(g.gain) ?? (() => {}));
+      gains.push(g);
+      return g;
+    };
+
+    const sampler = new WebAudioSamplePlayer(ctx);
+    sampler.setCategories(CATEGORIES, "01-kick");
+    await sampler.ensureSampleLoaded(sampler.activeSampleKey);
+
+    // Envelope mode with sustain=0 and undefined duration
+    sampler.useEnvelope = true;
+    sampler.sustain = 0;
+    sampler.attack = 0.005;
+    sampler.decay = 0.05;
+    sampler.release = 0.02;
+
+    expect(() => sampler.trigger(60, undefined, 0.8, 0.1)).not.toThrow();
+    const envGain = gains.at(-1);
+    const envSrc = sources.at(-1);
+    expect(envGain.gain.exponentialRampToValueAtTime).not.toHaveBeenCalled();
+    expect(envGain.gain.linearRampToValueAtTime).toHaveBeenCalled();
+    envSrc.onended();
+    expect(envGain.disconnect).toHaveBeenCalledTimes(1);
+
+    // Non-envelope voice also disconnects on ended
+    sampler.useEnvelope = false;
+    sampler.trigger(60, 0.25, 0.8, 0.2);
+    const rawGain = gains.at(-1);
+    const rawSrc = sources.at(-1);
+    rawSrc.onended();
+    expect(rawGain.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays all chord notes together when choke is enabled, then chokes the previous chord on the next trigger", async () => {
+    const sources = [];
+    const origCreateSource = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = origCreateSource();
+      s.stop = vi.fn(s.stop?.bind(s) ?? (() => {}));
+      sources.push(s);
+      return s;
+    };
+
+    const sampler = new WebAudioSamplePlayer(ctx);
+    sampler.choke = true;
+    sampler.useEnvelope = false;
+    sampler.setCategories(CATEGORIES, "01-kick");
+    await sampler.ensureSampleLoaded(sampler.activeSampleKey);
+
+    sampler.trigger([60, 64, 67], 0.25, 0.9, 0.1);
+    expect(sampler._activeVoices).toHaveLength(3);
+    const firstChord = sources.slice(-3);
+    for (const s of firstChord) {
+      expect(s.stop).not.toHaveBeenCalled();
+    }
+
+    // Next chord trigger chokes all 3 voices from the previous chord and leaves 3 new active voices
+    sampler.trigger([62, 65, 69], 0.25, 0.9, 0.5);
+    expect(sampler._activeVoices).toHaveLength(3);
+    for (const s of firstChord) {
+      expect(s.stop).toHaveBeenCalledTimes(1);
+    }
+    const secondChord = sources.slice(-3);
+    for (const s of secondChord) {
+      expect(s.stop).not.toHaveBeenCalled();
+    }
   });
 });

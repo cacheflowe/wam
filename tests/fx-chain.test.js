@@ -282,4 +282,42 @@ describe("<wam-fx-unit> is the UI for an FxChain", () => {
     expect(transport._fxUnit.isStageOpen("limiter")).toBe(true);
     document.body.innerHTML = "";
   });
+
+  it("wires delay and reverb _wetGain as input sends so dub/reverb throw locks ring out", () => {
+    const ctx = new AudioContext();
+    const fx = new FxChain(ctx, { delayMix: 0, reverbWet: 0 });
+    const delay = fx.delay;
+    const reverb = fx.reverb;
+
+    const connsOf = (node) => node?._connections ?? node?.connections ?? null;
+    const connectSpyDelay = vi.spyOn(delay._in, "connect");
+    const connectSpyReverb = vi.spyOn(reverb._in, "connect");
+
+    // Scheduling wet > 0 connects _in → _wetGain (input send), never directly to _delay / _preDelay
+    fx.applyStepLocks({ active: true, length: 1, locks: { "fx:delayMix": 0.8, "fx:reverbWet": 0.7 } }, 1.0, 0.125);
+    expect(connectSpyDelay).toHaveBeenCalledWith(delay._wetGain);
+    expect(connectSpyReverb).toHaveBeenCalledWith(reverb._wetGain);
+    expect(delay._wetConnected).toBe(true);
+    expect(reverb._wetConnected).toBe(true);
+
+    // Turning wet back to 0 disconnects _in from _wetGain (keeping feedback/convolver tail connected to _out)
+    const discDelay = vi.spyOn(delay._in, "disconnect");
+    const discReverb = vi.spyOn(reverb._in, "disconnect");
+    delay.wet = 0;
+    reverb.wet = 0;
+    expect(discDelay).toHaveBeenCalledWith(delay._wetGain);
+    expect(discReverb).toHaveBeenCalledWith(reverb._wetGain);
+    expect(connsOf).toBeTypeOf("function");
+  });
+
+  it("ramps reverb wet changes smoothly and cancels prior scheduled automation", () => {
+    const ctx = new AudioContext();
+    const fx = new FxChain(ctx, { reverbWet: 0 });
+    const cancelSpy = vi.spyOn(fx.reverb._wetGain.gain, "cancelScheduledValues");
+    const targetSpy = vi.spyOn(fx.reverb._wetGain.gain, "setTargetAtTime");
+
+    fx.reverb.wet = 0.5;
+    expect(cancelSpy).toHaveBeenCalledWith(ctx.currentTime);
+    expect(targetSpy).toHaveBeenCalledWith(0.5, ctx.currentTime, 0.02);
+  });
 });

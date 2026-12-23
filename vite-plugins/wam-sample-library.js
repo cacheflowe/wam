@@ -126,10 +126,12 @@ export async function scanSampleCategories(rootDir, { urlFor = (dirName, name) =
  * subfolders of the same name (files deduped by filename, samples2 first).
  * @returns {Promise<{ available: boolean, folders: object[], categories: object[] }>}
  */
+const encodeLocalSegment = (seg) => String(seg).replace(/[%#?]/g, encodeURIComponent);
+
 export async function scanSampleLibrary(rootDir, projectRoot) {
   const primary = await scanSampleCategories(rootDir);
   const local = await scanSampleCategories(path.resolve(projectRoot, "_assets", "samples"), {
-    urlFor: (dirName, name) => `_assets/samples/${dirName}/${name}`,
+    urlFor: (dirName, name) => `_assets/samples/${encodeLocalSegment(dirName)}/${encodeLocalSegment(name)}`,
   });
   const byId = new Map(primary.categories.map((c) => [c.id, { ...c, files: [...c.files] }]));
   for (const folder of local.categories) {
@@ -238,7 +240,7 @@ export async function scanLocalSampleSets(projectRoot, samples2Dir = null) {
       seen.add(name.toLowerCase());
       merged.push({
         label: sampleLabelFromFilename(name),
-        file: `_assets/samples/${subDir}/${name}`,
+        file: `_assets/samples/${encodeLocalSegment(subDir)}/${encodeLocalSegment(name)}`,
       });
     }
 

@@ -178,6 +178,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     this._sourcePlaybackRate = -1;
     this._returnAtStep = -1;
     this._loadError = null;
+    this._loadToken = 0;
     this._detectedLoopSteps = null;
     this._autoSpeedMultiplier = 1;
 
@@ -203,16 +204,21 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
   // ---- Loading ----
 
   async load(url, bars, { sourceUrl = null } = {}) {
+    const token = ++this._loadToken;
     this.stop();
     this._buffer = null;
     this._loadError = null;
     this._setDetectedLoopLength(url);
+    let buffer;
     try {
-      this._buffer = await loadSample(this.ctx, sourceUrl || url);
+      buffer = await loadSample(this.ctx, sourceUrl || url);
     } catch (e) {
+      if (token !== this._loadToken || this._destroyed) return this;
       this._loadError = e;
       throw e;
     }
+    if (token !== this._loadToken || this._destroyed) return this;
+    this._buffer = buffer;
     this._bars = bars ?? this._parseBars(url);
     this._originalBpm = (this._bars * 4 * 60) / this._buffer.duration;
     this._reverseBuffer = buildReverseBuffer(this.ctx, this._buffer);
@@ -223,13 +229,16 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     if (this._useTimeStretch && !this._pitchShiftNode) {
       const { default: WebAudioPitchShift } = await import("../fx/pitch-shift.js");
       if (this._destroyed) return this; // track removed while loading
-      const shifter = new WebAudioPitchShift(this.ctx);
-      this._pitchShiftNode = shifter;
-      await shifter.ready;
-      if (this._destroyed) return this;
-      shifter.connect(this._out);
+      if (!this._pitchShiftNode) {
+        const shifter = new WebAudioPitchShift(this.ctx);
+        this._pitchShiftNode = shifter;
+        await shifter.ready;
+        if (this._destroyed) return this;
+        shifter.connect(this._out);
+      }
     }
 
+    if (token !== this._loadToken || this._destroyed) return this;
     this.dispatchEvent(new CustomEvent("buffer-loaded", { detail: { url } }));
     return this;
   }
@@ -252,6 +261,7 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
   }
 
   clearLoadedSample() {
+    this._loadToken++;
     this.stop();
     this._buffer = null;
     this._reverseBuffer = null;

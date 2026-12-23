@@ -183,21 +183,10 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
   trigger(midi, duration, velocity = 0.8, atTime = 0, { reverse = false, sampleKey = null } = {}) {
     if (!this.loaded) return this;
 
-    // Multi-note (chord): trigger each note independently with gain scaling
+    // Multi-note (chord): choke previous voices once per trigger, then play all chord notes together
     const notes = Array.isArray(midi) ? midi : [midi];
-    const gainScale = notes.length > 1 ? 1 / notes.length : 1;
-    for (const note of notes) {
-      this._triggerSingle(note, duration, velocity * gainScale, atTime, { reverse, sampleKey });
-    }
-    return this;
-  }
-
-  _triggerSingle(midi, duration, velocity, atTime, { reverse = false, sampleKey = null } = {}) {
-    const ctx = this.ctx;
-    const t = atTime > 0 ? atTime : ctx.currentTime;
-
-    // Choke previous voices
-    if (this.choke) {
+    const t = atTime > 0 ? atTime : this.ctx.currentTime;
+    if (this.choke && this._activeVoices.length > 0) {
       for (const v of this._activeVoices) {
         try {
           v.env.fadeOut(t, 0.005, { to: 0 });
@@ -208,6 +197,17 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       }
       this._activeVoices = [];
     }
+
+    const gainScale = notes.length > 1 ? 1 / notes.length : 1;
+    for (const note of notes) {
+      this._triggerSingle(note, duration, velocity * gainScale, atTime, { reverse, sampleKey });
+    }
+    return this;
+  }
+
+  _triggerSingle(midi, duration, velocity, atTime, { reverse = false, sampleKey = null } = {}) {
+    const ctx = this.ctx;
+    const t = atTime > 0 ? atTime : ctx.currentTime;
 
     // Pick sample (if still decoding lazily, trigger load and skip this hit cleanly)
     const targetKey = sampleKey && (this._samples.has(sampleKey) || this._catalog.has(sampleKey))
@@ -259,9 +259,15 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       env.linearRampToValueAtTime(sustainGain, t + a + d);
 
       // Schedule release after duration
-      const releaseStart = t + Math.max(duration, a + d);
+      const holdDur = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+      const releaseStart = t + Math.max(holdDur, a + d);
       env.setValueAtTime(sustainGain, releaseStart);
-      env.exponentialRampToValueAtTime(0.001, releaseStart + r);
+      if (sustainGain > 0.001) {
+        env.exponentialRampToValueAtTime(0.001, releaseStart + r);
+        env.setValueAtTime(0, releaseStart + r);
+      } else {
+        env.linearRampToValueAtTime(0, releaseStart + r);
+      }
 
       source.connect(envNode);
       envNode.connect(this._out);
@@ -272,6 +278,9 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       const envDuration = releaseStart + r + 0.01 - t;
       source.stop(t + Math.min(bufferDuration, envDuration));
       source.onended = () => {
+        try {
+          envNode.disconnect();
+        } catch {}
         this._activeVoices = this._activeVoices.filter((v) => v !== voice);
       };
       this._activeVoices.push(voice);
@@ -286,6 +295,9 @@ export default class WebAudioSamplePlayer extends WebAudioInstrumentBase {
       const voice = { source, gain, env };
       source.start(t);
       source.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {}
         this._activeVoices = this._activeVoices.filter((v) => v !== voice);
       };
       this._activeVoices.push(voice);

@@ -88,4 +88,16 @@ describe("Controls render a Channel", () => {
     t.ctrl.toggleMute();
     expect(t.ctrl._channel.fader.gain.value).toBeCloseTo(0.6);
   });
+
+  it("initialVolume sets the channel fader without attenuating instrument._out gain", () => {
+    const t = mountTrack(trackState());
+    const inst = t.ctrl._instrument;
+    const ctx = t.ctrl._ctx;
+    inst.volume = 1;
+    t.ctrl.bind(inst, ctx, { initialVolume: 0.25 });
+    expect(t.ctrl.volume).toBeCloseTo(0.25);
+    expect(t.ctrl._channel.fader.gain.value).toBeCloseTo(0.25);
+    expect(inst.volume).toBe(1);
+    expect(inst._out.gain.value).toBe(1);
+  });
 });

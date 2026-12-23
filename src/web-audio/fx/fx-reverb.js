@@ -65,12 +65,13 @@ export default class WebAudioFxReverb {
     this._dry.connect(this._out);
     this._dry.gain.value = 1;
 
-    // in → preDelay → convolver → hp → lp → wetGain → out (wet branch & IR deferred until wet > 0)
+    // Input send: in → [wetGain] → preDelay → convolver → hp → lp → out
+    // Keeping wetGain on the send side lets per-step reverb-throw locks ring out after closing.
+    this._wetGain.connect(this._preDelay);
     this._preDelay.connect(this._convolver);
     this._convolver.connect(this._hp);
     this._hp.connect(this._lp);
-    this._lp.connect(this._wetGain);
-    this._wetGain.connect(this._out);
+    this._lp.connect(this._out);
 
     this._wetConnected = false;
     this._wetVal = 0;
@@ -201,18 +202,20 @@ export default class WebAudioFxReverb {
   set wet(v) {
     v = Math.max(0, Math.min(1, v));
     this._wetVal = v;
-    this._wetGain.gain.value = v;
+    const t = this.ctx.currentTime;
+    this._wetGain.gain.cancelScheduledValues?.(t);
+    this._wetGain.gain.setTargetAtTime(v, t, 0.02);
     // Connect/disconnect wet processing chain & synthesize/lookup IR lazily to save CPU/RAM
     if (v > 0 && !this._wetConnected) {
       if (this._irDirty) {
         this._convolver.buffer = this._getOrBuildImpulse();
         this._irDirty = false;
       }
-      this._in.connect(this._preDelay);
+      this._in.connect(this._wetGain);
       this._wetConnected = true;
     } else if (v === 0 && this._wetConnected) {
       clearTimeout(this._rebuildTimer);
-      try { this._in.disconnect(this._preDelay); } catch {}
+      try { this._in.disconnect(this._wetGain); } catch {}
       this._wetConnected = false;
     }
   }
@@ -277,7 +280,7 @@ export default class WebAudioFxReverb {
         this._convolver.buffer = this._getOrBuildImpulse();
         this._irDirty = false;
       }
-      this._in.connect(this._preDelay);
+      this._in.connect(this._wetGain);
       this._wetConnected = true;
     }
     this._wetGain.gain.setTargetAtTime(next, t, tc);

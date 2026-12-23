@@ -32,6 +32,24 @@ describe("Zero-glitch live performance loading & caches", () => {
     expect(recovered).toBeTruthy();
   });
 
+  it("rejects non-OK HTTP responses in loadSample() and evicts failed cache entries", async () => {
+    const ctx = new AudioContext();
+    clearSampleCache(ctx);
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) })
+      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(64) });
+    try {
+      await expect(loadSample(ctx, "/missing.wav")).rejects.toThrow(/HTTP 404/);
+      const recovered = await loadSample(ctx, "/missing.wav");
+      expect(recovered).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
   it("clones a static SVG prototype across <wam-knob> instances cleanly", () => {
     const k1 = document.createElement("wam-knob");
     k1.setAttribute("label", "Cutoff");

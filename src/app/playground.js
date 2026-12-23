@@ -2961,9 +2961,6 @@ export default class PlaygroundApp extends HTMLElement {
 
     const resolvedBpm = bpm ?? this._transportEl.bpm ?? 128;
     const instrument = def.make(this._ctx);
-    if (initialVolume != null) {
-      instrument.volume = initialVolume;
-    }
 
     const ctrl = document.createElement(def.tag);
     const row = document.createElement("div");
@@ -2974,6 +2971,7 @@ export default class PlaygroundApp extends HTMLElement {
 
     ctrl.bind(instrument, this._ctx, {
       ...def.bindOpts(resolvedBpm),
+      ...(initialVolume != null ? { initialVolume } : {}),
       onMove: (dir) => this._moveInstrument(entry, dir),
       onCopyJson: () => this.copyInstrumentJSON(entry),
       onRemove: async () => {

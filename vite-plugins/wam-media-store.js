@@ -34,7 +34,7 @@ export const MEDIA_KINDS = {
     ext: /\.(wav|mp3|ogg|flac)$/i,
     dir: "_assets/samples/dropped",
     folder: "dropped",
-    keyFor: (name) => `_assets/samples/dropped/${name}`,
+    keyFor: (name) => `_assets/samples/dropped/${String(name).replace(/[%#?]/g, encodeURIComponent)}`,
   },
 };
 

@@ -140,7 +140,13 @@ export async function loadSample(ctx, url) {
     const arrayBuffer =
       typeof url === "string" && url.startsWith("data:")
         ? decodeDataUri(url)
-        : await (await fetch(url)).arrayBuffer();
+        : await (async () => {
+            const res = await fetch(url);
+            if (res.ok === false) {
+              throw new Error(`HTTP ${res.status} loading sample "${url}"`);
+            }
+            return res.arrayBuffer();
+          })();
     return ctx.decodeAudioData(arrayBuffer);
   })().catch((err) => {
     cache?.delete(key);

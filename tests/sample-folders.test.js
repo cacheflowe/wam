@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   normalizeFolderId,
   resolveFolder,
@@ -127,5 +127,46 @@ describe("unified Loop Player + legacy song migration", () => {
     // ◀ ▶ step within the folder (one file → stays)
     ctrl.stepPreset(1);
     expect(slicer.activeSampleKey).toBe("/__wam/samples/11-vocals/v1_loop_8.wav");
+  });
+
+  it("Loop Player ignores stale in-flight loads and cancels pending loads on clearLoadedSample()", async () => {
+    const ctx = new AudioContext();
+    const lp = new WebAudioLoopPlayer(ctx);
+    const bufA = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const bufB = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const bufC = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
+    const resolvers = new Map();
+    const origFetch = globalThis.fetch;
+    const origDecode = ctx.decodeAudioData.bind(ctx);
+    globalThis.fetch = vi.fn((url) => new Promise((resolve) => {
+      resolvers.set(url, () => resolve({ ok: true, arrayBuffer: async () => url }));
+    }));
+    ctx.decodeAudioData = vi.fn(async (tag) => (tag.includes("a.wav") ? bufA : tag.includes("b.wav") ? bufB : bufC));
+
+    try {
+      const loadA = lp.load("/loops/a.wav", 2);
+      const loadB = lp.load("/loops/b.wav", 4);
+      // Newer load finishes first
+      resolvers.get("/loops/b.wav")();
+      await loadB;
+      expect(lp._buffer).toBe(bufB);
+      expect(lp._bars).toBe(4);
+
+      // Slower earlier load finishes later and must be ignored
+      resolvers.get("/loops/a.wav")();
+      await loadA;
+      expect(lp._buffer).toBe(bufB);
+      expect(lp._bars).toBe(4);
+
+      // Clearing sample invalidates an in-flight load
+      const loadC = lp.load("/loops/c.wav", 1);
+      lp.clearLoadedSample();
+      resolvers.get("/loops/c.wav")();
+      await loadC;
+      expect(lp._buffer).toBeNull();
+    } finally {
+      globalThis.fetch = origFetch;
+      ctx.decodeAudioData = origDecode;
+    }
   });
 });

@@ -221,12 +221,13 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   _initChannelStrip(instrument, ctx, options) {
-    this._channel = new Channel(ctx, { volume: instrument.volume });
+    const initialVol = options.initialVolume ?? instrument.volume;
+    this._channel = new Channel(ctx, { volume: initialVol });
     this._trackName = String(options.trackName ?? "").trim().slice(0, 40);
     const strip = createChannelStrip(this, {
       title: options.title || this._defaultTitle(),
       channel: this._channel,
-      initialVol: instrument.volume,
+      initialVol,
       initialPan: 0,
       noCollapse: false,
       onRemove: options.onRemove ?? null,

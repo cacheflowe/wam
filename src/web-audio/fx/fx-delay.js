@@ -81,22 +81,24 @@ export default class WebAudioFxDelay {
     this._dry.connect(this._out);
     this._dry.gain.value = 1;
 
+    // Input send: in → [wetGain] → delay → feedback loop → pan → out
+    // Keeping wetGain on the send side lets per-step dub-throw locks ring out after closing.
+    this._wetGain.connect(this._delay);
+
     // True ping-pong cross-feedback loop (mathematically identical to mono delay when pingPong === 0)
     this._delay.connect(this._panL);
-    this._panL.connect(this._wetGain);
+    this._panL.connect(this._out);
 
     this._delay.connect(this._filter);
     this._filter.connect(this._feedback);
     this._feedback.connect(this._delayR);
 
     this._delayR.connect(this._panR);
-    this._panR.connect(this._wetGain);
+    this._panR.connect(this._out);
 
     this._delayR.connect(this._filterR);
     this._filterR.connect(this._feedbackR);
     this._feedbackR.connect(this._delay);
-
-    this._wetGain.connect(this._out);
 
     this._wetConnected = false;
     this._wetVal = 0;
@@ -170,10 +172,10 @@ export default class WebAudioFxDelay {
     this._wetVal = v;
     this._wetGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
     if (v > 0 && !this._wetConnected) {
-      this._in.connect(this._delay);
+      this._in.connect(this._wetGain);
       this._wetConnected = true;
     } else if (v === 0 && this._wetConnected) {
-      try { this._in.disconnect(this._delay); } catch {}
+      try { this._in.disconnect(this._wetGain); } catch {}
       this._wetConnected = false;
     }
     this._syncLfo();
@@ -260,7 +262,7 @@ export default class WebAudioFxDelay {
     const next = Math.max(0, Math.min(1, Number(v) || 0));
     const t = Math.max(this.ctx.currentTime, time ?? this.ctx.currentTime);
     if (next > 0.001 && !this._wetConnected) {
-      this._in.connect(this._delay);
+      this._in.connect(this._wetGain);
       this._wetConnected = true;
       this._syncLfo();
     }
