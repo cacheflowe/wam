@@ -313,4 +313,40 @@ describe("Compact UI, inline remove button, sequencer overview & mobile footer b
     expect(getComputedStyle(panKnob).display).not.toBe("none");
     expect(getComputedStyle(muteSoloGroup).display).not.toBe("none");
   });
+
+  it("toggles the main menu toolbar (.wam-topbar-tools), persists state, keeps song label visible, and flashes on open", () => {
+    localStorage.removeItem("wam_main_menu_open");
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+
+    const toggle = app.querySelector("[data-menu-toggle]");
+    const toolbar = app.querySelector(".wam-topbar-tools");
+    const menuBar = app.querySelector(".wam-topbar-menu-bar");
+    expect(toggle).toBeTruthy();
+    expect(toolbar).toBeTruthy();
+    expect(menuBar.contains(app._currentSongLabel)).toBe(true);
+    expect(toolbar.hidden).toBe(false);
+    expect(toggle.hasAttribute("data-active")).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toolbar.classList.contains("wam-panel-flash")).toBe(false);
+
+    // Collapse
+    toggle.click();
+    expect(toolbar.hidden).toBe(true);
+    expect(toggle.hasAttribute("data-active")).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(localStorage.getItem("wam_main_menu_open")).toBe("0");
+    expect(toolbar.classList.contains("wam-panel-flash")).toBe(false);
+
+    // Reopen -> flashes
+    toggle.click();
+    expect(toolbar.hidden).toBe(false);
+    expect(toggle.hasAttribute("data-active")).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(localStorage.getItem("wam_main_menu_open")).toBe("1");
+    expect(toolbar.classList.contains("wam-panel-flash")).toBe(true);
+
+    app.remove();
+    localStorage.removeItem("wam_main_menu_open");
+  });
 });

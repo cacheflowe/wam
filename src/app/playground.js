@@ -2294,17 +2294,19 @@ export default class PlaygroundApp extends HTMLElement {
     }
   }
 
-  /** Show or hide the main menu toolbar (.wam-topbar-tools) and persist the choice. */
-  setMainMenuOpen(open, { flash = false } = {}) {
+  /** Show or hide the main menu toolbar (.wam-topbar-tools); `persist: false` leaves the saved choice alone. */
+  setMainMenuOpen(open, { flash = false, persist = true } = {}) {
     if (!this._menuToolbar || !this._menuToggleBtn) return;
     const next = !!open;
     const wasHidden = this._menuToolbar.hidden;
     this._menuToolbar.hidden = !next;
     this._menuToggleBtn.toggleAttribute("data-active", next);
     this._menuToggleBtn.setAttribute("aria-expanded", String(next));
-    try {
-      localStorage.setItem("wam_main_menu_open", next ? "1" : "0");
-    } catch {}
+    if (persist) {
+      try {
+        localStorage.setItem("wam_main_menu_open", next ? "1" : "0");
+      } catch {}
+    }
     if (flash && next && wasHidden) flashPanel(this._menuToolbar);
   }
 
@@ -4141,6 +4143,8 @@ export default class PlaygroundApp extends HTMLElement {
           title: sharedName,
           onPlay: () => {
             this._ctx.resume();
+            // Lead with the song, not the menu; the visitor's own saved menu choice is kept.
+            this.setMainMenuOpen(false, { persist: false });
             if (!this._transportEl.playing) this._transportEl.play();
           },
         })

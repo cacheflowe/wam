@@ -117,21 +117,39 @@ function injectCSS() {
   const style = document.createElement("style");
   style.textContent = /* css */ `
     .wam-play-overlay {
-      position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem;
-      background: radial-gradient(circle at 50% 40%, #1b1840 0%, #0d0d14 70%); color: #e8e8ff; text-align: center;
+      position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 1rem;
+      background: var(--wam-bg-app, #0d0d14); color: var(--wam-text-primary, #dbe2f4);
     }
-    .wam-play-overlay h1 { margin: 0; font-size: clamp(1.4rem, 6vw, 2.4rem); color: #fff; letter-spacing: .02em; }
-    .wam-play-overlay p { margin: 0; opacity: .7; font-size: .9rem; }
+    .wam-play-card {
+      box-sizing: border-box; width: min(100%, 340px); overflow: hidden; text-align: left;
+      background: var(--wam-bg-surface, #12131c); border: 1px solid var(--wam-border-app, #24243a);
+      border-radius: var(--wam-radius-panel, 6px); box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0,0,0,.45));
+    }
+    .wam-play-overlay .wam-play-card-head {
+      margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--wam-border-app, #24243a);
+      font-size: .62rem; line-height: 1.3; letter-spacing: .08em; text-transform: uppercase; color: var(--wam-text-secondary, #9aa3c2);
+    }
+    .wam-play-card-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 12px; }
+    .wam-play-overlay h1 {
+      margin: 0 0 6px; font-size: 1.25rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere;
+      color: var(--wam-text-primary, #dbe2f4);
+    }
+    .wam-play-overlay button {
+      box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: .45em;
+      width: 100%; margin: 0; padding: 0 12px; font: inherit; line-height: 1; cursor: pointer;
+      border: 1px solid var(--wam-border-ctrl, #333); border-radius: var(--wam-radius-ctrl, 3px);
+    }
     .wam-play-overlay .wam-big-play {
-      all: unset; cursor: pointer; width: min(46vw, 180px); aspect-ratio: 1; border-radius: 50%;
-      display: grid; place-items: center; font-size: min(18vw, 72px); color: #fff;
-      background: #6366f1; box-shadow: 0 0 0 10px rgba(99,102,241,.25), 0 10px 40px rgba(0,0,0,.5);
-      transition: transform .1s;
+      height: 48px; font-size: .95rem; font-weight: 600; color: #fff;
+      background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff);
     }
-    .wam-play-overlay .wam-big-play:active { transform: scale(.95); }
-    .wam-play-overlay .wam-big-play[disabled] { opacity: .4; cursor: progress; }
-    .wam-play-overlay .wam-overlay-skip { all: unset; cursor: pointer; opacity: .55; font-size: .8rem; text-decoration: underline; }
+    .wam-play-overlay .wam-big-play:hover:not(:disabled) { filter: brightness(1.2); }
+    .wam-play-overlay .wam-big-play:disabled { opacity: .5; cursor: progress; }
+    .wam-play-overlay .wam-overlay-skip {
+      height: 32px; font-size: .76rem; color: var(--wam-text-secondary, #9aa3c2); background: var(--wam-bg-elevated, #1a1b2a);
+    }
+    .wam-play-overlay .wam-overlay-skip:hover { border-color: var(--wam-border-ctrl-hover, #555); color: var(--wam-text-primary, #dbe2f4); }
+    .wam-play-overlay button:focus-visible { outline: 2px solid var(--wam-ui-accent, #818cf8); outline-offset: 2px; }
     playground-app .wam-play-fab {
       all: unset; position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60;
       width: 64px; height: 64px; border-radius: 50%; display: none; place-items: center;
@@ -168,10 +186,14 @@ export function showPlayOverlay({ title, onPlay }) {
   injectCSS();
   const el = document.createElement("div");
   el.className = "wam-play-overlay";
-  el.innerHTML = `<p>Someone shared a song with you</p><h1></h1>
-    <button class="wam-big-play" disabled aria-label="Play">${icon("play", { filled: true })}</button>
-    <p class="wam-overlay-status">Loading…</p>
-    <button class="wam-overlay-skip">Just look around</button>`;
+  el.innerHTML = `<div class="wam-play-card">
+    <p class="wam-play-card-head">Someone shared a song with you</p>
+    <div class="wam-play-card-body">
+      <h1></h1>
+      <button type="button" class="wam-big-play" disabled>${icon("play", { filled: true })}<span class="wam-overlay-status">Loading…</span></button>
+      <button type="button" class="wam-overlay-skip">Just look around</button>
+    </div>
+  </div>`;
   el.querySelector("h1").textContent = title || "Shared song";
   const play = el.querySelector(".wam-big-play");
   const status = el.querySelector(".wam-overlay-status");
@@ -187,7 +209,7 @@ export function showPlayOverlay({ title, onPlay }) {
     remove,
     ready() {
       play.disabled = false;
-      status.textContent = "Tap to play";
+      status.textContent = "Play";
       play.focus?.();
     },
   };
