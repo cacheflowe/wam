@@ -1,0 +1,5630 @@
+{
+  "v": 1,
+  "songName": "Policy of Truth",
+  "created": "2026-12-23T14:42:10.470Z",
+  "modified": "2026-12-23T14:42:10.470Z",
+  "transport": {
+    "bpm": 120,
+    "masterVolume": 0.85,
+    "limiter": true,
+    "limiterDrive": 0,
+    "muted": false,
+    "root": 36,
+    "scale": "Minor",
+    "midiParamBindings": {},
+    "fx": {
+      "limiterEnabled": 1
+    },
+    "fxVisible": false
+  },
+  "evolve": {
+    "energy": 0.5,
+    "drift": 0,
+    "auto": false,
+    "phrase": 4
+  },
+  "instruments": [
+    {
+      "id": "kick",
+      "instanceId": 0,
+      "trackName": "Kick",
+      "state": {
+        "params": {
+          "volume": 0.5,
+          "bodyMode": "sine",
+          "startFreq": 195,
+          "endFreq": 52,
+          "sweepTime": 0.045,
+          "punch": 0.72,
+          "decay": 0.28,
+          "body": 0.42,
+          "click": 0.65,
+          "drive": 0.22,
+          "tone": 11000,
+          "clickTone": 3800,
+          "scoop": 0.25
+        },
+        "trackName": "Kick",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "1"
+        },
+        "speedMultiplier": 1,
+        "preset": "909",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "snare",
+      "instanceId": 1,
+      "trackName": "Snare",
+      "state": {
+        "params": {
+          "volume": 0.78,
+          "toneWave": "triangle",
+          "clapMode": false,
+          "toneFreq": 215,
+          "toneSweep": 115,
+          "toneDecay": 0.07,
+          "noiseFreq": 1900,
+          "noiseDecay": 0.14,
+          "noiseSweep": 0.38,
+          "noiseMix": 0.6,
+          "snap": 0.55,
+          "buzz": 0.28,
+          "drive": 0.2,
+          "voiceMode": "snare",
+          "noiseType": "white",
+          "shellRatio": 1.58
+        },
+        "trackName": "Snare",
+        "fx": {
+          "reverbWet": 0.16,
+          "reverbDecay": 1.2
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "2"
+        },
+        "speedMultiplier": 1,
+        "preset": "909",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "hihat",
+      "instanceId": 2,
+      "trackName": "Hats",
+      "state": {
+        "params": {
+          "volume": 0.36,
+          "metalBank": "909",
+          "tone": 345,
+          "spread": 0.12,
+          "metalMix": 0.68,
+          "filterFreq": 8800,
+          "filterQ": 1,
+          "attack": 0.001,
+          "decay": 0.05,
+          "openDecay": 0.36,
+          "drive": 0.24
+        },
+        "trackName": "Hats",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0.12,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "3"
+        },
+        "speedMultiplier": 1,
+        "preset": "909",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "locks": {
+                  "decay": 0.11
+                }
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true,
+                "locks": {
+                  "decay": 0.11
+                }
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              },
+              {
+                "active": true
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "hihat",
+      "instanceId": 3,
+      "trackName": "Tambourine",
+      "state": {
+        "params": {
+          "volume": 0.22,
+          "metalBank": "808",
+          "tone": 300,
+          "spread": 0,
+          "metalMix": 0.4,
+          "filterFreq": 9000,
+          "filterQ": 0.6,
+          "attack": 0.004,
+          "decay": 0.05,
+          "openDecay": 0.22,
+          "drive": 0.08
+        },
+        "trackName": "Tambourine",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": -0.25,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "4"
+        },
+        "speedMultiplier": 1,
+        "preset": "Shaker",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              },
+              {
+                "active": true
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              },
+              {
+                "active": false
+              }
+            ]
+          }
+        },
+        "chain": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mono",
+      "instanceId": 4,
+      "trackName": "Pick Bass",
+      "state": {
+        "params": {
+          "volume": 0.36,
+          "oscType": "sawtooth",
+          "detune": 0,
+          "unisonVoices": 1,
+          "unisonDetune": 0,
+          "stereoWidth": 0,
+          "subGain": 0.5,
+          "portamento": 0,
+          "attack": 0.006,
+          "decay": 0.28,
+          "sustain": 0.6,
+          "release": 0.08,
+          "filterType": "lowpass",
+          "filterFreq": 420,
+          "filterQ": 5.5,
+          "drive": 0.15,
+          "filterEnvAmt": 2.8,
+          "filterAttack": 0.006,
+          "filterDecay": 0.24,
+          "filterSustain": 0.05,
+          "filterRelease": 0.25,
+          "lfoRate": 2,
+          "lfoDepth": 0,
+          "lfoShape": "sine",
+          "lfoDest": "filter",
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 0.9
+        },
+        "trackName": "Pick Bass",
+        "fx": {},
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "5"
+        },
+        "speedMultiplier": 1,
+        "preset": "Bass",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 39,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 36,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 32,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              },
+              {
+                "active": true,
+                "note": 35,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 36
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 5,
+      "trackName": "Minor Third Stab",
+      "state": {
+        "params": {
+          "volume": 0.32,
+          "oscAType": "sawtooth",
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBType": "sawtooth",
+          "oscBSemi": 3,
+          "oscBDetune": 4,
+          "oscBLevel": 0.7,
+          "subLevel": 0.15,
+          "noiseLevel": 0.02,
+          "unisonVoices": 1,
+          "unisonDetune": 9,
+          "stereoWidth": 0.55,
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "filterFreq": 900,
+          "filterQ": 4.5,
+          "drive": 0.18,
+          "filterEnvAmt": 3.2,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.001,
+          "filterDecay": 0.12,
+          "filterSustain": 0,
+          "filterRelease": 0.15,
+          "attack": 0.001,
+          "decay": 0.35,
+          "sustain": 0,
+          "release": 0.2,
+          "glide": 0,
+          "pitchEnvAmt": 0,
+          "pitchEnvDecay": 0.01,
+          "lfo1Sync": 0,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch",
+          "voiceLimit": 12,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 1
+        },
+        "trackName": "Minor Third Stab",
+        "fx": {
+          "reverbWet": 0.2,
+          "reverbDecay": 1.6
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0.25,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "6"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "chordSize": 1,
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          0,
+          1,
+          2,
+          2,
+          2,
+          0,
+          1,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 6,
+      "trackName": "Clean Gtr",
+      "state": {
+        "params": {
+          "volume": 0.22,
+          "oscAType": "sawtooth",
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBType": "square",
+          "oscBSemi": 0,
+          "oscBDetune": 4,
+          "oscBLevel": 0.35,
+          "subLevel": 0.15,
+          "noiseLevel": 0.02,
+          "unisonVoices": 1,
+          "unisonDetune": 9,
+          "stereoWidth": 0.55,
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "filterFreq": 1100,
+          "filterQ": 4.5,
+          "drive": 0.18,
+          "filterEnvAmt": 3.2,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.001,
+          "filterDecay": 0.12,
+          "filterSustain": 0,
+          "filterRelease": 0.15,
+          "attack": 0.001,
+          "decay": 0.3,
+          "sustain": 0.15,
+          "release": 0.2,
+          "glide": 0,
+          "pitchEnvAmt": 5,
+          "pitchEnvDecay": 0.01,
+          "lfo1Sync": 0,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch",
+          "voiceLimit": 12,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 1
+        },
+        "trackName": "Clean Gtr",
+        "fx": {
+          "delayFeedback": 0.25,
+          "delayMix": 0.12
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": -0.35,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "7"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "chordSize": 1,
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 51,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 53,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 51,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 50,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": true,
+                "note": 51,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 53
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 53,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 51,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 50,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 53,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 51,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 50,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": true,
+                "note": 48,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 51
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          0,
+          1,
+          2,
+          2,
+          2,
+          3,
+          1,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 7,
+      "trackName": "Clean Gtr Top",
+      "state": {
+        "params": {
+          "volume": 0.18,
+          "oscAType": "sawtooth",
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBType": "square",
+          "oscBSemi": 0,
+          "oscBDetune": 4,
+          "oscBLevel": 0.35,
+          "subLevel": 0.15,
+          "noiseLevel": 0.02,
+          "unisonVoices": 1,
+          "unisonDetune": 9,
+          "stereoWidth": 0.55,
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "filterFreq": 1100,
+          "filterQ": 4.5,
+          "drive": 0.18,
+          "filterEnvAmt": 3.2,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.001,
+          "filterDecay": 0.12,
+          "filterSustain": 0,
+          "filterRelease": 0.15,
+          "attack": 0.001,
+          "decay": 0.3,
+          "sustain": 0.15,
+          "release": 0.2,
+          "glide": 0,
+          "pitchEnvAmt": 5,
+          "pitchEnvDecay": 0.01,
+          "lfo1Sync": 0,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch",
+          "voiceLimit": 12,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 1
+        },
+        "trackName": "Clean Gtr Top",
+        "fx": {
+          "delayFeedback": 0.25,
+          "delayMix": 0.12
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": -0.35,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "8"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "chordSize": 1,
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          0,
+          1,
+          2,
+          2,
+          2,
+          0,
+          1,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 8,
+      "trackName": "Riff",
+      "state": {
+        "params": {
+          "volume": 0.3,
+          "oscAType": "sawtooth",
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.7,
+          "oscBType": "square",
+          "oscBSemi": 0,
+          "oscBDetune": 4,
+          "oscBLevel": 0.35,
+          "subLevel": 0.15,
+          "noiseLevel": 0.02,
+          "unisonVoices": 2,
+          "unisonDetune": 9,
+          "stereoWidth": 0.55,
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "filterFreq": 1500,
+          "filterQ": 3,
+          "drive": 0.18,
+          "filterEnvAmt": 2.4,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.001,
+          "filterDecay": 0.35,
+          "filterSustain": 0.25,
+          "filterRelease": 0.15,
+          "attack": 0.001,
+          "decay": 0.5,
+          "sustain": 0.45,
+          "release": 0.3,
+          "glide": 0,
+          "pitchEnvAmt": 5,
+          "pitchEnvDecay": 0.01,
+          "lfo1Sync": 0,
+          "lfo1Rate": 5,
+          "lfo1Depth": 0,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Rate": 0.5,
+          "lfo2Depth": 0,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch",
+          "voiceLimit": 12,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 1
+        },
+        "trackName": "Riff",
+        "fx": {
+          "delayFeedback": 0.3,
+          "delayMix": 0.18,
+          "reverbWet": 0.15
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0.1,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "9"
+        },
+        "speedMultiplier": 1,
+        "preset": "Pluck",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "chordSize": 1,
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "locks": {
+                  "glide": 0.25,
+                  "pitchEnvAmt": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "locks": {
+                  "glide": 0.25,
+                  "pitchEnvAmt": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "locks": {
+                  "glide": 0.25,
+                  "pitchEnvAmt": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "locks": {
+                  "glide": 0.25,
+                  "pitchEnvAmt": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "E": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          },
+          "F": {
+            "steps": [
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 60,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 68,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 2
+              },
+              {
+                "active": true,
+                "note": 67,
+                "length": 4
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": true,
+                "note": 63,
+                "length": 3,
+                "locks": {
+                  "glide": 0.25,
+                  "pitchEnvAmt": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              },
+              {
+                "active": false,
+                "note": 60
+              }
+            ]
+          }
+        },
+        "chain": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          4,
+          4,
+          5,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "poly",
+      "instanceId": 9,
+      "trackName": "Strings",
+      "state": {
+        "params": {
+          "volume": 0.2,
+          "oscAType": "sawtooth",
+          "oscASemi": 0,
+          "oscADetune": 0,
+          "oscALevel": 0.55,
+          "oscBType": "triangle",
+          "oscBSemi": 12,
+          "oscBDetune": 10,
+          "oscBLevel": 0.45,
+          "subLevel": 0.25,
+          "noiseLevel": 0.01,
+          "unisonVoices": 3,
+          "unisonDetune": 16,
+          "stereoWidth": 0.88,
+          "filterType": "lowpass",
+          "filterSlope": 24,
+          "filterFreq": 2400,
+          "filterQ": 1.4,
+          "drive": 0.1,
+          "filterEnvAmt": 0.6,
+          "filterKeytrack": 0.5,
+          "filterAttack": 0.6,
+          "filterDecay": 1,
+          "filterSustain": 0.6,
+          "filterRelease": 1.4,
+          "attack": 0.25,
+          "decay": 0.8,
+          "sustain": 0.8,
+          "release": 1.4,
+          "glide": 0,
+          "pitchEnvAmt": 0,
+          "pitchEnvDecay": 0.04,
+          "lfo1Sync": 0,
+          "lfo1Rate": 0.25,
+          "lfo1Depth": 0.14,
+          "lfo1Shape": "sine",
+          "lfo1Dest": "filter",
+          "lfo2Sync": 0,
+          "lfo2Rate": 4,
+          "lfo2Depth": 0.02,
+          "lfo2Shape": "sine",
+          "lfo2Dest": "pitch",
+          "voiceLimit": 16,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "gate": 1
+        },
+        "trackName": "Strings",
+        "fx": {
+          "reverbWet": 0.3,
+          "reverbDecay": 3
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "0"
+        },
+        "speedMultiplier": 1,
+        "preset": "Dream_Pad",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 0,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false
+        },
+        "chordSize": 1,
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": true,
+                "note": 44,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 44,
+                "length": 15
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          },
+          "C": {
+            "steps": [
+              {
+                "active": true,
+                "note": 65,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 65,
+                "length": 15
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          },
+          "D": {
+            "steps": [
+              {
+                "active": true,
+                "note": 65,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 65,
+                "length": 16
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          },
+          "E": {
+            "steps": [
+              {
+                "active": true,
+                "note": 82,
+                "length": 16,
+                "locks": {
+                  "oscBSemi": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 80,
+                "length": 8,
+                "locks": {
+                  "oscBSemi": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          },
+          "F": {
+            "steps": [
+              {
+                "active": true,
+                "note": 82,
+                "length": 16,
+                "locks": {
+                  "oscBSemi": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": true,
+                "note": 80,
+                "length": 7,
+                "locks": {
+                  "oscBSemi": 0
+                }
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              },
+              {
+                "active": false,
+                "note": 44
+              }
+            ]
+          }
+        },
+        "chain": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          2,
+          3,
+          4,
+          4,
+          5,
+          4
+        ]
+      }
+    }
+  ],
+  "scenes": {
+    "list": [
+      {
+        "name": "Riff / Verse",
+        "bars": 8,
+        "cells": {
+          "0": {
+            "chain": [
+              0
+            ]
+          },
+          "1": {
+            "chain": [
+              0
+            ]
+          },
+          "2": {
+            "chain": [
+              0
+            ]
+          },
+          "3": {
+            "silent": true
+          },
+          "4": {
+            "chain": [
+              0
+            ]
+          },
+          "5": {
+            "chain": [
+              0,
+              1
+            ]
+          },
+          "6": {
+            "chain": [
+              0,
+              1
+            ]
+          },
+          "7": {
+            "chain": [
+              0,
+              1
+            ]
+          },
+          "8": {
+            "chain": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "9": {
+            "silent": true
+          }
+        }
+      },
+      {
+        "name": "Pre-Chorus",
+        "bars": 6,
+        "cells": {
+          "0": {
+            "chain": [
+              1
+            ]
+          },
+          "1": {
+            "chain": [
+              0
+            ]
+          },
+          "2": {
+            "chain": [
+              1
+            ]
+          },
+          "3": {
+            "silent": true
+          },
+          "4": {
+            "chain": [
+              1,
+              2,
+              3
+            ]
+          },
+          "5": {
+            "silent": true
+          },
+          "6": {
+            "silent": true
+          },
+          "7": {
+            "silent": true
+          },
+          "8": {
+            "silent": true
+          },
+          "9": {
+            "chain": [
+              0,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "name": "Chorus",
+        "bars": 8,
+        "cells": {
+          "0": {
+            "chain": [
+              0
+            ]
+          },
+          "1": {
+            "chain": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          "2": {
+            "chain": [
+              2,
+              2,
+              2,
+              3
+            ]
+          },
+          "3": {
+            "chain": [
+              0
+            ]
+          },
+          "4": {
+            "chain": [
+              0
+            ]
+          },
+          "5": {
+            "chain": [
+              0,
+              1
+            ]
+          },
+          "6": {
+            "chain": [
+              3,
+              1,
+              0,
+              1
+            ]
+          },
+          "7": {
+            "chain": [
+              0,
+              1
+            ]
+          },
+          "8": {
+            "chain": [
+              5,
+              1,
+              2,
+              3
+            ]
+          },
+          "9": {
+            "chain": [
+              4,
+              4,
+              5,
+              4
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
