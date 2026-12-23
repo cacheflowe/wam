@@ -74,6 +74,7 @@ export class SerializationControls {
   }
   fromJSON(obj) {
     if (!obj || !this._instrument) return;
+    obj = this._instrument.constructor.migrateState?.(obj) ?? obj; // older saves (e.g. acid's filter LFO)
     this.__evolver?.reset(); // a loaded state is a new original
     this._presetPanel.resetHistory();
     this.setTrackName?.(obj.trackName ?? "", { silent: true });

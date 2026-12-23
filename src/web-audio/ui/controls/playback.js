@@ -372,6 +372,8 @@ export class Playback {
       }
     }
     if (cell.params || cell.fx) {
+      // Older cells: same param conversion as songs (a cell carries no LFOs, so only params apply).
+      cell = this._instrument?.constructor.migrateState?.(cell) ?? cell;
       const now = this._sceneSound();
       for (const [key, val] of Object.entries(cell.params ?? {})) {
         if (key === "volume" || JSON.stringify(now.params?.[key]) === JSON.stringify(val)) continue;
@@ -417,7 +419,7 @@ export class Playback {
       return;
     }
 
-    // Hook for instrument-specific per-tick processing (e.g. acid LFO position)
+    // Hook for instrument-specific per-tick processing (e.g. slice playback)
     this._onStepTick?.(index, time, stepDurationSec);
 
     this._syncTrack();

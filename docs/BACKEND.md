@@ -83,9 +83,11 @@ Everything that makes sound is plain classes; Web Components are UI over them.
 | `Clock` | `global/clock.js` | The one musical clock: wraps the lookahead `WebAudioSequencer`, owns the tick since Play, emits `{ tick, step, bar, beat, downbeat, time, dur, bpm }` to `onTick` subscribers; `advance(time)` for offline/tests. Panels read `clock.current.tick`. |
 | `PatternTrack` | `global/pattern-track.js` | Pattern playback derived from the clock tick (below). |
 | `MasterLimiter` | `fx/fx-limiter.js` | Safety/normalization limiter (0–12 dB input gain + fast compressor with −24..0 dB threshold, default −1.5 dB + shared waveshaper ceiling ≈ −0.1 dBFS), bypassable; final stage inside every `FxChain` (disabled by default per channel, enabled by default in Transport Master FX & `SongPlayer`). |
-| `SongPlayer` | `global/song-player.js` | Loads a song JSON → registry instruments + Channels + PatternTracks on one `WebAudioSequencer` clock; master = gain → FxChain (same order as `<wam-transport>`). Verified step-for-step against the UI panels (`tests/song-player.test.js`). |
+| `SongPlayer` | `global/song-player.js` | Loads a song JSON → registry instruments + Channels + PatternTracks + track LFOs (`mods`) on one `WebAudioSequencer` clock; master = gain → FxChain (same order as `<wam-transport>`). Verified step-for-step against the UI panels (`tests/song-player.test.js`). |
 
-**Instrument musical context (public API, `instrument-base.js`):** `setScale(root, scaleName)`, `scaleName`, `scaleRoot`, `chordSize`, `bpm`, and `onTick(step)` (per-tick hook; acid's filter LFO uses it). Sampler adds `melodicMode`. Controls and the song player both use these — no more writing `instrument._scaleName` / `_chordSize` / `_bpm` from outside.
+**Instrument musical context (public API, `instrument-base.js`):** `setScale(root, scaleName)`, `scaleName`, `scaleRoot`, `chordSize`, `bpm`, and `onTick(step)` (per-tick hook, a no-op by default). Sampler adds `melodicMode`. Controls and the song player both use these — no more writing `instrument._scaleName` / `_chordSize` / `_bpm` from outside.
+
+**Removing or renaming a saved param:** add `static migrateState(state)` to the instrument. It's pure and returns the state in today's shape. Song load, scene cells, user presets and `SongPlayer` all call it. Example: Acid turns its old filter LFO params into a track LFO (`synth-acid.js`, [tests/acid-lfo-migration.test.js](../tests/acid-lfo-migration.test.js)).
 
 ### Sample folders (`global/sample-folders.js`)
 

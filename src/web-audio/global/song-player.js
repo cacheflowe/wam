@@ -23,6 +23,8 @@ import { Channel, gainFaderState } from "./channel.js";
 import { FxChain } from "../fx/fx-chain.js";
 import { instrumentDef, createInstrument } from "../instruments/registry.js";
 import { perfMonitor } from "./perf-monitor.js";
+import { TrackLfos } from "./track-lfo.js";
+import { lfoTargets } from "./lfo-targets.js";
 
 /** Instrument types the headless player can't run yet (need files / live input via their UI). */
 const UNSUPPORTED = (def) => !def.sequenced || !!def.samples || def.id === "vocoder";
@@ -104,6 +106,7 @@ export class SongPlayer {
   _buildTrack(def, state, transport, entryTrackName = "") {
     const ctx = this.ctx;
     const instrument = createInstrument(def, ctx);
+    state = instrument.constructor.migrateState?.(state) ?? state; // older saves
     const trackName = String(entryTrackName || state.trackName || "").trim();
 
     // Sound params (instrument properties); `volume` is the channel fader.
@@ -131,6 +134,10 @@ export class SongPlayer {
     channel.attach(instrument);
     channel.connect(this.masterGain);
 
+    const targets = lfoTargets({ channel, instrument, chain: fx });
+    const mods = new TrackLfos({ targets: () => targets });
+    mods.fromJSON(state.mods);
+
     const patterns = state.patterns ?? (state.steps ? { A: { steps: state.steps } } : { A: { steps: [] } });
     if ("loopBars" in instrument) {
       const firstSteps = Object.values(patterns).find((p) => Array.isArray(p?.steps))?.steps;
@@ -153,6 +160,7 @@ export class SongPlayer {
       channel,
       fx,
       track,
+      mods,
       soloed: !!state.soloed,
     };
   }
@@ -177,13 +185,19 @@ export class SongPlayer {
   /** Start from the top of every chain. */
   play() {
     if (this.ctx.state === "suspended") this.ctx.resume();
-    for (const tr of this.tracks) tr.track.reset();
+    for (const tr of this.tracks) {
+      tr.mods.release();
+      tr.track.reset();
+    }
     this.clock.start(); // tick 0
   }
 
   stop() {
     this.clock.stop();
-    for (const tr of this.tracks) tr.fx?.clearStepLocks?.();
+    for (const tr of this.tracks) {
+      tr.mods?.release();
+      tr.fx?.clearStepLocks?.();
+    }
   }
 
   /**
@@ -199,6 +213,7 @@ export class SongPlayer {
   rewind() {
     this.clock.rewind();
     for (const tr of this.tracks) {
+      tr.mods.release();
       tr.fx?.clearStepLocks?.();
       tr.track.reset();
     }
@@ -209,11 +224,14 @@ export class SongPlayer {
     for (const tr of this.tracks) {
       perfMonitor.withOwner(tr.title, () => {
         tr.instrument.onTick(step);
+        tr.mods.tick(tick, time, dur);
         if (!tr.def.sequenced) return tr.instrument.trigger(tick, this.bpm, time); // loops follow the clock
         const r = tr.track.tick(tick, time, dur);
         for (const slot of r.slots) {
           tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
-          if (slot.fires) tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+          if (!slot.fires) continue;
+          tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
+          tr.mods.noteOn(slot.time); // restarts LFOs set to retrigger
         }
       });
     }

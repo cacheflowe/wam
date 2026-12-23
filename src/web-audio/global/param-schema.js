@@ -50,7 +50,7 @@ export const ROLES = Object.freeze([
   "attack", "decay", "sustain", "release", "gate",
   "filterAttack", "filterDecay", "filterSustain", "filterRelease",
   // movement / pitch
-  "detune", "unison", "lfoRate", "lfoDepth", "lfoShape", "lfoTarget", "lfoLow", "lfoHigh", "lfoPhase", "lfoOn",
+  "detune", "unison", "lfoRate", "lfoDepth", "lfoShape", "lfoTarget", "lfoOn",
   "glide", "octave", "octaveJump", "pitch", "pitchDecay", "pitchAmt",
   // fm / misc
   "ratio", "index", "feedback", "click", "snap", "body", "level", "voices",

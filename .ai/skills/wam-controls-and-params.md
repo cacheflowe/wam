@@ -47,7 +47,7 @@ Declare it in PARAMS (`type: "enum", options: [...]` or `type: "bool"`) and plac
 - **bool** → a labeled On/Off toggle (`.wam-toggle-btn`, `data-active`).
 - Both are registered (`_selects` / `_toggles`), so presets, randomize/mutate, restore, and choice-knob mapping on hardware already handle them. **Serialization is automatic:** `toJSON` saves every PARAMS entry directly.
 - Only for a control that *isn't* a param (e.g. chord size) or needs a custom widget: build it with `createCtrl(label, { tooltip })` + `_registerSelect` / `_registerToggle`, and sync it in `_syncExtraControls()`.
-- For extra behavior when the value changes (e.g. acid starts the LFO animation), override `_onSliderInput`, call `super` first, then react. Don't touch the toggle's text or class; the base does that (`_setToggleState`).
+- For extra behavior when the value changes, override `_onSliderInput`, call `super` first, then react. Don't touch the toggle's text or class; the base does that (`_setToggleState`).
 
 ## Overriding Controls hooks: rules
 

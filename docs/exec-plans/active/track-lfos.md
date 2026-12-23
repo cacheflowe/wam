@@ -46,13 +46,24 @@ Phase 1 offers only targets that are already scheduled smoothly on the audio clo
 - **The MOD band follows the panel** like Scope: collapsing a track (`setAllPanels(false)`, e.g. focusing another track) closes it; expanding reopens it only when the track has LFOs; `hasOpenSections` and the collapsed state count it, so a restored track showing only MOD isn't marked collapsed.
 - **Saved with the track** as `mods: [{ id, on, shape, rate, hz, depth, phase, target, seed, retrigger?, offset? }]` (defaults are left out, so older saves don't change). A state without `mods` clears them.
 
+## Acid's built-in filter LFO is gone (2026-12-23)
+
+Acid had its own sine LFO on cutoff (Low / High / Rate / Offset). A track LFO on Cutoff does the same and more, so the section and its five params were removed.
+
+- **Old songs convert on load** (`WebAudioSynthAcid.migrateState`): Cutoff moves to the middle of Low–High, and an LFO with the same range, rate and phase is added. The value at every 1/16 step is the same as before; between steps it now glides, so long notes sweep instead of holding one cutoff.
+- **Scene cells and user presets don't carry LFOs.** Their old LFO settings only set Cutoff to the middle of the range; an on / off switch per scene is lost.
+- **`SongPlayer` now plays track LFOs** (targets shared in [global/lfo-targets.js](../../../src/web-audio/global/lfo-targets.js)), so headless playback and **Load by track** include them.
+- **Notes on the performance stream** report the swept value of a modulated param (`ctrl.mods.valueAt()`).
+
+**Still built in:** Mono, Poly, Pad, FM, Neuro and West Coast. Some of their targets (pitch, amp, fold, per-voice phase) aren't track LFO targets yet, so check each one before replacing it.
+
 ## Not in phase 1
 
 - Per-note (trigger-time) targets (phase 2), and worklet-posted params (Granular grains, Neuro / Westcoast) until they are scheduled on the audio clock.
 - Dotted / triplet rates, fade-in (not needed for now).
 - **Not planned:** LCXL / MIDI learn / p-locks for LFO rate and depth (Justin 2026-12-21). They stay card controls, not schema params.
 - Scene snapshots carrying `mods` and scene-vs-pattern ownership (deferred by design; see the roadmap notes).
-- Sending modulated values on the performance stream.
+- Sending modulated values continuously on the performance stream (notes carry the value at their start).
 - The filter-sweep control (`wam-filter-sweep`) can be assigned but has no modulation indicator yet.
 
 ## Tests

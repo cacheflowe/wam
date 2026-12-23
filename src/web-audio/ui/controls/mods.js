@@ -12,7 +12,7 @@
  * Installed onto WebAudioControlsBase (./install.js).
  */
 import { TrackLfos, LFO_SHAPES, LFO_RATES, lfoWave } from "../../global/track-lfo.js";
-import { FX_LOCK_PARAMS } from "../../fx/fx-chain.js";
+import { lfoTargets } from "../../global/lfo-targets.js";
 import { addFrameClient } from "../frame-loop.js";
 import { audibleTime } from "../../global/video-playhead.js";
 import { setIcon } from "../icons.js";
@@ -68,8 +68,6 @@ function injectModCSS() {
   `;
   document.head.appendChild(s);
 }
-
-const FX_TARGETS = FX_LOCK_PARAMS;
 
 export class ModControls {
   /** The track's LFOs (TrackLfos), or null before bind. */
@@ -152,55 +150,13 @@ export class ModControls {
   /** Targets this track offers: key → { key, label, group, min, max, get, schedule, el }. */
   _modTargetMap() {
     if (this._modTargetCache) return this._modTargetCache;
-    const map = new Map();
-    const ch = this._channel;
-    if (ch) {
-      map.set("volume", {
-        key: "volume", label: "Vol", group: "Channel", min: 0, max: 1,
-        get: () => ch.volume,
-        schedule: (v, t, tc) => ch.scheduleVolume(v, t, tc),
-        el: () => this._sliders?.volume ?? null,
-      });
-      if (this._panSlider) {
-        map.set("pan", {
-          key: "pan", label: "Pan", group: "Channel", min: -1, max: 1,
-          get: () => ch.pan,
-          schedule: (v, t, tc) => ch.schedulePan(v, t, tc),
-          el: () => this._panSlider,
-        });
-      }
-    }
-    // Instrument params that can move while sound plays (instrument._liveParam):
-    // shared filters (FM, Pad, 808…) and the per-voice cutoff of Acid / Mono / Poly.
-    const inst = this._instrument;
-    const params = inst?.constructor?.PARAMS;
-    if (typeof inst?.canModulate === "function" && Array.isArray(params)) {
-      for (const def of params) {
-        if (!def || !isNumeric(def) || map.has(def.param) || !inst.canModulate(def.param)) continue;
-        map.set(def.param, {
-          key: def.param, label: def.label ?? def.param, group: "Instrument", min: def.min, max: def.max, scale: def.scale,
-          get: () => inst[def.param],
-          // A step's p-lock on a live param wins while it holds.
-          schedule: (v, t, tc) => {
-            if (!inst.isParamLocked?.(def.param, t)) inst.scheduleParam(def.param, v, t, tc);
-          },
-          el: () => this._sliders?.[def.param] ?? null,
-        });
-      }
-    }
-    const chain = this._fxUnit?.chain;
-    if (chain) {
-      for (const def of FX_TARGETS) {
-        map.set(def.param, {
-          key: def.param, label: def.label, group: `FX: ${def.group}`, min: def.min, max: def.max, scale: def.scale,
-          get: () => chain.get(def.fxParam),
-          // A step's FX p-lock wins while it holds.
-          schedule: (v, t, tc) => {
-            if (!chain._fxLockUntil?.has(def.fxParam)) chain.scheduleParam(def.fxParam, v, t, tc);
-          },
-          el: () => this._fxUnit?._learnRegistry?.[def.fxParam] ?? null,
-        });
-      }
+    const map = lfoTargets({ channel: this._channel, instrument: this._instrument, chain: this._fxUnit?.chain });
+    if (!this._panSlider) map.delete("pan");
+    // The knob each target belongs to (ASSIGN, indicators).
+    for (const t of map.values()) {
+      if (t.key === "pan") t.el = () => this._panSlider;
+      else if (t.fxParam) t.el = () => this._fxUnit?._learnRegistry?.[t.fxParam] ?? null;
+      else t.el = () => this._sliders?.[t.key] ?? null;
     }
     this._modTargetCache = map;
     return map;

@@ -217,28 +217,6 @@ exports[`WebAudioSynthAcid DSP > Hoover (unison + portamento, second note) 1`] =
 ]
 `;
 
-exports[`WebAudioSynthAcid DSP > filter LFO active 1`] = `
-[
-  "biquad#4.Q.value=18",
-  "biquad#4.frequency.setValueAtTime(3476.043587,1)",
-  "biquad#4.frequency.linearRampToValueAtTime(11818.548197,1.005)",
-  "biquad#4.frequency.exponentialRampToValueAtTime(3476.043587,1.255)",
-  "gain#5.gain.setValueAtTime(0.0001,1)",
-  "gain#5.gain.linearRampToValueAtTime(0.65,1.005)",
-  "gain#5.gain.setValueAtTime(0.65,1.35)",
-  "gain#5.gain.exponentialRampToValueAtTime(0.0001,1.4)",
-  "osc#6.detune.value=0",
-  "osc#6.frequency.setValueAtTime(65.406391,1)",
-  "osc#6.connect(shaper#3)",
-  "osc#6.start(1)",
-  "osc#6.stop(1.41)",
-  "shaper#3.connect(biquad#4)",
-  "biquad#4.connect(gain#5)",
-  "gain#5.connect(gain#1)",
-  "const#2.connect(biquad#4.detune)",
-]
-`;
-
 exports[`WebAudioSynthMono DSP > Bass (sub osc) 1`] = `
 [
   "gain#3.gain.value=1",

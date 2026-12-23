@@ -190,11 +190,10 @@ describe("acid end-to-end (headless)", () => {
     }
   });
 
-  it("mutateInstrument leaves part-level params (octave, LFO switch) alone", () => {
+  it("mutateInstrument leaves part-level params (octave) alone", () => {
     const acid = new WebAudioSynthAcid(new AudioContext());
     acid.octaveOffset = 1;
     for (let i = 0; i < 50; i++) mutateInstrument(acid, MUTATE_AMOUNTS.wild);
     expect(acid.octaveOffset).toBe(1);
-    expect(acid.filterLfoActive).toBe(false);
   });
 });

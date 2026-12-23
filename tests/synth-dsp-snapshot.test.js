@@ -72,11 +72,6 @@ describe("WebAudioSynthAcid DSP", () => {
       capture(WebAudioSynthAcid, "Hoover", null, [36, 0.5, false, 2], { warmup: [31, 0.5, false, 1] }),
     ).toMatchSnapshot();
   });
-  it("filter LFO active", () => {
-    expect(
-      capture(WebAudioSynthAcid, "Default", { filterLfoActive: true, _lfoStepPosition: 3 }, [36, 0.5, false, 1]),
-    ).toMatchSnapshot();
-  });
 });
 
 describe("WebAudioSynthPad DSP", () => {

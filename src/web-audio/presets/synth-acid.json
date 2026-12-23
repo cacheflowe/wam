@@ -15,11 +15,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -37,11 +32,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 0.9
       }
     },
@@ -59,11 +49,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 0.85
       }
     },
@@ -81,11 +66,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -103,11 +83,6 @@
         "oscType": "square",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 0.8
       }
     },
@@ -125,11 +100,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 3,
         "unisonDetune": 15,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 0.9
       }
     },
@@ -147,11 +117,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 4,
         "unisonDetune": 30,
-        "filterLfoActive": false,
-        "filterLfoLow": 100,
-        "filterLfoHigh": 4000,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 0.85
       }
     },
@@ -169,11 +134,6 @@
         "oscType": "square",
         "unisonVoices": 2,
         "unisonDetune": 4,
-        "filterLfoActive": false,
-        "filterLfoLow": 376,
-        "filterLfoHigh": 957,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -191,11 +151,6 @@
         "oscType": "square",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 118,
-        "filterLfoHigh": 871,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -213,11 +168,6 @@
         "oscType": "square",
         "unisonVoices": 2,
         "unisonDetune": 9,
-        "filterLfoActive": false,
-        "filterLfoLow": 120,
-        "filterLfoHigh": 2637,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -235,11 +185,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 732,
-        "filterLfoHigh": 3359,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -257,11 +202,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 151,
-        "filterLfoHigh": 1507,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -279,11 +219,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 760,
-        "filterLfoHigh": 5501,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -301,11 +236,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 820,
-        "filterLfoHigh": 1112,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -323,11 +253,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 291,
-        "filterLfoHigh": 2467,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -345,11 +270,6 @@
         "oscType": "square",
         "unisonVoices": 2,
         "unisonDetune": 18,
-        "filterLfoActive": false,
-        "filterLfoLow": 806,
-        "filterLfoHigh": 757,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -367,11 +287,6 @@
         "oscType": "square",
         "unisonVoices": 2,
         "unisonDetune": 6,
-        "filterLfoActive": false,
-        "filterLfoLow": 152,
-        "filterLfoHigh": 2819,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -389,11 +304,6 @@
         "oscType": "square",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 311,
-        "filterLfoHigh": 4449,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -411,11 +321,6 @@
         "oscType": "sawtooth",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 468,
-        "filterLfoHigh": 3213,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     },
@@ -433,11 +338,6 @@
         "oscType": "square",
         "unisonVoices": 1,
         "unisonDetune": 0,
-        "filterLfoActive": false,
-        "filterLfoLow": 160,
-        "filterLfoHigh": 3089,
-        "filterLfoInterval": 4,
-        "filterLfoOffset": 0,
         "volume": 1
       }
     }

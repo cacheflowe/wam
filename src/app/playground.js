@@ -416,7 +416,7 @@ export default class PlaygroundApp extends HTMLElement {
   _normalizeParam(entry, param, value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return null;
-    const params = entry?.def?.InstrumentClass?.PARAMS;
+    const params = entry?.instrument?.constructor?.PARAMS;
     const spec = Array.isArray(params) ? params.find((p) => p.param === param) : null;
     if (!spec || typeof spec.min !== "number" || typeof spec.max !== "number" || spec.max <= spec.min) {
       return null;
@@ -430,18 +430,15 @@ export default class PlaygroundApp extends HTMLElement {
     return Math.round(Math.max(0, Math.min(1, norm)) * 1000) / 1000;
   }
 
-  _expressiveParamSnapshot(entry) {
-    const inst = entry?.inst;
+  _expressiveParamSnapshot(entry, time = this._ctx?.currentTime ?? 0) {
+    const inst = entry?.instrument;
     if (!inst) return null;
     const keys = ["cutoff", "resonance", "envMod", "decay", "filterFreq", "tone"];
     const snap = {};
     let hasAny = false;
     for (const k of keys) {
-      // Acid filter LFO: report the swept cutoff (the LFO no longer writes it into inst.cutoff).
-      const v =
-        k === "cutoff" && inst.filterLfoActive && typeof inst._effectiveCutoff === "function"
-          ? Number(inst._effectiveCutoff(inst._lfoStepPosition))
-          : Number(inst[k]);
+      // A track LFO on the param: report where it is now, not the knob.
+      const v = Number(entry.ctrl?.mods?.valueAt(k, time) ?? inst[k]);
       if (!Number.isFinite(v)) continue;
       hasAny = true;
       snap[k] = Math.round(v * 1000) / 1000;
@@ -470,7 +467,7 @@ export default class PlaygroundApp extends HTMLElement {
   _streamNote(entry, note) {
     if (entry.ctrl?.audible === false) return;
     const slot = this._slotEntries().indexOf(entry) + 1;
-    const params = this._expressiveParamSnapshot(entry);
+    const params = this._expressiveParamSnapshot(entry, note.time ?? undefined);
     const payload = {
       id: entry.instanceId,
       slot,

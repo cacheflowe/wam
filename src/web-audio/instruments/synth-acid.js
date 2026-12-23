@@ -45,13 +45,6 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
   static NOTE_RANGE = [24, 60];
   static PATTERN_ACCENTS = true;
 
-  /** Beat-fraction intervals for the filter LFO rate. */
-  static LFO_INTERVALS = [
-    { label: "1/4", beats: 1 },
-    { label: "1/2", beats: 2 },
-    { label: "1 bar", beats: 4 },
-  ];
-
   /**
    * Param schema (see global/param-schema.js). Single source of truth for the
    * UI, serialization, randomize/mutate, and hardware mapping. `rand` ranges
@@ -92,22 +85,6 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     { param: "unisonDetune", label: "Detune", min: 0, max: 50, step: 1,
       group: "osc", role: "detune", priority: 2, rand: { min: 0, max: 20 },
       tooltip: "Pitch spread between unison voices in cents." },
-    // ---- Filter LFO ----
-    { param: "filterLfoActive", label: "Active", type: "bool",
-      group: "mod", role: "lfoOn", priority: 3, rand: false,
-      tooltip: "Toggle filter cutoff oscillation synced to BPM." },
-    { param: "filterLfoLow", label: "Low", min: 50, max: 10000, step: 1, scale: "log",
-      group: "mod", role: "lfoLow", priority: 3, rand: { min: 100, max: 1000 },
-      tooltip: "Lower bound of the LFO cutoff sweep." },
-    { param: "filterLfoHigh", label: "High", min: 50, max: 10000, step: 1, scale: "log",
-      group: "mod", role: "lfoHigh", priority: 3, rand: { min: 600, max: 6000 },
-      tooltip: "Upper bound of the LFO cutoff sweep." },
-    { param: "filterLfoInterval", label: "Rate", type: "enum", options: [1, 2, 4], optionLabels: ["1/4", "1/2", "1 bar"],
-      group: "mod", role: "lfoRate", priority: 3, rand: false,
-      tooltip: "LFO cycle length as a rhythmic division. Syncs to the current BPM." },
-    { param: "filterLfoOffset", label: "Offset", min: 0, max: 15, step: 1,
-      group: "mod", role: "lfoPhase", priority: 3, rand: false,
-      tooltip: "Phase offset in steps. Shifts where the LFO cycle starts within the loop." },
     // ---- Pitch / sequencing (part-level: excluded from randomize) ----
     { param: "octaveOffset", label: "Octave", min: -2, max: 2, step: 1,
       group: "pitch", role: "octave", priority: 3, rand: false,
@@ -131,6 +108,29 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     return v;
   }
 
+  /**
+   * Songs from before track LFOs had a built-in filter LFO: a sine between Low
+   * and High that ignored the Cutoff knob. Turn it into a track LFO on Cutoff
+   * with the same range, rate and phase, and drop the old params. Pure; states
+   * without them come back as they are.
+   */
+  static migrateState(state) {
+    if (!state?.params || !Object.keys(state.params).some((k) => k.startsWith("filterLfo"))) return state;
+    const {
+      filterLfoActive: on, filterLfoLow: low = 100, filterLfoHigh: high = 4000,
+      filterLfoInterval: beats = 4, filterLfoOffset: offset = 0, ...params
+    } = state.params;
+    if (!on) return { ...state, params };
+    const { min, max } = WebAudioSynthAcid.PARAMS.find((d) => d.param === "cutoff");
+    const lfo = {
+      id: "acid-filter-lfo", on: true, shape: "sine", target: "cutoff", seed: 1,
+      rate: { 1: "1/4", 2: "1/2", 4: "1 bar" }[beats] ?? "1 bar",
+      depth: Math.log(high / low) / Math.log(max / min), // share of the knob's (log) travel
+      phase: (offset / (beats * 4)) % 1, // saved in 1/16 steps
+    };
+    return { ...state, params: { ...params, cutoff: Math.sqrt(low * high) }, mods: [...(state.mods ?? []), lfo] };
+  }
+
   constructor(ctx, preset = "Default") {
     super(ctx, null); // creates ctx + _out but skips preset
     this._cutoffMod = new VoiceMod(ctx); // track LFOs on Cutoff (see _liveParam)
@@ -143,14 +143,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     this.octaveOffset = 0;
     this.octaveJumpProb = 0;
 
-    // Filter LFO — oscillates cutoff between low/high, synced to BPM
-    this.filterLfoActive = false;
-    this.filterLfoLow = 100;
-    this.filterLfoHigh = 4000;
-    this.filterLfoInterval = 4; // beats per full LFO cycle
-    this.filterLfoOffset = 0; // phase offset in steps
     this._bpm = 120;
-    this._lfoStepPosition = 0; // set by controls on each step tick
 
     this.applyPreset(preset);
   }
@@ -192,23 +185,10 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     });
   }
 
-  /** Mirrors trigger(): fixed lowpass at the LFO-adjusted cutoff, Q = resonance, peak = base·(1 + 4·envMod) (unaccented). */
+  /** Mirrors trigger(): fixed lowpass at the cutoff, Q = resonance, peak = base·(1 + 4·envMod) (unaccented). */
   describeFilter() {
-    const freq = this._effectiveCutoff(this._lfoStepPosition ?? 0);
+    const freq = this.cutoff;
     return { type: "lowpass", freq, q: this.resonance, peakFreq: Math.min(freq + freq * this.envMod * 4, 18000) };
-  }
-
-  /** Compute the effective cutoff given a step position, applying LFO if active. */
-  _effectiveCutoff(stepPosition) {
-    if (!this.filterLfoActive) return this.cutoff;
-    // Convert interval from beats to steps (16th notes = 4 steps per beat)
-    const cycleSteps = this.filterLfoInterval * 4;
-    const phase = (((stepPosition + this.filterLfoOffset) % cycleSteps) / cycleSteps) * Math.PI * 2;
-    const t = (Math.sin(phase) + 1) / 2; // 0..1
-    // Logarithmic interpolation between low and high
-    const logLow = Math.log(this.filterLfoLow);
-    const logHigh = Math.log(this.filterLfoHigh);
-    return Math.exp(logLow + t * (logHigh - logLow));
   }
 
   /**
@@ -236,7 +216,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     // Filter envelope
     filter.type = "lowpass";
     filter.Q.value = this.resonance;
-    const base = this._effectiveCutoff(this._lfoStepPosition);
+    const base = this.cutoff;
     const peak = Math.min(base + base * this.envMod * 4 * (accent ? 1.5 : 1), 18000);
     filter.frequency.setValueAtTime(base, atTime);
     filter.frequency.linearRampToValueAtTime(peak, atTime + this.attack);
@@ -344,7 +324,7 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     dist.curve = this._distortionCurve;
     filter.type = "lowpass";
     filter.Q.value = this.resonance;
-    const base = this._effectiveCutoff(this._lfoStepPosition);
+    const base = this.cutoff;
     const peak = Math.min(base + base * this.envMod * 4 * (accent ? 1.5 : 1), 18000);
     filter.frequency.setValueAtTime(base, t);
     filter.frequency.linearRampToValueAtTime(peak, t + this.attack);
@@ -435,7 +415,6 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     }
   }
 
-
   /**
    * Mod input: Cutoff is set per note (knob and p-locks apply at note start);
    * a track LFO sweeps every sounding voice through the shared VoiceMod, in
@@ -456,11 +435,6 @@ export default class WebAudioSynthAcid extends WebAudioInstrumentBase {
     this._triggerRatcheted(s, subTime, subStepDur, (t, dur, i) =>
       this.trigger(s.note, dur, s.accent && i === 0, t),
     );
-  }
-
-  /** Per-tick hook (see instrument-base onTick): the filter LFO follows the step position. */
-  onTick(index) {
-    this._lfoStepPosition = index;
   }
 }
 
@@ -504,7 +478,6 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
     super();
     this._rootMidi = 29;
     this._scaleName = "Minor";
-    this._lfoAnimId = null;
   }
 
   // ---- Base class overrides ----
@@ -545,21 +518,6 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
     filterCtrl.appendChild(mkSlider("resonance"));
     filterCtrl.appendChild(mkSlider("envMod"));
     controls.appendChild(filterEl);
-
-    // ---- Filter LFO ----
-    const { el: lfoEl, controls: lfoCtrl } = createSection("Filter LFO");
-    lfoCtrl.appendChild(mkSlider("filterLfoActive"));
-    lfoCtrl.appendChild(
-      mkSlider("filterLfoLow"),
-    );
-    lfoCtrl.appendChild(
-      mkSlider("filterLfoHigh"),
-    );
-    lfoCtrl.appendChild(mkSlider("filterLfoInterval"));
-    lfoCtrl.appendChild(
-      mkSlider("filterLfoOffset"),
-    );
-    controls.appendChild(lfoEl);
 
     // ---- Envelope ----
     const { el: envEl, controls: envCtrl } = createSection("Envelope");
@@ -604,64 +562,11 @@ export class WebAudioSynthAcidControls extends WebAudioControlsBase {
     };
   }
 
-  _onStepTick(index) {
-    this._instrument.onTick(index);
-  }
-
-  // ---- Serialization hooks ----
-
-  _onSliderInput(param, value) {
-    super._onSliderInput(param, value);
-    // Toggle state/text is handled by the base (schema toggle); just drive the LFO animation.
-    if (param === "filterLfoActive") value ? this._startLfoAnim() : this._stopLfoAnim();
-  }
-
   // ---- BPM forwarding ----
 
   set bpm(v) {
     super.bpm = v;
     if (this._instrument) this._instrument.bpm = v;
-  }
-
-  // ---- Filter LFO animation ----
-
-  _startLfoAnim() {
-    if (this._lfoAnimId) return;
-    const tick = () => {
-      if (!this._instrument?.filterLfoActive) {
-        this._lfoAnimId = null;
-        return;
-      }
-      // Visual only: move the knob to show the sweep. No knob-input event: that
-      // would write the animated value into the saved cutoff and fire
-      // controls-change (autosave, mixer/tracker re-render, stream) every frame.
-      // Skipped while the tab or the knob isn't visible.
-      const knob = this._sliders["cutoff"];
-      if (knob?.isConnected && !document.hidden && !knob.closest("[hidden]")) {
-        const cutoffVal = this._instrument._effectiveCutoff(this._instrument._lfoStepPosition);
-        if (cutoffVal !== this._lfoShownCutoff) {
-          this._lfoShownCutoff = cutoffVal;
-          knob.value = cutoffVal;
-        }
-      }
-      this._lfoAnimId = requestAnimationFrame(tick);
-    };
-    this._lfoAnimId = requestAnimationFrame(tick);
-  }
-
-  _stopLfoAnim() {
-    this._lfoShownCutoff = null;
-    const knob = this._sliders?.["cutoff"];
-    if (knob && this._instrument) knob.value = this._instrument.cutoff; // back to the baseline
-    if (this._lfoAnimId) {
-      cancelAnimationFrame(this._lfoAnimId);
-      this._lfoAnimId = null;
-    }
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._stopLfoAnim();
   }
 
   /** Check if a step meets its condition (e.g., "1:2" = every other bar). */

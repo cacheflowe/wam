@@ -109,7 +109,7 @@ btn.addEventListener("click", (e) => { if (e.detail === 0) fire(); }); // Enter 
 ## Modulation animation flooding `controls-change` (acid filter LFO)
 **Symptom:** with an acid synth's filter LFO on, the main thread stayed busy, the mixer and tracker rebuilt constantly (even while hidden), and the saved cutoff drifted to wherever the sweep happened to be.
 **Root cause:** the LFO's rAF loop dispatched `knob-input` every frame to move the cutoff knob. `knob-input` is the *user edit* path: the controls base sets `instrument.cutoff`, emits `controls-change`, the playground autosaves and streams the param, and `<wam-mixer>` / `<wam-tracker>` re-render on every `controls-change`.
-**Fix:** animate the knob with `knob.value = v` only, and skip it while the tab or knob is hidden. Restore the baseline on stop. Visualizers read the swept value from `_effectiveCutoff()` in the note snapshot. Rule: **events are for edits, not for display.**
+**Fix:** animate the knob with `knob.value = v` only, and skip it while the tab or knob is hidden. Restore the baseline on stop. (That LFO was replaced by track LFOs on 2026-12-23, which draw on the knob instead; the note snapshot reads `ctrl.mods.valueAt()`.) Rule: **events are for edits, not for display.**
 
 
 ## Mobile sideways scrolling from invisible tooltips

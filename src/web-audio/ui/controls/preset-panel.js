@@ -63,7 +63,11 @@ export class PresetPanel {
   }
 
   loadUserPresets() {
-    return userPresets.get(this._presetClass);
+    const map = userPresets.get(this._presetClass);
+    // Older presets: same param conversion as songs (a preset carries no LFOs, so only params apply).
+    const migrate = this._host._instrument?.constructor.migrateState;
+    if (migrate) for (const name of Object.keys(map)) map[name] = migrate({ params: map[name] }).params;
+    return map;
   }
 
   saveUserPresets(presets) {

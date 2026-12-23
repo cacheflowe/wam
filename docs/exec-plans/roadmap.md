@@ -17,7 +17,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | Goal | Priority | Status & Remaining |
 |---|---|---|
 | **Scenes & Arrangement (pattern blocks for performing & song writing)** | High | *Steps 1–3 built (2026-12-10/11), pending testing* — `▤ Scenes` launcher: Capture the current state as a scene, launch on a 4-bar grid (1/2/4/8, Shift = next bar), cells = chain / silent / hold + sound snapshot that resets live tweaks at the next scene; mute = out at Capture, playing cells unmute at launch. Next: Launchpad / LCXL verification, song mode, record-a-performance ([active/scenes-and-arrangement.md](active/scenes-and-arrangement.md)) |
-| **Track LFOs: any number per track, each on any parameter** | Medium | *Phase 1 + live instrument params built (2026-12-20/21), pending testing* — MOD band per track with LFO cards on channel Vol / Pan, live instrument params (filters / Acid / Mono / Poly cutoff), and the 14 smooth FX params, scheduled from song position, with knob/slider indicators, offset, eye button & RETRIG on note ([active/track-lfos.md](active/track-lfos.md)). Phase 2: trigger-time params read at note start, scene vs pattern ownership *(notes below under Track LFO Notes)* |
+| **Track LFOs: any number per track, each on any parameter** | Medium | *Phase 1 + live instrument params built (2026-12-20/21), pending testing* — MOD band per track with LFO cards on channel Vol / Pan, live instrument params (filters / Acid / Mono / Poly cutoff), and the 14 smooth FX params, scheduled from song position, with knob/slider indicators, offset, eye button & RETRIG on note. Replaced Acid's built-in filter LFO (2026-12-23); the other synths' built-in LFOs are next to review ([active/track-lfos.md](active/track-lfos.md)). Phase 2: trigger-time params read at note start, scene vs pattern ownership *(notes below under Track LFO Notes)* |
 | **Sample recorder & wave editor** | Medium | *Editor + mic recording built (2026-12-19/20), pending testing* — `<wam-media-editor>` (trim, fades, gain / normalize, reverse, fit to N beats by crop / pad, undoable APPLY) opens from EDIT on Sampler, Break Slicer and Loop Player, playground drawer, and Preset Lab Media tabs ([active/media-tools.md](active/media-tools.md) steps 5–7); `<wam-mic-recorder>` (Free or 1–8 bars in time with song, count-in, click, Voice / Raw, latency compensation) opens from REC → take opens in editor with beat grid, SNAP & WITH SONG preview (step 8). Remaining: time-stretch, live mic into Vocoder, re-editable edit lists, video trimming, cross-tab paste *(notes below under Sample Recorder & Wave Editor Notes)* |
 | **Video Slicer (beat slicer with a picture)** | Medium | *First version + own-length cues built (2026-12-19), pending cross-browser & sync check* — separate `video-slicer` instrument (subclass of Break Slicer) with equal slices or custom cue points; clips decoded once with WebCodecs via Mediabunny (lazy-loaded) into a frame store, drawn by a movable `<wam-video-surface>` canvas timed to the audio; clips from `_assets/video/` or dropped in (embedded, big clips survive reloads via IndexedDB). Open: Firefox / Safari / iOS, by-ear sync check, picture-in-picture ([active/video-slicer.md](active/video-slicer.md)) |
 | **Revisit the vocoder (vocals from samples)** | Medium | *Fixes landed (2026-12-21), pending listening test* — checked end to end (mic take on Loop Player → Vocoder track, Pad carrier, sources muted). Fixed: output ~37 dB under the carrier (linear envelope + makeup, now level at defaults); song load threw when a routed Vocoder was cleared; Modulator / Carrier came back empty after switching songs (now remapped with other cross-track links). Open: latency and carrier routing, better carriers, formant shift / whisper / freeze / vintage pitch shift |
@@ -103,13 +103,38 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 **Next, roughly in order:**
 
 1. **Confirm the phone crackle fix.** On iPhone it starts when the screen sleeps during background playback. The output now rebuilds on wake, and **Setup → Background** turns the feature off. Check on the phone that waking clears it, and that it never starts with Background off.
-2. **Cut the audio load.** Done 2026-12-23: switched-off effects are unplugged (~2% per track before, ~0.3% now; [measurements](../learnings/web-audio-dsp.md), per track in **● Health → Load by track**). Next: shared reverb returns ([tech debt #15](tech-debt-tracker.md)); stop rendering muted tracks (today they cost the same as audible ones). The load meter exists now (**● Health → Audio engine**, 2026-12-23): `acidance` alone reads about 97–99% with underruns on the desktop, `duster` 82–86%, which made this the most urgent item. After unplugging idle effects, old and new code run back to back on the same PC read 70% → 32% (`acidance`) and 42% → 20% (`duster`).
+2. **Cut the audio load.** Under way: switched-off effects are free now. What's left is in **Audio load: what's left** below.
 3. **Latency setting.** `new AudioContext()` uses the smallest buffer. A "Stable / Responsive" choice (`latencyHint`) would trade jam latency for headroom, likely with Stable as the phone default.
 4. **Rebuild the audio engine in place.** Recreate the AudioContext and reload the current song at the next bar, for faults a new output can't fix (wrong sample rate, NaN in a filter).
 5. **Contain faults per track.** Detect NaN / runaway level on a channel, mute and rebuild that track only.
 6. **Protect the clock.** Drive the sequencer tick from a Worker so a busy page can't delay notes.
 7. **Automated soak test.** Hours of playback and song switches in headless Chrome, failing on node growth, underruns or late steps.
 8. **Show mode.** Screen wake lock, confirm before leaving the page, no autosave / UI work that can stall playback, everything available offline.
+
+#### Audio load: what's left (2026-12-23)
+
+**Where it stands.** Old and new code, back to back on Justin's desktop (**● Health → Audio engine**, medians; readings wander between runs):
+
+| Song | Before | After unplugging idle effects |
+|---|---|---|
+| `acidance` playing | 70% | 32% |
+| `duster` playing | 42% | 20% |
+
+Earlier single readings of the old code were much higher (97–99% with underruns, 82–86%), so check a real set too. Costs per instrument and effect: [learnings/web-audio-dsp.md](../learnings/web-audio-dsp.md).
+
+**To do, roughly in order:**
+
+- [ ] **Stop rendering muted tracks.** They cost the same as audible ones. Unplug a muted (or solo-suppressed) channel once its tails end, and stop starting its voices. Watch for: a muted track that is still a sidechain source or a **Follow** source must keep working; unmuting must be instant and in time (loops and long samples pick up at the right position); recording and the stream's `audible` flag.
+- [ ] **Shared reverbs** ([tech debt #15](tech-debt-tracker.md)). A 2.5 s reverb costs ~3%, a 6 s one ~4–5.5%, and each track runs its own. It changes how songs sound (the fader, pan and mute stop shaping the tail), so decide by ear first. Overlaps with the global send effects idea below.
+- [ ] **The heavy synths:** FM (~7.7%), West Coast (~5.6%), Neuro (~2.3%), Pad (~2.2%); most others are under 1%. Not looked into yet. Start with what they cost while silent, and how many voices ring at once.
+- [ ] **What's left of an idle FX chain:** ten still take ~3%. Phaser (~1%) and Chorus (~0.6%) are the priciest after reverb when on.
+- [ ] **The load meter itself** costs ~4 points while the Health panel is open (1 s in 10 otherwise). Close it for a show.
+
+**Not measured yet:**
+
+- [ ] **On the iPhone.** Every number here is desktop Chrome. Does Health show a load there, and has the crackle gone (item 1)?
+- [ ] **Underruns after the fix.** The before / after runs couldn't read them.
+- [ ] **A full set:** load over hours and many song switches (item 7).
 
 ### Track LFO Notes (2026-12-20)
 

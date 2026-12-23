@@ -79,17 +79,13 @@ describe("instrument shapes", () => {
 
   it("Acid: VCA holds 0.7 of the step then a 50 ms release; filter falls exponentially; peak = base·(1+4·envMod)", () => {
     const a = new WebAudioSynthAcid(ctx());
-    Object.assign(a, { attack: 0.005, decay: 0.4, envMod: 0.5, cutoff: 800, resonance: 12, filterLfoActive: false });
+    Object.assign(a, { attack: 0.005, decay: 0.4, envMod: 0.5, cutoff: 800, resonance: 12 });
     const env = a.describeEnvelope({ duration: 0.1 });
     expect(env.amp.at(-1)[0]).toBeCloseTo(0.07 + 0.05);
     expect(levelAt(env.amp, 0.05)).toBeCloseTo(1);
     expect(env.filter.points.at(-1)[1]).toBe(0);
     expect(levelAt(env.filter.points, 0.005 + 0.2)).toBeLessThan(0.1); // exponential, not linear (0.5)
     expect(a.describeFilter()).toEqual({ type: "lowpass", freq: 800, q: 12, peakFreq: 2400 });
-    a.filterLfoActive = true;
-    a.filterLfoLow = 200;
-    a.filterLfoHigh = 200;
-    expect(a.describeFilter().freq).toBeCloseTo(200); // follows the filter LFO
   });
 
   it("no cutoff role → no filter", () => {

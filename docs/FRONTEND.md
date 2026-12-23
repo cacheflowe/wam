@@ -389,7 +389,7 @@ Every channel adds UI that animates or re-renders. These rules keep a 12-track s
 
 - **Canvas animation uses one shared rAF loop per component type** (`<wam-waveform>`, `<wam-level-meter>`). A loop skips an element while `document.hidden`, while an IntersectionObserver reports it off screen or `display:none`, and while its input is silent (it draws the idle state once, then re-probes every 6th frame). The mixer drives its own meters (`manual: true`) and pauses them while closed.
 - **Views that rebuild their DOM on app events** (`<wam-mixer>`, `<wam-tracker>`) gate `requestRender()` with `VisibilityGate` ([ui/visibility-gate.js](../src/web-audio/ui/visibility-gate.js)). While hidden they only mark themselves dirty, then render once when they become visible. Per-step work, such as the tracker playhead, is coalesced to one paint per frame.
-- **Animation is visual only.** Moving a knob to show modulation (e.g. the acid filter LFO) sets `knob.value` directly. Never dispatch `knob-input` per frame: that writes the animated value into saved params and fires `controls-change` (autosave, mixer/tracker re-render, performance stream) 60 times a second.
+- **Animation is visual only.** Showing modulation (track LFOs draw a range and a moving dot on the knob) never edits the param. Never dispatch `knob-input` per frame: that writes the animated value into saved params and fires `controls-change` (autosave, mixer/tracker re-render, performance stream) 60 times a second.
 - **Closed visuals are torn down.** The embedded visuals iframe is removed when its panel closes.
 
 ## Input Abstraction & Learn

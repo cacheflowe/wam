@@ -30,7 +30,7 @@ Later candidates (not in this slice): a note trail, a sample view with playhead,
 
 ### Instrument facts that shape the views
 
-- **Acid's envelope is not ADSR.** Filter: `cutoff → peak` linear over `attack`, then exponential back down over `decay`, with `peak = base + base·envMod·4` (×1.5 on accent, capped at 18 kHz). Amp: attack → hold for `0.7 × step` → 50 ms release (`synth-acid.js` `trigger`). Its filter is always `lowpass`, `Q = resonance`. Its effective cutoff also follows the filter LFO (`_effectiveCutoff`).
+- **Acid's envelope is not ADSR.** Filter: `cutoff → peak` linear over `attack`, then exponential back down over `decay`, with `peak = base + base·envMod·4` (×1.5 on accent, capped at 18 kHz). Amp: attack → hold for `0.7 × step` → 50 ms release (`synth-acid.js` `trigger`). Its filter is always `lowpass`, `Q = resonance`.
 - **Mono / Pad** use ADSR for amp and a filter ADSR where `envAmt` is in **octaves** (`peak = base · 2^filterEnvAmt`, which can be negative).
 - **Acid's note numbers are pre-shift.** The `notes` in NOTE_OUT are the midi passed to `trigger()`; `octaveOffset` and the random `octaveJumpProb` shift happen inside. So the sounding pitch can be 1–3 octaves off the reported note.
 - **Web Audio reads lowpass / highpass `Q` in dB** (linear Q = 10^(Q/20)); bandpass / notch read it as linear Q. The drawn curve must apply the same rule, or it won't match what is heard.
@@ -62,7 +62,7 @@ The same rule as params: declare a fact once, on the headless instrument. The de
   - **Acid overrides** it with attack / hold / 50 ms release for amp and attack / exponential decay for the filter, mirroring `trigger()`.
 - **`describeFilter()`** → `{ type, freq, q, peakFreq? }`.
   - The default reads the `filterType` (else `"lowpass"`), `cutoff` and `resonance` roles, plus `envAmt` in octaves for `peakFreq`.
-  - **Acid overrides** it with fixed lowpass, `freq = _effectiveCutoff(current step)` and `peakFreq = base + base·envMod·4`.
+  - **Acid overrides** it with fixed lowpass, `freq = cutoff` and `peakFreq = base + base·envMod·4`.
 
 These live on the instrument (headless), so the external visualizer apps / performance stream could use them later without the UI.
 
