@@ -309,8 +309,28 @@ describe("LFO offset, identify, and MOD with the rest of the panel", () => {
     ctrl.fromJSON(saved);
     expect(ctrl.modOpen).toBe(true);
     expect(ctrl.collapsed).toBe(false);
-    saved.sections.mod = false;
-    ctrl.fromJSON(saved);
-    expect(ctrl.collapsed).toBe(true);
+    ctrl.fromJSON({ ...saved, mods: undefined });
+    expect(ctrl.mods.list.length).toBe(0);
+  });
+
+  it("places + LFO full-width below the LFO list and stacks cards in single rows on mobile", () => {
+    const ctrl = mountAcid();
+    const section = ctrl.querySelector(".wam-section-mod");
+    const list = section.querySelector(".wam-mod-list");
+    const add = section.querySelector("[data-mod-add]");
+    expect(add.parentElement).toBe(section);
+    expect(list.nextElementSibling).toBe(add);
+    expect(list.contains(add)).toBe(false);
+
+    // Adding an LFO keeps the + LFO button below the list and enters assign mode
+    add.click();
+    expect(ctrl.mods.list.length).toBe(1);
+    expect(list.children.length).toBe(1);
+    expect(list.nextElementSibling).toBe(add);
+    expect(ctrl.hasAttribute("data-mod-assigning")).toBe(true);
+
+    const modCss = document.querySelector("style[data-wam-mods]")?.textContent ?? "";
+    expect(modCss).toContain("width: 100%");
+    expect(modCss).toMatch(/@media\s*\(max-width:\s*640px\)[\s\S]*flex-direction:\s*column/);
   });
 });

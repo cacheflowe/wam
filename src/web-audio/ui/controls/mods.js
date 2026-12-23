@@ -40,7 +40,21 @@ function injectModCSS() {
     .wam-mod-row input[type=number] { width: 4rem; height: 1.6rem; margin: 0; padding: 0 .3rem; font-size: .68rem; }
     .wam-mod-target { font-size: .68rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2 / 4; }
     .wam-mod-card [data-mod-assign][data-active] { background: var(--slider-accent, #0f0); color: #000; }
-    .wam-mod-add { align-self: center; }
+    .wam-mod-add {
+      display: flex; align-items: center; justify-content: center; gap: .35em;
+      width: 100%; height: 28px; min-height: 28px; margin: 0; padding: 0 10px;
+      box-sizing: border-box; cursor: pointer; font: inherit; font-size: .72rem;
+      color: var(--wam-text-secondary, #bcbce0); background: transparent;
+      border: 1px dashed var(--wam-border-ctrl, #30304d);
+      border-radius: var(--wam-radius-panel, 6px);
+    }
+    .wam-mod-list:not(:empty) + .wam-mod-add { margin-top: 6px; }
+    .wam-mod-add:hover { border-color: var(--wam-border-ctrl-hover, #5b5b8f); color: #fff; }
+    .wam-mod-add:focus, .wam-mod-add:focus-visible { outline: none; box-shadow: none; }
+    @media (max-width: 640px) {
+      .wam-mod-list { flex-direction: column; flex-wrap: nowrap; }
+      .wam-mod-card { flex: 0 0 auto; width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
+    }
     .wam-mod-hint { font-size: .66rem; opacity: .7; margin-top: 4px; min-height: 1em; }
     [data-mod-identify] { animation: wam-mod-identify .35s ease-in-out 4 alternate; border-radius: 6px; }
     @keyframes wam-mod-identify {
@@ -93,10 +107,21 @@ export class ModControls {
     this._modSection = section;
     this._modList = document.createElement("div");
     this._modList.className = "wam-mod-list";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "wam-mod-add";
+    add.setAttribute("data-mod-add", "");
+    setIcon(add, "plus", "LFO");
+    add.setAttribute("data-tooltip", "Add an LFO, then ASSIGN it to a knob");
+    add.addEventListener("click", () => {
+      const lfo = this._mods.add({});
+      this._startModAssign(lfo.id);
+    });
+    this._modAddBtn = add;
     this._modHint = document.createElement("div");
     this._modHint.className = "wam-mod-hint";
     this._modHint.setAttribute("aria-live", "polite");
-    section.append(this._modList, this._modHint);
+    section.append(this._modList, add, this._modHint);
 
     btn.addEventListener("click", () => {
       const opening = section.hasAttribute("data-hidden");
@@ -187,17 +212,6 @@ export class ModControls {
     const lfos = this._mods.list;
     this._modBtn && (this._modBtn.textContent = lfos.length ? `Mod ${lfos.length}` : "Mod");
     this._modList.replaceChildren(...lfos.map((l, i) => this._buildLfoCard(l, i)));
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "wam-wave-btn wam-mod-add";
-    add.setAttribute("data-mod-add", "");
-    setIcon(add, "plus", "LFO");
-    add.setAttribute("data-tooltip", "Add an LFO, then ASSIGN it to a knob");
-    add.addEventListener("click", () => {
-      const lfo = this._mods.add({});
-      this._startModAssign(lfo.id);
-    });
-    this._modList.append(add);
     this._applyModIndicators(true);
     this._syncModFrame();
   }
