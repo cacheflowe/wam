@@ -180,7 +180,6 @@ export class SequencerPanel {
     this.compactBtn = compactBtn;
     this.pianoRollBtn = pianoRollBtn;
     this._stepsSectionEl = stepsEl;
-    seqControls?.appendChild(stepsEl);
 
     const { el, controls: seqCtrl } = createSection("Playback");
 
@@ -318,6 +317,7 @@ export class SequencerPanel {
       this.randNotesBtn = null;
       this.evolveBtn = null;
       this.shiftLeftBtn = null;
+    seqControls?.appendChild(stepsEl);
       this.shiftRightBtn = null;
       this.seqUndoBtn = null;
       this.seqRedoBtn = null;
@@ -587,7 +587,8 @@ export class SequencerPanel {
 
     patternRow.appendChild(patSystemEl);
 
-    this._stepsSectionEl.after(patternRow);
+    // Steps goes last in the group, with every other control above the grid.
+    this._stepsSectionEl.before(patternRow);
   }
 
   _nextPatternName() {

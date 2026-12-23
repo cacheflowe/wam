@@ -99,11 +99,11 @@ describe("panel toggle border flash (.wam-panel-flash)", () => {
     expect(ctrlEntries.slice(1).every((e) => flashed(e.el))).toBe(true);
     vi.advanceTimersByTime(800);
 
-    // Seq: default has first stage open, click All
+    // Seq: default has Steps (the last stage) open, click All
     const seqEntries = [...ctrl._seqStages.values()];
     ctrl._seqAllBtn.click();
-    expect(flashed(seqEntries[0].el)).toBe(false);
-    expect(seqEntries.slice(1).every((e) => flashed(e.el))).toBe(true);
+    expect(flashed(seqEntries.at(-1).el)).toBe(false);
+    expect(seqEntries.slice(0, -1).every((e) => flashed(e.el))).toBe(true);
     vi.advanceTimersByTime(800);
 
     // FX: open first stage programmatically, then click All

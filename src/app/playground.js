@@ -325,16 +325,13 @@ export default class PlaygroundApp extends HTMLElement {
       window._store?.set(StoreKeys.FOCUS_INSTRUMENT_ID, idx >= 0 ? this._instruments[idx].instanceId : null);
 
       if (!preserveLayout) {
-        // Highlight the focused instrument: expand all three of its panels and
-        // collapse every other instrument's, then scroll it near the top.
-        // Drive BOTH layers together — section visibility (setAllPanels) and the
-        // channel-strip collapse (collapsed) — so they never drift out of sync
-        // and the strip-click toggle stays predictable.
+        // Highlight the focused instrument: open the panels it had open last time
+        // (Ctrl / Seq / Scope the first time), collapse every other instrument, then
+        // scroll it near the top. openPanels / closePanels drive section visibility
+        // and the channel-strip collapse together, so they never drift out of sync.
         for (const entry of this._instruments) {
-          const isFocused = entry.ctrl === ctrl;
-          const expand = isFocused && !keepCollapsed;
-          entry.ctrl.setAllPanels?.(expand);
-          if (entry.ctrl) entry.ctrl.collapsed = !expand;
+          if (entry.ctrl === ctrl && !keepCollapsed) entry.ctrl.openPanels?.();
+          else entry.ctrl.closePanels?.();
         }
         if (ctrl && !keepCollapsed && this._isLcxlActive() && autoMap.enabled && autoMap.focused === ctrl) {
           const mapped = Object.values(autoMap.assignments ?? {}).map((a) => a.param);
@@ -3651,8 +3648,7 @@ export default class PlaygroundApp extends HTMLElement {
   _collapseEntry(entry) {
     const c = entry?.ctrl;
     if (!c || c.collapsed) return;
-    c.setAllPanels?.(false);
-    c.collapsed = true;
+    c.closePanels?.();
   }
 
   /**

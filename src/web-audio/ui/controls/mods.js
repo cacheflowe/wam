@@ -128,6 +128,7 @@ export class ModControls {
       this._setModOpen(opening);
       if (opening) this._focusPreservingLayout();
       else this.collapsed = !this.hasOpenSections;
+      this._rememberPanels();
       this._emitChange();
     });
     // Notes restart LFOs set to retrigger.

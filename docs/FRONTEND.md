@@ -416,7 +416,9 @@ Beyond per-parameter control input, a binding can be mapped to a high-level **co
 
 `focus-manager.js` exports the `focusManager` singleton. It tracks the focused instrument panel, outlines it with `.wam-focused`, and broadcasts `wam-instrument-focus-change`. Controls dispatch focus on pointerdown so hardware (notably the sequencer buttons) follows the active instrument. Call `focusManager.start()` once at app init.
 
-On focus change, `PlaygroundApp` emphasizes the active instrument: it **expands all three of the focused instrument's panels** (Ctrl/Seq/FX) and **collapses every other instrument's**, then scrolls the focused row to just below the sticky transport bar. `controls-base.js` exposes `setAllPanels(visible)` for this.
+On focus change, `PlaygroundApp` emphasizes the active instrument: it **opens the focused instrument's panels** (`openPanels()`) and **closes every other instrument's** (`closePanels()`), then scrolls the focused row to just below the sticky transport bar.
+
+**Which panels open.** The first time, `DEFAULT_PANELS` in `controls-base.js`: Ctrl, Seq and Scope, with FX and Mod off. After that, the ones the user left open. Each header toggle click records the state (`_rememberPanels`), so panels revealed by hardware don't count, and closing the last panel by hand goes back to the defaults. Saved per track as `openPanels`, next to `sections` (what's showing now).
 
 ### MIDI hardware & bottom-docked sheet
 

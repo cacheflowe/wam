@@ -44,13 +44,9 @@ export class SerializationControls {
       // Last loaded preset: the dropdown shows it and knob reset (double-click) targets its values.
       ...(this._presetPanel.loadedName ? { preset: this._presetPanel.loadedName } : {}),
       patternParams: this._seqPanel.seq?.getPatternParams(),
-      sections: {
-        ctrl: !this._topSection?.hasAttribute("data-hide-ctrl"),
-        fx: !this._topSection?.hasAttribute("data-hide-fx"),
-        seq: !this._seqSection?.hasAttribute("data-hidden"),
-        ...(this._scope ? { scope: !!this._scope.open } : {}),
-        ...(this._modSection ? { mod: this.modOpen } : {}),
-      },
+      sections: this._panelState(),
+      // Panels to bring back when this track is opened again (only once the user has chosen).
+      ...(this._panelMemory ? { openPanels: { ...this._panelMemory } } : {}),
       ...(this._mods?.list.length ? { mods: this._mods.toJSON() } : {}),
     };
     this._serializeSequencer(obj);
@@ -149,6 +145,8 @@ export class SerializationControls {
       // Keep the strip's collapse state in step with what's showing, so a restored-open
       // track doesn't look open while still counted (and styled) as collapsed.
       this.collapsed = !this.hasOpenSections;
+      // Songs from before `openPanels`: a track saved open reopens the same way.
+      this._panelMemory = obj.openPanels ? { ...obj.openPanels } : this.hasOpenSections ? this._panelState() : null;
     }
   }
   /** Restore a single param. Override for special handling (e.g. oscType → wave buttons). */

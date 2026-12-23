@@ -24,24 +24,26 @@ describe("Seq section toggles", () => {
     const sections = ctrl.querySelectorAll(".wam-section-seq .wam-section:not([data-seq-bar])");
     expect(pills.length).toBe(sections.length);
     expect(pills.length).toBeGreaterThanOrEqual(2);
-    expect(pills[0].textContent).toBe("Steps");
-    expect(pills[0].dataset.seqStage).toBe("steps");
+    // Steps is the last item, so the other controls sit above the grid.
+    expect(pills[pills.length - 1].textContent).toBe("Steps");
+    expect(pills[pills.length - 1].dataset.seqStage).toBe("steps");
+    expect(sections[sections.length - 1].querySelector("wam-step-seq")).toBeTruthy();
     expect(bar.querySelector("[data-seq-all]")).toBeTruthy();
   });
 
-  it("opens only the first (Sequencer) section by default; others are hidden", () => {
+  it("opens only Steps by default; others are hidden", () => {
     const ctrl = mount();
     const sections = [...ctrl.querySelectorAll(".wam-section-seq .wam-section:not([data-seq-bar])")];
     const open = sections.filter((s) => !s.hidden);
     expect(open.length).toBe(1);
-    expect(open[0]).toBe(sections[0]);
+    expect(open[0].dataset.seqStage).toBe("steps");
   });
 
   it("clicking a pill toggles that section and its pill state", () => {
     const ctrl = mount();
     const bar = ctrl.querySelector("[data-seq-bar]");
     const pills = [...bar.querySelectorAll("button[data-seq-stage]")];
-    const target = pills[1]; // not the first (default-open) one
+    const target = pills[0]; // Steps (last) is the default-open one
     const id = target.getAttribute("data-seq-stage");
     const sec = ctrl.querySelector(`.wam-section-seq .wam-section:not([data-seq-bar])[data-seq-stage="${id}"]`);
 

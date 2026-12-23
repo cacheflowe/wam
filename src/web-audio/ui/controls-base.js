@@ -20,6 +20,9 @@ import { SectionMasonry } from "./controls/section-masonry.js";
 import { isNumeric } from "../global/param-schema.js";
 import { Events } from "../global/events.js";
 
+/** Panels an instrument shows the first time it is opened (FX and MOD wait until asked for). */
+const DEFAULT_PANELS = { ctrl: true, seq: true, scope: true, fx: false, mod: false };
+
 /**
  * WebAudioControlsBase — shared foundation for all instrument control panels.
  *
@@ -85,6 +88,7 @@ export class WebAudioControlsBase extends HTMLElement {
     this._ctrlBar = null;
     this._ctrlAllBtn = null;
     this._seqStages = new Map(); // id → { el, btn }
+    this._panelMemory = null; // panels the user left open (see _rememberPanels)
     this._seqBar = null;
     this._seqAllBtn = null;
     this._tick = 0; // fallback tick counter when no clock is attached (tests, standalone)
@@ -254,12 +258,11 @@ export class WebAudioControlsBase extends HTMLElement {
         // instead of collapsing what looks like the current track.
         if (this.hasAttribute("data-collapsed") || !this.focused) {
           this.dispatchEvent(new CustomEvent(Events.INSTRUMENT_FOCUS, { bubbles: true, detail: { controls: this } }));
-          this.removeAttribute("data-collapsed");
-          this.setAllPanels(true);
+          // The app's focus handler has usually opened it already.
+          if (this.collapsed) this.openPanels();
           if (!this.classList.contains("wam-focused")) this.scrollIntoView({ behavior: "smooth", block: "start" });
         } else {
-          this.setAttribute("data-collapsed", "");
-          this.setAllPanels(false);
+          this.closePanels();
         }
       });
     }
@@ -392,6 +395,7 @@ export class WebAudioControlsBase extends HTMLElement {
         flashPanel(this._seqSection);
       }
       syncCollapsed();
+      this._rememberPanels();
       this._emitChange();
     });
     this._ctrlBtn.addEventListener("click", () => {
@@ -409,6 +413,7 @@ export class WebAudioControlsBase extends HTMLElement {
         }
       }
       syncCollapsed();
+      this._rememberPanels();
       this._emitChange();
     });
     this._fxBtn.addEventListener("click", () => {
@@ -427,6 +432,7 @@ export class WebAudioControlsBase extends HTMLElement {
         }
       }
       syncCollapsed();
+      this._rememberPanels();
       this._emitChange();
     });
     this._scopeBtn?.addEventListener("click", () => {
@@ -438,6 +444,7 @@ export class WebAudioControlsBase extends HTMLElement {
         flashPanel(this._scopeSection);
       }
       syncCollapsed();
+      this._rememberPanels();
       this._emitChange();
     });
   }
@@ -597,10 +604,11 @@ export class WebAudioControlsBase extends HTMLElement {
     if (first) this._seqControls.insertBefore(bar, first);
     else this._seqControls.appendChild(bar);
 
-    // Default: first (Sequencer) section open; others closed.
-    const firstId = [...this._seqStages.keys()][0];
+    // Default: Steps open, the others closed. (Steps is last in the group; panels
+    // without one open their first section.)
+    const openId = this._seqStages.has("steps") ? "steps" : [...this._seqStages.keys()][0];
     for (const [id] of this._seqStages) {
-      this.setSeqSectionOpen(id, id === firstId);
+      this.setSeqSectionOpen(id, id === openId);
     }
   }
 
@@ -958,9 +966,8 @@ export class WebAudioControlsBase extends HTMLElement {
   }
 
   /**
-   * Show or hide all sections (Ctrl + FX + scope row, Seq) at once. Used to emphasize
-   * the focused instrument (expand all) and de-emphasize the rest (collapse
-   * all) so the active one stands out.
+   * Show or hide all sections (Ctrl + FX + scope row, Seq) at once. Opening a
+   * track goes through openPanels(), which brings back the ones you had open.
    */
   setAllPanels(visible) {
     this._applyTopSectionPart("ctrl", visible);
@@ -969,6 +976,44 @@ export class WebAudioControlsBase extends HTMLElement {
     this._applyPanel(this._seqSection, this._seqBtn, visible);
     // MOD follows the panel too; expanding opens it only when the track has LFOs.
     this._setModOpen?.(visible && (this._mods?.list.length ?? 0) > 0);
+  }
+
+  /** Which panels are showing right now. */
+  _panelState() {
+    return {
+      ctrl: !this._topSection?.hasAttribute("data-hide-ctrl"),
+      fx: !this._topSection?.hasAttribute("data-hide-fx"),
+      seq: !this._seqSection?.hasAttribute("data-hidden"),
+      ...(this._scope ? { scope: !!this._scope.open } : {}),
+      ...(this._modSection ? { mod: this.modOpen } : {}),
+    };
+  }
+
+  /**
+   * Remember the panels as the user just left them, for the next openPanels().
+   * Called from the header toggles only, so views opened by hardware (LCXL page
+   * reveal) or by another track taking focus don't count. Closing the last panel
+   * by hand forgets: the next open starts from DEFAULT_PANELS again.
+   */
+  _rememberPanels() {
+    this._panelMemory = this.hasOpenSections ? this._panelState() : null;
+  }
+
+  /** Open the track: the panels it had open last time, or DEFAULT_PANELS the first time. */
+  openPanels() {
+    const want = this._panelMemory ?? DEFAULT_PANELS;
+    this._applyTopSectionPart("ctrl", !!want.ctrl);
+    this._applyTopSectionPart("fx", !!want.fx);
+    this._applyTopSectionPart("scope", !!want.scope);
+    this._applyPanel(this._seqSection, this._seqBtn, !!want.seq);
+    this._setModOpen?.(!!want.mod);
+    this.collapsed = false;
+  }
+
+  /** Close the track; openPanels() brings the same panels back. */
+  closePanels() {
+    this.setAllPanels(false);
+    this.collapsed = true;
   }
 
   /**
