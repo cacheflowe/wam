@@ -2964,6 +2964,10 @@ export default class PlaygroundApp extends HTMLElement {
         getInstrumentCount: () => this._instruments.length,
         getOutputRoute: () => this._media?.route ?? null,
         resetOutput: () => this._media?.resetOutput(),
+        getTracks: () => ({
+          transport: () => this._transportEl.toJSON(),
+          tracks: this._instruments.map((e) => ({ key: e.ctrl, title: e.ctrl.trackTitle, id: e.def.id, source: e.instrument, state: () => e.ctrl.toJSON() })),
+        }),
       })
       .start();
 

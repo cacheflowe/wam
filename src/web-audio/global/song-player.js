@@ -13,7 +13,9 @@
  *
  * v1 scope: step-sequenced synths and drum synths. Types that load audio files
  * or need live input through their UI (loop players, samplers, vocoder) are
- * reported in `skipped`. Sidechain ducking (compSourceId) isn't routed yet.
+ * reported in `skipped`, unless `sources` hands over an instrument that already
+ * has its audio loaded (track-cost.js does). Sidechain ducking (compSourceId)
+ * isn't routed yet.
  */
 import { Clock } from "./clock.js";
 import { PatternTrack } from "./pattern-track.js";
@@ -42,9 +44,12 @@ export class SongPlayer {
   /**
    * Load a song (the playground's `{ transport, instruments: [{ id, state }] }`).
    * Replaces anything loaded before.
+   * @param {object} song
+   * @param {{ sources?: Array<object|null> }} [o]  per instrument entry: a live instrument of the
+   *   same type whose loaded audio is shared (`adoptSamples`), for types that load files
    * @returns {{ tracks: object[], skipped: Array<{ id: string, reason: string }> }}
    */
-  async load(song) {
+  async load(song, { sources = [] } = {}) {
     this.dispose();
     this.clock.rewind();
     const t = song.transport ?? {};
@@ -69,18 +74,21 @@ export class SongPlayer {
     this.bpm = t.bpm ?? 120;
 
     const skipped = [];
-    for (const inst of song.instruments ?? []) {
+    for (const [i, inst] of (song.instruments ?? []).entries()) {
       const def = instrumentDef(inst.id);
       if (!def) {
         skipped.push({ id: inst.id, reason: "unknown instrument type" });
         continue;
       }
-      if (UNSUPPORTED(def)) {
+      const source = def.samples && typeof sources[i]?.adoptSamples === "function" ? sources[i] : null;
+      if (UNSUPPORTED(def) && !source) {
         skipped.push({ id: inst.id, reason: "needs its UI (audio files / live input) — not supported headless yet" });
         continue;
       }
       try {
-        this.tracks.push(this._buildTrack(def, inst.state ?? {}, t, inst.trackName));
+        const track = this._buildTrack(def, inst.state ?? {}, t, inst.trackName);
+        this.tracks.push(track);
+        if (source) await track.instrument.adoptSamples(source);
       } catch (err) {
         skipped.push({ id: inst.id, reason: String(err?.message ?? err) });
       }
@@ -201,6 +209,7 @@ export class SongPlayer {
     for (const tr of this.tracks) {
       perfMonitor.withOwner(tr.title, () => {
         tr.instrument.onTick(step);
+        if (!tr.def.sequenced) return tr.instrument.trigger(tick, this.bpm, time); // loops follow the clock
         const r = tr.track.tick(tick, time, dur);
         for (const slot of r.slots) {
           tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);

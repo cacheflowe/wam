@@ -14,6 +14,7 @@
  *              step callbacks (WebAudioSequencer.stats)
  *   Main thread long tasks / long animation frames (with the worst script),
  *              timer drift, frame rate, JS heap, DOM node count
+ *   Tracks     how much each track costs (global/track-cost.js), on request
  *   MIDI       messages in/out per second, sysex count, worst 50 ms output
  *              burst, send errors, port connect/disconnect
  *   Page       tab visibility, device changes, uncaught errors
@@ -136,6 +137,10 @@ export class PerfMonitor {
     this._resetOutput = null;
     this._renderLoad = null;
     this._watchLoad = false;
+    this._getTracks = null;
+    this._costs = null; // TrackCosts, loaded on first use
+    this._compareLoads = null;
+    this._tracksDirtyAt = 0; // last edit that could change a track's cost (-1: up to date)
 
     this._timer = null;
     this._intervalMs = 1000;
@@ -198,8 +203,10 @@ export class PerfMonitor {
    * @param {() => number} [o.getInstrumentCount]
    * @param {() => string|null} [o.getOutputRoute]  "direct" | "element" (global/media-session.js)
    * @param {() => Promise<string>} [o.resetOutput]  rebuild the audio output without a reload
+   * @param {() => { transport: () => object, tracks: Array<{ key: object, title: string, id: string, source: object, state: () => object }> }} [o.getTracks]
+   *   the song's tracks, for per-track load (key: anything stable per track, e.g. its controls)
    */
-  attach({ ctx, sequencer, getMasterAnalyser, isOutputExpected, getInstrumentCount, getOutputRoute, resetOutput } = {}) {
+  attach({ ctx, sequencer, getMasterAnalyser, isOutputExpected, getInstrumentCount, getOutputRoute, resetOutput, getTracks } = {}) {
     if (ctx && ctx !== this._ctx) {
       this._ctx = ctx;
       this._lastState = ctx.state;
@@ -233,6 +240,7 @@ export class PerfMonitor {
     if (getInstrumentCount) this._getInstrumentCount = getInstrumentCount;
     if (getOutputRoute) this._getOutputRoute = getOutputRoute;
     if (resetOutput) this._resetOutput = resetOutput;
+    if (getTracks) this._getTracks = getTracks;
     return this;
   }
 
@@ -246,6 +254,55 @@ export class PerfMonitor {
   set watchLoad(on) {
     this._watchLoad = !!on;
     if (this._renderLoad) this._renderLoad.continuous = this._watchLoad;
+  }
+
+  /** Is there a song whose tracks can be measured? */
+  get hasTracks() {
+    return !!this._getTracks?.().tracks.length;
+  }
+
+  /** A track was edited: its load is out of date (refreshTrackLoads waits for a pause in edits). */
+  markTracksChanged() {
+    this._tracksDirtyAt = now();
+  }
+
+  /**
+   * Measure the tracks that changed since last time (all of them with `force`).
+   * Runs beside live playback, one track at a time; see global/track-cost.js.
+   */
+  async measureTracks({ force = false } = {}) {
+    if (!this._getTracks) return;
+    this._tracksDirtyAt = -1;
+    if (!this._costs) {
+      // On demand: it pulls in the song player, and song-player.js imports this file.
+      const { TrackCosts, compareLoads, canMeasureCost } = await import("./track-cost.js");
+      if (!canMeasureCost()) return;
+      this._compareLoads = compareLoads;
+      this._costs ??= new TrackCosts();
+    }
+    const { transport, tracks } = this._getTracks();
+    const entries = tracks.map((t) => ({ key: t.key, id: t.id, source: t.source, state: t.state() }));
+    this._costsCount = tracks.length;
+    await this._costs.measure(entries, { transport: transport(), sampleRate: this._ctx?.sampleRate, force });
+  }
+
+  /** Called every second while the Health panel is open: re-measures once edits settle or tracks change. */
+  refreshTrackLoads() {
+    if (!this._getTracks || this._costs?.busy) return;
+    const { tracks } = this._getTracks();
+    if (!tracks.length) return;
+    // A phone has little to spare while it plays: leave it to the Measure button there.
+    if (this._isOutputExpected() && globalThis.matchMedia?.("(pointer: coarse)")?.matches) return;
+    const loaded = tracks.some((t) => this._costs?.get(t.key)?.waiting && t.source?.audioReady);
+    const changed = this._costs && this._costsCount !== tracks.length;
+    const edited = this._tracksDirtyAt >= 0 && now() - this._tracksDirtyAt > 2500;
+    if (loaded || changed || edited) this.measureTracks();
+  }
+
+  /** Per-track loads compared with each other (`compareLoads`), or null before anything was measured. */
+  trackLoads() {
+    if (!this._costs || !this._getTracks) return null;
+    return this._compareLoads(this._getTracks().tracks, this._costs);
   }
 
   /** Rebuild the audio output (Health panel button). Logged, so a report shows when it was tried. */
@@ -792,6 +849,7 @@ export class PerfMonitor {
       uptimeSec: round((now() - this._startedAt) / 1000),
       totals: { ...this.totals, peakLiveSources: this.peakLiveSources },
       latest: this.latest,
+      trackLoads: this.trackLoads()?.rows.map(({ key, ...r }) => (r.load == null ? r : { ...r, load: round(r.load), share: round(r.share), rel: round(r.rel), synth: round(r.synth), fx: round(r.fx) })) ?? null,
       trends: {
         windowSec: h.length,
         liveSources: stat(pick((s) => s.audio.liveSources)),

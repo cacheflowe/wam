@@ -94,7 +94,7 @@ document.querySelector("#play").onclick = () => player.play(); // needs a user g
 // player.stop(); player.bpm = 132;
 ```
 
-- **Supported (v1):** the step-sequenced synths and drum synths (kick, snare, hi-hat, acid, 808, FM, mono, pad, poly, BlipFX). Loop players, samplers and the vocoder are listed in `skipped` — they load audio files / live input through their UI today.
+- **Supported (v1):** the step-sequenced synths and drum synths (kick, snare, hi-hat, acid, 808, FM, mono, pad, poly, BlipFX). Loop players, samplers and the vocoder are listed in `skipped` — they load audio files / live input through their UI today. To include samplers and loops that are already loaded elsewhere on the page, pass their live instruments, one per song track: `player.load(song, { sources: [kick, sampler] })`; their decoded audio is shared.
 - **Offline render (e.g. export a WAV):** load into an `OfflineAudioContext` and drive `player.tick(step, time)` yourself instead of `play()`, then `ctx.startRendering()`.
 - For visuals, combine with the [performance stream](references/performance-stream.md).
 

@@ -19,6 +19,7 @@
  * class (plus `data-active` while open). Pair it with a bodyHost.
  */
 import { perfMonitor as sharedMonitor, HEALTH, LOAD_BAD, LOAD_WARN } from "../global/perf-monitor.js";
+import { Events } from "../global/events.js";
 import { icon } from "./icons.js";
 
 const OPEN_KEY = "wam_perf_monitor_open";
@@ -98,6 +99,21 @@ function injectCSS() {
     .wpm-body .wpm-load-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.3); }
     .wpm-body .wpm-load-peak { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--wam-text-primary, #d8d8f0); }
     .wpm-body .wpm-load-value { font-variant-numeric: tabular-nums; text-align: right; }
+    .wpm-body .wpm-tracks { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; margin: 8px 0; }
+    .wpm-body .wpm-tracks[hidden] { display: none; }
+    .wpm-body .wpm-tracks h6 { margin: 0; font-size: 0.62rem; text-transform: uppercase; letter-spacing: .06em; color: var(--wam-text-muted, #7a7a9a); }
+    .wpm-body .wpm-tracks button { margin: 0; height: 21px; min-height: 21px; padding: 0 8px; font-size: 0.66rem; width: auto; }
+    .wpm-body .wpm-track-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 3px 16px; }
+    .wpm-body .wpm-track { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 2.6rem; align-items: center; gap: 8px; }
+    .wpm-body .wpm-track > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wam-text-secondary, #a8a8c8); }
+    .wpm-body .wpm-track > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .wpm-body .wpm-track-bar { display: flex; height: 8px; overflow: hidden; border-radius: 2px; background: var(--wam-bg-well, #0a0a12); }
+    .wpm-body .wpm-track-bar i { display: block; height: 100%; background: #6366f1; }
+    .wpm-body .wpm-track-bar i + i { background: #38bdf8; }
+    .wpm-body .wpm-track[data-heavy] > span:last-child { color: #f0cc6a; }
+    .wpm-body .wpm-track-key { grid-column: 1 / -1; font-size: 0.6rem; color: var(--wam-text-muted, #7a7a9a); }
+    .wpm-body .wpm-track-key b { font-weight: inherit; color: #8b8df8; }
+    .wpm-body .wpm-track-key b + b { color: #38bdf8; }
     .wpm-body .wpm-issues { margin: 6px 0; padding: 0; list-style: none; }
     .wpm-body .wpm-issues li { padding: 1px 0; }
     .wpm-body .wpm-issues li[data-level="bad"] { color: #ff8a8d; }
@@ -159,6 +175,15 @@ const SPARKS = [
   { key: "rms", label: "Master RMS dB", get: (s) => (Number.isFinite(s.audio.rmsDb) ? s.audio.rmsDb : null), fmt: (v) => v.toFixed(0), color: "#a3a3c2" },
 ];
 
+/** One line explaining a track's load, for tooltips. */
+function trackLoadTitle(r) {
+  if (r.waiting) return "No sample loaded yet";
+  if (r.skipped) return "Can't be measured on its own";
+  if (r.load == null) return "Not measured yet";
+  const of = (v) => `${Math.round((r.load ? v / r.load : 0) * r.share * 100)}%`;
+  return `${Math.round(r.share * 100)}% of this song's audio work (instrument ${of(r.synth)}, effects ${of(r.fx)})${r.heavy ? ". One of the heaviest tracks" : ""}`;
+}
+
 export class WamPerfMonitor extends HTMLElement {
   constructor() {
     super();
@@ -172,7 +197,11 @@ export class WamPerfMonitor extends HTMLElement {
     if (!this._built) this._build();
     this._off?.();
     this.monitor.watchLoad = this.open;
-    this._off = this.monitor.onSample((s) => this._render(s));
+    this._off = this.monitor.onSample((s) => {
+      this._render(s);
+      if (this.open) this.monitor.refreshTrackLoads();
+    });
+    document.addEventListener(Events.CONTROLS_CHANGE, this._onEdit);
     if (this.monitor.latest) this._render(this.monitor.latest);
   }
 
@@ -180,7 +209,11 @@ export class WamPerfMonitor extends HTMLElement {
     this._off?.();
     this._off = null;
     this.monitor.watchLoad = false;
+    document.removeEventListener(Events.CONTROLS_CHANGE, this._onEdit);
+    this._showOnStrips(null);
   }
+
+  _onEdit = () => this.monitor.markTracksChanged();
 
   get open() {
     return this.hasAttribute("open");
@@ -197,6 +230,7 @@ export class WamPerfMonitor extends HTMLElement {
       localStorage.setItem(OPEN_KEY, v ? "1" : "0");
     } catch {}
     if (v && this.monitor.latest) this._render(this.monitor.latest);
+    if (!v) this._showOnStrips(null);
   }
 
   /**
@@ -238,6 +272,11 @@ export class WamPerfMonitor extends HTMLElement {
           <span class="wpm-load-value">–</span>
         </div>
         <ul class="wpm-issues"></ul>
+        <div class="wpm-tracks" hidden>
+          <h6>Load by track</h6>
+          <button type="button" class="secondary outline" data-act="measure" title="Play each track by itself in the background (silently) and time it. Muted tracks cost the same as audible ones.">Measure</button>
+          <div class="wpm-track-list"></div>
+        </div>
         <div class="wpm-grid"></div>
         <div class="wpm-sparks"></div>
         <div class="wpm-log"></div>
@@ -263,6 +302,8 @@ export class WamPerfMonitor extends HTMLElement {
     this._grid = b.querySelector(".wpm-grid");
     this._log = b.querySelector(".wpm-log");
     this._note = b.querySelector(".wpm-note");
+    this._tracks = b.querySelector(".wpm-tracks");
+    b.querySelector('[data-act="measure"]').addEventListener("click", () => this.monitor.measureTracks({ force: true }));
     const sparkWrap = b.querySelector(".wpm-sparks");
     this._sparks = SPARKS.map((def) => {
       const box = document.createElement("div");
@@ -364,6 +405,7 @@ ${bits.join(" · ")}`;
     if (!this.open) return; // body only renders while expanded
 
     this._renderLoad(a);
+    this._renderTracks();
     this._issues.replaceChildren(
       ...s.issues.map((i) => {
         const li = document.createElement("li");
@@ -497,6 +539,59 @@ ${bits.join(" · ")}`;
       bar.setAttribute("aria-valuenow", String(Math.min(100, pct(load))));
     } else bar.removeAttribute("aria-valuenow");
     this._load.querySelector(".wpm-load-value").textContent = known ? `${pct(load)}% (peak ${pct(loadPeak)}%)` : "not measured";
+  }
+
+  /** Load by track: a row per track here, and a small bar in each track's header. */
+  _renderTracks() {
+    const loads = this.monitor.trackLoads();
+    this._tracks.hidden = !this.monitor.hasTracks;
+    const btn = this._tracks.querySelector("button");
+    btn.disabled = !!loads?.busy;
+    btn.textContent = loads?.busy ? "Measuring…" : "Measure";
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const list = this._tracks.querySelector(".wpm-track-list");
+    const rows = [...(loads?.rows ?? [])].sort((x, y) => (y.load ?? -1) - (x.load ?? -1));
+    if (loads?.master) rows.push({ title: "Master FX", ...loads.master, synth: 0, fx: loads.master.load });
+    list.replaceChildren(
+      ...rows.map((r) => {
+        const row = document.createElement("div");
+        row.className = "wpm-track";
+        row.toggleAttribute("data-heavy", !!r.heavy);
+        const name = document.createElement("span");
+        name.textContent = r.title;
+        const bar = document.createElement("div");
+        bar.className = "wpm-track-bar";
+        const value = document.createElement("span");
+        if (r.load == null) {
+          value.textContent = "–";
+          row.title = trackLoadTitle(r);
+        } else {
+          for (const part of [r.synth, r.fx]) {
+            const i = document.createElement("i");
+            i.style.width = `${r.load ? (part / r.load) * r.rel * 100 : 0}%`;
+            bar.appendChild(i);
+          }
+          value.textContent = pct(r.share);
+          row.title = trackLoadTitle(r);
+        }
+        row.append(name, bar, value);
+        return row;
+      }),
+    );
+    if (rows.some((r) => r.load != null)) {
+      const key = document.createElement("div");
+      key.className = "wpm-track-key";
+      key.innerHTML = "Share of this song's audio work: <b>instrument</b> + <b>effects</b>, each track in its busiest pattern.";
+      list.appendChild(key);
+    }
+    this._showOnStrips(loads);
+  }
+
+  _showOnStrips(loads) {
+    const next = new Map((loads?.rows ?? []).map((r) => [r.key, r]));
+    for (const key of this._stripsShown ?? []) if (!next.has(key)) key.setLoadShare?.(null);
+    for (const [key, r] of next) key.setLoadShare?.(r.load == null ? null : { rel: r.rel, share: r.share, heavy: r.heavy, title: trackLoadTitle(r) });
+    this._stripsShown = [...next.keys()];
   }
 
   _drawSpark({ def, canvas, value }) {

@@ -110,6 +110,33 @@ from wherever the last one was. Keep the knob value in a field.
 **Root cause:** Chrome only updates an AudioParam's computed `.value` when its node is processed. A node not connected to the destination, a ConstantSource whose consumers are gone, and a graph stalled while a worklet module loads all report stale values. The automation itself is time-based and correct.
 **Fix:** to verify sound, render with an `OfflineAudioContext` and measure the samples (e.g. RMS and a first-difference "brightness" ratio). Use whole-number sample indices: `0.55 * 44100` isn't an integer, and `d[24255.000000000004]` is `undefined`, which turns sums into NaN.
 
+## What instruments and effects cost (an unused FX chain costs more than most synths)
+
+Measured 2026-12-23 in desktop Chrome with [global/track-cost.js](../../src/web-audio/global/track-cost.js): % of real time needed to render one track, 8 hits per bar. Compare them with each other; the absolute numbers belong to that PC.
+
+| Instrument alone | % |
+|---|---|
+| FM | 7.7 |
+| Wavefolder (West Coast) | 5.6 |
+| Neuro | 2.3 |
+| Pad | 2.2 |
+| Modal | 1.3 |
+| Poly, Mono | 0.6 |
+| Snare, Hi-Hat, Acid, Kick, BlipFX | 0.2–0.4 |
+
+| Effects | Adds % |
+|---|---|
+| **FX chain with everything off** | **~2** |
+| Reverb, 2.5 s decay | ~3 |
+| Reverb, 6 s decay | ~4–5.5 |
+| Phaser | ~1 |
+| Chorus | ~0.6 |
+| Drive, sidechain, the rest | under ~0.5 (within noise) |
+
+- **An `FxChain` isn't free when neutral.** Ten silent chains took ~23–25%; ten silent channels without one took 0.3%. Timed alone, the switched-off Phaser and Drive (~0.5% each) were the largest parts. When dry, both only disconnect their *input*; their nodes stay connected to the output.
+- To measure "without FX", take the chain out (`channel.setFx(null)`). Neutral settings still include its idle cost.
+- An empty offline render also costs something (~2% here): subtract it.
+
 ## Web Audio API gotchas (quick list)
 
 - **`cancelScheduledValues(t)` also cancels a ramp in progress.** Its value snaps back to the previous event's level until `t`. To cut a voice short, use `trackParam(...).fadeOut(t, …)` (see the entry above).

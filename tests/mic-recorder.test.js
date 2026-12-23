@@ -160,7 +160,8 @@ describe("<wam-mic-recorder>", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(rec.state).toBe("idle");
     expect(takes.length).toBe(1);
-    expect(takes[0]).toMatchObject({ ctrl, aligned: false, beats: null });
+    expect(takes[0].ctrl).toBe(ctrl);
+    expect(takes[0]).toMatchObject({ aligned: false, beats: null });
     expect(takes[0].name).toMatch(/^rec-\d{6}\.wav$/);
     expect(rec.querySelector("[data-mr-device]").options.length).toBe(2); // default + the mic
   });

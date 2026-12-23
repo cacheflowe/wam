@@ -225,22 +225,36 @@ export default class WebAudioLoopPlayer extends WebAudioInstrumentBase {
     this._waveData = extractHighResPeaks(this._buffer, 512);
     this._returnAtStep = -1;
 
-    // Initialize pitch-shift effect node (lazy — only on first load when enabled)
-    if (this._useTimeStretch && !this._pitchShiftNode) {
-      const { default: WebAudioPitchShift } = await import("../fx/pitch-shift.js");
-      if (this._destroyed) return this; // track removed while loading
-      if (!this._pitchShiftNode) {
-        const shifter = new WebAudioPitchShift(this.ctx);
-        this._pitchShiftNode = shifter;
-        await shifter.ready;
-        if (this._destroyed) return this;
-        shifter.connect(this._out);
-      }
-    }
-
+    await this._initPitchShift();
     if (token !== this._loadToken || this._destroyed) return this;
     this.dispatchEvent(new CustomEvent("buffer-loaded", { detail: { url } }));
     return this;
+  }
+
+  /** Pitch-shift effect node (lazy: only once a loop is loaded, and only when enabled). */
+  async _initPitchShift() {
+    if (!this._useTimeStretch || this._pitchShiftNode) return;
+    const { default: WebAudioPitchShift } = await import("../fx/pitch-shift.js");
+    if (this._destroyed || this._pitchShiftNode) return; // track removed while loading
+    const shifter = new WebAudioPitchShift(this.ctx);
+    this._pitchShiftNode = shifter;
+    await shifter.ready;
+    if (this._destroyed) return;
+    shifter.connect(this._out);
+  }
+
+  get audioReady() {
+    return this.loaded;
+  }
+
+  /** Play the audio another Loop Player has loaded (buffers are shared, not copied). */
+  async adoptSamples(from) {
+    if (!from?._buffer) return;
+    for (const k of ["_buffer", "_reverseBuffer", "_waveData", "_bars", "_originalBpm", "_loopStart", "_loopEnd", "_useTimeStretch"]) this[k] = from[k];
+    await this._initPitchShift();
+    this.pitchShift = from.pitchShift;
+    this.stretchRatio = from.stretchRatio;
+    this.speedMultiplier = from.speedMultiplier;
   }
 
   async loadByFile(file, bars, dataUri = null) {

@@ -487,7 +487,8 @@ describe("Novation Launchkey Mini MK3 map, controller & <wam-launchkey-map>", ()
     acidCtrl.addEventListener("wam-instrument-focus", (e) => focusEvents.push(e.detail));
     acidCtrl._seqBtn.click();
     expect(focusEvents.length).toBeGreaterThanOrEqual(1);
-    expect(focusEvents.at(-1)).toMatchObject({ controls: acidCtrl, preserveLayout: true });
+    expect(focusEvents.at(-1).controls).toBe(acidCtrl);
+    expect(focusEvents.at(-1).preserveLayout).toBe(true);
 
     document.removeEventListener(COMMAND_EVENT, onCmd);
     ps.stop();

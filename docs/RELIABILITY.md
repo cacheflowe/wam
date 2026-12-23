@@ -61,6 +61,13 @@ How it measures: it wraps the playground context's `createOscillator` / `createB
 
 **Audio engine load** ([global/render-load.js](../src/web-audio/global/render-load.js)) is the meter at the top of the panel. 100% is the ceiling: computing the sound takes as long as playing it, and the output crackles. It warns at 70% and alarms at 90% (`LOAD_WARN` / `LOAD_BAD`). No browser gives pages this number (`renderCapacity` never shipped), so a silent worklet times it: blocks for one device buffer render back to back, so the gaps between them are compute time. It tracked DevTools → WebAudio's render capacity within about 6 points from 0 to 100% in desktop Chrome. It says "not measured" where the device renders one block at a time or the timings don't fit a known buffer size. Muted tracks count in full. The probe costs about 4 points of load itself, so it runs all the time only while the panel is open, else 1 second in every 10. Tests: [tests/render-load.test.js](../tests/render-load.test.js).
 
+**Load by track** ([global/track-cost.js](../src/web-audio/global/track-cost.js)): press **Measure** in the panel to see which tracks are expensive. Each track is rendered alone, silently, in an `OfflineAudioContext` (its sound, FX and busiest pattern, through `SongPlayer`) and timed; a second render without the FX chain splits it into instrument and effects. While the panel is open, every track header shows the same number in a small bar (amber: at least 1.75× the average track).
+- Numbers are **shares of the song's audio work**, measured on this device. They don't add up to the Audio engine meter, which reads higher and wanders from run to run.
+- Mute doesn't matter: a muted track costs the same as an audible one.
+- After the first Measure, edited tracks are measured again once edits pause for 2.5 s. On touch devices that doesn't happen during playback; use the button.
+- The Vocoder can't be measured. A sampler with no sample loaded shows "–".
+- **Copy report** includes the results (`trackLoads`). Tests: [tests/track-cost.test.js](../tests/track-cost.test.js).
+
 ## Resilience patterns
 - **Idempotent CSS injection:** each component injects its CSS once per page, behind a static flag.
 - **Forward-compatible state:** `fromJSON()` defaults missing keys, and playground restore runs per instrument in its own try/catch, so one bad instrument doesn't abort the load.

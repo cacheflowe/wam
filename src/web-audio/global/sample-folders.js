@@ -154,6 +154,21 @@ const catalogMethods = {
     this._activeSampleKey = null;
   },
 
+  /** True once the selected sample is decoded. */
+  get audioReady() {
+    return this._samples.has(this._activeSampleKey);
+  },
+
+  /** Play the sample another instrument of this type has decoded (buffers are shared, not copied). */
+  async adoptSamples(from) {
+    const key = from?._activeSampleKey;
+    if (!from?._samples?.has(key)) return;
+    this._samples.set(key, from._samples.get(key));
+    this._sampleKeys = [key];
+    this._activeSampleKey = key;
+    this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key } }));
+  },
+
   /** Provide the folder list and select `initialId` (or the first folder). */
   setFolders(folders, initialId = null) {
     this._folders = Array.isArray(folders) ? folders : [];

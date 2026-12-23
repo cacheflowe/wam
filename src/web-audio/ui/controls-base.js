@@ -912,7 +912,6 @@ export class WebAudioControlsBase extends HTMLElement {
     this._pan = ch.panner;
 
     const analyser = ctx.createAnalyser();
-    ch.post.connect(analyser);
     this._analyser = analyser;
     const meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 256;
@@ -920,6 +919,11 @@ export class WebAudioControlsBase extends HTMLElement {
     this._meterAnalyser = meterAnalyser;
     strip.meter?.setAnalyser(meterAnalyser);
     waveform.init(analyser, color, { fixed: true });
+    this._loadChip = null;
+    this._stripWave = waveform;
+    this._stripVizGroup = strip.vizGroup;
+    ch.post.connect(analyser);
+    this._syncStripWave();
   }
 
   /** AnalyserNode tapping post-fader track output for mixer level meters & analysis bus. */
@@ -1088,6 +1092,49 @@ export class WebAudioControlsBase extends HTMLElement {
 
   set collapsed(v) {
     this.toggleAttribute("data-collapsed", !!v);
+    this._syncStripWave();
+  }
+
+  /**
+   * The header waveform only exists while the track is open: a collapsed track
+   * has no canvas to draw and no analyser to feed (its Trigger LED still blinks).
+   */
+  _syncStripWave() {
+    if (!this._stripWave) return;
+    const show = !this.collapsed;
+    if (show === (this._stripWave.parentNode === this._stripVizGroup)) return;
+    if (show) {
+      this._channel.post.connect(this._analyser);
+      this._stripVizGroup.appendChild(this._stripWave);
+    } else {
+      this._stripWave.remove();
+      try { this._channel.post.disconnect(this._analyser); } catch {}
+    }
+  }
+
+  /**
+   * Show this track's share of the song's audio load in its header (Health panel
+   * open), in the waveform's place. Null removes it.
+   * @param {{ rel: number, share: number, heavy: boolean, title: string }|null} load  `rel`: 0–1 of the heaviest track
+   */
+  setLoadShare(load) {
+    if (!load) {
+      this._loadChip?.remove();
+      this._loadChip = null;
+      return;
+    }
+    if (!this._loadChip) {
+      this._loadChip = document.createElement("span");
+      this._loadChip.className = "wam-strip-load";
+      this._loadChip.setAttribute("role", "img");
+      this._stripVizGroup?.prepend(this._loadChip);
+    }
+    const chip = this._loadChip;
+    chip.style.setProperty("--load", String(load.rel));
+    chip.toggleAttribute("data-heavy", !!load.heavy);
+    chip.textContent = `${Math.round(load.share * 100)}%`;
+    chip.title = load.title;
+    chip.setAttribute("aria-label", load.title);
   }
 
   connect(node) {

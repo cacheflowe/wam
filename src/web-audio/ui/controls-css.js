@@ -618,6 +618,15 @@ export function injectControlsCSS() {
     .wam-strip-viz-group { display: flex; align-items: center; gap: 4px; flex: 0 1 68px; max-width: 68px; min-width: 0; overflow: hidden; }
     .wam-strip-viz-group wam-level-meter { flex-shrink: 0; }
     .wam-strip-viz-group wam-waveform { flex: 1 1 0; width: 0; height: var(--wam-btn-h-xs, 20px); min-width: 0; background: #080808; border-radius: var(--wam-radius-ctrl, 2px); }
+    /* Load share (Health open): fills toward the song's heaviest track; replaces the waveform. */
+    .wam-strip-load {
+      flex: 1 1 0; min-width: 34px; height: var(--wam-btn-h-xs, 20px); display: flex; align-items: center; justify-content: center;
+      font-size: 0.64rem; font-variant-numeric: tabular-nums; color: var(--wam-text-primary, #d8d8f0);
+      border-radius: var(--wam-radius-ctrl, 2px); border: 1px solid var(--wam-border-panel, #2c2c44);
+      background: linear-gradient(90deg, rgba(99, 102, 241, 0.55) calc(var(--load, 0) * 100%), var(--wam-bg-well, #080808) 0);
+    }
+    .wam-strip-load[data-heavy] { background: linear-gradient(90deg, rgba(230, 180, 34, 0.55) calc(var(--load, 0) * 100%), var(--wam-bg-well, #080808) 0); }
+    .wam-strip-load ~ wam-waveform { display: none; }
     .wam-strip-jam-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
     .wam-strip-jam-group:empty { display: none; }
     .wam-strip-mix-group { display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 120px; }
