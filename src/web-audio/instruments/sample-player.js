@@ -402,6 +402,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
       fileLabel: "Sample",
       noun: "sample",
       onSelect: (key, { user }) => {
+        this._seqPanel?.syncRandomizeUI(); // the folder decides the pattern role
         if (!user) return;
         this._auditionIfRunning(key);
         this._emitChange();
@@ -573,6 +574,7 @@ export class WebAudioSamplePlayerControls extends WebAudioControlsBase {
   _setMelodicState(enabled) {
     this._melodicMode = !!enabled;
     if (this._instrument) this._instrument.melodicMode = this._melodicMode;
+    this._seqPanel?.syncRandomizeUI(); // note menus only while melodic
     if (this._melodicBtn) this._melodicBtn.classList.toggle("wam-wave-active", this._melodicMode);
     if (this._seq) {
       this._seq.setNoteOptions(

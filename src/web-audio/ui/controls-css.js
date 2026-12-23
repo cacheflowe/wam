@@ -282,6 +282,7 @@ export function injectControlsCSS() {
     .wam-mutate-row .wam-select { min-width: 58px; }
     .wam-wave-row { display: flex; gap: 4px; flex-wrap: wrap; }
     .wam-evolve-row { display: flex; gap: 3px; }
+    .wam-rand-controls { display: contents; }
     /* Stacked labeled controls (e.g. two enum selects) beside a knob: horizontal rows matching Standard height */
     .wam-section-controls .wam-enum-stack {
       --wam-ctrl-h: var(--wam-ctrl-h-stack, 28px);

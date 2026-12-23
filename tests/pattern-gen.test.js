@@ -149,9 +149,10 @@ describe("ops (for Evolve)", () => {
     expect(notesOf(sh)).toEqual(notesOf(base));
   });
 
-  it("fill adds a ratcheted hit in the last beat", () => {
+  it("fill adds hits in the last beat, without ratchets", () => {
     const f = OPS.fill(steps([0]), seededRng(2));
-    expect(f.slice(13).some((s) => s.active && s.ratchet > 1)).toBe(true);
+    expect(f.slice(13).some((s) => s.active)).toBe(true);
+    expect(f.every((s) => (s.ratchet ?? 1) === 1)).toBe(true);
   });
 });
 

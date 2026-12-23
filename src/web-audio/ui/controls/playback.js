@@ -6,7 +6,7 @@
  * state (`this._seq`, `this._patterns`, …) and subclasses can override them
  * as usual. Moved verbatim from controls-base.js (architecture-refactor Phase 3).
  */
-import { describePattern, generateNotesForSteps, generatePattern } from "../../global/pattern-gen.js";
+import { describePattern, generateExtrasForSteps, generateNotesForSteps, generatePattern, generateRhythmForSteps } from "../../global/pattern-gen.js";
 import { patternNameForIndex } from "../../global/pattern-track.js";
 import { meetsBarCondition } from "../../global/sequencer-conditions.js";
 import { Events } from "../../global/events.js";
@@ -76,6 +76,7 @@ export class Playback {
       range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
       accent: !!Cls?.PATTERN_ACCENTS,
       steps: this._seqPanel?.patternLength ?? 16, // fill the whole 16/32/64-step pattern
+      ...this._seqPanel?.randomOptions, // the Generate section's Style / Hits / Notes / … menus
       ...opts,
     });
     return this._applyGeneratedPattern(steps, meta, {
@@ -92,19 +93,7 @@ export class Playback {
    * Returns null for unpitched roles.
    */
   randomizeNotes(opts = {}) {
-    const Cls = this._instrument?.constructor;
-    const role = this._instrument?.patternRole ?? Cls?.PATTERN_ROLE;
-    const name = this._editedPatternName();
-    const currentSteps = (name && this._seqPanel?.patterns?.[name]?.steps) || this._seq?.steps;
-    if (!role || !this._seq || !currentSteps?.length) return null;
-    const result = generateNotesForSteps(role, currentSteps, {
-      root: this._rootMidi ?? 36,
-      scale: this._scaleName ?? "Minor",
-      range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
-      ...opts,
-    });
-    if (!result) return null;
-    return this._applyGeneratedPattern(result.steps, result.meta, {
+    return this._rerollLayer(generateNotesForSteps, opts, {
       btn: this._seqPanel?.randNotesBtn,
       titlePrefix: "New notes (keep steps)",
       actionLabel: "Randomize notes",
@@ -112,6 +101,46 @@ export class Playback {
       display: "Notes randomized",
       beforeDisplay: "Previous notes",
     });
+  }
+  /** New rhythm for the edited pattern; its notes, accents and trig settings move onto the new hits in order. */
+  randomizeRhythm(opts = {}) {
+    return this._rerollLayer(generateRhythmForSteps, opts, {
+      btn: this._seqPanel?.randRhythmBtn,
+      titlePrefix: "New rhythm (keep the notes)",
+      actionLabel: "Randomize rhythm",
+      actionVerb: "Rand Rhythm",
+      display: "Rhythm randomized",
+      beforeDisplay: "Previous rhythm",
+    });
+  }
+  /** New ghosts and trig conditions for the edited pattern; hits, notes and ratchets stay. */
+  randomizeExtras(opts = {}) {
+    return this._rerollLayer(generateExtrasForSteps, opts, {
+      btn: this._seqPanel?.randExtrasBtn,
+      titlePrefix: "New extras (keep steps and notes)",
+      actionLabel: "Randomize extras",
+      actionVerb: "Rand Extras",
+      display: "Extras randomized",
+      beforeDisplay: "Previous extras",
+    });
+  }
+  /** Re-roll one layer of the edited pattern with `generate(role, steps, options)`. */
+  _rerollLayer(generate, opts, labels) {
+    const Cls = this._instrument?.constructor;
+    const role = this._instrument?.patternRole ?? Cls?.PATTERN_ROLE;
+    const name = this._editedPatternName();
+    const currentSteps = (name && this._seqPanel?.patterns?.[name]?.steps) || this._seq?.steps;
+    if (!role || !this._seq || !currentSteps?.length) return null;
+    const result = generate(role, currentSteps, {
+      root: this._rootMidi ?? 36,
+      scale: this._scaleName ?? "Minor",
+      range: this._instrument?.noteRange ?? Cls?.NOTE_RANGE ?? [24, 60],
+      accent: !!Cls?.PATTERN_ACCENTS,
+      ...this._seqPanel?.randomOptions,
+      ...opts,
+    });
+    if (!result) return null;
+    return this._applyGeneratedPattern(result.steps, result.meta, labels);
   }
   _applyGeneratedPattern(steps, meta, { btn, titlePrefix, actionLabel, actionVerb, display, beforeDisplay }) {
     this._lastPatternMeta = meta;

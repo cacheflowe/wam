@@ -35,7 +35,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | File | Feature |
 |---|---|
 | `controls/param-controls.js` | schema-driven knob/select/toggle builders + public hardware/inspection API |
-| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, Length select, pattern tabs A, B, … with add/remove, mini strips, chain bar, Humanize section (Swing/Jitter/Vel± knobs), Generate section (⚄ Rand / Evolve / v Keep / ⌂ Return / ↶ Undo), sequencer section) |
+| `controls/sequencer-panel.js` | standalone `SequencerPanel` (step grid, Length select, pattern tabs A, B, … with add/remove, mini strips, chain bar, Humanize section (Swing/Jitter/Vel± knobs), Generate section (Rand: whole pattern / rhythm only / notes only / extras only, with Style, Hits, Notes, Lengths and Extras menus; Evolve; Shift; Undo), Playback section). Order in the Seq group: Patterns & Chain and the other sections, then **Steps last**, which is the one open by default) |
 | `controls/sequencer-ui.js` | thin prototype facade delegating to `this._seqPanel` |
 | `controls/playback.js` | `step()` (→ `PatternTrack`), launch / volume / mute / randomize pattern |
 | `controls/evolve.js` | Evolve adapter + Evolve / Keep / Return |

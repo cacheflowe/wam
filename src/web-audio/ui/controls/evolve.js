@@ -49,6 +49,7 @@ export class EvolveControls {
           range: getRange(),
           accent: !!Cls.PATTERN_ACCENTS,
           steps: this._seqPanel?.patternLength ?? 16,
+          ...this._seqPanel?.randomOptions,
         }).steps,
       onChange: (kind, info) => {
         if (kind === "home") this._emitChange(); // permanent changes autosave; temporary ones don't need to

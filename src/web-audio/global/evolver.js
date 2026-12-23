@@ -15,7 +15,7 @@
  *   can evolve indefinitely while always being anchored. Return snaps home back
  *   to the original. Every home change is kept in a history.
  * - ENERGY (0..1) biases which operations are chosen: low → thin, ghosts, drop;
- *   high → thicken, fills, ratchets.
+ *   high → thicken, fills.
  *
  * The Conductor schedules automatic variations musically: on phrase
  * boundaries, staggered round-robin across tracks (Interphase-style, so one
@@ -45,7 +45,6 @@ export const VARIATIONS = [
   { name: "shuffle notes", w: [1, 2, 1], when: (r) => MELODIC.has(r), apply: (s, c) => OPS.shuffleNotes(s, c.rng) },
   { name: "transpose", w: [1, 2, 2], when: (r) => MELODIC.has(r), apply: (s, c) => OPS.transpose(s, c.rng() < 0.5 ? -2 : 2, c.notes()) },
   { name: "thicken", w: [0, 1, 3], apply: (s, c) => OPS.thicken(s, 1 + Math.floor(c.rng() * 2)) },
-  { name: "ratchets", w: [0, 1, 3], apply: (s, c) => OPS.redecorate(s, { ...c.decorators, ratchets: 0.3 }, c.rng) },
   { name: "fill", w: [0, 1, 4], when: (r) => DRUMS.has(r), apply: (s, c) => OPS.fill(s, c.rng) },
 ];
 
@@ -254,7 +253,7 @@ export class Conductor extends EventTarget {
     this.log = []; // recent events for the UI: { bar, label, what }
   }
 
-  /** 0..1 — low: thin / ghosts / drop; high: thicken / fills / ratchets; also how often auto-variations happen. */
+  /** 0..1 — low: thin / ghosts / drop; high: thicken / fills; also how often auto-variations happen. */
   get energy() { return this._s.energy; }
   set energy(v) { this._set("energy", Math.max(0, Math.min(1, Number(v) || 0))); }
   /** 0..1 — chance a finished variation sticks (and of permanent auto-evolve steps). 0 = always return home. */

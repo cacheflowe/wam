@@ -7,17 +7,22 @@
  *
  *   1. RHYTHM generators → boolean[16]
  *      interval, sine, noise, random, techno (Interphase) +
- *      euclid, weighted (metric), backbeat, offbeat, clave, broken
+ *      euclid, weighted (metric), backbeat, offbeat, clave, broken, additive,
+ *      bursts, gallop, callResponse, …
  *   2. NOTE schemes → MIDI per step, from the current scale
- *      byStep (Interphase notesByStep) + walk, rootFifth, arp, motif, pedal, random
+ *      byStep (Interphase notesByStep) + walk, rootFifth, arp, motif, pedal,
+ *      octaves, pendulum, changes, random
  *   3. DECORATORS (wam's richer steps) → accents, ghost notes (probability),
- *      ratchets, trig conditions, open hats
+ *      trig conditions, open hats. Never ratchets: those are only ever set by hand.
  *   4. OPS on existing patterns (for Evolve) → rotate, nudge, morph, flip,
  *      thin, thicken, fill, reverse, invert, transpose, shuffleNotes, …
  *
  * Instruments declare a ROLE (static PATTERN_ROLE) and a note range
  * (static NOTE_RANGE); a role's RECIPE weights which generators / schemes /
- * decorators it draws from. Everything takes an `rng` so results are
+ * decorators it draws from. The user can pin any of those choices (RHYTHM_LABELS,
+ * NOTE_LABELS, HITS_RANGES, LENGTH_LABELS, EXTRAS_LABELS → generatePattern options)
+ * and re-roll one layer at a time (generateNotesForSteps, generateRhythmForSteps,
+ * generateExtrasForSteps). Everything takes an `rng` so results are
  * reproducible (seededRng for tests).
  */
 import { STEP_WEIGHTS, scaleNotesInRange } from "./scales.js";
@@ -44,6 +49,14 @@ export function seededRng(seed = 1) {
 
 const randInt = (rng, min, max) => min + Math.floor(rng() * (max - min + 1));
 const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const shuffled = (rng, arr) => {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
 /** Pick from [[item, weight], …]. */
 export function pickWeighted(rng, entries) {
   const total = entries.reduce((s, [, w]) => s + w, 0);
@@ -261,7 +274,94 @@ export const RHYTHMS = {
     const set = new Set(base.map((i) => (i + rotation) % STEPS));
     return Array.from({ length: STEPS }, (_, i) => set.has(i));
   },
+
+  /** Groups of 3 and 2 that add up to a bar (3+3+2+3+3+2 …): a hit starts each group. */
+  additive(o, rng) {
+    const groups = o.groups ?? shuffled(rng, pick(rng, [[3, 3, 3, 3, 2, 2], [3, 3, 2, 2, 2, 2, 2], [3, 3, 4, 3, 3], [3, 3, 2, 4, 4]]));
+    o.groups = groups;
+    const hits = new Array(STEPS).fill(false);
+    let at = 0;
+    for (const g of groups) {
+      hits[at] = true;
+      at += g;
+    }
+    return hits;
+  },
+
+  /** Short runs of 16ths with space between them. */
+  bursts(o, rng) {
+    const runs = o.runs ?? pick(rng, [[0, 8], [0, 6], [0, 10], [2, 10], [0, 6, 12], [0, 5, 10]]).map((start) => [start, randInt(rng, 2, 4)]);
+    o.runs = runs;
+    const hits = new Array(STEPS).fill(false);
+    for (const [start, len] of runs) for (let i = start; i < start + len; i++) hits[i % STEPS] = true;
+    return hits;
+  },
+
+  /** 8th + two 16ths per beat (or reversed), with beats left open. */
+  gallop(o, rng) {
+    const cell = o.cell ?? pick(rng, [[0, 2, 3], [0, 1, 2], [0, 1, 3]]);
+    const rests = o.rests ?? (rng() < 0.6 ? [randInt(rng, 1, 3)] : []);
+    Object.assign(o, { cell, rests });
+    return Array.from({ length: STEPS }, (_, i) => (rests.includes(Math.floor(i / 4)) ? i % 4 === 0 : cell.includes(i % 4)));
+  },
+
+  /** A half-bar phrase, then the same phrase with its ending changed. */
+  callResponse(o, rng) {
+    if (!o.call) {
+      o.call = Array.from({ length: 8 }, (_, i) => i === 0 || rng() < weightAt(i) * 0.7);
+      o.answer = o.call.map((h, i) => (i < 4 ? h : rng() < 0.5));
+    }
+    return [...o.call, ...o.answer];
+  },
 };
+
+/** What the Style menu calls each rhythm generator (kept in menu order). */
+export const RHYTHM_LABELS = {
+  techno: "Four on the floor",
+  broken: "Broken beat",
+  breakbeat: "Breakbeat",
+  twoStep: "2-step",
+  halftime: "Half-time",
+  backbeat: "Backbeat",
+  offbeat: "Off-beats",
+  dembow: "Dembow",
+  clave: "Clave",
+  euclid: "Even spread",
+  additive: "3s and 2s",
+  polyHat: "3 over 4",
+  interval: "Every N steps",
+  rollingHat: "Rolling",
+  gallop: "Gallop",
+  bursts: "Bursts",
+  callResponse: "Call & answer",
+  weighted: "Loose groove",
+  sine: "Waves",
+  noise: "Drift",
+  random: "Scatter",
+};
+
+/** Hit counts per 16-step bar for the Hits menu. */
+export const HITS_RANGES = { few: [1, 4], medium: [5, 7], many: [8, 11], packed: [12, 16] };
+
+/**
+ * Bring a bar's hit count into `[min, max]`: adds hits on strong empty steps, or drops
+ * weak ones, with some chance so repeats differ. A bar already inside the range is
+ * left alone, so the rhythm keeps its character.
+ */
+export function fitHits(hits, [min, max], rng = Math.random, { keepFirst = false } = {}) {
+  const out = [...hits];
+  const n = countActive(out);
+  if (n >= min && n <= max) return out;
+  const target = randInt(rng, min, max);
+  const adding = n < min;
+  const strength = (i) => weightAt(i) + rng() * 0.5;
+  const pool = out
+    .map((h, i) => (h !== adding && !(keepFirst && i === 0) ? [i, strength(i)] : null))
+    .filter(Boolean)
+    .sort((a, b) => (adding ? b[1] - a[1] : a[1] - b[1]));
+  for (const [i] of pool.slice(0, Math.abs(target - n))) out[i] = adding;
+  return out;
+}
 
 /** Generate a rhythm by name. @returns {{ hits: boolean[], meta: {rhythm, ...opts} }} */
 export function generateRhythm(name, opts = {}, rng = Math.random) {
@@ -348,6 +448,45 @@ export const NOTE_SCHEMES = {
     return hits.map(() => pickWeighted(rng, [[root, 8], [up, 1], [fifth, 1]]));
   },
 
+  /** Root and its octaves, bouncing (acid / disco bass). */
+  octaves(hits, { notes, root }, o, rng) {
+    const up = notes[nearestIndex(notes, root + 12)];
+    let n = 0;
+    return hits.map((on) => {
+      const high = n % 2 === 1 ? rng() < 0.85 : rng() < 0.1;
+      if (on) n++;
+      return high ? up : root;
+    });
+  },
+
+  /** A low pedal note alternating with a melody that walks above it. */
+  pendulum(hits, { notes, root }, o, rng) {
+    const base = nearestIndex(notes, root);
+    let idx = Math.min(notes.length - 1, base + randInt(rng, 2, 5));
+    let n = 0;
+    return hits.map((on) => {
+      const low = n % 2 === 0;
+      if (on) {
+        n++;
+        if (!low) idx = Math.max(Math.min(base + 1, notes.length - 1), Math.min(notes.length - 1, idx + pick(rng, [-2, -1, 1, 1, 2])));
+      }
+      return low ? root : notes[idx];
+    });
+  },
+
+  /** Two chords per bar: chord tones of the root, then of another scale degree. */
+  changes(hits, { notes, root }, o, rng) {
+    const degree = o.degree ?? pick(rng, [-2, 2, 3, 4, 5]);
+    o.degree = degree;
+    const at = (i) => notes[Math.max(0, Math.min(notes.length - 1, i))];
+    const base = nearestIndex(notes, root);
+    return hits.map((_, i) => {
+      const second = i % STEPS >= STEPS / 2;
+      const chord = base + (second ? degree : 0);
+      return i % (STEPS / 2) === 0 ? at(chord) : at(chord + pick(rng, [0, 2, 2, 4, 4]));
+    });
+  },
+
   /** Uniform in scale (wam's original). */
   random(hits, { notes }, o, rng) {
     return hits.map(() => pick(rng, notes));
@@ -407,7 +546,45 @@ export const NOTE_SCHEMES = {
   },
 };
 
+/** What the Notes menu calls each scheme (kept in menu order). `scheme:style` pins the scheme's style. */
+export const NOTE_LABELS = {
+  walk: "Walk",
+  motif: "Motif",
+  arp: "Arpeggio",
+  changes: "Two chords",
+  rootFifth: "Root & fifth",
+  octaves: "Octaves",
+  pendulum: "Pedal & melody",
+  byStep: "Scale run",
+  pedal: "One note",
+  random: "Any in key",
+};
+/** Slice orders for chromatic (Break Slicer) roles. */
+export const SLICE_LABELS = { "slicer:anchored": "Keep the beat", "slicer:chunks": "Chunks", "slicer:jumps": "Jumps" };
+
+export const LENGTH_LABELS = { short: "Short", mixed: "Mixed", legato: "Long" };
+
 // ─────────────────────────── 3. decorators ───────────────────────────
+
+export const EXTRAS_LABELS = { none: "None", some: "Some", lots: "Lots" };
+const EXTRA_KEYS = ["ghosts", "conditions", "open", "ghostAdd", "turnaround"];
+/** Least a role gets per setting, for roles whose recipe has few decorators or none. */
+const EXTRAS_FLOOR = { some: { ghosts: 0.15, conditions: 0.08 }, lots: { ghosts: 0.4, conditions: 0.25 } };
+
+/** A recipe's decorators at an Extras setting ("auto" / unknown = as written). */
+export function scaleDecorators(decorators = {}, extras) {
+  if (!EXTRAS_LABELS[extras]) return { ...decorators };
+  const out = { ...decorators };
+  for (const k of EXTRA_KEYS) {
+    if (extras === "none") out[k] = 0;
+    else {
+      const scaled = (decorators[k] ?? 0) * (extras === "lots" ? 2.5 : 1);
+      const v = Math.min(0.75, Math.max(scaled, EXTRAS_FLOOR[extras][k] ?? 0));
+      if (v) out[k] = v;
+    }
+  }
+  return out;
+}
 
 /** Apply step decorators in place. Weak = metrically weak position (STEP_WEIGHTS < 0.5). */
 export function decorate(steps, d = {}, rng = Math.random) {
@@ -417,7 +594,6 @@ export function decorate(steps, d = {}, rng = Math.random) {
     if (d.accents === "downbeat") s.accent = i % 4 === 0 && rng() < 0.7;
     else if (d.accents === "random") s.accent = rng() < 0.25;
     if (d.ghosts && weak && rng() < d.ghosts) s.probability = pick(rng, [0.5, 0.6, 0.7, 0.8]);
-    if (d.ratchets && rng() < d.ratchets) s.ratchet = pick(rng, [2, 2, 3, 4]);
     if (d.conditions && i !== 0 && rng() < d.conditions) s.conditions = pick(rng, ["1:2", "2:2", "1:4", "3:4"]);
     if (d.open && (i % 4 === 2 || i % STEPS >= 14) && rng() < d.open) s.open = true;
   });
@@ -456,7 +632,7 @@ export const RECIPES = {
       [["broken", {}], 1],
       [["weighted", { density: 0.35 }], 1],
     ],
-    decorators: { ghosts: 0.15, ratchets: 0.03, conditions: 0.08, ghostAdd: 0.2, turnaround: 0.2 },
+    decorators: { ghosts: 0.15, conditions: 0.08, ghostAdd: 0.2, turnaround: 0.2 },
     keepFirst: true,
   },
   snare: {
@@ -468,7 +644,7 @@ export const RECIPES = {
       [["euclid", { minK: 2, maxK: 4 }], 1],
       [["clave", {}], 1],
     ],
-    decorators: { ghosts: 0.35, ratchets: 0.06, conditions: 0.1, ghostAdd: 0.35, turnaround: 0.25 },
+    decorators: { ghosts: 0.35, conditions: 0.1, ghostAdd: 0.35, turnaround: 0.25 },
   },
   hat: {
     rhythms: [
@@ -478,27 +654,28 @@ export const RECIPES = {
       [["interval", { min: 1, max: 2, start: 0 }], 2],
       [["euclid", { minK: 5, maxK: 11 }], 2],
       [["sine", { maxSteps: 12, thresh: 0.45 }], 1],
+      [["gallop", {}], 1],
     ],
-    decorators: { ghosts: 0.3, ratchets: 0.1, conditions: 0.08, open: 0.25, turnaround: 0.15 },
+    decorators: { ghosts: 0.3, conditions: 0.08, open: 0.25, turnaround: 0.15 },
   },
   bass: {
     lengths: [["short", 3], ["mixed", 2], ["legato", 1]],
-    rhythms: [[["euclid", { minK: 4, maxK: 7 }], 3], [["weighted", { density: 0.55 }], 2], [["clave", {}], 1], [["sine", {}], 1], [["noise", {}], 1], [["interval", { min: 2, max: 3, start: 0 }], 1]],
-    notes: [["walk", 3], ["rootFifth", 3], ["motif", 2], ["byStep", 1]],
-    decorators: { ghosts: 0.1, ratchets: 0.05, conditions: 0.05 },
+    rhythms: [[["euclid", { minK: 4, maxK: 7 }], 3], [["weighted", { density: 0.55 }], 2], [["clave", {}], 1], [["sine", {}], 1], [["noise", {}], 1], [["interval", { min: 2, max: 3, start: 0 }], 1], [["additive", {}], 1], [["gallop", {}], 1]],
+    notes: [["walk", 3], ["rootFifth", 3], ["motif", 2], ["octaves", 2], ["pendulum", 1], ["byStep", 1]],
+    decorators: { ghosts: 0.1, conditions: 0.05 },
     keepFirst: true,
   },
   keys: {
     lengths: [["short", 2], ["mixed", 2], ["legato", 1]],
-    rhythms: [[["euclid", { minK: 2, maxK: 5 }], 3], [["interval", { min: 3, max: 8 }], 2], [["clave", {}], 1], [["sine", { maxSteps: 5 }], 1], [["random", { weight: 0.2, maxSteps: 5 }], 1]],
-    notes: [["motif", 3], ["arp", 2], ["byStep", 1], ["walk", 1]],
+    rhythms: [[["euclid", { minK: 2, maxK: 5 }], 3], [["interval", { min: 3, max: 8 }], 2], [["clave", {}], 1], [["sine", { maxSteps: 5 }], 1], [["random", { weight: 0.2, maxSteps: 5 }], 1], [["additive", {}], 1], [["callResponse", {}], 1]],
+    notes: [["motif", 3], ["arp", 2], ["changes", 2], ["byStep", 1], ["walk", 1]],
     decorators: { ghosts: 0.1, conditions: 0.08 },
   },
   lead: {
     lengths: [["short", 2], ["mixed", 2], ["legato", 2]],
-    rhythms: [[["euclid", { minK: 5, maxK: 9 }], 2], [["noise", { maxSteps: 10, thresh: 0.5 }], 2], [["weighted", { density: 0.6 }], 1], [["sine", { maxSteps: 10, thresh: 0.5 }], 1]],
-    notes: [["walk", 3], ["motif", 2], ["arp", 2], ["byStep", 1]],
-    decorators: { ghosts: 0.15, ratchets: 0.06 },
+    rhythms: [[["euclid", { minK: 5, maxK: 9 }], 2], [["noise", { maxSteps: 10, thresh: 0.5 }], 2], [["weighted", { density: 0.6 }], 1], [["sine", { maxSteps: 10, thresh: 0.5 }], 1], [["bursts", {}], 1], [["callResponse", {}], 1]],
+    notes: [["walk", 3], ["motif", 2], ["arp", 2], ["pendulum", 1], ["changes", 1], ["byStep", 1]],
+    decorators: { ghosts: 0.15 },
   },
   pad: {
     lengths: [["legato", 3], ["mixed", 1]],
@@ -509,7 +686,7 @@ export const RECIPES = {
   },
   fx: {
     rhythms: [[["random", { weight: 0.15, maxSteps: 3 }], 2], [["euclid", { minK: 1, maxK: 3 }], 1]],
-    decorators: { conditions: 0.2, ratchets: 0.15 },
+    decorators: { conditions: 0.2 },
   },
   slicer: {
     rhythms: [
@@ -520,18 +697,24 @@ export const RECIPES = {
     ],
     notes: [["slicer", 1]],
     chromatic: true,
-    decorators: { accents: "downbeat", ghosts: 0.12, ratchets: 0.14, conditions: 0.08, turnaround: 0.2 },
+    decorators: { accents: "downbeat", ghosts: 0.12, conditions: 0.08, turnaround: 0.2 },
     keepFirst: true,
   },
 };
+
+/** Slice orders only fit chromatic (slicer) roles, and note schemes only the others. */
+function schemeFits(recipe, scheme) {
+  const name = scheme?.split(":")[0];
+  return !!NOTE_SCHEMES[name] && (name === "slicer") === !!recipe.chromatic;
+}
 
 function _buildNotes(recipe, hits, { root = 36, scale = "Minor", range = [24, 60], scheme, rng = Math.random }) {
   const pool = recipe.chromatic
     ? Array.from({ length: Math.max(1, range[1] - range[0] + 1) }, (_, i) => range[0] + i)
     : scaleNotesInRange(root, scale, range[0], range[1]);
   const rootInRange = pool.length ? pool[nearestIndex(pool, root < range[0] ? root + 12 * Math.ceil((range[0] - root) / 12) : root)] : root;
-  const sName = scheme ?? pickWeighted(rng, recipe.notes);
-  const so = {};
+  const [sName, style] = (schemeFits(recipe, scheme) ? scheme : pickWeighted(rng, recipe.notes)).split(":");
+  const so = style ? { style } : {};
   const notes = pool.length ? NOTE_SCHEMES[sName](hits, { notes: pool, root: rootInRange }, so, rng) : hits.map(() => root);
   return {
     notes,
@@ -542,6 +725,61 @@ function _buildNotes(recipe, hits, { root = 36, scale = "Minor", range = [24, 60
 /** True when `role` has a melodic note scheme (pitched instruments vs unpitched drums). */
 export function roleHasNotes(role) {
   return !!RECIPES[role]?.notes;
+}
+
+/**
+ * The choices the Randomize menus offer for a role: `[id, label]` pairs, with the
+ * rhythms its recipe draws from split out as `suited`. Drums have no notes / lengths.
+ */
+export function randomChoices(role) {
+  const recipe = RECIPES[role] ?? RECIPES.keys;
+  const own = new Set(recipe.rhythms.map(([[name]]) => name));
+  const rhythms = Object.entries(RHYTHM_LABELS);
+  return {
+    suited: rhythms.filter(([id]) => own.has(id)),
+    others: rhythms.filter(([id]) => !own.has(id)),
+    notes: recipe.notes ? Object.entries(recipe.chromatic ? SLICE_LABELS : NOTE_LABELS) : [],
+    lengths: recipe.lengths ? Object.entries(LENGTH_LABELS) : [],
+  };
+}
+
+/**
+ * Re-roll only the rhythm: the notes, accents, locks and trig settings already in
+ * the pattern move, in order, onto the new hits, so the tune survives.
+ * Takes generatePattern's options (rhythm, hits, …).
+ */
+export function generateRhythmForSteps(role, steps, opts = {}) {
+  const fresh = generatePattern(role, { ...opts, steps: steps.length });
+  const { rhythm, bars } = fresh.meta;
+  const meta = { ...fresh.meta, role, rhythm, bars, scheme: undefined, lengths: undefined };
+  const carried = steps.filter((s) => s.active);
+  if (!carried.length) return { steps: fresh.steps, meta: fresh.meta };
+  let n = 0;
+  const out = steps.map((s, i) => {
+    if (fresh.steps[i].active) {
+      const from = carried[n++ % carried.length];
+      return { ...from, ...(from.locks ? { locks: { ...from.locks } } : {}), active: true };
+    }
+    const rest = { active: false, probability: 1, ratchet: 1, conditions: "off" };
+    if (s.note != null) rest.note = s.note;
+    if ("accent" in s) rest.accent = false;
+    return rest;
+  });
+  // A held note must not run past the hit that now follows it.
+  out.forEach((s, i) => {
+    if (s.active && s.length > 1) s.length = Math.min(s.length, gapAfter(out, i));
+  });
+  return { steps: out, meta };
+}
+
+/** Re-roll only the extras (ghosts, trig conditions, open hats): hits, notes, accents and hand-set ratchets stay. */
+export function generateExtrasForSteps(role, steps, { extras, rng = Math.random } = {}) {
+  const recipe = RECIPES[role] ?? RECIPES.keys;
+  const d = scaleDecorators(recipe.decorators, EXTRAS_LABELS[extras] ? extras : "some");
+  const out = steps.map((s) => ({ ...s, probability: 1, conditions: "off", ...("open" in s ? { open: false } : {}) }));
+  decorate(out, { ...d, accents: undefined, ghostAdd: 0, turnaround: 0 }, rng);
+  const count = out.filter((s) => s.active && (s.probability < 1 || s.conditions !== "off" || s.open)).length;
+  return { steps: out, meta: { role, extras: count } };
 }
 
 /**
@@ -570,16 +808,22 @@ export function generateNotesForSteps(role, steps, { root = 36, scale = "Minor",
  * @param {[number, number]} [o.range]  MIDI range for notes
  * @param {boolean} [o.accent]    instrument supports accents (acid)
  * @param {string} [o.rhythm]     force a rhythm generator (else recipe-weighted)
- * @param {string} [o.scheme]     force a note scheme
+ * @param {string} [o.scheme]     force a note scheme ("slicer:chunks" pins its style too)
+ * @param {"few"|"medium"|"many"|"packed"} [o.hits]  hits per bar (HITS_RANGES; else as generated)
+ * @param {"short"|"mixed"|"legato"} [o.lengths]  note lengths (melodic roles)
+ * @param {"none"|"some"|"lots"} [o.extras]  how much ghosting and trig conditions
  * @param {number} [o.steps=16]  pattern length (16/32/64)
  * @param {() => number} [o.rng]
  * @returns {{ steps: object[], meta: { role, rhythm, scheme?, ... } }}
  */
-export function generatePattern(role, { root = 36, scale = "Minor", range = [24, 60], accent = false, rhythm, scheme, steps: length = STEPS, rng = Math.random } = {}) {
+export function generatePattern(role, { root = 36, scale = "Minor", range = [24, 60], accent = false, rhythm, scheme, hits: hitsMode, lengths, extras, steps: length = STEPS, rng = Math.random } = {}) {
   const recipe = RECIPES[role] ?? RECIPES.keys;
-  const [rName, rOpts] = rhythm ? [rhythm, {}] : pickWeighted(rng, recipe.rhythms);
-  const { hits, meta } = generateRhythm(rName, rOpts, rng);
-  if (recipe.keepFirst) hits[0] = true;
+  // A pinned rhythm keeps the role's own settings for it when the recipe has some.
+  const [rName, rOpts] = rhythm ? (recipe.rhythms.find(([[name]]) => name === rhythm)?.[0] ?? [rhythm, {}]) : pickWeighted(rng, recipe.rhythms);
+  const { hits: raw, meta } = generateRhythm(rName, rOpts, rng);
+  if (recipe.keepFirst) raw[0] = true;
+  const range16 = HITS_RANGES[hitsMode];
+  const hits = range16 ? fitHits(raw, range16, rng, recipe) : raw;
   ensureOneActive(hits, rng, recipe.keepFirst ? 0 : undefined);
 
   let notes = null;
@@ -595,10 +839,12 @@ export function generatePattern(role, { root = 36, scale = "Minor", range = [24,
     if (accent) s.accent = false;
     return s;
   });
-  decorate(steps, { ...recipe.decorators, accents: accent ? "downbeat" : undefined }, rng);
+  const decorators = scaleDecorators(recipe.decorators, extras);
+  if (range16) decorators.ghostAdd = decorators.turnaround = 0; // the hit count was asked for
+  decorate(steps, { ...decorators, accents: accent ? "downbeat" : undefined }, rng);
   meta.role = role;
   const full = length > steps.length ? varyBars(steps, length, recipe, rng, meta) : steps;
-  if (recipe.lengths && notes) meta.lengths = applyLengths(full, pickWeighted(rng, recipe.lengths), rng);
+  if (recipe.lengths && notes) meta.lengths = applyLengths(full, LENGTH_LABELS[lengths] ? lengths : pickWeighted(rng, recipe.lengths), rng);
   return { steps: full, meta };
 }
 
@@ -635,6 +881,13 @@ export function varyBars(bar, length, recipe, rng = Math.random, meta = {}) {
   return out.slice(0, length);
 }
 
+/** Steps from `i` to the next active step (wrapping); the whole length when it's the only one. */
+function gapAfter(steps, i) {
+  const len = steps.length;
+  for (let d = 1; d < len; d++) if (steps[(i + d) % len].active) return d;
+  return len;
+}
+
 /**
  * Note lengths (gate, in steps) for a melodic pattern, one style per pattern so
  * it hangs together: "short" leaves every note at 1 step; "legato" holds each
@@ -642,14 +895,9 @@ export function varyBars(bar, length, recipe, rng = Math.random, meta = {}) {
  * up to the next hit and keeps the rest short. Mutates and returns the style.
  */
 export function applyLengths(steps, style, rng = Math.random) {
-  const len = steps.length;
-  const gapAfter = (i) => {
-    for (let d = 1; d < len; d++) if (steps[(i + d) % len].active) return d;
-    return len;
-  };
   steps.forEach((s, i) => {
     if (!s.active) return;
-    const gap = Math.min(16, gapAfter(i));
+    const gap = Math.min(16, gapAfter(steps, i));
     if (style === "legato") s.length = Math.max(1, gap);
     else if (style === "mixed" && gap >= 2 && rng() < 0.4) s.length = randInt(rng, 2, gap);
   });
@@ -663,8 +911,10 @@ export function describePattern(meta) {
     : meta.rhythm === "interval" ? `every ${meta.every}`
     : meta.rhythm === "clave" ? `clave ${meta.type}`
     : meta.rhythm === "backbeat" ? `backbeat${meta.variant !== "plain" ? ` (${meta.variant})` : ""}`
-    : meta.rhythm;
-  return [r, meta.scheme, meta.lengths && meta.lengths !== "short" ? meta.lengths : null, meta.bars]
+    : meta.rhythm === "additive" ? meta.groups.join("+")
+    : (RHYTHM_LABELS[meta.rhythm]?.toLowerCase() ?? meta.rhythm);
+  const extras = meta.extras != null ? `${meta.extras} step${meta.extras === 1 ? "" : "s"} with extras` : null;
+  return [r, extras, meta.scheme, meta.lengths && meta.lengths !== "short" ? meta.lengths : null, meta.bars]
     .filter(Boolean)
     .join(" · ");
 }
@@ -724,13 +974,13 @@ export const OPS = {
     return out;
   },
 
-  /** Drum-fill flavor: busier last beat (of the whole pattern) with a ratchet. */
+  /** Drum-fill flavor: busier last beat (of the whole pattern). */
   fill(steps, rng = Math.random) {
     const out = steps.map((s) => ({ ...s }));
     const len = out.length;
     for (let i = len - 4; i < len; i++) if (rng() < 0.6) out[i].active = true;
     const last = pick(rng, [len - 3, len - 2, len - 1]);
-    out[last] = { ...out[last], active: true, ratchet: pick(rng, [2, 3]) };
+    out[last] = { ...out[last], active: true };
     return out;
   },
 
@@ -759,9 +1009,9 @@ export const OPS = {
     return out;
   },
 
-  /** Re-roll ghost/ratchet/condition decorations without touching the rhythm. */
+  /** Re-roll ghost / condition decorations without touching the rhythm (or ratchets set by hand). */
   redecorate(steps, decorators, rng = Math.random) {
-    const out = steps.map((s) => ({ ...s, probability: 1, ratchet: 1, conditions: "off" }));
+    const out = steps.map((s) => ({ ...s, probability: 1, conditions: "off" }));
     return decorate(out, decorators, rng);
   },
 };

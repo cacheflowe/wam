@@ -12,7 +12,7 @@ import "../slider.js";
 import "../piano-roll.js";
 import { snapMidiToScaleOpts } from "../step-seq.js";
 import { Events } from "../../global/events.js";
-import { roleHasNotes } from "../../global/pattern-gen.js";
+import { EXTRAS_LABELS, HITS_RANGES, LENGTH_LABELS, NOTE_LABELS, randomChoices, RHYTHM_LABELS, roleHasNotes, SLICE_LABELS } from "../../global/pattern-gen.js";
 import { adaptSteps, copyPattern, getClip, noteKind } from "../../global/pattern-clipboard.js";
 import {
   compactStep,
@@ -30,6 +30,15 @@ import { flushGestures, recordAction } from "../../global/undo-recorder.js";
 import { setIcon } from "../icons.js";
 
 const MAX_CHAIN_LENGTH = 64;
+
+/** Values each randomize menu accepts (anything else in a saved song is dropped). */
+const RANDOM_OPTIONS = {
+  rhythm: new Set(Object.keys(RHYTHM_LABELS)),
+  hits: new Set(Object.keys(HITS_RANGES)),
+  scheme: new Set([...Object.keys(NOTE_LABELS), ...Object.keys(SLICE_LABELS)]),
+  lengths: new Set(Object.keys(LENGTH_LABELS)),
+  extras: new Set(Object.keys(EXTRAS_LABELS)),
+};
 
 export class SequencerPanel {
   constructor(host) {
@@ -70,6 +79,10 @@ export class SequencerPanel {
     this._miniPlayheadPattern = null;
     this._restoreEpoch = 0;
     this.evolveBtn = null;
+    this.randRhythmBtn = null;
+    this.randExtrasBtn = null;
+    this._randomOptions = {}; // pinned randomize choices (see setRandomOption)
+    this._randSelects = {};
     this._undoChangeHandler = null;
     this._evolveChangeHandler = null;
   }
@@ -260,36 +273,15 @@ export class SequencerPanel {
     if (onRandomize || canEvolve) {
       const { el: genEl, controls: genCtrls } = createSection("Generate");
       if (onRandomize) {
-        const role = this._host._instrument?.patternRole ?? this._host._instrument?.constructor.PATTERN_ROLE;
-        const showNotesRand = roleHasNotes(role) && typeof this._host.randomizeNotes === "function";
-        const randWrap = createCtrl("Rand", {
-          tooltip: showNotesRand
-            ? "Randomize pattern  ·  Randomize notes only (keep active steps)"
-            : "Randomize the currently selected pattern tab.",
-        });
-        const randBtn = this._makeActionBtn();
-        setIcon(randBtn, "dice-5");
-        randBtn.title = "Randomize the step pattern";
-        this.randBtn = randBtn;
-        randBtn.addEventListener("click", onRandomize);
-        if (showNotesRand) {
-          const randRow = document.createElement("div");
-          randRow.className = "wam-evolve-row";
-          const notesBtn = this._makeActionBtn();
-          setIcon(notesBtn, "music");
-          notesBtn.title = "Randomize notes only (keep active steps)";
-          notesBtn.addEventListener("click", () => this._host.randomizeNotes?.());
-          this.randNotesBtn = notesBtn;
-          randRow.append(randBtn, notesBtn);
-          randWrap.appendChild(randRow);
-        } else {
-          this.randNotesBtn = null;
-          randWrap.appendChild(randBtn);
-        }
-        genCtrls.appendChild(randWrap);
+        // display: contents, so its controls lay out as part of the section.
+        this._randEl = document.createElement("div");
+        this._randEl.className = "wam-rand-controls";
+        this._onRandomize = onRandomize;
+        genCtrls.appendChild(this._randEl);
+        this._randRole = undefined;
+        this.syncRandomizeUI();
       } else {
-        this.randBtn = null;
-        this.randNotesBtn = null;
+        this._randEl = this.randBtn = this.randNotesBtn = this.randRhythmBtn = this.randExtrasBtn = null;
       }
       if (canEvolve) {
         const evolveWrap = createCtrl("Evolve", {
@@ -317,7 +309,6 @@ export class SequencerPanel {
       this.randNotesBtn = null;
       this.evolveBtn = null;
       this.shiftLeftBtn = null;
-    seqControls?.appendChild(stepsEl);
       this.shiftRightBtn = null;
       this.seqUndoBtn = null;
       this.seqRedoBtn = null;
@@ -326,7 +317,116 @@ export class SequencerPanel {
 
     this._seqSectionEl = el;
     seqControls?.appendChild(el);
+    seqControls?.appendChild(stepsEl);
     return { el, controls: seqCtrl };
+  }
+
+  get _role() {
+    const inst = this._host._instrument;
+    return inst?.patternRole ?? inst?.constructor.PATTERN_ROLE;
+  }
+
+  /**
+   * (Re)build the Randomize buttons and menus for the instrument's current role.
+   * Cheap when the role hasn't changed; the Sampler calls it when it switches
+   * between drum and melodic.
+   */
+  syncRandomizeUI() {
+    if (!this._randEl) return;
+    const role = this._role;
+    if (role === this._randRole) return;
+    this._randRole = role;
+    this._randEl.textContent = "";
+    this._randSelects = {};
+
+    const button = (icon, title, onClick) => {
+      const btn = this._makeActionBtn();
+      setIcon(btn, icon);
+      btn.title = title;
+      btn.addEventListener("click", onClick);
+      return btn;
+    };
+    const host = this._host;
+    const hasNotes = roleHasNotes(role) && typeof host.randomizeNotes === "function";
+    const wrap = createCtrl("Rand", {
+      tooltip: `New pattern  ·  New rhythm${hasNotes ? " (keeps the notes)  ·  New notes (keeps the rhythm)" : ""}  ·  New extras: ghosts and conditions`,
+    });
+    const row = document.createElement("div");
+    row.className = "wam-evolve-row";
+    this.randBtn = button("dice-5", "Randomize the step pattern", (e) => this._onRandomize(e));
+    row.append(this.randBtn);
+    this.randRhythmBtn = this.randNotesBtn = this.randExtrasBtn = null;
+    if (role) {
+      this.randRhythmBtn = button("grid-3x3", "Randomize rhythm only (keep the notes)", () => host.randomizeRhythm());
+      row.append(this.randRhythmBtn);
+      if (hasNotes) {
+        this.randNotesBtn = button("music", "Randomize notes only (keep active steps)", () => host.randomizeNotes());
+        row.append(this.randNotesBtn);
+      }
+      this.randExtrasBtn = button("zap", "Randomize extras only: ghosts and conditions (keep steps and notes)", () => host.randomizeExtras());
+      row.append(this.randExtrasBtn);
+    }
+    wrap.appendChild(row);
+    this._randEl.appendChild(wrap);
+    if (!role) return;
+
+    const { suited, others, notes, lengths } = randomChoices(role);
+    const menu = (key, label, tooltip, groups) => {
+      const ctrl = createCtrl(label, { tooltip });
+      const select = document.createElement("select");
+      select.className = "wam-select";
+      select.setAttribute("data-rand-option", key);
+      select.setAttribute("data-no-undo", ""); // only steers the next Rand
+      select.setAttribute("aria-label", `Randomize: ${label}`);
+      select.append(new Option("Auto", ""));
+      for (const [groupLabel, entries] of groups) {
+        if (!entries.length) continue;
+        let into = select;
+        if (groupLabel) {
+          into = document.createElement("optgroup");
+          into.label = groupLabel;
+          select.append(into);
+        }
+        for (const [id, text] of entries) into.append(new Option(text, id));
+      }
+      select.addEventListener("change", () => {
+        this.setRandomOption(key, select.value);
+        host._emitChange();
+      });
+      ctrl.appendChild(select);
+      this._randEl.appendChild(ctrl);
+      this._randSelects[key] = select;
+    };
+    menu("rhythm", "Style", "Rhythm the dice draw from. Auto picks one that suits the instrument.", [["Suits this instrument", suited], ["More", others]]);
+    menu("hits", "Hits", "Hits per 16 steps", [[null, Object.entries(HITS_RANGES).map(([id, [min, max]]) => [id, `${id[0].toUpperCase()}${id.slice(1)} (${min}–${max})`])]]);
+    if (notes.length) {
+      if (role === "slicer") menu("scheme", "Slices", "Order the slices play in", [[null, notes]]);
+      else menu("scheme", "Notes", "How the melody moves", [[null, notes]]);
+    }
+    if (lengths.length) menu("lengths", "Lengths", "Note lengths", [[null, lengths]]);
+    menu("extras", "Extras", "How many ghosts and conditions", [[null, Object.entries(EXTRAS_LABELS)]]);
+    this._syncRandomSelects();
+  }
+
+  /** Randomize menus: only the ones set by the user, as generatePattern options. */
+  get randomOptions() {
+    return { ...this._randomOptions };
+  }
+
+  /** Pin a randomize choice (`rhythm`, `hits`, `scheme`, `lengths`, `extras`); empty = Auto. */
+  setRandomOption(key, value) {
+    if (!RANDOM_OPTIONS[key]) return;
+    if (value && RANDOM_OPTIONS[key].has(value)) this._randomOptions[key] = value;
+    else delete this._randomOptions[key];
+    this._syncRandomSelects();
+  }
+
+  _syncRandomSelects() {
+    // A choice this role doesn't offer (Sampler switched to drums) reads as Auto and is ignored.
+    for (const [key, select] of Object.entries(this._randSelects ?? {})) {
+      const v = this._randomOptions[key] ?? "";
+      select.value = [...select.options].some((o) => o.value === v) ? v : "";
+    }
   }
 
   /** Build Left / Right pattern-shift control pair. */
@@ -1399,6 +1499,7 @@ export class SequencerPanel {
 
   serialize(obj, evolver) {
     if (!this.seq) return;
+    if (Object.keys(this._randomOptions).length) obj.randomize = this.randomOptions;
     if (this.patterns) {
       const cloned = {};
       for (const [k, pat] of Object.entries(this.patterns)) {
@@ -1417,6 +1518,9 @@ export class SequencerPanel {
 
   restore(obj) {
     if (!this.seq) return;
+    this._randomOptions = {};
+    for (const [key, value] of Object.entries(obj.randomize ?? {})) this.setRandomOption(key, value);
+    this._syncRandomSelects();
     const instrument = this._host._instrument;
     if (obj.patterns) {
       this._restoreEpoch++;
