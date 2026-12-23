@@ -38,7 +38,7 @@ export class WamMixer extends HTMLElement {
     this._getInstruments = () => [];
     this._transport = null;
     this._raf = null;
-    this._dragging = false;
+    this._activeDrags = 0;
     this._active = true;
     this._meterRaf = null;
     this._activeMeters = [];
@@ -88,6 +88,10 @@ export class WamMixer extends HTMLElement {
     for (const ev of [Events.CONTROLS_CHANGE, Events.SOLO_CHANGE, Events.INSTRUMENT_FOCUS_CHANGE]) {
       document.removeEventListener(ev, this._onAnyChange);
     }
+  }
+
+  get _dragging() {
+    return this._activeDrags > 0;
   }
 
   /** Scale all instrument faders proportionally by `factor` (e.g. `0.9` or `1.1`). */
@@ -156,7 +160,7 @@ export class WamMixer extends HTMLElement {
     trimSlider.title = "Drag or click to scale all track levels up or down together";
     let baseVols = null;
     trimSlider.addEventListener("pointerdown", () => {
-      this._dragging = true;
+      this._activeDrags++;
       baseVols = controls.map((c) => c?.volume ?? 0.25);
     });
     trimSlider.addEventListener("slider-input", (e) => {
@@ -172,8 +176,8 @@ export class WamMixer extends HTMLElement {
     const finishTrim = () => {
       baseVols = null;
       trimSlider.value = 1;
-      this._dragging = false;
-      this.render();
+      this._activeDrags = Math.max(0, this._activeDrags - 1);
+      if (this._activeDrags === 0) this.render();
     };
     trimSlider.addEventListener("slider-end", finishTrim);
     trim.appendChild(trimSlider);
@@ -450,6 +454,7 @@ export class WamMixer extends HTMLElement {
   _wireVerticalDrag(el, onVal, getVal = () => 0.5) {
     el.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
+      const pointerId = e.pointerId;
       const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
       const dragSounds = createDragSounds({ enabled: true, startNorm: getVal(), buckets: 12 });
       const emitVal = (norm, ev) => {
@@ -457,15 +462,16 @@ export class WamMixer extends HTMLElement {
         onVal(norm, ev);
       };
       const begin = (fromEv) => {
-        this._dragging = true;
+        this._activeDrags++;
         startRelativeDrag(fromEv, {
           axis: "y",
           pixels: MIX_DRAG_PIXELS,
           startValue: getVal(),
+          captureEl: el,
           onValue: emitVal,
           onEnd: () => {
-            this._dragging = false;
-            this.render();
+            this._activeDrags = Math.max(0, this._activeDrags - 1);
+            if (this._activeDrags === 0) this.render();
           },
         });
       };
@@ -480,10 +486,15 @@ export class WamMixer extends HTMLElement {
       const startY = e.clientY;
       const cleanup = () => {
         window.removeEventListener("pointermove", onIntent);
-        window.removeEventListener("pointerup", cleanup);
-        window.removeEventListener("pointercancel", cleanup);
+        window.removeEventListener("pointerup", onCancelOrUp);
+        window.removeEventListener("pointercancel", onCancelOrUp);
+      };
+      const onCancelOrUp = (ev) => {
+        if (pointerId != null && ev?.pointerId != null && ev.pointerId !== pointerId) return;
+        cleanup();
       };
       const onIntent = (ev) => {
+        if (pointerId != null && ev?.pointerId != null && ev.pointerId !== pointerId) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
         if (Math.hypot(dx, dy) < 6) return;
@@ -495,8 +506,8 @@ export class WamMixer extends HTMLElement {
         begin(ev);
       };
       window.addEventListener("pointermove", onIntent);
-      window.addEventListener("pointerup", cleanup);
-      window.addEventListener("pointercancel", cleanup);
+      window.addEventListener("pointerup", onCancelOrUp);
+      window.addEventListener("pointercancel", onCancelOrUp);
     });
   }
 
@@ -504,7 +515,7 @@ export class WamMixer extends HTMLElement {
     el.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
       e.preventDefault();
-      this._dragging = true;
+      this._activeDrags++;
       const dragSounds = createDragSounds({
         enabled: true,
         startNorm: (getPan() + 1) / 2,
@@ -515,13 +526,14 @@ export class WamMixer extends HTMLElement {
         axis: "x",
         pixels: MIX_DRAG_PIXELS,
         startValue: (getPan() + 1) / 2,
+        captureEl: el,
         onValue: (norm) => {
           dragSounds.update(norm);
           onPan(norm * 2 - 1);
         },
         onEnd: () => {
-          this._dragging = false;
-          this.render();
+          this._activeDrags = Math.max(0, this._activeDrags - 1);
+          if (this._activeDrags === 0) this.render();
         },
       });
     });

@@ -621,7 +621,7 @@ export default class PlaygroundApp extends HTMLElement {
       }
       playground-app main,
       playground-app .wam-side-column {
-        position: relative; z-index: 1; box-sizing: border-box; margin: 0; overflow-y: auto;
+        position: relative; z-index: 1; box-sizing: border-box; margin: 0; overflow-y: auto; scrollbar-gutter: stable;
         padding: var(--wam-pane-pad) var(--wam-pane-pad) var(--wam-pane-pad-end);
       }
       playground-app main { flex: 1 1 auto; min-width: 0; }
@@ -795,6 +795,12 @@ export default class PlaygroundApp extends HTMLElement {
         background: transparent; border: 0; border-radius: inherit;
       }
       .wam-rack-add:hover, .wam-rack-add-wrap[data-open] .wam-rack-add { color: #fff; }
+      .wam-rack-add-wrap .wam-rack-add:focus,
+      .wam-rack-add-wrap .wam-rack-add:focus-visible {
+        outline: none;
+        box-shadow: none;
+        border-color: transparent;
+      }
       .wam-rack-add-menu { justify-content: center; padding: 2px 10px 10px; }
       .wam-rack-add-menu[hidden] { display: none; }
       .wam-view-chip {
@@ -889,7 +895,7 @@ export default class PlaygroundApp extends HTMLElement {
       .wam-dock-sheet {
         position: fixed; left: 0; right: 0; bottom: var(--wam-footer-offset, 0px); z-index: 55;
         margin: 0; box-sizing: border-box;
-        max-height: 45vh; overflow-y: auto; overflow-x: hidden;
+        max-height: 45vh; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
         background: var(--wam-bg-dock, rgba(13, 13, 20, 0.98)); border-top: 1px solid var(--wam-border-app, #2e2e48);
         box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5); padding: 6px 10px 8px;
       }
@@ -1832,7 +1838,6 @@ export default class PlaygroundApp extends HTMLElement {
       palette.appendChild(btn);
     }
     const pasteInstBtn = document.createElement("button");
-    pasteInstBtn.type = "button";
     setIcon(pasteInstBtn, "clipboard", "Paste Instrument JSON");
     pasteInstBtn.className = "wam-palette-btn";
     pasteInstBtn.setAttribute("data-paste-instrument", "");

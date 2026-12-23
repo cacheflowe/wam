@@ -224,10 +224,13 @@ export function injectControlsCSS() {
       cursor: pointer;
       white-space: nowrap;
       touch-action: manipulation;
+      box-shadow: none;
     }
-    .wam-ctrl-bar .wam-ctrl-pill:hover {
-      border-color: var(--wam-border-ctrl-hover, #556);
-      color: var(--wam-text-pill-hover, #cfd6e8);
+    @media (hover: hover) {
+      .wam-ctrl-bar .wam-ctrl-pill:hover {
+        border-color: var(--wam-border-ctrl-hover, #556);
+        color: var(--wam-text-pill-hover, #cfd6e8);
+      }
     }
     .wam-ctrl-bar .wam-ctrl-pill[data-open] {
       border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
@@ -337,6 +340,7 @@ export function injectControlsCSS() {
       border-radius: var(--wam-radius-ctrl, 3px);
       white-space: nowrap;
       cursor: pointer;
+      box-shadow: none;
     }
     .wam-wave-btn,
     .wam-toggle-btn,
@@ -426,9 +430,11 @@ export function injectControlsCSS() {
       color: var(--slider-accent, var(--wam-accent-default, #0f0));
       border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
     }
-    .wam-toggle-btn:hover { color: var(--wam-text-ctrl, #888); border-color: var(--wam-border-ctrl-hover, #555); }
-    .wam-toggle-btn[data-active]:hover {
-      background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 25%, transparent);
+    @media (hover: hover) {
+      .wam-toggle-btn:hover { color: var(--wam-text-ctrl, #888); border-color: var(--wam-border-ctrl-hover, #555); }
+      .wam-toggle-btn[data-active]:hover {
+        background: color-mix(in srgb, var(--slider-accent, var(--wam-accent-default, #0f0)) 25%, transparent);
+      }
     }
     .wam-mute-btn.wam-muted { background: #a00; color: #fff; border-color: #a00; }
     .wam-solo-btn.wam-soloed { background: #c90; color: #fff; border-color: #c90; }
@@ -464,9 +470,11 @@ export function injectControlsCSS() {
     .wam-ctrl[data-modified] > label { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
     select.wam-select[data-modified] { color: var(--slider-accent, var(--wam-accent-default, #0f0)); }
     .wam-play-btn   { padding: 0 14px; letter-spacing: 0.04em; }
-    .wam-action-btn:hover,
-    .wam-jam-btn:hover,
-    .wam-play-btn:hover { background: var(--slider-accent, var(--wam-accent-default, #0f0)); color: var(--wam-accent-contrast, #000); }
+    @media (hover: hover) {
+      .wam-action-btn:hover,
+      .wam-jam-btn:hover,
+      .wam-play-btn:hover { background: var(--slider-accent, var(--wam-accent-default, #0f0)); color: var(--wam-accent-contrast, #000); }
+    }
     .wam-action-btn:disabled {
       opacity: 0.35;
       cursor: default;
@@ -477,10 +485,12 @@ export function injectControlsCSS() {
       color: var(--wam-danger-text, #e66);
       border-color: var(--wam-danger-border, #6f2f2f);
     }
-    .wam-action-btn-danger:hover {
-      background: #b22;
-      border-color: #e55;
-      color: #fff;
+    @media (hover: hover) {
+      .wam-action-btn-danger:hover {
+        background: #b22;
+        border-color: #e55;
+        color: #fff;
+      }
     }
     .wam-jam-btn.wam-jam-learning {
       background: var(--slider-accent, #0f0);

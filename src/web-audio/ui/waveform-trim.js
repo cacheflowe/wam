@@ -245,6 +245,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
   } = opts;
 
   let dragHandle = null;
+  let dragPointerId = null;
   let hoverHandle = null;
 
   const clientToNorm = (clientX) => {
@@ -326,10 +327,12 @@ export function wireWaveformHandles(containerEl, opts = {}) {
 
   const onPointerDown = (e) => {
     if (e.button > 0) return;
+    if (dragHandle) return;
     const hit = hitTest(e.clientX, e.clientY);
     const { norm } = clientToNorm(e.clientX);
     if (hit) {
       dragHandle = hit;
+      dragPointerId = e.pointerId ?? null;
       setHover(hit);
       try {
         containerEl.setPointerCapture?.(e.pointerId);
@@ -345,6 +348,7 @@ export function wireWaveformHandles(containerEl, opts = {}) {
 
   const onPointerMove = (e) => {
     if (dragHandle) {
+      if (dragPointerId != null && e.pointerId != null && e.pointerId !== dragPointerId) return;
       const { norm } = clientToNorm(e.clientX);
       onChange?.(dragHandle, norm);
       return;
@@ -354,7 +358,9 @@ export function wireWaveformHandles(containerEl, opts = {}) {
 
   const finishDrag = (e) => {
     if (!dragHandle) return;
+    if (dragPointerId != null && e?.pointerId != null && e.pointerId !== dragPointerId) return;
     dragHandle = null;
+    dragPointerId = null;
     try {
       if (e?.pointerId != null) containerEl.releasePointerCapture?.(e.pointerId);
     } catch {

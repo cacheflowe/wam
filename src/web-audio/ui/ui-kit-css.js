@@ -46,7 +46,9 @@ export function injectUiKitCSS() {
     .wam-btn[data-size="md"], button.wam-btn[data-size="md"], a.wam-btn[data-size="md"] {
       height: var(--wam-btn-h-md, 28px); min-height: var(--wam-btn-h-md, 28px);
     }
-    .wam-btn:hover { border-color: var(--wam-border-ctrl-hover, #555); color: #fff; }
+    @media (hover: hover) {
+      .wam-btn:hover { border-color: var(--wam-border-ctrl-hover, #555); color: #fff; }
+    }
     .wam-btn:focus-visible { outline: 1px solid var(--wam-ui-accent, #818cf8); outline-offset: 1px; }
     .wam-btn:disabled { opacity: .45; cursor: default; }
     .wam-btn[data-active] { background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; }
@@ -55,18 +57,22 @@ export function injectUiKitCSS() {
       color: var(--slider-accent, var(--wam-accent-default, #0f0));
       border-color: var(--slider-accent, var(--wam-accent-default, #0f0));
     }
-    .wam-btn[data-tone="instrument"]:hover {
-      background: var(--slider-accent, var(--wam-accent-default, #0f0));
-      color: var(--wam-accent-contrast, #000);
+    @media (hover: hover) {
+      .wam-btn[data-tone="instrument"]:hover {
+        background: var(--slider-accent, var(--wam-accent-default, #0f0));
+        color: var(--wam-accent-contrast, #000);
+      }
     }
     .wam-btn[data-variant="pill"] {
       background: var(--wam-bg-pill, #14161e);
       color: var(--wam-text-pill, #7c8499);
       border-color: var(--wam-border-ctrl, #333);
     }
-    .wam-btn[data-variant="pill"]:hover {
-      border-color: var(--wam-border-ctrl-hover, #556);
-      color: var(--wam-text-pill-hover, #cfd6e8);
+    @media (hover: hover) {
+      .wam-btn[data-variant="pill"]:hover {
+        border-color: var(--wam-border-ctrl-hover, #556);
+        color: var(--wam-text-pill-hover, #cfd6e8);
+      }
     }
     .wam-btn[data-variant="pill"][data-open],
     .wam-btn[data-variant="pill"][data-active] {
@@ -78,11 +84,17 @@ export function injectUiKitCSS() {
       background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 18%, var(--wam-bg-elevated, #1a1b2a));
       border-color: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 55%, transparent); color: #fff;
     }
-    .wam-btn[data-tone="accent"]:hover { border-color: var(--wam-ui-accent-border, #9b8dff); }
+    @media (hover: hover) {
+      .wam-btn[data-tone="accent"]:hover { border-color: var(--wam-ui-accent-border, #9b8dff); }
+    }
     .wam-btn[data-tone="danger"] { background: transparent; color: var(--wam-danger-text, #e66); border-color: var(--wam-danger-border, #6f2f2f); }
-    .wam-btn[data-tone="danger"]:hover { border-color: var(--wam-danger-text, #e66); }
+    @media (hover: hover) {
+      .wam-btn[data-tone="danger"]:hover { border-color: var(--wam-danger-text, #e66); }
+    }
     .wam-btn[data-tone="ghost"] { background: transparent; border-color: transparent; color: var(--wam-text-secondary, #9aa3c2); }
-    .wam-btn[data-tone="ghost"]:hover { color: #fff; border-color: var(--wam-border-ctrl, #333); }
+    @media (hover: hover) {
+      .wam-btn[data-tone="ghost"]:hover { color: #fff; border-color: var(--wam-border-ctrl, #333); }
+    }
     .wam-btn[hidden] { display: none; }
 
     input.wam-input {
@@ -129,7 +141,9 @@ export function injectUiKitCSS() {
     }
     .wam-list-row:last-child { border-bottom: 0; }
     .wam-list-row[data-clickable] { cursor: pointer; }
-    .wam-list-row[data-clickable]:hover { background: var(--wam-bg-hover, #25283d); }
+    @media (hover: hover) {
+      .wam-list-row[data-clickable]:hover { background: var(--wam-bg-hover, #25283d); }
+    }
     .wam-list-row[data-active] { background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 14%, transparent); }
     .wam-list-row[data-active]::before {
       content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 2px;
@@ -163,7 +177,9 @@ export function injectUiKitCSS() {
       content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 8px; border-radius: 1px;
       background: var(--wam-text-muted, #667); transition: transform .12s, background-color .12s;
     }
-    .wam-check > input[type="checkbox"]:hover { border-color: var(--wam-border-ctrl-hover, #555); }
+    @media (hover: hover) {
+      .wam-check > input[type="checkbox"]:hover { border-color: var(--wam-border-ctrl-hover, #555); }
+    }
     .wam-check > input[type="checkbox"]:checked {
       background: color-mix(in srgb, var(--slider-accent, var(--wam-ui-accent, #818cf8)) 28%, var(--wam-bg-well, #0d0d0d));
       border-color: var(--slider-accent, var(--wam-ui-accent, #818cf8));

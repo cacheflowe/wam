@@ -1431,6 +1431,23 @@ export default class UiLibraryApp extends HTMLElement {
     slider.setAttribute("value", "0.65");
     padGrid.appendChild(slider);
 
+    const slider2 = document.createElement("wam-slider");
+    slider2.setAttribute("param", "mtTone");
+    slider2.setAttribute("label", "Tone");
+    slider2.setAttribute("min", "0");
+    slider2.setAttribute("max", "1");
+    slider2.setAttribute("step", "0.01");
+    slider2.setAttribute("value", "0.45");
+    padGrid.appendChild(slider2);
+
+    const sel = document.createElement("select");
+    sel.className = "wam-select";
+    sel.setAttribute("aria-label", "Wave");
+    for (const label of ["Sine", "Tri", "Saw", "Square", "Pulse"]) {
+      sel.appendChild(new Option(label, label.toLowerCase()));
+    }
+    padGrid.appendChild(sel);
+
     for (let i = 1; i <= 4; i++) {
       const pad = document.createElement("button");
       pad.type = "button";

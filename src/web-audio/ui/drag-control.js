@@ -33,7 +33,7 @@ export function roundToStep(value, step, min = 0) {
  */
 export function startRelativeDrag(
   downEvent,
-  { startValue = 0, pixels = 200, axis = "y", fineFactor = FINE_DRAG_FACTOR, onValue, onEnd } = {},
+  { startValue = 0, pixels = 200, axis = "y", fineFactor = FINE_DRAG_FACTOR, captureEl = null, onValue, onEnd } = {},
 ) {
   if (downEvent.button > 0) return null;
   const pointerId = downEvent.pointerId;
@@ -41,6 +41,10 @@ export function startRelativeDrag(
   let lastY = downEvent.clientY ?? 0;
   let cur = clamp01(startValue);
   let done = false;
+
+  if (captureEl && pointerId != null) {
+    try { captureEl.setPointerCapture?.(pointerId); } catch {}
+  }
 
   const onMove = (ev) => {
     if (done) return;
@@ -62,6 +66,11 @@ export function startRelativeDrag(
     if (done) return;
     if (ev && pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
     done = true;
+    if (captureEl && pointerId != null) {
+      try {
+        if (captureEl.hasPointerCapture?.(pointerId)) captureEl.releasePointerCapture?.(pointerId);
+      } catch {}
+    }
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
@@ -80,7 +89,7 @@ export function startRelativeDrag(
  */
 export function startTrackDrag(
   downEvent,
-  { rect, axis = "y", startValue = 0, fineFactor = FINE_DRAG_FACTOR, onValue, onEnd } = {},
+  { rect, axis = "y", startValue = 0, fineFactor = FINE_DRAG_FACTOR, captureEl = null, onValue, onEnd } = {},
 ) {
   if (downEvent.button > 0 || !rect) return null;
   const pointerId = downEvent.pointerId;
@@ -95,6 +104,10 @@ export function startTrackDrag(
   let lastX = downEvent.clientX ?? 0;
   let lastY = downEvent.clientY ?? 0;
   let done = false;
+
+  if (captureEl && pointerId != null) {
+    try { captureEl.setPointerCapture?.(pointerId); } catch {}
+  }
 
   if (!usedFine) onValue?.(cur, downEvent);
 
@@ -121,6 +134,11 @@ export function startTrackDrag(
     if (done) return;
     if (ev && pointerId != null && ev.pointerId != null && ev.pointerId !== pointerId) return;
     done = true;
+    if (captureEl && pointerId != null) {
+      try {
+        if (captureEl.hasPointerCapture?.(pointerId)) captureEl.releasePointerCapture?.(pointerId);
+      } catch {}
+    }
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
@@ -268,63 +286,80 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
   if (!root || _installedSelectScrubRoots.has(root)) return;
   _installedSelectScrubRoots.add(root);
 
-  let active = null;
-  let pointerActive = null;
-  let suppressClickEl = null;
-  let suppressClickUntil = 0;
-
-  const findTouch = (list, id) => {
-    if (!list) return null;
-    for (let i = 0; i < list.length; i++) {
-      if (id == null || list[i].identifier === id) return list[i];
-    }
-    return null;
-  };
+  const activeTouches = new Map();
+  const activePointers = new Map();
+  const suppressClicks = new Map();
 
   root.addEventListener("touchstart", (e) => {
-    if (!e.touches || e.touches.length !== 1) return;
-    const match = _matchScrubSelect(e.target);
-    if (!match) return;
-    const t = e.touches[0];
-    active = _createScrubSession(match.select, match.enabled, t.clientX ?? 0, t.clientY ?? 0, {
-      touchId: t.identifier,
-    });
+    const list = e.changedTouches ?? e.touches;
+    if (!list) return;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      const match = _matchScrubSelect(t.target ?? e.target);
+      if (!match) continue;
+      const tid = t.identifier ?? i;
+      activeTouches.set(
+        tid,
+        _createScrubSession(match.select, match.enabled, t.clientX ?? 0, t.clientY ?? 0, {
+          touchId: tid,
+        }),
+      );
+    }
   }, { passive: true });
 
   root.addEventListener("touchmove", (e) => {
-    if (!active || active.aborted) return;
-    const t = findTouch(e.touches, active.touchId);
-    if (!t) return;
+    if (activeTouches.size === 0) return;
+    const list = e.changedTouches ?? e.touches;
+    if (!list) return;
+    let shouldPrevent = false;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      const tid = t.identifier ?? i;
+      const session = activeTouches.get(tid);
+      if (!session || session.aborted) continue;
 
-    const dx = (t.clientX ?? 0) - active.startX;
-    const dy = (t.clientY ?? 0) - active.startY;
-    if (!active.scrubbed) {
-      if (Math.abs(dx) < SCRUB_SLOP_PX && Math.abs(dy) < SCRUB_SLOP_PX) return;
-      if (Math.abs(dx) > Math.abs(dy)) {
-        active.aborted = true;
-        return;
+      const dx = (t.clientX ?? 0) - session.startX;
+      const dy = (t.clientY ?? 0) - session.startY;
+      if (!session.scrubbed) {
+        if (Math.abs(dx) < SCRUB_SLOP_PX && Math.abs(dy) < SCRUB_SLOP_PX) continue;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          session.aborted = true;
+          continue;
+        }
+        session.scrubbed = true;
+        session.select.setAttribute("data-scrubbing", "");
       }
-      active.scrubbed = true;
-      active.select.setAttribute("data-scrubbing", "");
-    }
 
-    if (e.cancelable) e.preventDefault();
-    _stepScrubSession(active, dy, "↕ slide to scrub · tap for list");
+      shouldPrevent = true;
+      _stepScrubSession(session, dy, "↕ slide to scrub · tap for list");
+    }
+    if (shouldPrevent && e.cancelable) e.preventDefault();
   }, { passive: false });
 
   const endTouch = (e, isCancel = false) => {
-    if (!active) return;
-    const matched = findTouch(e.changedTouches, active.touchId);
-    if (!matched && e.touches && e.touches.length > 0) return;
-
-    active.select.removeAttribute("data-scrubbing");
-    if (!isCancel && active.scrubbed) {
-      if (e.cancelable) e.preventDefault();
-      try { active.select.blur(); } catch {}
-      suppressClickEl = active.select;
-      suppressClickUntil = Date.now() + SUPPRESS_CLICK_MS;
+    if (activeTouches.size === 0) return;
+    const changed = e.changedTouches;
+    if (!changed) {
+      for (const session of activeTouches.values()) {
+        session.select.removeAttribute("data-scrubbing");
+      }
+      activeTouches.clear();
+      return;
     }
-    active = null;
+    let shouldPrevent = false;
+    for (let i = 0; i < changed.length; i++) {
+      const tid = changed[i].identifier ?? i;
+      const session = activeTouches.get(tid);
+      if (!session) continue;
+      activeTouches.delete(tid);
+      session.select.removeAttribute("data-scrubbing");
+      if (!isCancel && session.scrubbed) {
+        shouldPrevent = true;
+        try { session.select.blur(); } catch {}
+        suppressClicks.set(session.select, Date.now() + SUPPRESS_CLICK_MS);
+      }
+    }
+    if (shouldPrevent && e.cancelable) e.preventDefault();
   };
 
   root.addEventListener("touchend", (e) => endTouch(e, false), { passive: false });
@@ -343,9 +378,13 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
     if (e.pointerType === "touch" || e.button > 0) return;
     const match = _matchScrubSelect(e.target);
     if (!match) return;
-    pointerActive = _createScrubSession(match.select, match.enabled, e.clientX ?? 0, e.clientY ?? 0, {
-      pointerId: e.pointerId,
-    });
+    const pid = e.pointerId ?? 0;
+    activePointers.set(
+      pid,
+      _createScrubSession(match.select, match.enabled, e.clientX ?? 0, e.clientY ?? 0, {
+        pointerId: pid,
+      }),
+    );
     try {
       if (e.pointerId != null) match.select.setPointerCapture?.(e.pointerId);
     } catch {}
@@ -353,37 +392,37 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
 
   const win = typeof window !== "undefined" ? window : root;
   win.addEventListener("pointermove", (e) => {
-    if (!pointerActive || pointerActive.aborted) return;
-    if (pointerActive.pointerId != null && e.pointerId != null && e.pointerId !== pointerActive.pointerId) return;
-    const dx = (e.clientX ?? 0) - pointerActive.startX;
-    const dy = (e.clientY ?? 0) - pointerActive.startY;
-    if (!pointerActive.scrubbed) {
+    const pid = e.pointerId ?? 0;
+    const session = activePointers.get(pid);
+    if (!session || session.aborted) return;
+    const dx = (e.clientX ?? 0) - session.startX;
+    const dy = (e.clientY ?? 0) - session.startY;
+    if (!session.scrubbed) {
       if (Math.abs(dx) < POINTER_SCRUB_SLOP_PX && Math.abs(dy) < POINTER_SCRUB_SLOP_PX) return;
       if (Math.abs(dx) > Math.abs(dy)) {
-        pointerActive.aborted = true;
+        session.aborted = true;
         return;
       }
-      pointerActive.scrubbed = true;
-      pointerActive.select.setAttribute("data-scrubbing", "");
+      session.scrubbed = true;
+      session.select.setAttribute("data-scrubbing", "");
     }
-    _stepScrubSession(pointerActive, dy, "↕ drag to scrub · click for list");
+    _stepScrubSession(session, dy, "↕ drag to scrub · click for list");
   });
 
   const endPointer = (e, isCancel = false) => {
-    if (!pointerActive) return;
-    if (pointerActive.pointerId != null && e.pointerId != null && e.pointerId !== pointerActive.pointerId) return;
-    const session = pointerActive;
-    pointerActive = null;
+    const pid = e.pointerId ?? 0;
+    const session = activePointers.get(pid);
+    if (!session) return;
+    activePointers.delete(pid);
     session.select.removeAttribute("data-scrubbing");
     try {
-      if (session.pointerId != null && session.select.hasPointerCapture?.(session.pointerId)) {
-        session.select.releasePointerCapture?.(session.pointerId);
+      if (e.pointerId != null && session.select.hasPointerCapture?.(e.pointerId)) {
+        session.select.releasePointerCapture?.(e.pointerId);
       }
     } catch {}
     if (!isCancel && session.scrubbed) {
       try { session.select.blur(); } catch {}
-      suppressClickEl = session.select;
-      suppressClickUntil = Date.now() + SUPPRESS_CLICK_MS;
+      suppressClicks.set(session.select, Date.now() + SUPPRESS_CLICK_MS);
     } else if (!isCancel && !session.scrubbed && typeof session.select.showPicker === "function") {
       try { session.select.showPicker(); } catch {}
     }
@@ -393,12 +432,17 @@ export function installSelectTouchScrub(root = typeof document !== "undefined" ?
   win.addEventListener("pointercancel", (e) => endPointer(e, true));
 
   root.addEventListener("click", (e) => {
-    if (suppressClickEl && e.target === suppressClickEl && Date.now() <= suppressClickUntil) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      suppressClickEl = null;
-    } else if (Date.now() > suppressClickUntil) {
-      suppressClickEl = null;
+    const now = Date.now();
+    const expiry = suppressClicks.get(e.target);
+    if (expiry != null) {
+      suppressClicks.delete(e.target);
+      if (now <= expiry) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+    for (const [el, exp] of suppressClicks) {
+      if (now > exp) suppressClicks.delete(el);
     }
   }, true);
 }

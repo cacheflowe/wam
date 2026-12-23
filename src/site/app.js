@@ -6,6 +6,7 @@ import PicoTheme from "./pico-theme.js";
 import { syncManager } from "./sync-manager.js";
 import { initTheme } from "../web-audio/ui/theme-css.js";
 import { installButtonSounds } from "../web-audio/ui/ui-sounds.js";
+import { installTouchButtonBlur } from "../web-audio/ui/touch-focus.js";
 
 // Global shared-state store (window._store), created before any app/component
 // mounts. Visual routes run their own Observer-only VisualSyncAdapter, so keep
@@ -40,6 +41,7 @@ class CustomApp extends HTMLElement {
   init() {
     initTheme();
     installButtonSounds();
+    installTouchButtonBlur();
     this.initServiceWorker();
     this.initHash();
     document.addEventListener("touchstart", function () {}, false); // enable pseudo styles for mobile

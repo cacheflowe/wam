@@ -441,3 +441,219 @@ describe("Mobile <select> touch-scrub (installSelectTouchScrub)", () => {
     expect(noteSel.hasAttribute("data-scrubbing")).toBe(false);
   });
 });
+
+describe("Multi-touch UI control handling", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  function ptEvt(type, opts = {}) {
+    const { pointerId, pointerType, ...rest } = opts;
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...rest });
+    if (pointerId != null) Object.defineProperty(ev, "pointerId", { value: pointerId });
+    if (pointerType != null) Object.defineProperty(ev, "pointerType", { value: pointerType });
+    return ev;
+  }
+
+  function mkSelect() {
+    const wrap = document.createElement("div");
+    wrap.className = "wam-ctrl";
+    const lbl = document.createElement("label");
+    lbl.textContent = "Wave";
+    const sel = document.createElement("select");
+    sel.className = "wam-select";
+    for (const v of ["Sine", "Tri", "Saw", "Square", "Pulse"]) {
+      sel.appendChild(new Option(v, v.toLowerCase()));
+    }
+    sel.selectedIndex = 0;
+    wrap.append(lbl, sel);
+    document.body.appendChild(wrap);
+    return sel;
+  }
+
+  it("supports simultaneous independent drags on two <wam-knob>s and two <wam-slider>s", () => {
+    const makeKnob = (param) => {
+      const k = document.createElement("wam-knob");
+      k.setAttribute("param", param);
+      k.setAttribute("min", "0");
+      k.setAttribute("max", "1");
+      k.setAttribute("step", "0.01");
+      k.setAttribute("value", "0.5");
+      document.body.appendChild(k);
+      return k;
+    };
+    const k1 = makeKnob("a");
+    const k2 = makeKnob("b");
+    const s1 = k1.querySelector(".wam-knob-svg");
+    const s2 = k2.querySelector(".wam-knob-svg");
+
+    s1.dispatchEvent(ptEvt("pointerdown", { pointerId: 1, clientX: 50, clientY: 100 }));
+    s2.dispatchEvent(ptEvt("pointerdown", { pointerId: 2, clientX: 150, clientY: 100 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 1, clientX: 50, clientY: 60 })); // +0.2
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 2, clientX: 150, clientY: 140 })); // -0.2
+    expect(k1.value).toBeCloseTo(0.7, 2);
+    expect(k2.value).toBeCloseTo(0.3, 2);
+
+    // Lifting finger 1 does not end finger 2's drag
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 1, clientX: 50, clientY: 60 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 2, clientX: 150, clientY: 160 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 1, clientX: 50, clientY: 20 }));
+    expect(k1.value).toBeCloseTo(0.7, 2);
+    expect(k2.value).toBeCloseTo(0.2, 2);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 2, clientX: 150, clientY: 160 }));
+
+    const makeSlider = (param) => {
+      const s = document.createElement("wam-slider");
+      s.setAttribute("param", param);
+      s.setAttribute("min", "0");
+      s.setAttribute("max", "1");
+      s.setAttribute("step", "0.01");
+      s.setAttribute("value", "0.5");
+      document.body.appendChild(s);
+      return s;
+    };
+    const sl1 = makeSlider("x");
+    const sl2 = makeSlider("y");
+    sl1.dispatchEvent(ptEvt("pointerdown", { pointerId: 11, clientX: 20, clientY: 100 }));
+    sl2.dispatchEvent(ptEvt("pointerdown", { pointerId: 12, clientX: 200, clientY: 100 }));
+    // First move past 4px engages drag mode; subsequent moves change value
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 11, clientX: 20, clientY: 94 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 12, clientX: 200, clientY: 106 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 11, clientX: 20, clientY: 50 }));
+    window.dispatchEvent(ptEvt("pointermove", { pointerId: 12, clientX: 200, clientY: 150 }));
+    expect(sl1.value).toBeGreaterThan(0.5);
+    expect(sl2.value).toBeLessThan(0.5);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 11, clientX: 20, clientY: 50 }));
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 12, clientX: 200, clientY: 150 }));
+  });
+
+  it("keeps <wam-mixer> _dragging true until all concurrent fader drags end, and keeps PressGuard pressed", async () => {
+    const { PressGuard } = await import("../src/web-audio/ui/press-guard.js");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const onRelease = vi.fn();
+    const guard = new PressGuard(host, onRelease);
+    guard.connect();
+    host.dispatchEvent(ptEvt("pointerdown", { pointerId: 1 }));
+    host.dispatchEvent(ptEvt("pointerdown", { pointerId: 2 }));
+    expect(guard.pressed).toBe(true);
+    expect(guard.shouldDefer()).toBe(true);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 1 }));
+    expect(guard.pressed).toBe(true);
+    expect(onRelease).not.toHaveBeenCalled();
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 2 }));
+    expect(guard.pressed).toBe(false);
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    guard.disconnect();
+
+    const ctx = new AudioContext();
+    const c1 = document.createElement("wam-synth-acid-controls");
+    const c2 = document.createElement("wam-synth-acid-controls");
+    document.body.append(c1, c2);
+    c1.bind(new WebAudioSynthAcid(ctx), ctx, { title: "A", color: "#8f0" });
+    c2.bind(new WebAudioSynthAcid(ctx), ctx, { title: "B", color: "#0af" });
+    const mixer = document.createElement("wam-mixer");
+    mixer.setInstrumentsProvider(() => [c1, c2]);
+    document.body.appendChild(mixer);
+    const tracks = mixer.querySelectorAll(".wam-mix-fader-track");
+    expect(tracks.length).toBeGreaterThanOrEqual(2);
+    tracks[0].dispatchEvent(ptEvt("pointerdown", { pointerId: 5, clientY: 100 }));
+    tracks[1].dispatchEvent(ptEvt("pointerdown", { pointerId: 6, clientY: 100 }));
+    expect(mixer._dragging).toBe(true);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 5, clientY: 100 }));
+    expect(mixer._dragging).toBe(true);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 6, clientY: 100 }));
+    expect(mixer._dragging).toBe(false);
+  });
+
+  it("allows scrubbing a <select> while another touch is active on screen", () => {
+    installSelectTouchScrub();
+    const select = mkSelect();
+    const other = document.createElement("div");
+    document.body.appendChild(other);
+
+    // Finger 1 is already down elsewhere (touches.length === 2 on select touchstart)
+    const startEv = new Event("touchstart", { bubbles: true, cancelable: true });
+    Object.defineProperty(startEv, "touches", {
+      value: [{ identifier: 1, target: other, clientX: 10, clientY: 10 }, { identifier: 2, target: select, clientX: 50, clientY: 100 }],
+    });
+    Object.defineProperty(startEv, "changedTouches", {
+      value: [{ identifier: 2, target: select, clientX: 50, clientY: 100 }],
+    });
+    select.dispatchEvent(startEv);
+
+    const moveEv = new Event("touchmove", { bubbles: true, cancelable: true });
+    Object.defineProperty(moveEv, "touches", {
+      value: [{ identifier: 1, target: other, clientX: 10, clientY: 10 }, { identifier: 2, target: select, clientX: 50, clientY: 40 }],
+    });
+    Object.defineProperty(moveEv, "changedTouches", {
+      value: [{ identifier: 2, target: select, clientX: 50, clientY: 40 }],
+    });
+    select.dispatchEvent(moveEv);
+    expect(select.hasAttribute("data-scrubbing")).toBe(true);
+    expect(select.selectedIndex).toBeGreaterThan(0);
+
+    // Lifting finger 1 does NOT end finger 2's scrub
+    const end1 = new Event("touchend", { bubbles: true, cancelable: true });
+    Object.defineProperty(end1, "touches", { value: [{ identifier: 2, target: select, clientX: 50, clientY: 40 }] });
+    Object.defineProperty(end1, "changedTouches", { value: [{ identifier: 1, target: other, clientX: 10, clientY: 10 }] });
+    select.dispatchEvent(end1);
+    expect(select.hasAttribute("data-scrubbing")).toBe(true);
+
+    const end2 = new Event("touchend", { bubbles: true, cancelable: true });
+    Object.defineProperty(end2, "touches", { value: [] });
+    Object.defineProperty(end2, "changedTouches", { value: [{ identifier: 2, target: select, clientX: 50, clientY: 40 }] });
+    select.dispatchEvent(end2);
+    expect(select.hasAttribute("data-scrubbing")).toBe(false);
+  });
+
+  it("filters pointerId on <wam-launchkey-map> pads and <wam-step-matrix> mute holds", async () => {
+    const pressPad = vi.fn();
+    const releasePad = vi.fn();
+    const lkMap = document.createElement("wam-launchkey-map");
+    lkMap.controller = {
+      state: {
+        connected: false,
+        mode: "jam",
+        recordArmed: false,
+        scaleSnap: true,
+        baseMidi: 48,
+        knobs: Array.from({ length: 8 }, (_, i) => ({ index: i, label: `K${i}`, value: 0.5, display: "50%" })),
+        pads: Array.from({ length: 16 }, (_, i) => ({ empty: false, label: `P${i}` })),
+      },
+      pressPad,
+      releasePad,
+    };
+    document.body.appendChild(lkMap);
+    const pad0 = lkMap.querySelector('[data-lk-pad="0"]');
+    pad0.dispatchEvent(ptEvt("pointerdown", { pointerId: 21 }));
+    expect(pressPad).toHaveBeenCalledWith(0, 0);
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 22 }));
+    expect(releasePad).not.toHaveBeenCalled();
+    window.dispatchEvent(ptEvt("pointerup", { pointerId: 21 }));
+    expect(releasePad).toHaveBeenCalledWith(0, 0);
+
+    await import("../src/web-audio/ui/step-matrix.js");
+    const muteDown = vi.fn();
+    const muteUp = vi.fn();
+    const matrix = document.createElement("wam-step-matrix");
+    matrix.driver = {
+      subscribe: () => () => {},
+      allInstruments: [{ trackTitle: "Kick", color: "#f44", sequencer: { steps: Array(16).fill({ active: false }) } }],
+      instruments: [],
+      state: { offset: 0, size: 4, mode: "steps" },
+      playheadOf: () => -1,
+      muteDown,
+      muteUp,
+    };
+    matrix.driver.instruments = matrix.driver.allInstruments;
+    document.body.appendChild(matrix);
+    const muteBtn = matrix.querySelector(".wam-so-mute");
+    muteBtn.dispatchEvent(ptEvt("pointerdown", { pointerId: 31 }));
+    expect(muteDown).toHaveBeenCalledWith(0);
+    document.dispatchEvent(ptEvt("pointerup", { pointerId: 32 }));
+    expect(muteUp).not.toHaveBeenCalled();
+    document.dispatchEvent(ptEvt("pointerup", { pointerId: 31 }));
+    expect(muteUp).toHaveBeenCalledWith(0);
+  });
+});

@@ -37,7 +37,7 @@ export const STEP_MATRIX_CSS = /* css */ `
   .wam-so-steps { display: grid; grid-template-columns: repeat(8, 1fr) 4px repeat(8, 1fr); gap: 2px;
     border-left: 2px solid transparent; padding-left: 2px; }
   .wam-so-bars[data-multi] .wam-so-steps[data-page-bar] { border-left-color: var(--c); }
-  .wam-so-cell { height: 12px; border-radius: var(--wam-radius-ctrl, 2px); cursor: pointer;
+  .wam-so-cell { height: 12px; border-radius: var(--wam-radius-ctrl, 2px); cursor: pointer; touch-action: manipulation;
     background: color-mix(in srgb, var(--c) 14%, var(--wam-bg-well, #15151e)); }
   .wam-so-cell:nth-child(4n+1) { box-shadow: inset 1px 0 0 #ffffff14; }
   .wam-so-cell[data-on] { background: var(--c); }
@@ -67,7 +67,7 @@ export class WamStepMatrix extends HTMLElement {
     this._unsub = null;
     this._rows = [];
     this._list = [];
-    this._muteHeld = null;
+    this._muteHeld = new Map();
     this._releaseMute = this._releaseMute.bind(this);
   }
 
@@ -119,7 +119,8 @@ export class WamStepMatrix extends HTMLElement {
     if (cell && r.seqIdx >= 0) return d.toggleStepAt(r.seqIdx, Number(cell.dataset.step));
     if (e.target.closest(".wam-so-mute")) {
       if (r.seqIdx >= 0) {
-        this._muteHeld = r.seqIdx;
+        const pid = e.pointerId ?? "mouse";
+        this._muteHeld.set(pid, r.seqIdx);
         return d.muteDown(r.seqIdx); // tap = mute, hold = solo (released in _releaseMute)
       }
       r.ctrl.toggleMute?.();
@@ -128,11 +129,18 @@ export class WamStepMatrix extends HTMLElement {
     if (e.target.closest(".wam-so-name, .wam-so-noseq")) return focusCtrl(r.ctrl);
   }
 
-  _releaseMute() {
-    if (this._muteHeld == null) return;
-    const idx = this._muteHeld;
-    this._muteHeld = null;
-    this._driver?.muteUp(idx);
+  _releaseMute(e) {
+    if (this._muteHeld.size === 0) return;
+    if (e) {
+      const pid = e.pointerId ?? "mouse";
+      if (!this._muteHeld.has(pid)) return;
+      const idx = this._muteHeld.get(pid);
+      this._muteHeld.delete(pid);
+      this._driver?.muteUp(idx);
+      return;
+    }
+    for (const idx of this._muteHeld.values()) this._driver?.muteUp(idx);
+    this._muteHeld.clear();
   }
 
   _buildBars(r) {

@@ -341,6 +341,7 @@ function injectPresetLabCSS() {
       gap: .3rem;
       max-height: 185px;
       overflow-y: auto;
+      scrollbar-gutter: stable;
       padding-right: .15rem;
     }
     .plab-preset-chip {

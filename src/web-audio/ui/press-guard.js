@@ -12,15 +12,24 @@ export class PressGuard {
   constructor(host, onRelease) {
     this._host = host;
     this._onRelease = onRelease;
-    this.pressed = false;
+    this._pointers = new Set();
     this.pending = false;
     this._timer = null;
-    this._down = () => {
-      this.pressed = true;
+    this._down = (e) => {
+      this._pointers.add(e?.pointerId ?? "mouse");
       clearTimeout(this._timer);
-      this._timer = setTimeout(() => this._release(), STUCK_MS);
+      this._timer = setTimeout(() => this._releaseAll(), STUCK_MS);
     };
-    this._up = () => this._release();
+    this._up = (e) => this._release(e);
+  }
+
+  get pressed() {
+    return this._pointers.size > 0;
+  }
+
+  set pressed(v) {
+    if (!v) this._pointers.clear();
+    else this._pointers.add("mouse");
   }
 
   connect() {
@@ -34,21 +43,33 @@ export class PressGuard {
     window.removeEventListener("pointerup", this._up, true);
     window.removeEventListener("pointercancel", this._up, true);
     clearTimeout(this._timer);
-    this.pressed = false;
+    this._pointers.clear();
     this.pending = false;
   }
 
-  /** True while pressed (remembers that a render was wanted). */
+  /** True while any pointer is pressed (remembers that a render was wanted). */
   shouldDefer() {
-    if (!this.pressed) return false;
+    if (this._pointers.size === 0) return false;
     this.pending = true;
     return true;
   }
 
-  _release() {
+  _release(e) {
+    if (this._pointers.size === 0) return;
+    const id = e?.pointerId ?? "mouse";
+    if (!this._pointers.delete(id)) return;
+    if (this._pointers.size > 0) return;
+    this._finishRelease();
+  }
+
+  _releaseAll() {
+    if (this._pointers.size === 0) return;
+    this._pointers.clear();
+    this._finishRelease();
+  }
+
+  _finishRelease() {
     clearTimeout(this._timer);
-    if (!this.pressed) return;
-    this.pressed = false;
     if (this.pending) {
       this.pending = false;
       this._onRelease();

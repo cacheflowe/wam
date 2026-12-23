@@ -155,6 +155,7 @@ export class WamHardwareMap extends HTMLElement {
         rect,
         axis: "y",
         startValue: this._state?.faders?.[idx]?.volume ?? 0.5,
+        captureEl: faderTrack,
         onValue: (v) => this.surface.setFader(idx, v),
       });
       return;
@@ -179,6 +180,7 @@ export class WamHardwareMap extends HTMLElement {
         startValue: startV,
         pixels: 110,
         axis: "y",
+        captureEl: knobEl,
         onValue: (v) => this.surface.setKnob(id, v),
       });
       return;

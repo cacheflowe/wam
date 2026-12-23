@@ -246,6 +246,7 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
         startValue: startV,
         pixels: 110,
         axis: "y",
+        captureEl: el,
         onValue: (v) => this._controller.setKnob(idx, v),
       });
     });
@@ -259,10 +260,18 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
         this._controller?.toggleLatchStep(idx);
         return;
       }
+      const pointerId = e.pointerId;
+      try {
+        if (pointerId != null) el.setPointerCapture?.(pointerId);
+      } catch {}
       this._controller?.pressPad(row, col);
-      const onUp = () => {
+      const onUp = (ev) => {
+        if (pointerId != null && ev?.pointerId != null && ev.pointerId !== pointerId) return;
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
+        try {
+          if (pointerId != null && el.hasPointerCapture?.(pointerId)) el.releasePointerCapture?.(pointerId);
+        } catch {}
         this._controller?.releasePad(row, col);
       };
       window.addEventListener("pointerup", onUp);

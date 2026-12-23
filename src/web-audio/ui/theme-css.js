@@ -1,4 +1,5 @@
 import { Events } from "../global/events.js";
+import { installTouchButtonBlur } from "./touch-focus.js";
 
 export const THEME_STORAGE_KEY = "wam_theme";
 
@@ -59,6 +60,7 @@ export function applyTheme(id, { persist = true } = {}) {
  */
 export function initTheme() {
   injectThemeCSS();
+  installTouchButtonBlur();
   return applyTheme(getTheme(), { persist: false });
 }
 
@@ -453,6 +455,60 @@ export function injectThemeCSS() {
       html [data-tooltip][data-tooltip]::before,
       html [data-tooltip][data-tooltip]::after {
         display: none;
+      }
+    }
+    /* Shared fixed-position floating tooltip on <body> (never clipped by scroll containers). */
+    .wam-float-tip {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      max-width: 260px;
+      width: max-content;
+      white-space: pre-line;
+      padding: 4px 7px;
+      font-family: var(--wam-font-mono, monospace);
+      font-size: var(--wam-font-size-tooltip, 0.68rem);
+      line-height: 1.35;
+      color: var(--wam-text-primary, #dbe2f4);
+      background: var(--wam-bg-overlay, rgba(22, 22, 36, 0.96));
+      border: 1px solid var(--wam-border-ctrl-hover, #555);
+      border-radius: var(--wam-radius-ctrl, 3px);
+      box-shadow: var(--wam-shadow-overlay, 0 6px 24px rgba(0, 0, 0, 0.45));
+    }
+    .wam-float-tip[hidden] {
+      display: none;
+    }
+    @media (hover: none) {
+      .wam-float-tip {
+        display: none;
+      }
+    }
+    /* Keep keyboard :focus-visible rings, but clear PicoCSS's sticky :focus ring after pointer/touch presses. */
+    button:focus:not(:focus-visible),
+    [role="button"]:focus:not(:focus-visible),
+    input[type="button"]:focus:not(:focus-visible),
+    input[type="submit"]:focus:not(:focus-visible),
+    input[type="reset"]:focus:not(:focus-visible) {
+      --pico-box-shadow: none;
+      box-shadow: none;
+      outline: none;
+    }
+    @media (hover: none), (pointer: coarse) {
+      button,
+      [role="button"],
+      input[type="button"],
+      input[type="submit"],
+      input[type="reset"] {
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus,
+      [role="button"]:focus,
+      input[type="button"]:focus,
+      input[type="submit"]:focus,
+      input[type="reset"]:focus {
+        --pico-box-shadow: none;
+        box-shadow: none;
+        outline: none;
       }
     }
   `;

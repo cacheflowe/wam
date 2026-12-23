@@ -75,7 +75,7 @@ function injectDrawerCSS() {
       background: var(--wam-ui-accent-bg, #2a2060); border-color: var(--wam-ui-accent-border, #9b8dff); color: #fff; font-weight: 600;
     }
     wam-drawer .wam-drawer-body {
-      flex: 1 1 auto; overflow: auto; padding: 1rem;
+      flex: 1 1 auto; overflow: auto; scrollbar-gutter: stable; padding: 1rem;
     }
     wam-drawer[inline]:not([data-open]) { display: none; }
     wam-drawer[inline][data-open] {

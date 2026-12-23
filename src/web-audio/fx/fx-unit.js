@@ -1375,6 +1375,7 @@ export default class WebAudioFxUnit extends HTMLElement {
         cursor: pointer;
         white-space: nowrap;
         touch-action: manipulation;
+        box-shadow: none;
       }
       wam-fx-unit .wam-fx-pill::before {
         content: "";
@@ -1388,9 +1389,11 @@ export default class WebAudioFxUnit extends HTMLElement {
         background: var(--fx-accent, var(--wam-accent-default, #0f0));
         box-shadow: 0 0 4px var(--fx-accent, var(--wam-accent-default, #0f0));
       }
-      wam-fx-unit .wam-fx-pill:hover {
-        border-color: var(--wam-border-ctrl-hover, #556);
-        color: var(--wam-text-pill-hover, #cfd6e8);
+      @media (hover: hover) {
+        wam-fx-unit .wam-fx-pill:hover {
+          border-color: var(--wam-border-ctrl-hover, #556);
+          color: var(--wam-text-pill-hover, #cfd6e8);
+        }
       }
       wam-fx-unit .wam-fx-pill[data-open] {
         border-color: var(--fx-accent, var(--wam-accent-default, #0f0));
