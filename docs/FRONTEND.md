@@ -12,7 +12,7 @@ All UI is built with vanilla Web Components (`HTMLElement` subclasses). Light DO
 | `WebAudioSlider` | `<wam-slider>` | `slider.js` | Compact draggable + click-to-type pill control with linear/log scale and accent fill (shared base for `<wam-bpm>`); fires `slider-input` |
 | `WebAudioBpm` | `<wam-bpm>` | `bpm.js` | BPM-configured specialization of `<wam-slider>` (used in `<wam-transport>`, `<preset-lab>`, `<wam-visual-hud>`); fires `slider-input` |
 | `WebAudioStepSeq` | `<wam-step-seq>` | `step-seq.js` | 16/32/64-step pattern grid (one bar of 16 shown at a time, with bar tabs + Follow) with note select and accent toggles |
-| `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: oscilloscope → spectrogram waterfall → FFT bars |
+| `WebAudioWaveform` | `<wam-waveform>` | `waveform.js` | Click-to-cycle visualizer: FFT bars → oscilloscope → scrolling history → spectrogram waterfall |
 | `WebAudioInstrumentScope` | `<wam-instrument-scope>` | `instrument-scope.js` | Per-instrument visualization band in its own section after Seq (opt-in `static SCOPE = true`): pitch-locked Scope, scrolling Wave, spectrum + filter curve, envelope with note dots. See [Instrument Scope](#instrument-scope-instrument-scopejs) |
 | `WamVideoSurface` | `<wam-video-surface>` | `video-surface.js` | Canvas that draws a Video Slicer's current frame; bind with `surface.bind(instrument)`, move it anywhere, several can show one instrument. See [Video Slicer picture](#video-slicer-picture-video-surfacejs) |
 | `WebAudioFxUnit` | `<wam-fx-unit>` | `fx/fx-unit.js` | UI over an `FxChain` with collapsible FX stage pills + `All` toggle, per-stage undoable `Reset` buttons, a `Limit` normalization stage (`Limit` toggle + `Thresh dB` + `Gain dB`), and an optional `stages` allowlist (used by Transport Master FX to show only `eq`, `filter`, `delay`, `reverb`, `limiter`) |
@@ -368,9 +368,20 @@ Each track has **one** pattern length, set with the **Length** select in the Ste
 ## Waveform Visualizer
 
 `<wam-waveform>` connects to an `AnalyserNode` and renders via `<canvas>`. Click to cycle modes:
-1. **Oscilloscope** — time-domain waveform
-2. **Spectrogram waterfall** — scrolling frequency content over time
-3. **FFT bars** — frequency magnitude bars
+1. **FFT bars** (`bars`, default) — frequency magnitude bars
+2. **Oscilloscope** (`waveform`) — time-domain waveform
+3. **History** (`history`) — scrolling waveform of the last 6 s
+4. **Spectrogram waterfall** (`spectrogram`) — scrolling frequency content over time
+
+**History** shares its drawing with the instrument scope's Wave view ([ui/scope-views/rolling-wave.js](../src/web-audio/ui/scope-views/rolling-wave.js) over `RollingPeaks`). It reads the analyser and redraws only when a new pixel column is due (about 20 times a second on the transport strip, not 60). Track strips scale to their own peak.
+
+On the **transport** (`init(…, { master: { reduction } })`) it shows the mix against the ceiling, at a fixed scale:
+- The top and bottom lines are 0 dBFS. Peaks are dimmed; the solid body is the average (RMS), so a squashed mix looks like a solid block.
+- Columns turn amber when the limiter pulls down more than 1 dB, red past 4 dB or when the signal reaches 0 dBFS (limiter off).
+- The number is the average level over the last 3 s in dB RMS, skipping silence: blue below −20 (quiet), green, red above −9 (hot). These are rules of thumb for loud electronic music, set in `rolling-wave.js`; it is not LUFS.
+- The analyser mixes stereo down to mono, so a peak in only one channel reads low.
+
+The transport remembers its mode per device (`storageKey`, `wam_master_viz`). Tests: [tests/waveform-history.test.js](../tests/waveform-history.test.js).
 
 ## Rendering performance: don't work while unseen
 

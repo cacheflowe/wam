@@ -15,8 +15,8 @@ import {
   noteAges,
   peakAbs,
   risingZeroCrossing,
-  RollingPeaks,
 } from "./scope-math.js";
+import { advanceRoll, drawRoll } from "./rolling-wave.js";
 import { biquadResponseDb } from "../../fx/fx-eq.js";
 import { levelAt } from "../../global/instrument-shapes.js";
 
@@ -117,33 +117,13 @@ export const waveView = {
     hline(g, mid, w);
     const buf = src.timeData();
     if (!buf) return;
-    const sr = src.ctx.sampleRate;
     // The analyser holds the latest audio at ctx.currentTime (not latency-adjusted),
     // so the strip and the note ticks both use the raw clock.
     const now = src.ctx.currentTime;
     const windowS = waveWindowS(src);
     const cols = Math.max(1, Math.floor(w));
-    const memo = src.memo;
-    let roll = memo.roll;
-    if (!roll || roll.cols !== cols || memo.rollWindow !== windowS) {
-      roll = memo.roll = new RollingPeaks(cols, (windowS * sr) / cols);
-      memo.rollWindow = windowS;
-      memo.rollT = now;
-    }
-    const fresh = Math.max(0, Math.round((now - memo.rollT) * sr));
-    memo.rollT = now;
-    if (fresh > buf.length) roll.pushGap(fresh - buf.length); // a gap longer than the analyser window
-    roll.push(buf, buf.length - Math.min(fresh, buf.length), buf.length);
-
-    const scale = (h * 0.45) / Math.max(roll.peak(), 0.05);
-    g.fillStyle = src.color;
-    g.beginPath();
-    for (let i = 0; i < cols; i++) {
-      const [lo, hi] = roll.column(i);
-      const top = mid - hi * scale;
-      g.rect(i, top, 1, Math.max(1, mid - lo * scale - top));
-    }
-    g.fill();
+    const roll = advanceRoll(src.memo, buf, { now, sampleRate: src.ctx.sampleRate, cols, windowS });
+    drawRoll(g, roll, h, (h * 0.45) / Math.max(roll.peak(), 0.05), src.color);
 
     // Note starts inside the window, newest at the right edge.
     g.fillStyle = DIM;

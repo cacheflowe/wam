@@ -118,6 +118,8 @@ export function noteAges(notes, now, maxAge, max = 4) {
  * sample editor's overview. Columns live in a ring; `column(i)` reads them
  * oldest (0) → newest (cols − 1). Feed it only the samples that are new since
  * the last call (`push`), or zeros for audio it never saw (`pushGap`).
+ * Each column also keeps its mean square (`power`) and the value `mark` had
+ * when it filled (`marks`: anything to remember per column, e.g. gain reduction).
  */
 export class RollingPeaks {
   constructor(cols, perCol) {
@@ -125,19 +127,29 @@ export class RollingPeaks {
     this.perCol = Math.max(1, perCol);
     this.min = new Float32Array(this.cols);
     this.max = new Float32Array(this.cols);
+    this.power = new Float32Array(this.cols);
+    this.marks = new Float32Array(this.cols);
+    this.mark = 0;
+    this.count = 0; // columns written so far (changes = something new to draw)
     this.head = 0; // next column to write
     this._n = 0; // samples in the column being filled
     this._lo = 0;
     this._hi = 0;
+    this._sq = 0;
   }
 
   _sample(v) {
     if (this._n === 0) this._lo = this._hi = v;
     else if (v < this._lo) this._lo = v;
     else if (v > this._hi) this._hi = v;
+    this._sq += v * v;
     if (++this._n >= this.perCol) {
       this.min[this.head] = this._lo;
       this.max[this.head] = this._hi;
+      this.power[this.head] = this._sq / this._n;
+      this.marks[this.head] = this.mark;
+      this.count++;
+      this._sq = 0;
       this.head = (this.head + 1) % this.cols;
       this._n = 0;
     }

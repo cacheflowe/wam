@@ -1,9 +1,12 @@
 /**
  * WebAudioWaveform — audio visualizer web component.
  *
- * Three display modes, cycled by clicking:
+ * Four display modes, cycled by clicking:
  *   - "bars"        — responsive FFT EQ bar graph (default)
  *   - "waveform"    — oscilloscope-style time-domain display
+ *   - "history"     — scrolling waveform of the last few seconds. With the
+ *                     `master` option it's drawn against the 0 dBFS ceiling,
+ *                     colored where the limiter works, with an average level
  *   - "spectrogram" — scrolling frequency waterfall
  *
  * Reads data from an AnalyserNode and draws to a canvas at ~60fps via
@@ -18,6 +21,19 @@
  *   vis.init(analyser, "#0f0", { mode: "bars" });        // start as EQ bars
  *   vis.mode = "spectrogram";                            // toggle at runtime
  */
+import { advanceRoll, drawRoll, levelVerdict, recentLevelDb, rollDue } from "./scope-views/rolling-wave.js";
+
+/** Analyser window per mode; "history" needs enough to cover the time between reads. */
+const FFT_SIZES = { spectrogram: 2048, history: 4096 };
+const fftSizeFor = (mode) => FFT_SIZES[mode] ?? 512;
+const HISTORY_S = 6;
+const LEVEL_COLORS = { quiet: "#7fb2ff", good: "#8ef5a2", hot: "#ff8a8d" };
+const LEVEL_TEXT = {
+  quiet: "quiet: there's room to turn up",
+  good: "healthy",
+  hot: "hot: little dynamics left, ease off the volume or limiter drive",
+};
+
 export default class WebAudioWaveform extends HTMLElement {
   static #cssInjected = false;
   static _active = new Set();
@@ -91,6 +107,10 @@ export default class WebAudioWaveform extends HTMLElement {
     this._inViewport = true;
     this._silentFrames = 0;
     this._idleDrawn = false;
+    this._floatData = null;
+    this._memo = {}; // scrolling history (scope-views/rolling-wave.js)
+    this._master = null;
+    this._storageKey = null;
   }
 
   get _raf() {
@@ -126,13 +146,20 @@ export default class WebAudioWaveform extends HTMLElement {
 
   _onResize() {
     if (!this._canvas) return;
-    this._canvas.width = this.clientWidth;
-    this._canvas.height = this.clientHeight;
+    this._fitCanvas();
     this._silentFrames = 0;
     this._idleDrawn = false;
   }
 
-  static MODES = ["bars", "waveform", "spectrogram"];
+  /** Match the canvas to the element. History draws sharp on dense screens; the other modes use CSS pixels. */
+  _fitCanvas() {
+    if (!this._canvas || this._fixed) return;
+    this._dpr = this._mode === "history" ? Math.min(2, globalThis.devicePixelRatio || 1) : 1;
+    this._canvas.width = Math.round(this.clientWidth * this._dpr);
+    this._canvas.height = Math.round(this.clientHeight * this._dpr);
+  }
+
+  static MODES = ["bars", "waveform", "history", "spectrogram"];
 
   static barCountForWidth(w) {
     return Number(w) >= 260 ? 64 : 32;
@@ -141,19 +168,22 @@ export default class WebAudioWaveform extends HTMLElement {
   _onClick = () => {
     const modes = WebAudioWaveform.MODES;
     this.mode = modes[(modes.indexOf(this._mode) + 1) % modes.length];
+    if (this._storageKey) {
+      try {
+        localStorage.setItem(this._storageKey, this._mode);
+      } catch {}
+    }
   };
 
-  /** @param {"bars"|"waveform"|"spectrogram"} m */
+  /** @param {"bars"|"waveform"|"history"|"spectrogram"} m */
   set mode(m) {
     if (m === this._mode) return;
     this._mode = m;
     this._silentFrames = 0;
     this._idleDrawn = false;
-    if (this._analyser) {
-      this._analyser.fftSize = m === "spectrogram" ? 2048 : 512;
-      this._data = new Uint8Array(this._analyser.frequencyBinCount);
-      this._freqData = new Uint8Array(this._analyser.frequencyBinCount);
-    }
+    if (this._master) this.title = "";
+    if (this._analyser) this._allocBuffers();
+    this._fitCanvas();
     // Clear canvas to avoid stale visuals
     if (this._ctx2d && this._canvas) {
       this._ctx2d.clearRect(0, 0, this._canvas.width, this._canvas.height);
@@ -172,6 +202,9 @@ export default class WebAudioWaveform extends HTMLElement {
    * @param {boolean} [options.fixed]   Fix canvas at a small resolution; CSS controls display size.
    *   When true the ResizeObserver is disconnected so canvas pixel dimensions never change.
    *   Keeps per-frame drawing work constant regardless of how CSS stretches the element.
+   * @param {string}  [options.storageKey]  Remember the clicked mode in localStorage under this key.
+   * @param {{ reduction?: () => number }} [options.master]  This is the master output: "history" shows
+   *   it against the 0 dBFS ceiling. `reduction` = the limiter's current gain reduction in dB (≤ 0).
    * @param {number}  [options.fixedWidth=128]
    * @param {number}  [options.fixedHeight=36]
    */
@@ -180,6 +213,14 @@ export default class WebAudioWaveform extends HTMLElement {
     this._color = color;
     this._colorRGB = WebAudioWaveform._parseColor(color);
     this._mode = options.mode ?? "bars";
+    this._master = options.master ?? null;
+    this._storageKey = options.storageKey ?? null;
+    if (this._storageKey) {
+      try {
+        const saved = localStorage.getItem(this._storageKey);
+        if (WebAudioWaveform.MODES.includes(saved)) this._mode = saved;
+      } catch {}
+    }
 
     this._fixed = !!options.fixed;
     if (options.fixed && this._canvas) {
@@ -188,12 +229,18 @@ export default class WebAudioWaveform extends HTMLElement {
       this._canvas.height = options.fixedHeight ?? 36;
     }
 
-    this._analyser.fftSize = this._mode === "spectrogram" ? 2048 : 512;
-    this._data = new Uint8Array(this._analyser.frequencyBinCount);
-    this._freqData = new Uint8Array(this._analyser.frequencyBinCount);
-    this._silentFrames = 0;
-    this._idleDrawn = false;
+    this._allocBuffers();
+    this._fitCanvas();
     this._startLoop();
+  }
+
+  _allocBuffers() {
+    const an = this._analyser;
+    an.fftSize = fftSizeFor(this._mode);
+    this._data = new Uint8Array(an.frequencyBinCount);
+    this._freqData = new Uint8Array(an.frequencyBinCount);
+    this._floatData = this._mode === "history" ? new Float32Array(an.fftSize) : null;
+    this._memo = {};
   }
 
   _startLoop() {
@@ -206,6 +253,7 @@ export default class WebAudioWaveform extends HTMLElement {
   _draw() {
     if (this._mode === "spectrogram") this._drawSpectrogram();
     else if (this._mode === "bars") this._drawBars();
+    else if (this._mode === "history") this._drawHistory();
     else this._drawWaveform();
   }
 
@@ -244,6 +292,76 @@ export default class WebAudioWaveform extends HTMLElement {
       i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
     ctx.stroke();
+  }
+
+  /**
+   * Scrolling waveform. Reads the analyser only when a new column is due (a
+   * 130 px strip needs ~20 reads a second, not 60) and redraws only then.
+   */
+  _drawHistory() {
+    const an = this._analyser;
+    if (!an?.getFloatTimeDomainData || !this._canvas) return;
+    const dpr = this._dpr || 1;
+    const w = this._canvas.width / dpr;
+    const h = this._canvas.height / dpr;
+    if (w < 1 || h < 1) return;
+    const at = { now: an.context?.currentTime ?? 0, sampleRate: an.context?.sampleRate ?? 48000, cols: Math.floor(w), windowS: HISTORY_S };
+    const memo = this._memo;
+    const buf = this._floatData;
+    if (!rollDue(memo, buf.length, at)) return;
+    an.getFloatTimeDomainData(buf);
+    if (memo.roll) memo.roll.mark = this._master?.reduction?.() ?? 0;
+    const before = memo.roll?.count;
+    const roll = advanceRoll(memo, buf, at);
+    if (roll.count === before) return;
+
+    // Idle only once the last sound has scrolled out of view.
+    const peak = roll.peak();
+    if (peak < 1e-4) {
+      this._silentFrames++;
+      if (this._idleDrawn) return;
+      this._idleDrawn = true;
+    } else {
+      this._silentFrames = 0;
+      this._idleDrawn = false;
+    }
+
+    const g = this._ctx2d ?? (this._ctx2d = this._canvas.getContext("2d"));
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (!this._master) {
+      drawRoll(g, roll, h, (h * 0.47) / Math.max(peak, 0.05), this._color);
+    } else {
+      const full = h / 2 - 1; // 0 dBFS sits 1px inside the edges
+      g.fillStyle = "rgba(255,255,255,0.28)";
+      g.fillRect(0, 0, w, 1);
+      g.fillRect(0, h - 1, w, 1);
+      drawRoll(g, roll, h, full, this._color, { master: true });
+      this._drawLevel(g, roll, w, h);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); // the other modes draw in canvas pixels
+  }
+
+  /** Average level of the last few seconds, colored by whether it's quiet, healthy or hot. */
+  _drawLevel(g, roll, w, h) {
+    const db = recentLevelDb(roll, 3 / HISTORY_S);
+    if (db == null) {
+      if (this.title) this.title = "";
+      return;
+    }
+    const verdict = levelVerdict(db);
+    const text = String(Math.round(db)).replace("-", "\u2212");
+    g.font = "600 10px ui-monospace, monospace";
+    g.textAlign = "right";
+    g.textBaseline = "middle";
+    const tw = g.measureText?.(text)?.width ?? text.length * 6;
+    g.fillStyle = "rgba(0,0,0,0.65)";
+    g.fillRect(w - tw - 5, h / 2 - 6, tw + 5, 12);
+    g.fillStyle = LEVEL_COLORS[verdict];
+    g.fillText(text, w - 2, h / 2 + 0.5);
+    const title = `Master average ${text} dB (last 3 s): ${LEVEL_TEXT[verdict]}. The edges are the 0 dB ceiling; amber / red = the limiter is pulling peaks down (or clipping, if it's off).`;
+    if (title !== this.title) this.title = title;
   }
 
   _drawSpectrogram() {

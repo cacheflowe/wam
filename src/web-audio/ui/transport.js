@@ -396,7 +396,10 @@ export class WebAudioTransportControls extends HTMLElement {
     this._meterAnalyser = meterAnalyser;
     this._meter?.setAnalyser(meterAnalyser);
 
-    waveform.init(analyser, color);
+    waveform.init(analyser, color, {
+      storageKey: "wam_master_viz",
+      master: { reduction: () => (this._limiter?.enabled ? this._limiter.reduction : 0) },
+    });
 
     // Recorder — taps the post-FX output
     this._recorderEl.init(ctx);
