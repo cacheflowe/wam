@@ -22,7 +22,7 @@ let _clip = null;
 /** Note kind of a sequencer from its note options ([[label, midi], ...]). */
 export function noteKind(noteOptions) {
   if (!noteOptions?.length) return "none";
-  return noteOptions.every(([lbl]) => /^S\d+$/i.test(lbl)) ? "slices" : "pitched";
+  return noteOptions.every(([lbl]) => /^[SC]\d+$/i.test(lbl)) ? "slices" : "pitched";
 }
 
 /**

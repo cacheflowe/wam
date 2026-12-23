@@ -10,6 +10,7 @@
 import { createCtrl, createSection } from "../controls-factory.js";
 import "../slider.js";
 import "../piano-roll.js";
+import { snapMidiToScaleOpts } from "../step-seq.js";
 import { Events } from "../../global/events.js";
 import { roleHasNotes } from "../../global/pattern-gen.js";
 import { adaptSteps, copyPattern, getClip, noteKind } from "../../global/pattern-clipboard.js";
@@ -427,7 +428,7 @@ export class SequencerPanel {
     });
     this.seq.addEventListener("note-options-change", (e) => {
       const opts = e.detail?.noteOptions;
-      const isSlice = Array.isArray(opts) && opts.length > 0 && opts.every(([lbl]) => /^S\d+$/i.test(lbl));
+      const isSlice = Array.isArray(opts) && opts.length > 0 && opts.every(([lbl]) => /^[SC]\d+$/i.test(lbl));
       if (!isSlice && e.detail?.visible && opts?.length) {
         this.syncPatternEdit();
         if (this._host._instrument) {
@@ -441,7 +442,7 @@ export class SequencerPanel {
           for (const s of steps) {
             const cur = Number(s.note);
             const prev = s.note != null && Number.isFinite(cur) ? cur : vals[0];
-            s.note = vals.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), vals[0]);
+            s.note = snapMidiToScaleOpts(prev, vals);
           }
         }
       }
@@ -481,6 +482,7 @@ export class SequencerPanel {
           instrument: this._host?._instrument ?? null,
           fxChain: () => this._host?._fxUnit?.chain ?? null,
           onAudition: (midi) => this._host?.playNote?.(midi, { velocity: 0.85, snapToScale: false }),
+          onTranspose: (semitones) => this.transposeActivePattern(semitones),
         });
         this.pianoRoll = roll;
       } else {
@@ -1288,6 +1290,46 @@ export class SequencerPanel {
       label: `${this._trackPrefix()}Shift Pat ${activeName} ${delta < 0 ? "\u2190" : "\u2192"}`,
       display: delta < 0 ? "Shifted \u2190" : "Shifted \u2192",
       beforeDisplay: "Previous order",
+      undo: () => this._restorePatternState(activeName, before),
+      redo: () => this._restorePatternState(activeName, after),
+      valid: () => !!(this.seq?.isConnected && this.patterns?.[activeName] && this._restoreEpoch === epoch),
+    });
+  }
+
+  transposeActivePattern(semitones = 0) {
+    const activeName = this.editedPatternName();
+    const steps = activeName ? this.patterns?.[activeName]?.steps : null;
+    const delta = Math.round(Number(semitones) || 0);
+    if (!steps?.length || delta === 0) return;
+    let changed = false;
+    const nextSteps = steps.map((s) => {
+      const copy = s.locks ? { ...s, locks: { ...s.locks } } : { ...s };
+      if (copy.active && Number.isFinite(Number(copy.note))) {
+        const clamped = Math.max(12, Math.min(108, Math.round(Number(copy.note)) + delta));
+        if (clamped !== copy.note) {
+          copy.note = clamped;
+          changed = true;
+        }
+      }
+      return copy;
+    });
+    if (!changed) return;
+    const before = this._snapshotPattern(activeName);
+    const epoch = this._restoreEpoch;
+    this.patterns[activeName].steps = nextSteps;
+    if (this.seq) this.seq.steps = this._cloneSteps(nextSteps);
+    this._host._instrument.steps = this._cloneSteps(nextSteps);
+    this._host.__evolver?.userEdited(activeName);
+    this.refreshMiniStrip(activeName);
+    this._refreshEvolveButtons();
+    this._host._emitChange();
+    const after = this._snapshotPattern(activeName);
+    const dirLabel = delta > 0 ? `+${delta} st` : `${delta} st`;
+    recordAction({
+      scope: this,
+      label: `${this._trackPrefix()}Transpose Pat ${activeName} ${dirLabel}`,
+      display: dirLabel,
+      beforeDisplay: "Previous pitch",
       undo: () => this._restorePatternState(activeName, before),
       redo: () => this._restorePatternState(activeName, after),
       valid: () => !!(this.seq?.isConnected && this.patterns?.[activeName] && this._restoreEpoch === epoch),

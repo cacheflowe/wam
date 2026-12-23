@@ -22,9 +22,78 @@ export function injectPianoRollCSS() {
       font-size: 0.74rem;
       color: var(--wam-text-primary, #c8d0e0);
       user-select: none;
+      outline: none;
+    }
+    wam-piano-roll:focus-visible {
+      outline: 1px solid color-mix(in srgb, var(--seq-color, #4f8) 55%, transparent);
+      outline-offset: 2px;
+      border-radius: 4px;
     }
     wam-piano-roll[hidden] {
       display: none !important;
+    }
+    wam-piano-roll[data-resizing],
+    wam-piano-roll[data-resizing] * {
+      cursor: ew-resize !important;
+    }
+    .wam-pr-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      margin-bottom: 4px;
+      padding: 3px 6px;
+      background: var(--wam-bg-panel, #141824);
+      border: 1px solid var(--wam-border-panel, #2b3040);
+      border-radius: 4px;
+    }
+    .wam-pr-toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .wam-pr-toolbar-btn {
+      all: unset;
+      position: relative;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--wam-radius-ctrl, 3px);
+      border: 1px solid var(--wam-border-ctrl, #2c3345);
+      background: var(--wam-bg-ctrl, #1a1f2e);
+      color: var(--wam-text-secondary, #aeb7cb);
+      font-family: var(--wam-font-mono, monospace);
+      font-size: 0.64rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .wam-pr-toolbar-btn:hover:not(:disabled) {
+      border-color: var(--wam-border-ctrl-hover, #4b556e);
+      color: #fff;
+      background: var(--wam-bg-hover, #232a3d);
+    }
+    .wam-pr-toolbar-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .wam-pr-toolbar-btn[data-active] {
+      background: color-mix(in srgb, var(--seq-color, #4f8) 22%, var(--wam-bg-ctrl, #1a1f2e));
+      border-color: color-mix(in srgb, var(--seq-color, #4f8) 65%, var(--wam-border-ctrl, #2c3345));
+      color: var(--seq-color, #4f8);
+      font-weight: 700;
+    }
+    .wam-pr-toolbar-btn[hidden] {
+      display: none !important;
+    }
+    .wam-pr-range-lbl {
+      min-width: 48px;
+      text-align: center;
+      font-size: 0.64rem;
+      color: var(--wam-text-muted, #8892a8);
+      padding: 0 2px;
     }
     .wam-pr-scroll {
       overflow: auto;
@@ -76,6 +145,11 @@ export function injectPianoRollCSS() {
     .wam-pr-step-head[data-bar-start] {
       box-shadow: inset 2px 0 0 color-mix(in srgb, var(--seq-color, #4f8) 38%, transparent);
     }
+    .wam-pr-step-head[data-col-hover]:not([data-selected]) {
+      color: #fff;
+      background: color-mix(in srgb, var(--seq-color, #4f8) 20%, var(--wam-bg-elevated, #1a2030));
+      box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--seq-color, #4f8) 70%, transparent);
+    }
     .wam-pr-step-head[data-selected] {
       color: var(--wam-accent-contrast, #111);
       background: var(--seq-color, #e6c229);
@@ -105,9 +179,18 @@ export function injectPianoRollCSS() {
       background: var(--wam-bg-well, #10131c);
       color: var(--wam-text-muted, #7c859a);
     }
+    .wam-pr-row-lbl[data-octave-c] {
+      color: var(--wam-text-primary, #e4eaf6);
+      font-weight: 700;
+      border-bottom: 1px solid color-mix(in srgb, var(--wam-border-ctrl-hover, #4b556e) 70%, transparent);
+    }
+    .wam-pr-row-lbl[data-off-scale] {
+      opacity: 0.58;
+    }
     .wam-pr-row-lbl[data-row-hover] {
       color: #fff;
       font-weight: 700;
+      opacity: 1;
       background: color-mix(in srgb, var(--seq-color, #4f8) 22%, var(--wam-bg-elevated, #1a2030));
       box-shadow: inset -2px 0 0 var(--seq-color, #4f8);
     }
@@ -126,6 +209,7 @@ export function injectPianoRollCSS() {
       font-size: 0.62rem;
       line-height: 1;
       color: var(--wam-accent-contrast, #0b0e14);
+      box-sizing: border-box;
     }
     .wam-pr-cell[data-sharp] {
       background: var(--wam-bg-well, #10131b);
@@ -136,13 +220,22 @@ export function injectPianoRollCSS() {
     .wam-pr-cell[data-sharp][data-beat] {
       background: var(--wam-bg-surface, #121620);
     }
+    .wam-pr-cell[data-off-scale] {
+      background: color-mix(in srgb, var(--wam-bg-well, #0c0f16) 82%, #000);
+    }
+    .wam-pr-cell[data-off-scale][data-beat] {
+      background: color-mix(in srgb, var(--wam-bg-panel, #131722) 82%, #000);
+    }
+    .wam-pr-cell[data-octave-c] {
+      border-bottom: 1px solid color-mix(in srgb, var(--wam-border-ctrl-hover, #4b556e) 55%, transparent);
+    }
     .wam-pr-cell[data-row-hover] {
       background: color-mix(in srgb, var(--seq-color, #4f8) 12%, var(--wam-bg-elevated, #1a2030));
     }
     .wam-pr-cell[data-row-hover][data-beat] {
       background: color-mix(in srgb, var(--seq-color, #4f8) 16%, var(--wam-bg-elevated, #1a2030));
     }
-    .wam-pr-cell:hover:not([data-active]) {
+    .wam-pr-cell:hover:not([data-active]):not([data-tail]) {
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seq-color, #4f8) 65%, transparent);
     }
     .wam-pr-cell[data-bar-start] {
@@ -162,6 +255,10 @@ export function injectPianoRollCSS() {
       border-radius: 2px;
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
     }
+    .wam-pr-cell[data-active][data-has-tail] {
+      border-radius: 2px 0 0 2px;
+      box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+    }
     .wam-pr-cell[data-active][data-accent] {
       box-shadow: inset 0 0 0 2px #fff;
     }
@@ -172,14 +269,35 @@ export function injectPianoRollCSS() {
       border-bottom-color: #6cb6ff;
     }
     .wam-pr-cell[data-tail] {
-      background: color-mix(in srgb, var(--seq-color, #4f8) 42%, var(--wam-bg-panel, #141824)) !important;
+      background: color-mix(in srgb, var(--seq-color, #4f8) 46%, var(--wam-bg-panel, #141824)) !important;
+      border-radius: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .wam-pr-cell[data-tail][data-tail-end] {
       border-radius: 0 2px 2px 0;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset -1px 0 0 rgba(255, 255, 255, 0.28);
     }
     .wam-pr-badge {
       pointer-events: none;
       font-size: 0.6rem;
       letter-spacing: -0.04em;
+    }
+    .wam-pr-resize {
+      display: none;
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 6px;
+      cursor: ew-resize;
+      z-index: 1;
+    }
+    .wam-pr-cell[data-note-end] > .wam-pr-resize {
+      display: block;
+    }
+    .wam-pr-cell[data-note-end]:hover > .wam-pr-resize,
+    .wam-pr-resize:hover {
+      background: linear-gradient(to right, transparent 0%, rgba(255, 255, 255, 0.55) 100%);
     }
     .wam-pr-props {
       display: flex;
@@ -293,6 +411,7 @@ export function injectPianoRollCSS() {
     }
     .wam-pr-locks-clear {
       all: unset;
+      position: relative;
       cursor: pointer;
       padding: 1px 6px;
       border-radius: 3px;
@@ -367,6 +486,7 @@ export function injectPianoRollCSS() {
     }
     .wam-pr-lock-rm {
       all: unset;
+      position: relative;
       cursor: pointer;
       color: #8892a8;
       padding: 0 3px;

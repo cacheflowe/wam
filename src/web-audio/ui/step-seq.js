@@ -43,8 +43,9 @@ import { icon } from "./icons.js";
 const BAR_STEPS = 16;
 
 function formatCustomNoteLabel(midi, noteOptions) {
-  if (noteOptions.length > 0 && noteOptions.every(([lbl]) => /^S\d+$/i.test(lbl))) {
-    return `S${Math.max(1, Math.round(midi) - 47)}`;
+  if (noteOptions.length > 0 && noteOptions.every(([lbl]) => /^[SC]\d+$/i.test(lbl))) {
+    const prefix = noteOptions[0][0][0].toUpperCase() === "C" ? "C" : "S";
+    return `${prefix}${Math.max(1, Math.round(midi) - 47)}`;
   }
   const rounded = Math.round(midi);
   const name = NOTE_NAMES[((rounded % 12) + 12) % 12];
@@ -64,6 +65,47 @@ function cleanLocks(locks) {
     if (v != null) out[k] = v;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Snap a MIDI note to scale options while preserving extended octaves outside
+ * the default `[minVal, maxVal]` range (clamped to `[12, 108]`).
+ *
+ * @param {number} prev
+ * @param {number[]} vals
+ * @returns {number}
+ */
+export function snapMidiToScaleOpts(prev, vals) {
+  if (!vals?.length) return prev;
+  if (!Number.isFinite(prev)) return vals[0];
+  let minVal = vals[0];
+  let maxVal = vals[0];
+  for (let i = 1; i < vals.length; i++) {
+    if (vals[i] < minVal) minVal = vals[i];
+    if (vals[i] > maxVal) maxVal = vals[i];
+  }
+  if (prev >= minVal && prev <= maxVal) {
+    return vals.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), vals[0]);
+  }
+  const pcs = new Set(vals.map((m) => ((Math.round(m) % 12) + 12) % 12));
+  const target = Math.max(12, Math.min(108, Math.round(prev)));
+  let best = target;
+  let bestDist = Infinity;
+  for (let d = 0; d <= 12; d++) {
+    const candidates = d === 0 ? [target] : [target - d, target + d];
+    for (const m of candidates) {
+      if (m < 12 || m > 108) continue;
+      if (pcs.has(((m % 12) + 12) % 12)) {
+        const dist = Math.abs(m - target);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = m;
+        }
+      }
+    }
+    if (bestDist < Infinity) return best;
+  }
+  return vals.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), vals[0]);
 }
 
 function cloneStepObj(s, { accent = false, probability = false, ratchet = false, conditions = false } = {}) {
@@ -556,9 +598,10 @@ export default class WebAudioStepSeq extends HTMLElement {
         opt.textContent = name;
         sel.appendChild(opt);
       });
-      const nearest = vals.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), vals[0]);
-      sel.value = nearest;
+      const nearest = snapMidiToScaleOpts(prev, vals);
       this._steps[i].note = nearest;
+      if (this._noteOptions.some(([, m]) => m === nearest)) sel.value = String(nearest);
+      else this._syncNoteSelect(sel, this._steps[i], i);
     });
     this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
     this.dispatchEvent(new CustomEvent("note-options-change", { bubbles: true, detail: { noteOptions: opts, visible: true } }));

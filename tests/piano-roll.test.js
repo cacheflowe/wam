@@ -497,5 +497,377 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
     // Leaving the grid clears all row hover highlights
     grid.dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }));
     expect(roll.querySelectorAll("[data-row-hover]")).toHaveLength(0);
+    expect(roll.querySelectorAll("[data-col-hover]")).toHaveLength(0);
+  });
+
+  it("draws note lengths by horizontal drag, shrinks back, coalesces Undo, and switches to paint on diagonal drag", () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      flushGestures();
+      undoHistory.clear();
+
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl._seqPanel.pianoRoll;
+      const [label, noteA] = roll._rows[4];
+      const [, noteB] = roll._rows[6];
+      const cell = (n, s) => roll.querySelector(`.wam-pr-cell[data-pr-note="${n}"][data-pr-step="${s}"]`);
+
+      // Drag from step 2 -> step 5 on same row -> creates length 4 note
+      cell(noteA, 2).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      cell(noteA, 3).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      cell(noteA, 5).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      expect(ctrl.sequencer.steps[2].active).toBe(true);
+      expect(ctrl.sequencer.steps[2].length).toBe(4);
+      expect(cell(noteA, 2).hasAttribute("data-has-tail")).toBe(true);
+      expect(cell(noteA, 3).hasAttribute("data-tail")).toBe(true);
+      expect(cell(noteA, 5).hasAttribute("data-tail-end")).toBe(true);
+      expect(cell(noteA, 5).hasAttribute("data-note-end")).toBe(true);
+      expect(roll.hasAttribute("data-resizing")).toBe(true);
+
+      // Drag back to step 4 -> shrinks length to 3
+      cell(noteA, 4).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      flushGestures();
+      expect(ctrl.sequencer.steps[2].length).toBe(3);
+      expect(roll.hasAttribute("data-resizing")).toBe(false);
+      expect(cell(noteA, 4).hasAttribute("data-tail-end")).toBe(true);
+      expect(cell(noteA, 5).hasAttribute("data-tail")).toBe(false);
+
+      // Single Undo reverts the entire drawn note back to inactive
+      expect(undoHistory.undo()).toBeTruthy();
+      expect(ctrl.sequencer.steps[2].active).toBe(false);
+
+      // Diagonal drag on a fresh empty cell switches to melody painting (no tail)
+      cell(noteA, 7).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      cell(noteB, 8).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      expect(ctrl.sequencer.steps[7].active).toBe(true);
+      expect(ctrl.sequencer.steps[7].note).toBe(noteA);
+      expect(ctrl.sequencer.steps[7].length).toBeUndefined();
+      expect(ctrl.sequencer.steps[8].active).toBe(true);
+      expect(ctrl.sequencer.steps[8].note).toBe(noteB);
+      expect(label).toBeTruthy();
+    } finally {
+      stopUndo();
+    }
+  });
+
+  it("resizes existing notes via .wam-pr-resize handle and tail cells without toggling them off", () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      const note = ctrl.sequencer.noteOptions[3][1];
+      ctrl.updateStep(1, { active: true, note, length: 1 });
+      flushGestures();
+      undoHistory.clear();
+
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl._seqPanel.pianoRoll;
+      const cell = (s) => roll.querySelector(`.wam-pr-cell[data-pr-note="${note}"][data-pr-step="${s}"]`);
+
+      // Grab resize handle on a 1-step note and drag to step 4 -> length 4 (still active!)
+      cell(1).querySelector("[data-pr-resize]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      cell(4).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      flushGestures();
+      expect(ctrl.sequencer.steps[1].active).toBe(true);
+      expect(ctrl.sequencer.steps[1].length).toBe(4);
+      expect(cell(4).dataset.prTailOwner).toBe("1");
+
+      // Clicking a tail cell trims its owner directly to that step (length 2)
+      cell(2).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      flushGestures();
+      expect(ctrl.sequencer.steps[1].active).toBe(true);
+      expect(ctrl.sequencer.steps[1].length).toBe(2);
+
+      // Dragging the tail's resize handle extends back to length 5
+      cell(2).querySelector("[data-pr-resize]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      cell(5).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      expect(ctrl.sequencer.steps[1].length).toBe(5);
+    } finally {
+      stopUndo();
+    }
+  });
+
+  it("expands octaves, toggles chromatic mode, transposes with Undo, and preserves extended octaves across scale changes", () => {
+    const stopUndo = startUndoRecording(document);
+    try {
+      const ctx = new AudioContext();
+      const mono = new WebAudioSynthMono(ctx);
+      const ctrl = document.createElement("wam-synth-mono-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+      ctrl.setScale(24, "Major"); // C Major
+      ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+      ctrl.updateStep(0, { active: true, note: 36 }); // C2
+      flushGestures();
+      undoHistory.clear();
+
+      ctrl.querySelector("[data-piano-roll-toggle]").click();
+      const roll = ctrl._seqPanel.pianoRoll;
+      const defaultRows = roll._rows.length;
+      expect(roll.querySelector("[data-pr-oct-reset]").hidden).toBe(true);
+      expect(roll.querySelectorAll('.wam-pr-row-lbl[data-octave-c]').length).toBeGreaterThan(0);
+
+      // Expand down and up by one octave
+      roll.querySelector("[data-pr-oct-down]").click();
+      roll.querySelector("[data-pr-oct-up]").click();
+      expect(roll._rows.length).toBeGreaterThan(defaultRows);
+      expect(roll.querySelector("[data-pr-oct-reset]").hidden).toBe(false);
+      expect(roll.querySelector('[data-pr-range-label]').textContent).toBe("C0\u2013C6");
+
+      // Note selector includes extended octave notes (e.g., C0 = 12)
+      const noteSel = roll.querySelector('[data-pr-prop="note"]');
+      expect([...noteSel.options].some((o) => Number(o.value) === 12)).toBe(true);
+
+      // Chromatic toggle adds dimmed off-scale rows
+      const scaleCount = roll._rows.length;
+      roll.querySelector("[data-pr-chromatic]").click();
+      expect(roll._rows.length).toBeGreaterThan(scaleCount);
+      expect(roll.querySelectorAll('.wam-pr-row-lbl[data-off-scale]').length).toBeGreaterThan(0);
+
+      // Reset returns to default range
+      roll.querySelector("[data-pr-oct-reset]").click();
+      expect(roll._octDown).toBe(0);
+      expect(roll._octUp).toBe(0);
+      expect(roll.querySelector("[data-pr-oct-reset]").hidden).toBe(true);
+
+      // Transpose +8va / -8va via toolbar is single-step undoable
+      roll.querySelector('[data-pr-transpose="12"]').click();
+      expect(ctrl.sequencer.steps[0].note).toBe(48);
+      expect(undoHistory.undo()).toBeTruthy();
+      expect(ctrl.sequencer.steps[0].note).toBe(36);
+
+      // Extended octave in-scale note (e.g., 84 = C6) keeps its octave when scale changes to D Major
+      ctrl.updateStep(0, { active: true, note: 84 });
+      ctrl.setScale(26, "Major"); // D Major (C6 snaps to B5/C#6, staying above 72)
+      const extendedNote = ctrl.sequencer.steps[0].note;
+      expect(extendedNote).toBeGreaterThan(72);
+    } finally {
+      stopUndo();
+    }
+  });
+
+  it("shows floating hover tooltips with note details, suppresses touch, highlights column header, and clears cleanly", () => {
+    const ctx = new AudioContext();
+    const acid = new WebAudioSynthAcid(ctx);
+    const ctrl = document.createElement("wam-synth-acid-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(acid, ctx, { title: "Acid", color: "#4f8" });
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    const note = ctrl.sequencer.noteOptions[3][1];
+    ctrl.updateStep(1, {
+      active: true,
+      note,
+      length: 3,
+      accent: true,
+      probability: 0.75,
+      ratchet: 2,
+      conditions: "1:2",
+      locks: { unisonDetune: 35, "fx:delayMix": 0.6 },
+    });
+
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+    const roll = ctrl._seqPanel.pianoRoll;
+    const grid = roll.querySelector(".wam-pr-grid");
+    const activeCell = roll.querySelector(`.wam-pr-cell[data-pr-note="${note}"][data-pr-step="1"]`);
+    const tailCell = roll.querySelector(`.wam-pr-cell[data-pr-note="${note}"][data-pr-step="3"]`);
+    const emptyCell = roll.querySelector(`.wam-pr-cell[data-pr-note="${note}"][data-pr-step="10"]`);
+    const rowLbl = roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${note}"]`);
+    const stepHead = roll.querySelector('.wam-pr-step-head[data-pr-step-head="1"]');
+
+    // Active note hover shows rich multi-line details + column header highlight
+    activeCell.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    const tip = document.body.querySelector("[data-wam-float-tip]");
+    expect(tip?.hidden).toBe(false);
+    expect(tip.textContent).toContain("Steps 2\u20134 (3 steps)");
+    expect(tip.textContent).toContain("Accent");
+    expect(tip.textContent).toContain("Prob 75%");
+    expect(tip.textContent).toContain("Ratchet 2\u00d7");
+    expect(tip.textContent).toContain("Cond 1:2");
+    expect(tip.textContent).toContain("Detune 35");
+    expect(tip.textContent).toContain("FX Delay Mix 60%");
+    expect(stepHead.hasAttribute("data-col-hover")).toBe(true);
+
+    // Tail cell shows its owning note's tooltip
+    tailCell.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toContain("Steps 2\u20134 (3 steps)");
+
+    // Row label & step head show concise tooltips (no native title attributes)
+    expect(rowLbl.hasAttribute("title")).toBe(false);
+    expect(stepHead.hasAttribute("title")).toBe(false);
+    rowLbl.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    expect(tip.textContent).toContain(`Audition ${rowLbl.textContent}`);
+    stepHead.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    expect(tip.textContent).toBe("Step 2 \u00b7 Click to inspect");
+
+    // Empty cell hides tooltip; touch suppresses tooltip
+    emptyCell.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    expect(tip.hidden).toBe(true);
+    activeCell.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }));
+    expect(tip.hidden).toBe(true);
+
+    // Leaving grid clears hover & tooltip
+    grid.dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }));
+    expect(roll.querySelectorAll("[data-col-hover]")).toHaveLength(0);
+    expect(tip.hidden).toBe(true);
+
+    // Toolbar controls above the grid use floating data-tip tooltips
+    const toolbar = roll.querySelector(".wam-pr-toolbar");
+    const toolbarTips = [
+      ["[data-pr-oct-down]", "Show one octave lower"],
+      ["[data-pr-oct-up]", "Show one octave higher"],
+      ["[data-pr-chromatic]", "Show all 12 chromatic notes (off-scale rows dimmed)"],
+      ['[data-pr-transpose="-12"]', "Transpose active notes down 1 octave"],
+      ['[data-pr-transpose="12"]', "Transpose active notes up 1 octave"],
+      ["[data-pr-range-label]", "Visible pitch range (C0\u2013C8)"],
+    ];
+    for (const [sel, expected] of toolbarTips) {
+      const el = toolbar.querySelector(sel);
+      expect(el.hasAttribute("data-tooltip")).toBe(false);
+      el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+      expect(tip.hidden).toBe(false);
+      expect(tip.textContent).toBe(expected);
+    }
+    toolbar.dispatchEvent(new PointerEvent("pointerleave", { bubbles: false }));
+    expect(tip.hidden).toBe(true);
+    const octDown = toolbar.querySelector("[data-pr-oct-down]");
+    octDown.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }));
+    expect(tip.hidden).toBe(true);
+    octDown.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    expect(tip.hidden).toBe(false);
+    octDown.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(tip.hidden).toBe(true);
+  });
+
+  it("supports piano-key drag auditioning and keyboard editing shortcuts", () => {
+    const ctx = new AudioContext();
+    const mono = new WebAudioSynthMono(ctx);
+    const ctrl = document.createElement("wam-synth-mono-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf" });
+    const auditionSpy = vi.spyOn(ctrl, "playNote");
+
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    const midiA = ctrl.sequencer.noteOptions[3][1];
+    ctrl.updateStep(2, { active: true, note: midiA, length: 1 });
+
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+    const roll = ctrl._seqPanel.pianoRoll;
+    const idxA = roll._rows.findIndex(([, m]) => m === midiA);
+    const midiHigher = roll._rows[idxA - 1][1];
+    const lblA = roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${midiA}"]`);
+    const lblHigher = roll.querySelector(`.wam-pr-row-lbl[data-pr-row-label="${midiHigher}"]`);
+
+    // Glissando audition across row labels
+    lblA.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    lblHigher.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    expect(auditionSpy).toHaveBeenNthCalledWith(1, midiA, { velocity: 0.85, snapToScale: false });
+    expect(auditionSpy).toHaveBeenNthCalledWith(2, midiHigher, { velocity: 0.85, snapToScale: false });
+
+    // Keyboard shortcuts: select step, extend length, pitch up/down, delete
+    roll.selectStep(1);
+    roll.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(roll.selectedStep).toBe(2);
+
+    roll.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
+    expect(ctrl.sequencer.steps[2].length).toBe(2);
+
+    roll.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", shiftKey: true, bubbles: true }));
+    expect(ctrl.sequencer.steps[2].length).toBeUndefined();
+
+    roll.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(ctrl.sequencer.steps[2].note).toBe(midiHigher);
+
+    roll.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    expect(ctrl.sequencer.steps[2].active).toBe(false);
+  });
+
+  it("isolates Ctrl/FX lock slider events, preserves drag continuity in place, opts lock selects out of scrub, and toggles bool locks cleanly", () => {
+    const ctx = new AudioContext();
+    const mono = new WebAudioSynthMono(ctx);
+    mono.detune = 0;
+    const ctrl = document.createElement("wam-synth-mono-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(mono, ctx, { title: "Mono", color: "#0cf", fx: { delayMix: 0.1 } });
+    const onSliderSpy = vi.spyOn(ctrl, "_onSliderInput");
+
+    const note = ctrl.sequencer.noteOptions[2][1];
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    ctrl.updateStep(0, { active: true, note });
+
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+    const roll = ctrl.querySelector("wam-piano-roll");
+    roll.selectStep(0);
+
+    const ctrlAdd = roll.querySelector('[data-pr-lock-add="ctrl"]');
+    const fxAdd = roll.querySelector('[data-pr-lock-add="fx"]');
+    expect(ctrlAdd.hasAttribute("data-no-scrub")).toBe(true);
+    expect(fxAdd.hasAttribute("data-no-scrub")).toBe(true);
+
+    ctrlAdd.value = "detune";
+    ctrlAdd.dispatchEvent(new Event("change", { bubbles: true }));
+    fxAdd.value = "fx:delayMix";
+    fxAdd.dispatchEvent(new Event("change", { bubbles: true }));
+
+    // Drag the Ctrl Lock slider across multiple moves without teardown or baseline leak
+    const detuneSlider = roll.querySelector('[data-pr-lock-input="detune"]');
+    const ptr = (type, opts) => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...opts });
+    detuneSlider.dispatchEvent(ptr("pointerdown", { clientX: 50, clientY: 100 }));
+    window.dispatchEvent(ptr("pointermove", { clientX: 50, clientY: 94 })); // past drag threshold
+    window.dispatchEvent(ptr("pointermove", { clientX: 50, clientY: 70 }));
+    const afterFirst = ctrl.sequencer.steps[0].locks.detune;
+    expect(detuneSlider.isConnected).toBe(true);
+    expect(roll.querySelector('[data-pr-lock-input="detune"]')).toBe(detuneSlider);
+    expect(afterFirst).toBeGreaterThan(0);
+
+    window.dispatchEvent(ptr("pointermove", { clientX: 50, clientY: 40 }));
+    const afterSecond = ctrl.sequencer.steps[0].locks.detune;
+    expect(afterSecond).toBeGreaterThan(afterFirst);
+    window.dispatchEvent(ptr("pointerup", { clientX: 50, clientY: 40 }));
+
+    expect(mono.detune).toBe(0); // baseline untouched!
+    expect(onSliderSpy).not.toHaveBeenCalled();
+
+    // Drag the FX Lock slider across multiple moves without teardown or baseline leak
+    const fxSlider = roll.querySelector('[data-pr-lock-input="fx:delayMix"]');
+    fxSlider.dispatchEvent(ptr("pointerdown", { clientX: 50, clientY: 100 }));
+    window.dispatchEvent(ptr("pointermove", { clientX: 50, clientY: 94 }));
+    window.dispatchEvent(ptr("pointermove", { clientX: 50, clientY: 50 }));
+    expect(fxSlider.isConnected).toBe(true);
+    expect(roll.querySelector('[data-pr-lock-input="fx:delayMix"]')).toBe(fxSlider);
+    expect(ctrl.sequencer.steps[0].locks["fx:delayMix"]).toBeGreaterThan(0.1);
+    window.dispatchEvent(ptr("pointerup", { clientX: 50, clientY: 50 }));
+
+    expect(ctrl._fxUnit.chain.delay.wet).toBeCloseTo(0.1, 4);
+    expect(onSliderSpy).not.toHaveBeenCalled();
+
+    // Bool lock toggles repeatedly in place without stale closure state
+    const boolDef = WebAudioSynthMono.PARAMS.find((d) => d.type === "bool" && d.lockable !== false && !d.global);
+    if (boolDef) {
+      ctrl.updateStep(0, { locks: { ...ctrl.sequencer.steps[0].locks, [boolDef.param]: false } });
+      const toggleBtn = roll.querySelector(`[data-pr-lock-input="${boolDef.param}"]`);
+      expect(toggleBtn).toBeTruthy();
+      toggleBtn.click();
+      expect(ctrl.sequencer.steps[0].locks[boolDef.param]).toBe(true);
+      expect(roll.querySelector(`[data-pr-lock-input="${boolDef.param}"]`)).toBe(toggleBtn);
+      toggleBtn.click();
+      expect(ctrl.sequencer.steps[0].locks[boolDef.param]).toBe(false);
+    }
   });
 });
