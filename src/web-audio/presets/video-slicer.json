@@ -5,6 +5,7 @@
       "name": "Default",
       "tags": ["video", "chop"],
       "params": {
+        "endMode": "pause",
         "attack": 0.002,
         "release": 0.012,
         "pitch": 0,
@@ -18,6 +19,7 @@
       "tags": ["video", "tight"],
       "params": {
         "gate": 0.5,
+        "endMode": "pause",
         "attack": 0.001,
         "release": 0.008,
         "pitch": 0,
@@ -30,6 +32,7 @@
       "name": "Rewind",
       "tags": ["video", "reverse"],
       "params": {
+        "endMode": "pause",
         "attack": 0.004,
         "release": 0.03,
         "pitch": -2,

@@ -469,3 +469,218 @@ describe("video folders & registry", () => {
     expect(isVideoFile({ name: "a.wav", type: "audio/wav" })).toBe(false);
   });
 });
+
+describe("note length, release tail, and Pause / Black end mode", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  it("widens gate/release PARAMS (no duplicates), adds endMode with legacyDefault pause, and mounts At End in Shape", async () => {
+    const paramNames = WebAudioVideoSlicer.PARAMS.map((d) => d.param);
+    expect(paramNames.filter((p) => p === "gate")).toHaveLength(1);
+    expect(paramNames.filter((p) => p === "release")).toHaveLength(1);
+    const gateDef = WebAudioVideoSlicer.PARAMS.find((d) => d.param === "gate");
+    const relDef = WebAudioVideoSlicer.PARAMS.find((d) => d.param === "release");
+    const endDef = WebAudioVideoSlicer.PARAMS.find((d) => d.param === "endMode");
+    expect(gateDef.max).toBe(8);
+    expect(relDef.max).toBe(4);
+    expect(endDef).toMatchObject({ type: "enum", options: ["pause", "black"], legacyDefault: "pause" });
+
+    const { ctx, slicer } = await makeSlicer(4);
+    const ctrl = document.createElement("wam-video-slicer-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(slicer, ctx, {});
+    const shapeSec = [...ctrl.querySelectorAll(".wam-section")]
+      .find((el) => (el.querySelector(".wam-title-text")?.textContent ?? el.querySelector(".wam-title")?.textContent)?.trim() === "Shape");
+    expect(shapeSec).toBeTruthy();
+    expect(ctrl._selects.endMode?.el).toBeTruthy();
+    expect(shapeSec.contains(ctrl._selects.endMode.el)).toBe(true);
+
+    slicer.endMode = "black";
+    const saved = ctrl.toJSON();
+    expect(saved.params.endMode).toBe("black");
+
+    // Missing endMode on a legacy song falls back to "pause"
+    const legacy = structuredClone(saved);
+    delete legacy.params.endMode;
+    ctrl.fromJSON(legacy);
+    expect(slicer.endMode).toBe("pause");
+  });
+
+  it("multi-step note length plays past one slice boundary and long release extends playback up to clip end", async () => {
+    const { slicer } = await makeSlicer(4); // 16 slices = 0.25 s each at rate 1
+    slicer.tempoSync = false;
+    const events = [];
+    slicer.addEventListener("slice-trigger", (e) => events.push(e.detail));
+
+    // Step length = 1 stays bounded to 1 slice (0.25 s)
+    slicer.triggerSequenceStep(0, { active: true, note: SLICER_BASE_MIDI, length: 1 }, 1.0, 0.25);
+    expect(events[0].duration).toBeCloseTo(0.25);
+
+    // Step length = 4 plays continuously for 1.0 s (4 * 0.25 s) past slice boundary
+    slicer.triggerSequenceStep(1, { active: true, note: SLICER_BASE_MIDI, length: 4 }, 2.0, 0.25);
+    expect(events[1].duration).toBeCloseTo(1.0);
+
+    // Long release (1.5 s) extends a short slice (0.25 s) up to ~atk+rel (capped at clip end)
+    slicer.attack = 0.01;
+    slicer.release = 1.5;
+    slicer.triggerSlice(0, null, 0.9, 5.0, { reverse: false });
+    expect(events[2].duration).toBeCloseTo(1.51);
+    expect(events[2].release).toBeCloseTo(1.5);
+
+    // Near clip end (slice 15 starts at 3.75 s), clamped to remaining 0.25 s
+    slicer.triggerSlice(15, null, 0.9, 8.0, { reverse: false });
+    expect(events[3].duration).toBeCloseTo(0.25);
+  });
+
+  it("Black mode blanks before first hit & after end, fades alpha with Rel, and stop() halts immediately", async () => {
+    const { slicer } = await makeSlicer(4);
+    slicer.tempoSync = false;
+    slicer.endMode = "black";
+    slicer.release = 0.5;
+    expect(slicer.currentFrame(0)).toBeNull();
+    expect(slicer.currentAlpha(0)).toBe(0);
+
+    slicer.triggerSlice(0, null, 0.9, 1.0, { reverse: false, exactDuration: 1.0 }); // 1.0..2.0, fade 1.5..2.0
+    expect(slicer.currentFrame(1.2)).toBeTruthy();
+    expect(slicer.currentAlpha(1.2)).toBe(1);
+    expect(slicer.currentAlpha(1.75)).toBeCloseTo(0.5);
+    expect(slicer.currentFrame(2.0)).toBeNull();
+    expect(slicer.currentAlpha(2.0)).toBe(0);
+
+    // Surface draws with globalAlpha during fade and clears when ended
+    const surface = document.createElement("wam-video-surface");
+    const drawImage = vi.fn();
+    const clearRect = vi.fn();
+    const g = { clearRect, drawImage, globalAlpha: 1 };
+    surface._canvas = { width: 32, height: 18, getContext: () => g };
+    surface._visible = true;
+    const frame = { width: 32, height: 18 };
+    let alpha = 0.5;
+    surface.bind({ currentFrame: () => (alpha > 0 ? frame : null), currentAlpha: () => alpha });
+    surface.draw();
+    expect(clearRect).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(frame, 0, 0, 32, 18);
+    expect(g.globalAlpha).toBe(1); // restored after draw
+    alpha = 0;
+    clearRect.mockClear();
+    drawImage.mockClear();
+    surface.draw();
+    expect(clearRect).toHaveBeenCalled();
+    expect(drawImage).not.toHaveBeenCalled();
+
+    // stop() blanks immediately in Black mode and freezes immediately in Pause mode
+    slicer.triggerSlice(0, null, 0.9, 5.0, { reverse: false, exactDuration: 2.0 });
+    slicer.stop(5.5);
+    expect(slicer.currentFrame(5.5)).toBeNull();
+    slicer.endMode = "pause";
+    expect(slicer.currentFrame(5.5).i).toBe(15); // frozen at 0.5 s
+    expect(slicer.currentFrame(9.0).i).toBe(15);
+    expect(slicer.currentAlpha(5.5)).toBe(1);
+  });
+
+  it("enables Cue mode (C1..CN ascending), Len slider, and horizontal length drag in <wam-piano-roll>", async () => {
+    const { ctx, slicer } = await makeSlicer(2);
+    const ctrl = document.createElement("wam-video-slicer-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(slicer, ctx, {});
+    slicer.cueMode = true;
+    slicer.cues = [0, 0.5, 1.0, 1.5];
+    ctrl._onSlicesChanged({ normalizeSteps: true });
+    ctrl.querySelector("[data-piano-roll-toggle]").click();
+
+    const roll = ctrl.querySelector("wam-piano-roll");
+    expect(roll.querySelector(".wam-pr-corner").textContent).toBe("Cue");
+    expect(roll.querySelector(".wam-pr-toolbar")).toBeNull(); // no pitch octave toolbar in cue mode
+    const labels = [...roll.querySelectorAll("[data-pr-row-label]")].map((el) => el.textContent);
+    expect(labels).toEqual(["C1", "C2", "C3", "C4"]);
+    expect(roll.querySelector('[data-pr-prop="length"]')).toBeTruthy();
+
+    // Horizontal drag stretches C2 (MIDI 49) from step 1 to step 4 -> length 4
+    const c2 = (s) => roll.querySelector(`.wam-pr-cell[data-pr-note="${SLICER_BASE_MIDI + 1}"][data-pr-step="${s}"]`);
+    ctrl.sequencer.steps.forEach((_, s) => ctrl.updateStep(s, { active: false }));
+    c2(1).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    c2(2).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+    c2(4).dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, buttons: 1 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    expect(ctrl.sequencer.steps[1].active).toBe(true);
+    expect(ctrl.sequencer.steps[1].note).toBe(SLICER_BASE_MIDI + 1);
+    expect(ctrl.sequencer.steps[1].length).toBe(4);
+    expect(c2(4).hasAttribute("data-tail-end")).toBe(true);
+  });
+
+  it("Fit Loop stretches the trimmed clip to the track loop so sequential slices play seamlessly", async () => {
+    // 4 s clip (detectedBars = 2) on a 16-step (1-bar = 2 s @ 120 BPM) track
+    const { ctx, slicer } = await makeSlicer(4);
+    const fitDef = WebAudioVideoSlicer.PARAMS.find((d) => d.param === "fitLoop");
+    expect(fitDef).toBeTruthy();
+    expect(fitDef.legacyDefault).toBe(false);
+    expect(slicer.fitLoop).toBe(false);
+
+    const ctrl = document.createElement("wam-video-slicer-controls");
+    document.body.appendChild(ctrl);
+    ctrl.bind(slicer, ctx, {});
+    slicer.bpm = 120;
+    slicer.tempoSync = false; // Fit Loop must engage tempo fitting even when Sync is off
+    slicer.slices = 16;
+    ctrl._onSliderInput("fitLoop", true);
+    expect(slicer.fitLoop).toBe(true);
+    expect(slicer.loopBars).toBe(1);
+    expect(slicer.effectiveBars).toBe(1);
+    expect(slicer.playbackRate).toBeCloseTo(2, 5); // 4 s clip stretched to 2 s loop
+
+    // Play S1..S16 sequentially every 16th note (0.125 s @ 120 BPM)
+    slicer.playhead.reset();
+    for (let i = 0; i < 16; i++) {
+      slicer.triggerSlice(i, null, 0.9, i * 0.125, { reverse: false });
+    }
+    // Check continuous forward progression across all 16 slices with no cutoff or backward jumps
+    let prev = -1;
+    for (let i = 0; i < 16; i++) {
+      const startPos = slicer.playhead.positionAt(i * 0.125);
+      const midPos = slicer.playhead.positionAt(i * 0.125 + 0.0625);
+      const endPos = slicer.playhead.positionAt(i * 0.125 + 0.124);
+      expect(startPos).toBeCloseTo(i * 0.25, 3);
+      expect(midPos).toBeCloseTo(i * 0.25 + 0.125, 3);
+      expect(endPos).toBeCloseTo(i * 0.25 + 0.248, 3);
+      expect(startPos).toBeGreaterThan(prev);
+      expect(midPos).toBeGreaterThan(startPos);
+      expect(endPos).toBeGreaterThan(midPos);
+      prev = endPos;
+    }
+
+    // Trimmed region [0.25, 0.75] (2 s of clip) fits the 2 s loop at rate 1
+    slicer.loopStart = 0.25;
+    slicer.loopEnd = 0.75;
+    expect(slicer.playbackRate).toBeCloseTo(1, 5);
+    slicer.playhead.reset();
+    slicer.triggerSlice(0, null, 0.9, 10, { reverse: false });
+    slicer.triggerSlice(15, null, 0.9, 10 + 15 * 0.125, { reverse: false });
+    expect(slicer.playhead.positionAt(10)).toBeCloseTo(1.0, 3);
+    expect(slicer.playhead.positionAt(10 + 16 * 0.125 - 0.001)).toBeCloseTo(2.999, 2);
+
+    // Changing pattern length to 32 steps and seqSpeed to 0.5x updates loopBars & rate; 1->N stride = 2
+    slicer.resetSlicePoints();
+    ctrl._seqPanel.setPatternLength(32);
+    expect(slicer.loopBars).toBe(2);
+    expect(slicer.playbackRate).toBeCloseTo(1, 5); // 4 s clip == 2 bars @ 120 BPM
+    ctrl.resetStraightPattern();
+    const hits = ctrl.sequencer.steps.map((st, idx) => (st.active ? idx : -1)).filter((i) => i >= 0);
+    expect(hits).toEqual(Array.from({ length: 16 }, (_, i) => i * 2));
+
+    ctrl.speedMultiplier = 0.5;
+    expect(slicer.loopBars).toBe(4);
+    expect(slicer.playbackRate).toBeCloseTo(0.5, 5); // 4 s clip stretched across 4 bars (8 s)
+
+    // Serialization round-trip + legacy default false
+    const saved = ctrl.toJSON();
+    expect(saved.params.fitLoop).toBe(true);
+    const { fitLoop: _drop, ...legacyParams } = saved.params;
+    ctrl.fromJSON({ ...saved, params: legacyParams });
+    expect(slicer.fitLoop).toBe(false);
+    ctrl.fromJSON(saved);
+    expect(slicer.fitLoop).toBe(true);
+    expect(slicer.loopBars).toBe(4);
+  });
+});

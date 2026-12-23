@@ -558,4 +558,79 @@ describe("WebAudioSampleSlicer (Break Slicer)", () => {
       expect(spy.mock.calls[1][0]).toBe(0);
     });
   });
+
+  describe("Fit Loop (fitLoop)", () => {
+    it("syncs loopBars from pattern length and seq speed, overrides tempoSync/bars, and restores via fromJSON & SongPlayer", async () => {
+      const ctx = makeTwoSecCtx();
+      const slicer = new WebAudioSampleSlicer(ctx);
+      const ctrl = document.createElement("wam-sample-slicer-controls");
+      document.body.appendChild(ctrl);
+      ctrl.bind(slicer, ctx, {
+        title: "Break Slicer",
+        pools: [{ id: "breaks", label: "Breaks", files: [{ label: "Amen", file: TINY_WAV_URI }] }],
+        initialPool: "breaks",
+      });
+      await slicer.ensureSampleLoaded(TINY_WAV_URI);
+
+      slicer.bpm = 120;
+      slicer.bars = 4; // manual bars ignored when fitLoop is enabled
+      slicer.tempoSync = false;
+      slicer.slices = 8;
+      ctrl._onSliderInput("fitLoop", true);
+
+      // 16 steps @ 1x = 1 bar (2 s @ 120 BPM) -> 2 s buffer plays at rate 1
+      expect(slicer.loopBars).toBe(1);
+      expect(slicer.effectiveBars).toBe(1);
+      expect(slicer.playbackRate).toBeCloseTo(1, 5);
+      // 1->N with fitLoop=true & tempoSync=false uses loopBars (16 / 8 = stride 2)
+      ctrl.resetStraightPattern();
+      expect(ctrl.sequencer.steps.filter((s) => s.active).map((s) => s.note)).toEqual(
+        Array.from({ length: 8 }, (_, i) => SLICER_BASE_MIDI + i),
+      );
+      expect(ctrl.sequencer.steps.map((s, i) => (s.active ? i : -1)).filter((i) => i >= 0)).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+
+      // 32 steps @ 2x = 1 bar; 64 steps @ 1x = 4 bars
+      ctrl._seqPanel.setPatternLength(32);
+      expect(slicer.loopBars).toBe(2);
+      expect(slicer.playbackRate).toBeCloseTo(0.5, 5);
+      ctrl.speedMultiplier = 2;
+      expect(slicer.loopBars).toBe(1);
+      expect(slicer.playbackRate).toBeCloseTo(1, 5);
+      ctrl._seqPanel.setPatternLength(64);
+      ctrl.speedMultiplier = 0.5;
+      expect(slicer.loopBars).toBe(8);
+      expect(slicer.playbackRate).toBeCloseTo(0.125, 5);
+
+      // Dimmed Bars / Sync controls while Fit Loop is active
+      expect(ctrl._barsCtrlEl.style.opacity).toBe("0.45");
+      expect(ctrl._tempoSyncCtrlEl.style.opacity).toBe("0.45");
+
+      // fromJSON restores loopBars AFTER sequencer length & speedMultiplier
+      const saved = ctrl.toJSON();
+      ctrl._seqPanel.setPatternLength(16);
+      ctrl.speedMultiplier = 1;
+      ctrl._onSliderInput("fitLoop", false);
+      expect(ctrl._barsCtrlEl.style.opacity).toBe("");
+      ctrl.fromJSON(saved);
+      expect(slicer.fitLoop).toBe(true);
+      expect(slicer.loopBars).toBe(8);
+      expect(ctrl._barsCtrlEl.style.opacity).toBe("0.45");
+
+      // Headless SongPlayer._buildTrack sets instrument.loopBars identically (sample instruments are still skipped by load())
+      const { SongPlayer } = await import("../src/web-audio/global/song-player.js");
+      const { instrumentDef } = await import("../src/web-audio/instruments/registry.js");
+      const player = new SongPlayer(ctx);
+      player.masterGain = ctx.createGain();
+      const built = player._buildTrack(
+        instrumentDef("slicer"),
+        {
+          params: { fitLoop: true, tempoSync: false },
+          speedMultiplier: 0.5,
+          patterns: { A: { steps: Array.from({ length: 32 }, () => ({ active: false })) } },
+        },
+        { bpm: 120 },
+      );
+      expect(built.instrument.loopBars).toBe(4);
+    });
+  });
 });

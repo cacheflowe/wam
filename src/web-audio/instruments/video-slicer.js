@@ -62,7 +62,35 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
   static PRESETS = presetMap(presetData);
 
   static PARAMS = [
-    ...WebAudioSampleSlicer.PARAMS,
+    ...WebAudioSampleSlicer.PARAMS.map((def) => {
+      if (def.param === "gate") {
+        return {
+          ...def,
+          min: 0.1,
+          max: 8,
+          step: 0.01,
+          scale: "log",
+          tooltip: "Slice/cue length multiplier (<1 = tight chop, >1 = plays past slice boundary up to 8x until choked or clip end).",
+        };
+      }
+      if (def.param === "release") {
+        return {
+          ...def,
+          min: 0.003,
+          max: 4,
+          step: 0.001,
+          scale: "log",
+          tooltip: "Release fade-out in seconds (up to 4 s). Extends playback when longer than the slice; in Black mode, fades the picture to black in sync with audio.",
+        };
+      }
+      return def;
+    }),
+    {
+      param: "endMode", label: "At End", type: "enum", options: ["pause", "black"],
+      optionLabels: ["Pause", "Black"], legacyDefault: "pause",
+      group: "amp-env", priority: 2, rand: false,
+      tooltip: "What the picture does when a slice/cue ends or transport stops: Pause holds the last frame; Black fades/cuts to black with Rel.",
+    },
     {
       param: "cueMode", label: "Cues", type: "bool",
       group: "seq", priority: 3, rand: false,
@@ -90,6 +118,7 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     this._cueLens = new Map(); // cueKey(start) → own length in beats
     if (this.cueOwnLength === undefined) this.cueOwnLength = false;
     if (this.cueBeats === undefined) this.cueBeats = 1;
+    if (this.endMode === undefined) this.endMode = "pause";
     this.playhead = new VideoPlayhead();
     /** { level: "ok" | "warn" | "refuse" | "error" | "loading", message } for the active clip. */
     this.clipStatus = { level: "ok", message: "" };
@@ -227,17 +256,34 @@ export default class WebAudioVideoSlicer extends WebAudioSampleSlicer {
     return bufferDuration(this.activeEntry?.buffer);
   }
 
+  stop(atTime) {
+    const t = atTime ?? this.ctx.currentTime;
+    super.stop(t);
+    this.playhead.stopAt(t);
+  }
+
   /** Source time showing now: the playhead, or the first piece's start before anything plays. */
   positionNow(now = audibleTime(this.ctx)) {
     const pos = this.playhead.positionAt(now);
     return pos ?? this.slicePoints[0] * this.clipDuration;
   }
 
-  /** The frame to draw now (for `<wam-video-surface>`), or null without a clip. */
+  /** The frame to draw now (for `<wam-video-surface>`), or null without a clip (or when ended in Black mode). */
   currentFrame(now = audibleTime(this.ctx)) {
     const frames = this.frames;
     if (!frames?.count) return null;
-    return frames.frameAt(this.positionNow(now));
+    const st = this.playhead.stateAt(now);
+    if (this.endMode === "black") {
+      return (!st || st.ended) ? null : frames.frameAt(st.position);
+    }
+    return frames.frameAt(st ? st.position : this.slicePoints[0] * this.clipDuration);
+  }
+
+  /** Opacity (0..1) for the picture at `now`: always 1 in Pause mode; fades to 0 over Rel in Black mode. */
+  currentAlpha(now = audibleTime(this.ctx)) {
+    if (this.endMode !== "black") return 1;
+    const st = this.playhead.stateAt(now);
+    return st ? st.alpha : 0;
   }
 
   // ---- Cue mode ----
@@ -551,6 +597,10 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
     }
     if (this._waveEmpty) this._waveEmpty.textContent = "No clip (drop or paste a video file, or LOAD)";
     this._buildLoadButton();
+    const shapeCtrl = [...controls.querySelectorAll(".wam-section")]
+      .find((el) => el.querySelector(".wam-title")?.textContent === "Shape")
+      ?.querySelector(".wam-section-controls");
+    shapeCtrl?.appendChild(mkSlider("endMode"));
     if (this._waveWrap) {
       this._waveWrap.title = "Drag [ ] trim handles or piece dividers; click a piece to audition. Cue mode: double-click to add a cue, double-click a cue to remove it.";
     }
@@ -630,8 +680,8 @@ export class WebAudioVideoSlicerControls extends WebAudioSampleSlicerControls {
   _onSliderInput(param, value) {
     super._onSliderInput(param, value);
     if (param === "cueMode") this._onSlicesChanged({ normalizeSteps: true });
-    // Own-length bars depend on these (and Sync / Speed / Pitch change the playback rate).
-    if (["cueOwnLength", "cueBeats", "tempoSync", "speedMultiplier", "pitch", "bars"].includes(param)) this._drawWaveform();
+    // Own-length bars depend on these (and Sync / Fit Loop / Speed / Pitch change the playback rate).
+    if (["cueOwnLength", "cueBeats", "tempoSync", "fitLoop", "speedMultiplier", "pitch", "bars"].includes(param)) this._drawWaveform();
   }
 
   // ---- Own-length cues on the strip: a bar per cue in the bottom lane, its end draggable ----

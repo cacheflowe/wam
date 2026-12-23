@@ -75,6 +75,36 @@ describe("VideoPlayhead", () => {
     p.push({ offset: 1 });
     expect(p._pieces.length).toBe(0);
   });
+
+  it("stateAt reports ended and linear alpha fade over release", () => {
+    const p = new VideoPlayhead();
+    p.push({ time: 1, offset: 0.5, rate: 1, duration: 2, release: 1 });
+    expect(p.stateAt(1.5)).toEqual({ position: 1, ended: false, alpha: 1 });
+    expect(p.stateAt(2.0)).toEqual({ position: 1.5, ended: false, alpha: 1 });
+    const mid = p.stateAt(2.5);
+    expect(mid.ended).toBe(false);
+    expect(mid.position).toBeCloseTo(2);
+    expect(mid.alpha).toBeCloseTo(0.5);
+    const end = p.stateAt(3.0);
+    expect(end.ended).toBe(true);
+    expect(end.position).toBeCloseTo(2.5);
+    expect(end.alpha).toBe(0);
+  });
+
+  it("stopAt clamps the active piece immediately and drops future scheduled pieces", () => {
+    const p = new VideoPlayhead();
+    p.push({ time: 0, offset: 0, rate: 1, duration: 4, release: 1 });
+    p.push({ time: 2, offset: 1, rate: 1, duration: 4, release: 1 });
+    p.stopAt(1.5);
+    const st = p.stateAt(1.5);
+    expect(st.ended).toBe(true);
+    expect(st.position).toBeCloseTo(1.5);
+    expect(st.alpha).toBe(0);
+    // Future piece at t=2 was dropped so playback stays stopped
+    const later = p.stateAt(3);
+    expect(later.ended).toBe(true);
+    expect(later.position).toBeCloseTo(1.5);
+  });
 });
 
 describe("audibleTime", () => {

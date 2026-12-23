@@ -124,6 +124,12 @@ export class SongPlayer {
     channel.connect(this.masterGain);
 
     const patterns = state.patterns ?? (state.steps ? { A: { steps: state.steps } } : { A: { steps: [] } });
+    if ("loopBars" in instrument) {
+      const firstSteps = Object.values(patterns).find((p) => Array.isArray(p?.steps))?.steps;
+      const len = firstSteps?.length || 16;
+      const seqSpeed = Number(state.speedMultiplier) || 1;
+      instrument.loopBars = len / (16 * seqSpeed);
+    }
     const track = new PatternTrack({
       patterns,
       chain: Array.isArray(state.chain) && state.chain.length ? [...state.chain] : [0],

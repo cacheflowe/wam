@@ -179,6 +179,11 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
       tooltip: "Match loop playback speed to the song BPM.",
     },
     {
+      param: "fitLoop", label: "Fit Loop", type: "bool", legacyDefault: false,
+      group: "seq", priority: 2, rand: false,
+      tooltip: "Stretch the trimmed clip to match the track's loop length (pattern steps × seq speed), so sequential slices play seamlessly through the whole clip.",
+    },
+    {
       param: "choke", label: "Choke", type: "bool",
       group: "seq", role: "voices", priority: 2, rand: false,
       tooltip: "Cut the previous slice when a new slice triggers.",
@@ -230,6 +235,8 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this.bars = 0; // 0 = Auto
     this.speedMultiplier = 1;
     this.tempoSync = true;
+    this.fitLoop = false;
+    this._loopBars = 1;
     this.choke = true;
     this.gate = 1.0;
 
@@ -457,7 +464,15 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   get detectedBars() {
     return this.activeEntry?.detectedBars ?? 1;
   }
+  get loopBars() {
+    return this._loopBars;
+  }
+  set loopBars(v) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) this._loopBars = n;
+  }
   get effectiveBars() {
+    if (this.fitLoop) return this._loopBars;
     return this.bars > 0 ? this.bars : this.detectedBars;
   }
   get originalBpm() {
@@ -470,7 +485,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
   get playbackRate() {
     const pitchRate = Math.pow(2, (this.pitch || 0) / 12);
     const entry = this.activeEntry;
-    const tempoRate = this.tempoSync && entry ? (this.bpm || 120) / this.originalBpm : 1;
+    const tempoRate = (this.tempoSync || this.fitLoop) && entry ? (this.bpm || 120) / this.originalBpm : 1;
     const mult = Number(this.speedMultiplier);
     const speedRate = Number.isFinite(mult) && mult > 0 ? mult : 1;
     return Math.max(0.05, Math.min(16, tempoRate * speedRate * pitchRate));
@@ -517,9 +532,9 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
    * @param {number|null} duration       Optional max duration in seconds (e.g. ratchet subdivision)
    * @param {number} velocity            0..1
    * @param {number} atTime              AudioContext scheduled time
-   * @param {{ reverse?: boolean|null, sliceIndex?: number|null }} [opts]
+   * @param {{ reverse?: boolean|null, sliceIndex?: number|null, exactDuration?: number|null }} [opts]
    */
-  trigger(midi, duration = null, velocity = 0.85, atTime = 0, { reverse = null, sliceIndex = null } = {}) {
+  trigger(midi, duration = null, velocity = 0.85, atTime = 0, { reverse = null, sliceIndex = null, exactDuration = null } = {}) {
     if (!this.loaded) return this;
     const note = Array.isArray(midi) ? midi[0] : midi;
     const entry = this.activeEntry;
@@ -544,10 +559,19 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
       ? Math.max(0, bufDur - endSec)
       : startSec;
 
-    const targetBufLen = Math.min(sliceBufDur * (this.gate ?? 1), Math.max(0.005, bufDur - offset));
-    let realDur = targetBufLen / rate;
+    const maxAvailDur = Math.max(0.01, (bufDur - offset) / rate);
+    let realDur;
+    if (exactDuration != null && Number.isFinite(exactDuration) && exactDuration > 0) {
+      realDur = Math.min(maxAvailDur, exactDuration);
+    } else {
+      const targetBufLen = Math.min(sliceBufDur * (this.gate ?? 1), Math.max(0.005, bufDur - offset));
+      realDur = targetBufLen / rate;
+    }
     if (duration != null && Number.isFinite(duration) && duration > 0) {
       realDur = Math.min(realDur, duration);
+    } else {
+      const rawAtk = Math.min(this.attack ?? 0.002, maxAvailDur * 0.4);
+      realDur = Math.min(maxAvailDur, Math.max(realDur, rawAtk + (this.release ?? 0.012)));
     }
     realDur = Math.max(0.01, realDur);
 
@@ -595,7 +619,7 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
     this.dispatchEvent(
       new CustomEvent("slice-trigger", {
         detail: {
-          slice: sliceIdx, time: t, duration: realDur, reverse: isRev,
+          slice: sliceIdx, time: t, duration: realDur, release: rel, reverse: isRev,
           offset: isRev ? bufDur - offset : offset, rate,
         },
       }),
@@ -609,10 +633,15 @@ export default class WebAudioSampleSlicer extends WebAudioInstrumentBase {
 
   triggerSequenceStep(index, s, subTime, subStepDur) {
     const ratchet = s.ratchet ?? 1;
+    const stepLen = Math.max(1, Math.min(16, Math.round(Number(s?.length) || 1)));
     const hitDur = ratchet > 1 ? (subStepDur / ratchet) * 0.9 : null;
     this._triggerRatcheted(s, subTime, subStepDur, (t) => {
       const vel = (s.accent ? 1.0 : 0.85) * (s.velocity ?? 1);
-      this.trigger(s.note ?? SLICER_BASE_MIDI, hitDur, vel, t);
+      if (ratchet <= 1 && stepLen > 1) {
+        this.trigger(s.note ?? SLICER_BASE_MIDI, null, vel, t, { exactDuration: stepLen * subStepDur });
+      } else {
+        this.trigger(s.note ?? SLICER_BASE_MIDI, hitDur, vel, t);
+      }
     });
   }
 
@@ -741,8 +770,41 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     this._queueJam();
   }
 
+  get speedMultiplier() {
+    return super.speedMultiplier;
+  }
+
+  set speedMultiplier(v) {
+    super.speedMultiplier = v;
+    if (this._syncLoopBars() && this._instrument?.fitLoop) this._drawWaveform();
+  }
+
+  _syncLoopBars() {
+    if (!this._instrument) return false;
+    const len = this._seqPanel?.patternLength ?? 16;
+    const seqSpeed = Number(this._seqPanel?.speedMultiplier) || 1;
+    const next = len / (16 * seqSpeed);
+    if (!Number.isFinite(next) || next <= 0 || this._instrument.loopBars === next) return false;
+    this._instrument.loopBars = next;
+    return true;
+  }
+
+  _syncFitLoopUI() {
+    const on = !!this._instrument?.fitLoop;
+    const opacity = on ? "0.45" : "";
+    if (this._barsCtrlEl) this._barsCtrlEl.style.opacity = opacity;
+    if (this._tempoSyncCtrlEl) this._tempoSyncCtrlEl.style.opacity = opacity;
+  }
+
+  _emitChange() {
+    const changed = this._syncLoopBars();
+    super._emitChange();
+    if (changed && this._instrument?.fitLoop) this._drawWaveform();
+  }
+
   triggerSlice(sliceIdx, velocity = 0.9) {
     if (!this._instrument?.loaded) return;
+    this._syncLoopBars();
     if (this._ctx?.state === "suspended") this._ctx.resume();
     const when = (this._ctx?.currentTime ?? 0) + 0.005;
     this._instrument.triggerSlice(sliceIdx, null, velocity, when);
@@ -750,6 +812,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
   _triggerJam(time, _stepDurationSec) {
     if (!this._instrument?.loaded) return;
+    this._syncLoopBars();
     const slice = this._pendingJamSlice ?? 0;
     this._pendingJamSlice = null;
     this._instrument.triggerSlice(slice, null, 0.92, time);
@@ -757,6 +820,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
   _onStepTick(_index, _time, stepDurationSec) {
     if (!this._instrument) return;
+    this._syncLoopBars();
     const liveBpm = this.clock?.bpm ?? (stepDurationSec > 0 ? 15 / stepDurationSec : null);
     if (liveBpm && Number.isFinite(liveBpm)) this._instrument.bpm = liveBpm;
   }
@@ -853,8 +917,11 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
     // ---- Slice section ----
     const { el: sliceEl, controls: sliceCtrl } = createSection("Slice");
-    sliceCtrl.appendChild(enumStack(mkSlider("slices"), mkSlider("bars"), mkSlider("speedMultiplier")));
-    sliceCtrl.appendChild(mkSlider("tempoSync"));
+    this._barsCtrlEl = mkSlider("bars");
+    this._tempoSyncCtrlEl = mkSlider("tempoSync");
+    sliceCtrl.appendChild(enumStack(mkSlider("slices"), this._barsCtrlEl, mkSlider("speedMultiplier")));
+    sliceCtrl.appendChild(this._tempoSyncCtrlEl);
+    sliceCtrl.appendChild(mkSlider("fitLoop"));
     sliceCtrl.appendChild(mkSlider("choke"));
     controls.appendChild(sliceEl);
 
@@ -954,6 +1021,8 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
       onRandomize: () => this.randomize(),
     });
     this._createSequencer(expanded, color);
+    this._syncLoopBars();
+    this._syncFitLoopUI();
 
     // Populate folders: the folder library, or a flat file list as one folder
     const folders = options.folders ?? options.pools;
@@ -1075,6 +1144,10 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     super._onSliderInput(param, value);
     if (param === "slices") {
       this._onSlicesChanged({ normalizeSteps: true });
+    } else if (param === "fitLoop") {
+      this._syncLoopBars();
+      this._syncFitLoopUI();
+      this._drawWaveform();
     }
   }
 
@@ -1106,7 +1179,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
     const seqSpeed = Number(this._seqPanel?.speedMultiplier) || 1;
 
     let stepsPerSlice = 1;
-    if (inst.tempoSync) {
+    if (inst.tempoSync || inst.fitLoop) {
       stepsPerSlice = (inst.effectiveBars * 16 * seqSpeed) / (n * speedRate);
     } else {
       const bufDur = bufferDuration(inst.activeEntry?.buffer);
@@ -1122,6 +1195,7 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
 
   resetStraightPattern() {
     if (!this._seq || !this._instrument) return;
+    this._syncLoopBars();
     const name = this._seqPanel?.editedPatternName?.() ?? "A";
     const before = this._evolveSnapshot?.(name);
     const length = this._seqPanel?.patternLength ?? 16;
@@ -1208,6 +1282,13 @@ export class WebAudioSampleSlicerControls extends WebAudioControlsBase {
         obj.slicePoints = this._instrument.slicePoints;
       }
     }
+  }
+
+  fromJSON(obj) {
+    super.fromJSON(obj);
+    this._syncLoopBars();
+    this._syncFitLoopUI();
+    this._drawWaveform();
   }
 
   _restoreExtra(obj) {

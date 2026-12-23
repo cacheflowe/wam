@@ -21,8 +21,8 @@ export class VideoPlayhead {
     this._pieces = []; // sorted by start time
   }
 
-  /** Add a piece from a `slice-trigger` detail: { time, offset, rate, duration, reverse }. */
-  push({ time, offset, rate = 1, duration = Infinity, reverse = false } = {}) {
+  /** Add a piece from a `slice-trigger` detail: { time, offset, rate, duration, reverse, release }. */
+  push({ time, offset, rate = 1, duration = Infinity, reverse = false, release = 0 } = {}) {
     if (!Number.isFinite(time) || !Number.isFinite(offset)) return;
     const piece = {
       time,
@@ -30,11 +30,21 @@ export class VideoPlayhead {
       rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
       duration: Number.isFinite(duration) && duration >= 0 ? duration : Infinity,
       reverse: !!reverse,
+      release: Number.isFinite(release) && release > 0 ? release : 0,
     };
     // Insert after every piece starting at or before this one (ties: the later push wins).
     let i = this._pieces.length;
     while (i > 0 && this._pieces[i - 1].time > time) i--;
     this._pieces.splice(i, 0, piece);
+  }
+
+  /** Stop playback immediately at `now`: clamp the active piece and drop future scheduled hits. */
+  stopAt(now) {
+    this._pieces = this._pieces.filter((p) => p.time <= now);
+    const p = this.pieceAt(now);
+    if (!p) return;
+    p.duration = Math.max(0, Math.min(p.duration, now - p.time));
+    p.release = 0;
   }
 
   /** Forget every piece (a new clip, or a stop that should blank to the poster). */
@@ -55,12 +65,29 @@ export class VideoPlayhead {
     return current;
   }
 
-  /** Source time (seconds) to show at audio-clock time `now`, or null before the first piece. */
-  positionAt(now) {
+  /** Playback state at audio-clock time `now`: `{ position, ended, alpha }`, or null before the first piece. */
+  stateAt(now) {
     const p = this.pieceAt(now);
     if (!p) return null;
-    const elapsed = Math.min(Math.max(0, now - p.time), p.duration);
-    return p.reverse ? Math.max(0, p.offset - elapsed * p.rate) : p.offset + elapsed * p.rate;
+    const elapsed = Math.max(0, now - p.time);
+    const ended = Number.isFinite(p.duration) && elapsed >= p.duration;
+    const clamped = Math.min(elapsed, p.duration);
+    const position = p.reverse ? Math.max(0, p.offset - clamped * p.rate) : p.offset + clamped * p.rate;
+    let alpha = 1;
+    if (ended) {
+      alpha = 0;
+    } else if (p.release > 0 && Number.isFinite(p.duration)) {
+      const fadeStart = Math.max(0, p.duration - p.release);
+      if (elapsed > fadeStart) {
+        alpha = Math.max(0, Math.min(1, (p.duration - elapsed) / Math.max(1e-6, p.duration - fadeStart)));
+      }
+    }
+    return { position, ended, alpha };
+  }
+
+  /** Source time (seconds) to show at audio-clock time `now`, or null before the first piece. */
+  positionAt(now) {
+    return this.stateAt(now)?.position ?? null;
   }
 }
 

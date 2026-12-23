@@ -71,6 +71,7 @@ export class WamVideoSurface extends HTMLElement {
     this._msg = null;
     this._stop = null;
     this._lastImage = null;
+    this._lastAlpha = 1;
     this._lastAspect = 0;
     this._visible = true;
     this._io = null;
@@ -105,12 +106,14 @@ export class WamVideoSurface extends HTMLElement {
     this._io?.disconnect();
     this._io = null;
     this._lastImage = null;
+    this._lastAlpha = 1;
   }
 
   /** Show an instrument's picture (anything with `currentFrame()`); null unbinds. */
   bind(instrument) {
     this._instrument = instrument ?? null;
     this._lastImage = null;
+    this._lastAlpha = 1;
     this._renderMessage();
     if (this.isConnected) this._start();
     return this;
@@ -167,12 +170,15 @@ export class WamVideoSurface extends HTMLElement {
     }
     if (!this._visible || !this._canvas) return;
     const image = this._instrument.currentFrame?.() ?? null;
-    if (image === this._lastImage) return;
+    const rawAlpha = typeof this._instrument.currentAlpha === "function" ? this._instrument.currentAlpha() : 1;
+    const alpha = Math.round(Math.max(0, Math.min(1, rawAlpha)) * 255) / 255;
+    if (image === this._lastImage && alpha === this._lastAlpha) return;
     this._lastImage = image;
+    this._lastAlpha = alpha;
     const canvas = this._canvas;
     const g = canvas.getContext?.("2d");
     if (!g) return;
-    if (!image) {
+    if (!image || alpha <= 0) {
       g.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -187,7 +193,15 @@ export class WamVideoSurface extends HTMLElement {
       this._lastAspect = aspect;
       this.style.aspectRatio = `${iw} / ${ih}`;
     }
-    g.drawImage(image, 0, 0, iw, ih);
+    if (alpha < 1) {
+      g.clearRect(0, 0, iw, ih);
+      g.globalAlpha = alpha;
+      g.drawImage(image, 0, 0, iw, ih);
+      g.globalAlpha = 1;
+    } else {
+      g.globalAlpha = 1;
+      g.drawImage(image, 0, 0, iw, ih);
+    }
   }
 }
 
