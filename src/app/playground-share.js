@@ -5,6 +5,7 @@
  *   #playground-app&song=<id>   a bundled song, unchanged   (short)
  *   #playground-app&z=<b64>     any session, deflate-compressed JSON
  *   #playground-app&s=<b64>     any session, plain JSON (legacy links + browsers without CompressionStream)
+ * Any of them can add &mode=song: Play runs the scene list from the top (Song mode).
  *
  * Opening a link shows a full-screen ▶ overlay (the browser needs a tap before
  * audio can play anyway). On small screens a floating play/stop button stays
@@ -53,17 +54,18 @@ export async function encodeState(state) {
 
 /**
  * Read a share link from a location hash.
- * @returns {Promise<{ songId: string } | { state: object } | null>}
+ * @returns {Promise<{ songId: string, songMode?: true } | { state: object, songMode?: true } | null>}
  */
 export async function parseShareHash(hash) {
   const parts = String(hash ?? "").replace(/^#/, "").replace("%26", "&").split("&");
   const get = (k) => parts.find((p) => p.startsWith(`${k}=`))?.slice(k.length + 1);
+  const mode = get("mode") === "song" ? { songMode: true } : {};
   const id = get("song");
-  if (id) return { songId: decodeURIComponent(id) };
+  if (id) return { songId: decodeURIComponent(id), ...mode };
   const z = get("z");
   if (z) {
     const bytes = await pipe(b64urlToBytes(z), new DecompressionStream("deflate-raw"));
-    return { state: JSON.parse(new TextDecoder().decode(bytes)) };
+    return { state: JSON.parse(new TextDecoder().decode(bytes)), ...mode };
   }
   const s = get("s");
   if (s) {
@@ -74,13 +76,13 @@ export async function parseShareHash(hash) {
     } catch {
       json = String.fromCharCode(...bytes); // very old links: Latin-1 btoa
     }
-    return { state: JSON.parse(json) };
+    return { state: JSON.parse(json), ...mode };
   }
   return null;
 }
 
 /** Hash params that belong to a share link (stripped from the URL after loading). */
-export const SHARE_KEYS = ["song", "z", "s"];
+export const SHARE_KEYS = ["song", "z", "s", "mode"];
 
 /**
  * Hand a link to the platform: native share sheet where there is one (phones),

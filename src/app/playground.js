@@ -4238,15 +4238,19 @@ export default class PlaygroundApp extends HTMLElement {
   /**
    * Share this song: an unchanged bundled song gets a short "&song=<id>" link,
    * anything else the whole session (compressed). Phones get the native share
-   * sheet; elsewhere the link is copied. See playground-share.js.
+   * sheet; elsewhere the link is copied. With Song mode on, the link opens in
+   * Song mode too. See playground-share.js.
    */
   async _share() {
     const name = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
     const bundled = name && sampleSongById(songId(name));
     const param = bundled ? `song=${bundled.slug || songId(name)}` : await encodeState(this._getState());
-    const url = `${location.origin}${location.pathname}#playground-app&${param}`;
+    const songMode = !!this._scenes.song;
+    const url = `${location.origin}${location.pathname}#playground-app&${param}${songMode ? "&mode=song" : ""}`;
     const result = await shareLink({ url, title: name ? `${name} — WAM` : "A song made in WAM" });
-    if (result === "copied") toast(bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song");
+    if (result === "copied") {
+      toast((bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song") + (songMode ? " (opens in Song mode)" : ""));
+    }
   }
 
   /** Read `?controller=lcxl|launchpad|launchkey` from search or hash query string. */
@@ -4351,6 +4355,11 @@ export default class PlaygroundApp extends HTMLElement {
     try {
       await this._applyState(pendingState, { save: fromURL });
       if (sharedName) this._setCurrentSongName(sharedName);
+      if (fromURL && shared.songMode && this._scenes.scenes.length) {
+        // Any Play button now starts the scene list; a listener isn't asked to press Next.
+        if (this._autoArr.on) this.setAutoArrange(false, { restore: false });
+        this._scenes.armSong(null, 0, { ignoreHold: true });
+      }
       overlay?.ready();
       this._autosave.afterStartup();
     } catch (e) {

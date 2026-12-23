@@ -474,6 +474,8 @@ The toolbar **⤴ Share** button ([src/app/playground-share.js](../src/app/playg
 | `#playground-app&z=<base64url>` | anything else: the whole session, UTF-8 JSON, `deflate-raw`-compressed (~6× shorter) |
 | `#playground-app&s=<base64url>` | same, uncompressed — browsers without `CompressionStream`, and old links |
 
+**Song mode:** with Song mode on in the Scenes panel when you press Share, the link also gets `&mode=song`. The song then loads with Song mode armed (`SceneBank.armSong(null, 0, { ignoreHold: true })`), so any Play button starts the scene list from the top. Hold scenes play for their `bars`, because a listener wouldn't know to press Next; turning Song mode off and on again brings Hold back.
+
 On phones (`pointer: coarse` + Web Share API) it opens the native share sheet; elsewhere it copies the link and shows a toast. Opening any share link shows a full-screen **▶ Play** overlay with the song name (the tap also unlocks audio) on a card styled with the theme tokens. Pressing Play also collapses the main menu for that visit, without changing the saved open/closed choice; *Just look around* only dismisses the card. Below 760px a floating ▶/■ button stays in the bottom-right corner. Tests: [tests/playground-share.test.js](../tests/playground-share.test.js).
 
 Missing keys in `fromJSON()` fall back to defaults (`?? defaultValue`), so older saved states load cleanly when new parameters are added.

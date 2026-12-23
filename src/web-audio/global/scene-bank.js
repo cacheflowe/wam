@@ -78,7 +78,7 @@ export class SceneBank {
     this.onRecord = null;
     /** Song mode at the end: wrap to the first scene (true) or release at the end (false). */
     this.songLoop = true;
-    /** Armed / playing song: `{ index, from, startTick, blockStartTick, endTick, advancing }` or null. */
+    /** Armed / playing song: `{ index, from, startTick, blockStartTick, endTick, advancing, ignoreHold? }` or null. */
     this.song = null;
     /** Live-performance recording: `{ log: [{ sceneId, tick }] }` or null. */
     this.recording = null;
@@ -348,9 +348,10 @@ export class SceneBank {
   /**
    * Arm song mode: play down the scene list from `from`. While running it begins on the next
    * quantize boundary (`nextTick` = next tick the clock will emit); stopped (`null`) it begins at
-   * tick 0 of the next Play. Returns false when there are no scenes.
+   * tick 0 of the next Play. Returns false when there are no scenes. `ignoreHold` plays hold scenes
+   * for their `bars` instead of waiting for Next (shared links); re-arming a song keeps it.
    */
-  armSong(nextTick = null, from = 0, { bars } = {}) {
+  armSong(nextTick = null, from = 0, { bars, ignoreHold = !!this.song?.ignoreHold } = {}) {
     if (!this.scenes.length) return false;
     this.pending = null;
     this.song = {
@@ -360,6 +361,7 @@ export class SceneBank {
       blockStartTick: 0,
       endTick: 0,
       advancing: false,
+      ...(ignoreHold ? { ignoreHold: true } : {}),
     };
     this._changed("song");
     return true;
@@ -416,7 +418,7 @@ export class SceneBank {
     Object.assign(this.song, {
       index,
       blockStartTick: tick,
-      endTick: scene.hold ? Infinity : tick + scene.bars * STEPS,
+      endTick: scene.hold && !this.song.ignoreHold ? Infinity : tick + scene.bars * STEPS,
       advancing: false,
     });
     this.pending = null;
@@ -500,7 +502,7 @@ export class SceneBank {
     this.cancelPending();
     this._lastTick = 0;
     // An armed song restarts from its first scene on the next Play.
-    if (this.song) this.song = { index: -1, from: 0, startTick: 0, blockStartTick: 0, endTick: 0, advancing: false };
+    if (this.song) this.song = { ...this.song, index: -1, from: 0, startTick: 0, blockStartTick: 0, endTick: 0, advancing: false };
   }
 
   /** Leave scene / song mode and return to free jam (clears current scene, pending launch, and song). */

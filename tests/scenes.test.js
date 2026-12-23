@@ -484,6 +484,28 @@ describe("SceneBank unified song mode", () => {
     expect(bank.song).toMatchObject({ index: -1, from: 0, startTick: 0, advancing: false });
   });
 
+  it("ignoreHold plays hold scenes for their bars, also after Stop and a re-arm; Free mode forgets it", () => {
+    const { bank, a } = mk();
+    bank.setSceneHold(a.id, true);
+    bank.armSong(null, 0, { ignoreHold: true });
+    const bars = a.bars * 16;
+    const check = () => {
+      expect(bank.songTick(0).name).toBe("A");
+      expect(bank.songHolding).toBe(false);
+      expect(bank.songTick(bars - 1)).toBeNull();
+      expect(bank.songTick(bars).name).toBe("B");
+    };
+    check();
+    bank.stop();
+    check();
+    bank.armSong(null);
+    check();
+    bank.disarmSong();
+    bank.armSong(null);
+    bank.songTick(0);
+    expect(bank.songHolding).toBe(true);
+  });
+
   it("records live launches into cloned scene rows sized to held bars and is undoable", () => {
     const { bank, a, b } = mk();
     const log = [];
