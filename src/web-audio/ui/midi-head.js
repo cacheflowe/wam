@@ -22,6 +22,10 @@ export const MIDI_HEAD_CSS = /* css */ `
   wam-sequencer-overview,
   wam-launchkey-map {
     display: block;
+    width: 100%;
+    box-sizing: border-box;
+    container-type: inline-size;
+    container-name: wam-midi;
     font-size: 0.68rem;
     line-height: 1.25;
     color: var(--wam-text-primary, #c8c8e0);
@@ -30,6 +34,19 @@ export const MIDI_HEAD_CSS = /* css */ `
     border-radius: var(--wam-radius-panel, 10px);
     padding: 8px 9px 10px;
     box-shadow: var(--wam-shadow-panel, 0 3px 12px rgba(0, 0, 0, 0.28));
+  }
+  wam-hardware-map[focus-modal],
+  wam-sequencer-overview[focus-modal],
+  wam-launchkey-map[focus-modal] {
+    margin: 0 !important;
+    width: 100%;
+    max-width: 100%;
+  }
+  .wam-midi-focus-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 5px;
   }
   .wam-side-column > wam-hardware-map:not([docked]),
   .wam-side-column > wam-sequencer-overview,
@@ -269,7 +286,42 @@ export const MIDI_HEAD_CSS = /* css */ `
     .wam-midi-kval { font-size: 0.53rem; }
     .wam-midi-tab, .wam-midi-chip { padding: 3px 7px; }
   }
+
+  /* Container-responsive scaling for tablet / full-viewport focused controller mode */
+  @container wam-midi (min-width: 600px) {
+    .wam-midi-head-title { font-size: 0.88rem; }
+    .wam-midi-status { font-size: 0.7rem; padding: 2px 9px; }
+    .wam-midi-tab, .wam-midi-chip { font-size: 0.72rem; padding: 5px 11px; }
+    .wam-midi-focus-btn { padding: 5px 8px; }
+    .wam-midi-sub { font-size: 0.74rem; margin-bottom: 8px; }
+    .wam-midi-readout { font-size: 0.7rem; }
+    .wam-midi-frame { padding: 12px 10px; }
+    .wam-midi-8x-grid {
+      grid-template-columns: repeat(8, minmax(0, 1fr)) 68px;
+      gap: 8px 6px;
+    }
+    .wam-midi-side { gap: 5px; }
+    .wam-midi-pair { gap: 5px; }
+    .wam-midi-knob wam-knob { --wam-knob-svg-xs: 38px; }
+    .wam-midi-klabel { font-size: 0.72rem; }
+    .wam-midi-kval { font-size: 0.68rem; }
+  }
+  @container wam-midi (min-width: 900px) {
+    .wam-midi-head-title { font-size: 1rem; }
+    .wam-midi-tab, .wam-midi-chip { font-size: 0.8rem; padding: 6px 14px; }
+    .wam-midi-sub { font-size: 0.82rem; }
+    .wam-midi-frame { padding: 16px 14px; }
+    .wam-midi-8x-grid {
+      grid-template-columns: repeat(8, minmax(0, 1fr)) 86px;
+      gap: 10px 8px;
+    }
+    .wam-midi-knob wam-knob { --wam-knob-svg-xs: 48px; }
+    .wam-midi-klabel { font-size: 0.82rem; }
+    .wam-midi-kval { font-size: 0.76rem; }
+  }
 `;
+
+export const MIDI_FOCUS_EVENT = "wam-controller-focus";
 
 export const MIDI_STATUS_ON = "Connected";
 export const MIDI_STATUS_OFF = "Virtual";

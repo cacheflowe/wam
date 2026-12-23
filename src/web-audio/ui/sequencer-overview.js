@@ -15,7 +15,7 @@
  */
 import { MODES } from "../midi/launchpad-sequencer.js";
 import { padNumber, SIDE } from "../midi/launchpad-mini-mk3.js";
-import { MIDI_HEAD_CSS, setMidiStatus } from "./midi-head.js";
+import { MIDI_HEAD_CSS, MIDI_FOCUS_EVENT, setMidiStatus } from "./midi-head.js";
 import { icon, iconLabel } from "./icons.js";
 import { injectThemeCSS } from "./theme-css.js";
 import "./step-matrix.js";
@@ -23,6 +23,20 @@ import "./jam-pads.js";
 
 const CSS = /* css */ `
   wam-sequencer-overview { display: block; font-size: 0.68rem; line-height: 1.2; color: var(--wam-text-primary, #c8c8e0); }
+  @container wam-midi (min-width: 600px) {
+    .wam-so-row { grid-template-columns: 120px 1fr 34px; padding: 5px 6px; gap: 8px; }
+    .wam-so-cell { height: 26px; }
+    .wam-so-mute { font-size: 0.8rem; padding: 4px 0; }
+    .wam-so-pad { font-size: 0.85rem; padding: 8px 10px; }
+    .wam-so-subpad { font-size: 0.74rem; }
+    .wam-so-scenes { max-width: min(72vh, 100%) !important; margin: 0 auto; gap: 6px !important; }
+  }
+  @container wam-midi (min-width: 900px) {
+    .wam-so-row { grid-template-columns: 148px 1fr 40px; padding: 6px 8px; }
+    .wam-so-cell { height: 34px; }
+    .wam-so-mute { font-size: 0.88rem; }
+    .wam-so-pad { font-size: 0.94rem; }
+  }
 `;
 
 let cssInjected = false;
@@ -92,6 +106,7 @@ export class WamSequencerOverview extends HTMLElement {
             <button type="button" class="wam-midi-chip" data-nav="-1" title="Scroll the Launchpad window up (Launchpad up arrow)">${icon("chevron-up")}</button>
             <button type="button" class="wam-midi-chip" data-nav="1" title="Scroll the Launchpad window down (Launchpad down arrow)">${icon("chevron-down")}</button>
           </span>
+          <button type="button" class="wam-midi-chip wam-midi-focus-btn" data-midi-focus="launchpad" title="Expand Launchpad Mini MK3 to full-screen focus mode">${icon("maximize")}</button>
         </span>
       </div>
       <div class="wam-midi-sub">
@@ -121,8 +136,15 @@ export class WamSequencerOverview extends HTMLElement {
   }
 
   _handlePress(e) {
+    if (e.button > 0) return;
+    const focusBtn = e.target.closest("[data-midi-focus]");
+    if (focusBtn && this.contains(focusBtn)) {
+      e.preventDefault();
+      this.dispatchEvent(new CustomEvent(MIDI_FOCUS_EVENT, { bubbles: true, detail: { controller: "launchpad", el: this } }));
+      return;
+    }
     const d = this._driver;
-    if (!d || e.button > 0) return;
+    if (!d) return;
     const swapBtn = e.target.closest("[data-lp-swap]");
     if (swapBtn) {
       d.swapUnits?.();

@@ -59,6 +59,21 @@ const LAUNCHKEY_MAP_CSS = /* css */ `
   @media (max-width: 640px) {
     .wam-lk-pad { min-height: 36px; }
   }
+  @container wam-midi (min-width: 600px) {
+    .wam-lk-pad { min-height: 60px; padding: 6px; }
+    .wam-lk-plabel { font-size: 0.76rem; }
+    .wam-lk-psub { font-size: 0.68rem; }
+    .wam-lk-btn { min-height: 36px; font-size: 0.72rem; }
+    wam-piano-keys .wam-lk-keys { height: 110px; }
+    .wam-lk-wkey { font-size: 0.68rem; padding-bottom: 5px; }
+  }
+  @container wam-midi (min-width: 900px) {
+    .wam-lk-pad { min-height: 82px; padding: 8px; }
+    .wam-lk-plabel { font-size: 0.86rem; }
+    .wam-lk-psub { font-size: 0.78rem; }
+    .wam-lk-btn { min-height: 44px; font-size: 0.78rem; }
+    wam-piano-keys .wam-lk-keys { height: 150px; }
+  }
 `;
 
 let cssInjected = false;

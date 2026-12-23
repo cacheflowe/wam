@@ -25,7 +25,7 @@ import { COMMANDS, CONTROLS } from "../midi/launch-control-xl.js";
 import { dispatchCommand } from "../input/input-bindings.js";
 import { Events } from "../global/events.js";
 import { ledFeedback } from "../midi/led-feedback.js";
-import { MIDI_HEAD_CSS, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
+import { MIDI_HEAD_CSS, MIDI_FOCUS_EVENT, MIDI_STATUS_OFF, MIDI_STATUS_ON } from "./midi-head.js";
 import { icon } from "./icons.js";
 import { startRelativeDrag, startTrackDrag } from "./drag-control.js";
 import { injectThemeCSS } from "./theme-css.js";
@@ -94,6 +94,18 @@ const CSS = /* css */ `
     .wam-hw-btn { min-height: 22px; font-size: 0.52rem; padding: 1px; }
     .wam-midi-side .wam-hw-btn { min-height: 20px; font-size: 0.5rem; }
   }
+  @container wam-midi (min-width: 600px) {
+    .wam-hw-track { width: 22px; height: 104px; }
+    .wam-hw-btn { min-height: 44px; font-size: 0.74rem; padding: 4px; }
+    .wam-midi-side .wam-hw-btn { min-height: 34px; font-size: 0.68rem; }
+    .wam-hw-flabel { font-size: 0.72rem; }
+  }
+  @container wam-midi (min-width: 900px) {
+    .wam-hw-track { width: 28px; height: 140px; }
+    .wam-hw-btn { min-height: 56px; font-size: 0.84rem; padding: 6px; }
+    .wam-midi-side .wam-hw-btn { min-height: 44px; font-size: 0.74rem; }
+    .wam-hw-flabel { font-size: 0.82rem; }
+  }
 `;
 
 let cssInjected = false;
@@ -146,6 +158,13 @@ export class WamHardwareMap extends HTMLElement {
 
   _handlePress(e) {
     if (e.button > 0) return;
+    const focusBtn = e.target.closest("[data-midi-focus]");
+    if (focusBtn && this.contains(focusBtn)) {
+      e.preventDefault();
+      this.dispatchEvent(new CustomEvent(MIDI_FOCUS_EVENT, { bubbles: true, detail: { controller: "lcxl", el: this } }));
+      return;
+    }
+
     const faderTrack = e.target.closest("[data-fader-track]");
     if (faderTrack && this.contains(faderTrack) && this.surface?.setFader) {
       e.preventDefault();
@@ -286,6 +305,7 @@ export class WamHardwareMap extends HTMLElement {
           <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_PREV}"${pages ? "" : " disabled"} title="Previous knob page (LCXL left arrow)">${icon("chevron-left")}</button>
           <button type="button" class="wam-midi-chip" data-cmd="${COMMANDS.PAGE_NEXT}"${pages ? "" : " disabled"} title="Next knob page (LCXL right arrow)">${icon("chevron-right")}</button>
         </span>
+        <button type="button" class="wam-midi-chip wam-midi-focus-btn" data-midi-focus="lcxl" title="Expand Launch Control XL to full-screen focus mode">${icon("maximize")}</button>
       </span>`;
 
     const modeSummary =

@@ -910,6 +910,55 @@ export default class PlaygroundApp extends HTMLElement {
         padding: 0 6px; margin: 0; width: auto; border-radius: var(--wam-radius-ctrl, 3px); cursor: pointer;
         background: transparent; border: 1px solid var(--wam-border-ctrl, #343454); color: var(--wam-text-secondary, #9a9ab8);
       }
+      /* Full-viewport controller focus overlay (synced tablet / standalone controller UI) */
+      .wam-ctrl-focus-overlay {
+        position: fixed; inset: 0; z-index: 120;
+        background: var(--wam-bg-app, #090910);
+        display: flex; flex-direction: column;
+        padding: 10px 14px 14px; gap: 10px;
+        overflow: auto; box-sizing: border-box;
+      }
+      .wam-ctrl-focus-overlay[hidden] { display: none !important; }
+      .wam-ctrl-focus-bar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        max-width: 1280px; width: 100%; margin: 0 auto;
+        padding-bottom: 6px; border-bottom: 1px solid var(--wam-border-divider, #1e1e2e);
+      }
+      .wam-ctrl-focus-play {
+        display: inline-flex; align-items: center; justify-content: center; gap: .35em;
+        height: 30px; min-height: 30px; padding: 0 12px; margin: 0; width: auto; cursor: pointer;
+        font: inherit; font-size: .76rem; font-weight: 600;
+        border-radius: var(--wam-radius-ctrl, 4px);
+        background: var(--wam-bg-elevated, #1b1b28);
+        border: 1px solid var(--wam-border-ctrl, #343454);
+        color: var(--wam-text-primary, #e4e4f6);
+        touch-action: manipulation;
+      }
+      .wam-ctrl-focus-play[data-playing] {
+        background: #1f5f2a; border-color: #3c9a4b; color: #fff;
+      }
+      .wam-ctrl-focus-bpm {
+        font-size: .74rem; font-variant-numeric: tabular-nums;
+        color: var(--wam-text-secondary, #b8b8d4);
+        padding: 0 4px; white-space: nowrap;
+      }
+      .wam-ctrl-focus-tabs {
+        display: inline-flex; align-items: center; margin-left: auto;
+      }
+      .wam-ctrl-focus-close {
+        display: inline-flex; align-items: center; justify-content: center; gap: .3em;
+        height: 30px; min-height: 30px; padding: 0 10px; margin: 0; width: auto; cursor: pointer;
+        font: inherit; font-size: .74rem; font-weight: 600;
+        border-radius: var(--wam-radius-ctrl, 4px);
+        background: transparent; border: 1px solid var(--wam-border-ctrl, #343454);
+        color: var(--wam-text-secondary, #b8b8d4);
+        touch-action: manipulation;
+      }
+      .wam-ctrl-focus-close:hover { border-color: #5c5c80; color: #fff; }
+      .wam-ctrl-focus-body {
+        flex: 1 1 auto; display: flex; align-items: center; justify-content: center;
+        width: 100%; max-width: 1280px; margin: 0 auto; min-height: 0;
+      }
       @media (pointer: coarse), (max-width: 640px) {
         playground-app.wam-footer-open { --wam-footer-offset: 42px; }
         .wam-footer-bar { height: 42px; padding: 0 6px; gap: 6px; }
@@ -1444,6 +1493,55 @@ export default class PlaygroundApp extends HTMLElement {
     // Launchkey Mini MK3 map: mirrors the 8 global knobs, 16 Jam/Steps/Global pads, and 25 mini-keys below Launchpad.
     this._launchkeyMap = document.createElement("wam-launchkey-map");
     this._launchkeyMap.controller = launchkeyController;
+
+    // Full-viewport controller focus overlay (synced tablet / standalone controller UI)
+    this._focusedController = null;
+    this._ctrlFocusOverlay = document.createElement("div");
+    this._ctrlFocusOverlay.className = "wam-ctrl-focus-overlay";
+    this._ctrlFocusOverlay.hidden = true;
+    const focusBar = document.createElement("div");
+    focusBar.className = "wam-ctrl-focus-bar";
+    this._ctrlFocusPlayBtn = document.createElement("button");
+    this._ctrlFocusPlayBtn.type = "button";
+    this._ctrlFocusPlayBtn.className = "wam-ctrl-focus-play";
+    this._ctrlFocusPlayBtn.setAttribute("data-ctrl-focus-play", "");
+    this._ctrlFocusPlayBtn.title = "Play / Stop transport";
+    this._ctrlFocusPlayBtn.addEventListener("click", () => {
+      if (!this._transportEl) return;
+      this._transportEl.playing ? this._transportEl.stop() : this._transportEl.play();
+      this._syncCtrlFocusBar();
+    });
+    this._ctrlFocusBpmEl = document.createElement("span");
+    this._ctrlFocusBpmEl.className = "wam-ctrl-focus-bpm";
+    this._ctrlFocusBpmEl.setAttribute("data-ctrl-focus-bpm", "");
+    const focusTabs = document.createElement("div");
+    focusTabs.className = "wam-ctrl-focus-tabs wam-midi-tabs";
+    this._ctrlFocusTabs = [
+      ["lcxl", "LCXL"],
+      ["launchpad", "Launchpad"],
+      ["launchkey", "Launchkey"],
+    ].map(([id, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wam-midi-tab";
+      b.dataset.ctrlFocusTab = id;
+      b.textContent = label;
+      b.addEventListener("click", () => this.openControllerFocus(id));
+      focusTabs.appendChild(b);
+      return b;
+    });
+    const focusCloseBtn = document.createElement("button");
+    focusCloseBtn.type = "button";
+    focusCloseBtn.className = "wam-ctrl-focus-close";
+    focusCloseBtn.setAttribute("data-ctrl-focus-close", "");
+    setIcon(focusCloseBtn, "x", "Close");
+    focusCloseBtn.title = "Exit controller focus mode (Esc)";
+    focusCloseBtn.addEventListener("click", () => this.closeControllerFocus());
+    focusBar.append(this._ctrlFocusPlayBtn, this._ctrlFocusBpmEl, focusTabs, focusCloseBtn);
+    this._ctrlFocusBody = document.createElement("div");
+    this._ctrlFocusBody.className = "wam-ctrl-focus-body";
+    this._ctrlFocusOverlay.append(focusBar, this._ctrlFocusBody);
+
     // Right-hand column on wide screens (styles in hardware-map.js).
     this._sideColumn = document.createElement("div");
     this._sideColumn.className = "wam-side-column";
@@ -1616,12 +1714,13 @@ export default class PlaygroundApp extends HTMLElement {
       const map = this._hardwareMap;
       const overview = this._seqOverview;
       const lkMap = this._launchkeyMap;
+      const focused = this._focusedController;
       const column = this._sideColumn;
       const topBar = this._topBar;
       const showFooter = !wide || mapWhere === "bottom";
 
       map.removeAttribute("docked");
-      if (wide && mapWhere === "column") map.setAttribute("layout", "column");
+      if (wide && mapWhere === "column" && focused !== "lcxl") map.setAttribute("layout", "column");
       else map.removeAttribute("layout");
       colLcxlBtn.hidden = !wide || mapWhere !== "column";
       colLpBtn.hidden = colLkBtn.hidden = !wide; // these only move views in/out of the wide side column
@@ -1631,11 +1730,11 @@ export default class PlaygroundApp extends HTMLElement {
         this._drawer.removeAttribute("tabs");
         if (this._drawer.parentNode !== topBar) topBar.appendChild(this._drawer);
         const colItems = [topBar];
-        if (mapWhere === "column" && colLcxlOpen) colItems.push(map);
+        if (mapWhere === "column" && colLcxlOpen && focused !== "lcxl") colItems.push(map);
         else if (map.parentNode === column) map.remove();
-        if (colLpOpen) colItems.push(overview);
+        if (colLpOpen && focused !== "launchpad") colItems.push(overview);
         else if (overview.parentNode === column) overview.remove();
-        if (colLkOpen) colItems.push(lkMap);
+        if (colLkOpen && focused !== "launchkey") colItems.push(lkMap);
         else if (lkMap.parentNode === column) lkMap.remove();
         arrange(column, colItems);
         if (column.parentNode !== this) this.appendChild(column);
@@ -1654,12 +1753,13 @@ export default class PlaygroundApp extends HTMLElement {
 
       if (this._footerBar.parentNode !== this) this.appendChild(this._footerBar);
       if (this._dockSheet.parentNode !== this) this.appendChild(this._dockSheet);
+      if (this._ctrlFocusOverlay && this._ctrlFocusOverlay.parentNode !== this) this.appendChild(this._ctrlFocusOverlay);
       this._footerBar.hidden = !showFooter;
       this.classList.toggle("wam-footer-open", showFooter);
 
       const showMix = this._activeDock === "mix";
-      const showLcxl = !!(showFooter && this._activeDock === "lcxl");
-      const showGrid = !!(!wide && this._activeDock === "grid");
+      const showLcxl = !!(showFooter && this._activeDock === "lcxl" && focused !== "lcxl");
+      const showGrid = !!(!wide && this._activeDock === "grid" && focused !== "launchpad");
       this._mixerOpen = showMix;
 
       if (showLcxl) {
@@ -1697,21 +1797,31 @@ export default class PlaygroundApp extends HTMLElement {
         });
       }
 
-      if (mapWhere === "drawer" && !(showFooter && this._activeDock === "lcxl")) {
-        if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
-      } else if (mapWhere === "bottom" && this._activeDock !== "lcxl" && map.parentNode) {
-        map.remove();
+      if (focused !== "lcxl") {
+        if (mapWhere === "drawer" && !(showFooter && this._activeDock === "lcxl")) {
+          if (placeLabel.nextSibling !== map) this._midiPanelEl.insertBefore(map, placeLabel.nextSibling);
+        } else if (mapWhere === "bottom" && this._activeDock !== "lcxl" && map.parentNode) {
+          map.remove();
+        }
       }
-      if ((!wide && this._activeDock !== "grid") || (wide && !colLpOpen)) {
+      if (focused !== "launchpad" && ((!wide && this._activeDock !== "grid") || (wide && !colLpOpen))) {
         const after = map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (after.nextSibling !== overview) this._midiPanelEl.insertBefore(overview, after.nextSibling);
       }
-      if (!wide || !colLkOpen) {
+      if (focused !== "launchkey" && (!wide || !colLkOpen)) {
         const lkAfter = overview.parentNode === this._midiPanelEl ? overview : map.parentNode === this._midiPanelEl ? map : placeLabel;
         if (lkAfter.nextSibling !== lkMap) this._midiPanelEl.insertBefore(lkMap, lkAfter.nextSibling);
       }
+      if (focused) {
+        const elMap = { lcxl: map, launchpad: overview, launchkey: lkMap };
+        const activeEl = elMap[focused];
+        if (activeEl && this._ctrlFocusBody && activeEl.parentNode !== this._ctrlFocusBody) {
+          this._ctrlFocusBody.replaceChildren(activeEl);
+        }
+      }
       this.classList.toggle("wam-side-column-open", wide);
       this._syncFooterState();
+      this._syncCtrlFocusBar?.();
     };
     this._applyPlace = applyPlace;
 
@@ -1758,6 +1868,35 @@ export default class PlaygroundApp extends HTMLElement {
     });
     this._transportEl.addEventListener("transport-play", this._syncFooterState);
     this._transportEl.addEventListener("transport-stop", this._syncFooterState);
+    this._syncCtrlFocusBar = () => {
+      if (!this._ctrlFocusPlayBtn || !this._ctrlFocusBpmEl) return;
+      const playing = !!this._transportEl?.playing;
+      setIcon(this._ctrlFocusPlayBtn, playing ? "square" : "play", playing ? "Stop" : "Play", { filled: true });
+      this._ctrlFocusPlayBtn.toggleAttribute("data-playing", playing);
+      const bpm = this._transportEl?.bpm;
+      this._ctrlFocusBpmEl.textContent = Number.isFinite(bpm) ? `${Math.round(bpm)} BPM` : "";
+      for (const b of this._ctrlFocusTabs ?? []) {
+        b.toggleAttribute("data-active", b.dataset.ctrlFocusTab === this._focusedController);
+      }
+    };
+    this._transportEl.addEventListener("transport-play", this._syncCtrlFocusBar);
+    this._transportEl.addEventListener("transport-stop", this._syncCtrlFocusBar);
+    this._transportEl.addEventListener("controls-change", this._syncCtrlFocusBar);
+
+    const onCtrlFocusEvent = (e) => {
+      const id = e.detail?.controller;
+      if (!id) return;
+      if (this._focusedController === id) this.closeControllerFocus();
+      else this.openControllerFocus(id);
+    };
+    const onCtrlFocusKey = (e) => {
+      if (e.key === "Escape" && this._focusedController) {
+        e.preventDefault();
+        this.closeControllerFocus();
+      }
+    };
+    this.addEventListener("wam-controller-focus", onCtrlFocusEvent);
+    document.addEventListener("keydown", onCtrlFocusKey);
 
     placeSelect.addEventListener("change", () => {
       place = placeSelect.value;
@@ -1768,13 +1907,22 @@ export default class PlaygroundApp extends HTMLElement {
     document.addEventListener("wam-lcxl-connection", applyPlace);
     narrow?.addEventListener?.("change", applyPlace);
     applyPlace();
+    const initialCtrl = this._readControllerUrlParam();
+    if (initialCtrl) this.openControllerFocus(initialCtrl);
     this._teardownHardwareMap = () => {
       document.removeEventListener("wam-lcxl-connection", applyPlace);
       narrow?.removeEventListener?.("change", applyPlace);
+      this.removeEventListener("wam-controller-focus", onCtrlFocusEvent);
+      document.removeEventListener("keydown", onCtrlFocusKey);
+      this._transportEl?.removeEventListener("transport-play", this._syncCtrlFocusBar);
+      this._transportEl?.removeEventListener("transport-stop", this._syncCtrlFocusBar);
+      this._transportEl?.removeEventListener("controls-change", this._syncCtrlFocusBar);
+      this.closeControllerFocus?.();
       this.classList.remove("wam-side-column-open", "wam-footer-open", "wam-dock-open");
       if (this._hardwareMap.parentNode === this) this._hardwareMap.remove();
       this._footerBar?.remove();
       this._dockSheet?.remove();
+      this._ctrlFocusOverlay?.remove();
       this._sideColumn.remove();
     };
 
@@ -4102,6 +4250,58 @@ export default class PlaygroundApp extends HTMLElement {
     const url = `${location.origin}${location.pathname}#playground-app&${param}`;
     const result = await shareLink({ url, title: name ? `${name} — WAM` : "A song made in WAM" });
     if (result === "copied") toast(bundled ? `Link to "${name}" copied` : "Link copied — it contains the whole song");
+  }
+
+  /** Read `?controller=lcxl|launchpad|launchkey` from search or hash query string. */
+  _readControllerUrlParam() {
+    if (typeof location === "undefined") return null;
+    const raw =
+      new URLSearchParams(location.search || "").get("controller") ||
+      (() => {
+        const q = (location.hash || "").split("?")[1];
+        return q ? new URLSearchParams(q).get("controller") : null;
+      })();
+    return this._normalizeControllerId(raw);
+  }
+
+  _normalizeControllerId(id) {
+    const v = String(id ?? "").trim().toLowerCase();
+    if (v === "lcxl") return "lcxl";
+    if (v === "launchpad" || v === "lp") return "launchpad";
+    if (v === "launchkey" || v === "lk") return "launchkey";
+    return null;
+  }
+
+  /** Expand one MIDI controller panel into the full-viewport focus overlay. */
+  openControllerFocus(id) {
+    const norm = this._normalizeControllerId(id);
+    if (!norm || !this._ctrlFocusOverlay || !this._ctrlFocusBody) return false;
+    const elMap = {
+      lcxl: this._hardwareMap,
+      launchpad: this._seqOverview,
+      launchkey: this._launchkeyMap,
+    };
+    this._focusedController = norm;
+    for (const [k, el] of Object.entries(elMap)) {
+      el?.toggleAttribute("focus-modal", k === norm);
+    }
+    const target = elMap[norm];
+    if (target) this._ctrlFocusBody.replaceChildren(target);
+    this._ctrlFocusOverlay.hidden = false;
+    this._applyPlace?.();
+    this._syncCtrlFocusBar?.();
+    return true;
+  }
+
+  /** Exit full-viewport controller focus mode and return the panel to its normal slot. */
+  closeControllerFocus() {
+    if (!this._focusedController && (!this._ctrlFocusOverlay || this._ctrlFocusOverlay.hidden)) return;
+    this._focusedController = null;
+    for (const el of [this._hardwareMap, this._seqOverview, this._launchkeyMap]) {
+      el?.removeAttribute("focus-modal");
+    }
+    if (this._ctrlFocusOverlay) this._ctrlFocusOverlay.hidden = true;
+    this._applyPlace?.();
   }
 
   async _loadInitialState() {

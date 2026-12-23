@@ -12,7 +12,7 @@ import { Events } from "../global/events.js";
 import { injectLaunchkeyMapCSS } from "./launchkey-map-css.js";
 import "./piano-keys.js";
 import "./knob.js";
-import { setMidiStatus } from "./midi-head.js";
+import { MIDI_FOCUS_EVENT, setMidiStatus } from "./midi-head.js";
 import { icon, iconLabel, setIcon } from "./icons.js";
 import { startRelativeDrag } from "./drag-control.js";
 
@@ -131,7 +131,17 @@ export class WebAudioLaunchkeyMap extends HTMLElement {
     octUp.addEventListener("click", () => this._controller?.shiftOctave(1));
     octWrap.append(octDown, this._octLbl, octUp);
 
-    actions.append(this._recBtn, this._snapBtn, octWrap);
+    this._focusBtn = document.createElement("button");
+    this._focusBtn.type = "button";
+    this._focusBtn.className = "wam-midi-chip wam-midi-focus-btn";
+    this._focusBtn.setAttribute("data-midi-focus", "launchkey");
+    this._focusBtn.title = "Expand Launchkey Mini MK3 to full-screen focus mode";
+    setIcon(this._focusBtn, "maximize");
+    this._focusBtn.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent(MIDI_FOCUS_EVENT, { bubbles: true, detail: { controller: "launchkey", el: this } }));
+    });
+
+    actions.append(this._recBtn, this._snapBtn, octWrap, this._focusBtn);
     toolbar.append(modes, actions);
 
     // Row 3: Mode/Focus Info Area
