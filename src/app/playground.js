@@ -1321,9 +1321,11 @@ export default class PlaygroundApp extends HTMLElement {
       this._autosave?.save?.();
       e.detail.callback(this._getState());
     });
+    this._libraryEl.addEventListener("arrangement-load-start", () => this._dropQueuedSong());
     this._libraryEl.addEventListener("arrangement-load", (e) => {
       const nextName = e.detail.name || e.detail.state?.songName || null;
       if (this._transportEl.playing) {
+        e.detail.queued = true;
         this._queuedState = e.detail.state;
         this._queuedSongName = nextName;
         const base = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || "";
@@ -3027,6 +3029,8 @@ export default class PlaygroundApp extends HTMLElement {
         const base = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || null;
         this._setCurrentSongName(base);
       }
+      // A song already built and waiting for its bar swaps in now: no more bars are coming.
+      this._endBarWait?.();
 
       // Pending instruments never played; move them to active so stop/reset hits them too
       for (const entry of this._pendingInstruments) this._instruments.push(entry);
@@ -3725,6 +3729,7 @@ export default class PlaygroundApp extends HTMLElement {
       });
       if (!ok) return false;
     }
+    this._libraryEl?.cancelPendingLoad?.();
     this._queuedState = null;
     this._queuedSongName = null;
     if (this._transportEl?.playing) this._transportEl.stop?.();
@@ -3744,6 +3749,16 @@ export default class PlaygroundApp extends HTMLElement {
     return true;
   }
 
+  /** Another song was picked: the one queued, or being built for the next bar, must not swap in first. */
+  _dropQueuedSong() {
+    if (!/\(Next: .*\)$/.test(this._currentSongName ?? "")) return;
+    this._queuedState = null;
+    this._queuedSongName = null;
+    this._loadEpoch++;
+    this._setCurrentSongName(this._currentSongName.replace(/ ?\(Next: .*\)$/, "") || null);
+  }
+
+  /** Resolves at the next bar, when `epoch` is superseded, or on Stop. */
   _waitForNextBarDownbeat(epoch) {
     if (!this._transportEl.playing || !this._clock) return Promise.resolve();
     return new Promise((resolve) => {
@@ -3751,8 +3766,10 @@ export default class PlaygroundApp extends HTMLElement {
       const done = () => {
         off?.();
         off = null;
+        if (this._endBarWait === done) this._endBarWait = null;
         resolve();
       };
+      this._endBarWait = done;
       off = this._clock.onTick((pos) => {
         if (epoch !== this._loadEpoch || !this._transportEl.playing || pos.downbeat) done();
       });
@@ -3766,12 +3783,13 @@ export default class PlaygroundApp extends HTMLElement {
    */
   async _applyState(state, { save = true, recordUndo = true, undoLabel = "Load song", undoDisplay = null } = {}) {
     // States from the autosave hold `wam-media:` references to embedded media in IndexedDB.
+    const epoch = ++this._loadEpoch;
     if (hasMediaRefs(state)) {
       const { state: inlined, missing } = await mediaStore.inline(state);
+      if (epoch !== this._loadEpoch) return []; // a newer load started meanwhile
       state = inlined;
       if (missing.length) toast(`${missing.length} embedded sample${missing.length === 1 ? " was" : "s were"} missing from browser storage`, 4000);
     }
-    const epoch = ++this._loadEpoch;
     const failures = [];
     const shouldRecordUndo =
       save &&

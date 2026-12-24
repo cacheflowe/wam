@@ -70,6 +70,31 @@ describe("Zero-glitch live performance loading & caches", () => {
     expect(k2.value).toBeCloseTo(0.2, 2);
   });
 
+  it("picking another song while playing drops the one waiting for its bar; Stop swaps a built one in", async () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const song = (songName, id) => ({ songName, transport: { bpm: 120 }, instruments: [{ id, state: {} }] });
+    await app._applyState(song("Song A", "kick"), { save: false });
+    app._transportEl._playing = true;
+
+    // Queued for the next bar, then another song is picked (its file may still download).
+    app._libraryEl._fireLoad(song("Song B", "mono"), "Song B");
+    expect(app._currentSongName).toBe("Song A (Next: Song B)");
+    app._libraryEl.dispatchEvent(new CustomEvent("arrangement-load-start"));
+    expect(app._queuedState).toBeNull();
+    expect(app._currentSongName).toBe("Song A");
+
+    // Built and waiting for a bar that never comes: Stop finishes the load.
+    const load = app._applyState(song("Song C", "acid"), { save: false });
+    await vi.waitFor(() => expect(app._endBarWait).toBeTruthy());
+    expect(app._currentSongName).toBe("Song A");
+    app._transportEl._playing = false;
+    app._endBarWait();
+    await load;
+    expect(app._currentSongName).toBe("Song C");
+    expect(app._endBarWait).toBeNull();
+  });
+
   it("stages incoming song tracks across frames while playing, swaps on bar downbeat, and cancels stale loads", async () => {
     const app = document.createElement("playground-app");
     document.body.appendChild(app);

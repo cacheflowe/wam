@@ -56,6 +56,23 @@ function songFacts({ bpm, instruments } = {}) {
 
 const factsFromState = (state) => ({ bpm: state?.transport?.bpm, instruments: state?.instruments?.length });
 
+/**
+ * Resolves once the browser has painted, so a tap shows before a long task starts.
+ * Hidden pages (lock-screen Next) get no animation frames: don't wait there.
+ */
+function afterPaint() {
+  if (typeof requestAnimationFrame !== "function" || document.hidden) return Promise.resolve();
+  return new Promise((resolve) => {
+    const fallback = setTimeout(resolve, 150);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(fallback);
+        resolve();
+      }, 0),
+    );
+  });
+}
+
 let _cssInjected = false;
 function injectCSS() {
   if (_cssInjected || typeof document === "undefined") return;
@@ -72,6 +89,9 @@ function injectCSS() {
     wam-arrangement-library .wam-al-field > .wam-kit-title { flex: none; white-space: nowrap; }
     wam-arrangement-library .wam-al-field > input.wam-input { flex: 1 1 auto; }
     wam-arrangement-library .wam-al-sort { margin: 0 0 4px; }
+    wam-arrangement-library .wam-al-pending { flex: none; font-size: .68rem; color: var(--wam-ui-accent, #818cf8); }
+    wam-arrangement-library .wam-list-row[data-pending] { background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 24%, transparent); }
+    wam-arrangement-library .wam-list-row[data-pending] .wam-list-meta { display: none; }
   `;
   document.head.appendChild(s);
 }
@@ -84,7 +104,12 @@ function injectCSS() {
  * and the bundled list sorts Recent / A–Z (remembered per browser); saved songs
  * are newest first. Built from the shared UI kit (ui-kit-css.js).
  *
- * Events: arrangement-save {name, callback(state)}, arrangement-load {state, name, slug},
+ * A tapped song's row reads "Loading…" at once, then "Next" while it waits for its bar.
+ * Only the last song tapped loads: an earlier one still downloading is dropped.
+ *
+ * Events: arrangement-save {name, callback(state)}, arrangement-load-start (a song was picked;
+ * its file may still download), arrangement-load {state, name, slug} (the listener sets
+ * `detail.queued = true` when the song waits for a bar),
  * arrangement-export {callback(state)}.
  */
 export default class WebAudioArrangementLibrary extends HTMLElement {
@@ -98,6 +123,8 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     this._activeSampleSlug = "";
     this._activeSavedId = "";
     this._filter = "";
+    /** The song being loaded: { key: "sample:slug" | "saved:id", phase: "loading" | "next" }. */
+    this._pending = null;
     this.repoSaveEnabled = canWriteSongs();
   }
 
@@ -259,6 +286,12 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       (s) => (s.slug || songSlug(s.name)) === slug || (s.slug || "").replace(/-/g, "") === slug.replace(/-/g, ""),
     );
     this._activeSampleSlug = match ? match.slug || slug : "";
+    if (this._pending?.phase === "next") {
+      if (this._pending.key.startsWith("saved:")) {
+        this._activeSavedId = this._savedItems.find((i) => `saved:${i.id}` === this._pending.key)?.id ?? "";
+      }
+      this._pending = null;
+    }
     const saved = this._savedItems.find((i) => i.id === this._activeSavedId);
     if (match || (saved && (saved.name || "").toLowerCase() !== String(name).toLowerCase())) this._activeSavedId = "";
     if (this._built) {
@@ -268,6 +301,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
   }
 
   clearSongName() {
+    if (this._pending?.phase === "next") this._pending = null;
     if (this._nameInput) this._nameInput.value = "";
     this._activeSampleSlug = "";
     this._activeSavedId = "";
@@ -328,6 +362,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       }
       list.appendChild(row);
     }
+    this._syncPending();
   }
 
   /** Bundled songs as the panel lists them (current filter and sort): [{ song, slug }]. */
@@ -363,12 +398,71 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     const song = this._sampleSongs.find((s) => (s.slug || songSlug(s.name)) === slug);
     if (!song) return;
     this._lastSampleSlug = slug;
-    const state = song.state ?? (await song.load?.());
-    if (!state) return;
-    this._activeSavedId = "";
-    this._fireLoad(state, state.songName || song.name, slug);
+    await this._requestLoad(`sample:${slug}`, song.name, async () => {
+      const state = song.state ?? (await song.load?.());
+      if (!state) throw new Error("the song file is empty");
+      return () => {
+        this._activeSavedId = "";
+        return this._fireLoad(state, state.songName || song.name, slug);
+      };
+    });
+  }
+
+  /**
+   * Load a picked song: mark its row, let that paint, then load. A newer pick
+   * replaces this one, and picking the same song again while it loads does nothing.
+   * @param {string} key row key, see `_pending`
+   * @param {() => Promise<() => boolean>} prepare fetches the song; the function it returns loads it
+   */
+  async _requestLoad(key, name, prepare) {
+    if (this._pending?.key === key) return;
+    const pending = { key, phase: "loading" };
+    this._pending = pending;
+    this._syncPending();
+    this.dispatchEvent(new CustomEvent("arrangement-load-start"));
+    try {
+      const [fire] = await Promise.all([prepare(), afterPaint()]);
+      if (this._pending !== pending) return;
+      if (fire()) pending.phase = "next";
+      else this._pending = null;
+    } catch (e) {
+      if (this._pending !== pending) return;
+      this._pending = null;
+      console.error(`Failed to load "${name}"`, e);
+      this._showStatus(`Couldn't load "${name}": ${e?.message ?? e}`, true);
+    }
     this._renderSampleSongs();
     this._renderSaved();
+  }
+
+  /** Forget a picked song that is still downloading (New Song does this). */
+  cancelPendingLoad() {
+    this._pending = null;
+    this._syncPending();
+  }
+
+  /** Show the pending song on its row, without rebuilding the lists. */
+  _syncPending() {
+    for (const row of this.querySelectorAll(".wam-list-row")) {
+      const key = row.dataset.slug != null ? `sample:${row.dataset.slug}` : `saved:${row.dataset.id}`;
+      const phase = this._pending?.key === key ? this._pending.phase : null;
+      let tag = row.querySelector(".wam-al-pending");
+      if (!phase) {
+        tag?.remove();
+        delete row.dataset.pending;
+        row.removeAttribute("aria-busy");
+        continue;
+      }
+      if (!tag) {
+        tag = document.createElement("span");
+        tag.className = "wam-al-pending";
+        tag.setAttribute("role", "status");
+        row.querySelector(".wam-list-main").after(tag);
+      }
+      tag.textContent = phase === "next" ? "Next" : "Loading…";
+      row.dataset.pending = phase;
+      row.setAttribute("aria-busy", "true");
+    }
   }
 
   /** A list row: name, sub line, right-aligned meta, and an actions slot. */
@@ -462,10 +556,10 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       row.title = `Load "${item.name || "Untitled"}"`;
       row.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
-        this._activeSavedId = item.id;
-        this._fireLoad(item.state, item.name);
-        this._renderSampleSongs();
-        this._renderSaved();
+        this._requestLoad(`saved:${item.id}`, item.name, async () => () => {
+          this._activeSavedId = item.id;
+          return this._fireLoad(item.state, item.name);
+        });
       });
       const del = document.createElement("button");
       del.type = "button";
@@ -478,6 +572,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       row.querySelector(".wam-list-actions").appendChild(del);
       list.appendChild(row);
     }
+    this._syncPending();
   }
 
   _handleSave() {
@@ -590,15 +685,14 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     );
   }
 
+  /** Hand the song to the app. Returns true when it was queued for a later bar. */
   _fireLoad(state, name, slug = null) {
     if (name) this._nameInput.value = name;
     this._activeSampleSlug = slug || "";
     this._lastSampleSlug = slug || "";
-    this.dispatchEvent(
-      new CustomEvent("arrangement-load", {
-        detail: { state, name, slug: this._activeSampleSlug || null },
-      }),
-    );
+    const detail = { state, name, slug: this._activeSampleSlug || null, queued: false };
+    this.dispatchEvent(new CustomEvent("arrangement-load", { detail }));
+    return detail.queued;
   }
 
   _handleExport() {
@@ -669,6 +763,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     try {
       const state = JSON.parse(text);
       const name = state.songName || "Pasted Arrangement";
+      this.cancelPendingLoad();
       this._fireLoad(state, name);
     } catch (err) {
       await alertPopover("Failed to parse the pasted JSON. Ensure you copied the entire configuration correctly.", {
@@ -685,6 +780,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
       try {
         const state = JSON.parse(ev.target.result);
         const name = state.songName || file.name.replace(".json", "");
+        this.cancelPendingLoad();
         this._fireLoad(state, name);
       } catch (err) {
         alertPopover("Failed to parse JSON file.", { tone: "danger" });

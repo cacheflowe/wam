@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { formatAge } from "../src/web-audio/ui/arrangement-library.js";
@@ -70,11 +70,73 @@ describe("Songs panel (<wam-arrangement-library>)", () => {
     const loads = [];
     lib.addEventListener("arrangement-load", (e) => loads.push(e.detail));
     lib.querySelector('[data-slug="bravo"] .wam-list-name').click();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(loads.length).toBeGreaterThan(0));
     expect(loads).toHaveLength(1);
     expect(loads[0]).toMatchObject({ name: "Bravo", slug: "bravo" });
     expect(lib.querySelector('[data-slug="bravo"]').hasAttribute("data-active")).toBe(true);
     expect(lib.querySelectorAll(".wam-list-row[data-active]")).toHaveLength(1);
+  });
+
+  describe("tapping a song whose file still has to download", () => {
+    const mkSlow = () => {
+      const files = {};
+      const songs = SONGS.map((s) => ({
+        ...s,
+        load: vi.fn(() => new Promise((resolve, reject) => (files[s.slug] = { resolve: () => resolve({ songName: s.name, instruments: [] }), reject }))),
+      }));
+      const lib = mkLib(songs);
+      const loads = [];
+      lib.addEventListener("arrangement-load", (e) => loads.push(e.detail.slug));
+      const row = (slug) => lib.querySelector(`[data-slug="${slug}"]`);
+      return { lib, songs, files, loads, row, tag: (slug) => row(slug).querySelector(".wam-al-pending")?.textContent };
+    };
+
+    it("marks the row at once, and tapping it again doesn't load it twice", async () => {
+      const { songs, files, loads, row, tag } = mkSlow();
+      row("bravo").click();
+      expect(tag("bravo")).toBe("Loading…");
+      row("bravo").click();
+      expect(songs[0].load).toHaveBeenCalledTimes(1);
+      files.bravo.resolve();
+      await vi.waitFor(() => expect(loads).toEqual(["bravo"]));
+      await vi.waitFor(() => expect(tag("bravo")).toBeUndefined());
+    });
+
+    it("loads only the last song tapped, even when an earlier file arrives later", async () => {
+      const { files, loads, row, tag } = mkSlow();
+      row("bravo").click();
+      row("alpha").click();
+      expect(tag("bravo")).toBeUndefined();
+      expect(tag("alpha")).toBe("Loading…");
+      files.alpha.resolve();
+      await vi.waitFor(() => expect(loads).toEqual(["alpha"]));
+      files.bravo.resolve();
+      await new Promise((r) => setTimeout(r, 200));
+      expect(loads).toEqual(["alpha"]);
+    });
+
+    it("shows Next while the app waits for a bar, until the song's name arrives", async () => {
+      const { lib, files, row, tag } = mkSlow();
+      lib.addEventListener("arrangement-load", (e) => (e.detail.queued = true));
+      row("bravo").click();
+      files.bravo.resolve();
+      await vi.waitFor(() => expect(tag("bravo")).toBe("Next"));
+      lib.syncSongName("Bravo");
+      expect(tag("bravo")).toBeUndefined();
+      expect(row("bravo").hasAttribute("data-active")).toBe(true);
+    });
+
+    it("says so when the download fails, and the song can be tapped again", async () => {
+      const { lib, songs, files, row, tag } = mkSlow();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      row("bravo").click();
+      files.bravo.reject(new Error("offline"));
+      await vi.waitFor(() => expect(lib._statusEl.textContent).toContain("offline"));
+      expect(tag("bravo")).toBeUndefined();
+      row("bravo").click();
+      expect(songs[0].load).toHaveBeenCalledTimes(2);
+      console.error.mockRestore();
+    });
   });
 
   it("saved list is always newest first, with no sort control or drag reordering", () => {

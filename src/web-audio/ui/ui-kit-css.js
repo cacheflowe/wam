@@ -144,6 +144,7 @@ export function injectUiKitCSS() {
     @media (hover: hover) {
       .wam-list-row[data-clickable]:hover { background: var(--wam-bg-hover, #25283d); }
     }
+    .wam-list-row[data-clickable]:active { background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 24%, transparent); }
     .wam-list-row[data-active] { background: color-mix(in srgb, var(--wam-ui-accent, #818cf8) 14%, transparent); }
     .wam-list-row[data-active]::before {
       content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 2px;
