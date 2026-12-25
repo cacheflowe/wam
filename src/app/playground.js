@@ -2993,8 +2993,7 @@ export default class PlaygroundApp extends HTMLElement {
       if (this._ctx.state === "suspended") this._ctx.resume();
       this._media.setPlaying(true); // inside the play gesture, so iOS lets the <audio> start
       // Flush any pending instruments — everything resets on play anyway
-      for (const entry of this._pendingInstruments) this._instruments.push(entry);
-      this._pendingInstruments = [];
+      this._activatePendingInstruments();
       for (const entry of this._instruments) {
         entry.ctrl.resetSequencer?.();
         entry.instrument.reset?.();
@@ -3033,8 +3032,7 @@ export default class PlaygroundApp extends HTMLElement {
       this._endBarWait?.();
 
       // Pending instruments never played; move them to active so stop/reset hits them too
-      for (const entry of this._pendingInstruments) this._instruments.push(entry);
-      this._pendingInstruments = [];
+      this._activatePendingInstruments();
       for (const entry of this._instruments) {
         entry.ctrl.setActiveStep?.(-1);
         entry.ctrl.resetSequencer?.();
@@ -3078,9 +3076,8 @@ export default class PlaygroundApp extends HTMLElement {
         for (const entry of this._pendingInstruments) {
           entry.ctrl.resetSequencer?.();
           entry.instrument.reset?.();
-          this._instruments.push(entry);
         }
-        this._pendingInstruments = [];
+        this._activatePendingInstruments();
       }
 
       // Performance stream: remember where we are for note payloads, and tick the beat.
@@ -3545,6 +3542,14 @@ export default class PlaygroundApp extends HTMLElement {
       this._dragEntry = null;
       this._moveInstrumentTo(dragged, targetIndex);
     });
+  }
+
+  /** Tracks added while playing wait for the bar; move them in with the rest, so ▲/▼ cover the whole rack. */
+  _activatePendingInstruments() {
+    if (!this._pendingInstruments.length) return;
+    this._instruments.push(...this._pendingInstruments);
+    this._pendingInstruments = [];
+    this._syncReorderButtons();
   }
 
   _syncReorderButtons() {

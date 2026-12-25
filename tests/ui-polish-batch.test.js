@@ -150,6 +150,24 @@ describe("UI polish batch (FX stage toggles, footer Mix meters, reorder, button 
     expect(css).toMatch(/playground-app\.wam-footer-open\s*\{\s*--wam-footer-offset:\s*42px;/);
   });
 
+  it("enables ▲/▼ on a track added while playing, and the one above it, once it joins at the bar", () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const btns = [...app.querySelectorAll(".wam-palette-btn")].filter(
+      (b) => !b.hasAttribute("data-open-loop-exporter") && !b.hasAttribute("data-paste-instrument"),
+    );
+    btns[0].click();
+    app._transportEl._playing = true;
+    btns[1].click();
+    expect(app._pendingInstruments).toHaveLength(1);
+    app._transportEl._playing = false;
+    app._transportEl.dispatchEvent(new CustomEvent("transport-stop"));
+    expect(app._instruments).toHaveLength(2);
+    const [first, added] = app._instruments.map((e) => e.ctrl);
+    expect([first._moveUpBtn.disabled, first._moveDownBtn.disabled]).toEqual([true, false]);
+    expect([added._moveUpBtn.disabled, added._moveDownBtn.disabled]).toEqual([false, true]);
+  });
+
   it("reorders instruments via ▲/▼ buttons and drag-and-drop, updates all views, and supports undo", () => {
     window.matchMedia = vi.fn(() => ({
       matches: false,
