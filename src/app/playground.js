@@ -16,6 +16,7 @@ import {
 } from "../web-audio/global/sample-utils.js";
 import { INSTRUMENTS, createInstrument, controlsOptions, migrateInstrument } from "../web-audio/instruments/registry.js";
 import { serializeInstrumentClip, parseInstrumentClip } from "../web-audio/global/instrument-clip.js";
+import { afterPaint } from "../web-audio/ui/after-paint.js";
 import { formatAge } from "../web-audio/ui/arrangement-library.js";
 import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import { flashPanel } from "../web-audio/ui/controls-factory.js";
@@ -99,6 +100,8 @@ function withoutLinks(state) {
   }
   return rest;
 }
+/** Loading a song: let the page draw after this much building. A track takes ~10 ms on a PC, far more on a phone. */
+const BUILD_SLICE_MS = 12;
 const SAMPLE_SONGS = resolveSongs(
   tryGlobModules(() => import.meta.glob("../data/songs/*.json")),
   [
@@ -1331,7 +1334,11 @@ export default class PlaygroundApp extends HTMLElement {
         const base = this._currentSongName?.replace(/ \(Next: .*\)$/, "") || "";
         this._setCurrentSongName(base ? `${base} (Next: ${nextName})` : `(Next: ${nextName})`);
       } else {
-        this._applyState({ ...e.detail.state, songName: nextName });
+        const load = this._applyState({ ...e.detail.state, songName: nextName });
+        this._libraryLoad = load;
+        e.detail.done = load.finally(() => {
+          if (this._libraryLoad === load) this._libraryLoad = null;
+        });
       }
     });
     this._libraryEl.addEventListener("arrangement-export", (e) => {
@@ -3756,6 +3763,7 @@ export default class PlaygroundApp extends HTMLElement {
 
   /** Another song was picked: the one queued, or being built for the next bar, must not swap in first. */
   _dropQueuedSong() {
+    if (this._libraryLoad) this._loadEpoch++; // still being built while stopped
     if (!/\(Next: .*\)$/.test(this._currentSongName ?? "")) return;
     this._queuedState = null;
     this._queuedSongName = null;
@@ -3782,11 +3790,13 @@ export default class PlaygroundApp extends HTMLElement {
   }
 
   /**
-   * Replace the session with `state`. When playing, stages new tracks in 2-track
-   * frame slices while existing tracks keep playing, then swaps cleanly on the next
-   * bar downbeat. When stopped, swaps synchronously via one DocumentFragment.
+   * Replace the session with `state`. Builds the new tracks a few at a time, off
+   * the page, so it stays responsive and the current song plays on; then swaps
+   * them all in at once: on the next bar when playing, right away when stopped.
+   * `sliced: false` does it all in one go when stopped (undo / redo, where the
+   * next undo step may follow at once).
    */
-  async _applyState(state, { save = true, recordUndo = true, undoLabel = "Load song", undoDisplay = null } = {}) {
+  async _applyState(state, { save = true, recordUndo = true, undoLabel = "Load song", undoDisplay = null, sliced = true } = {}) {
     // States from the autosave hold `wam-media:` references to embedded media in IndexedDB.
     const epoch = ++this._loadEpoch;
     if (hasMediaRefs(state)) {
@@ -3802,14 +3812,16 @@ export default class PlaygroundApp extends HTMLElement {
       !undoHistory.suspended &&
       (this._instruments.length > 0 || this._pendingInstruments.length > 0 || this._scenes.scenes.length > 0 || !!this._currentSongName);
     const beforeState = shouldRecordUndo ? this._getState() : null;
-    const liveSwap =
-      !!this._transportEl?.playing &&
+    const staging =
+      (!!this._transportEl?.playing || sliced) &&
       typeof requestAnimationFrame === "function" &&
       Array.isArray(state.instruments) &&
       state.instruments.length > 0;
 
-    if (liveSwap) {
-      const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+    if (staging) {
+      // Nothing loaded yet (startup): an edit now mustn't save an empty song over the one being restored.
+      if (!this._instruments.length && !this._pendingInstruments.length) this._emptyUntilEpoch = epoch;
+      let sliceStart = performance.now();
       const targetBpm = state.transport?.bpm ?? this._transportEl.bpm ?? 128;
       const staged = [];
       const frag = document.createDocumentFragment();
@@ -3851,7 +3863,10 @@ export default class PlaygroundApp extends HTMLElement {
             undoHistory.suspended = prevSuspended;
           }
         }
-        if (i % 2 === 1 && i < instDefs.length - 1) await nextFrame();
+        if (i < instDefs.length - 1 && performance.now() - sliceStart > BUILD_SLICE_MS) {
+          await afterPaint();
+          sliceStart = performance.now();
+        }
       }
 
       if (epoch !== this._loadEpoch) {
@@ -3900,6 +3915,7 @@ export default class PlaygroundApp extends HTMLElement {
         this._bulkFragment = null;
         this._isLoadingState = false;
         this._autosave.suspended = false;
+        this._emptyUntilEpoch = null;
       }
     } else {
       this._isLoadingState = true;
@@ -3984,8 +4000,8 @@ export default class PlaygroundApp extends HTMLElement {
         label: undoLabel,
         display: undoDisplay ?? (state.songName || "Song"),
         beforeDisplay: beforeState.songName || `${beforeState.instruments.length} tracks`,
-        undo: () => this._applyState(beforeState, { save: true, recordUndo: false }),
-        redo: () => this._applyState(state, { save: true, recordUndo: false }),
+        undo: () => this._applyState(beforeState, { save: true, recordUndo: false, sliced: false }),
+        redo: () => this._applyState(state, { save: true, recordUndo: false, sliced: false }),
       });
     }
     if (save) this._debouncedSave();
@@ -4052,6 +4068,7 @@ export default class PlaygroundApp extends HTMLElement {
 
   /** Request an autosave (debounced; flushed on page hide/unload). See playground-autosave.js. */
   _debouncedSave() {
+    if (this._emptyUntilEpoch != null && this._emptyUntilEpoch === this._loadEpoch) return;
     this._autosave?.schedule();
   }
 
@@ -4342,6 +4359,7 @@ export default class PlaygroundApp extends HTMLElement {
 
   async _loadInitialState() {
     this._initAudio(); // Ensure transport is created
+    const epoch = this._loadEpoch;
 
     // A share link loads once; then drop it from the URL so a refresh restores
     // the autosave (your edits) instead of reloading the shared song.
@@ -4372,6 +4390,12 @@ export default class PlaygroundApp extends HTMLElement {
       pendingState = this._autosave.load()?.state ?? null;
     }
     if (!pendingState) return;
+    // A song was loaded (or New Song pressed) while this was being read: that one wins. The last session stays in Recover.
+    if (epoch !== this._loadEpoch) {
+      this._autosave.backup(pendingState, "startup");
+      this._autosave.afterStartup();
+      return;
+    }
 
     // Someone opened a share link: big Play button (also the tap audio needs).
     const overlay = fromURL

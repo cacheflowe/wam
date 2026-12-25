@@ -95,6 +95,53 @@ describe("Zero-glitch live performance loading & caches", () => {
     expect(app._endBarWait).toBeNull();
   });
 
+  it("a song picked while the last session is still being read isn't replaced by it", async () => {
+    const app = document.createElement("playground-app");
+    let ready;
+    const song = (songName, id) => ({ songName, transport: { bpm: 120 }, instruments: [{ id, state: {} }] });
+    document.body.appendChild(app);
+    app._autosave.ready = () => new Promise((r) => (ready = r));
+    app._autosave.load = () => ({ state: song("Last session", "kick") });
+    const backup = vi.spyOn(app._autosave, "backup");
+    const startup = app._loadInitialState();
+    await vi.waitFor(() => expect(ready).toBeTruthy());
+    const picked = app._applyState(song("Picked", "acid"), { save: false });
+    ready();
+    await Promise.all([startup, picked]);
+    expect(app._currentSongName).toBe("Picked");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["acid"]);
+    expect(backup).toHaveBeenCalledWith(expect.objectContaining({ songName: "Last session" }), "startup");
+  });
+
+  it("builds a song in slices while stopped: the current one stays until all is ready, and nothing is saved half-loaded", async () => {
+    const app = document.createElement("playground-app");
+    document.body.appendChild(app);
+    const song = (songName, ids) => ({ songName, transport: { bpm: 120 }, instruments: ids.map((id) => ({ id, state: {} })) });
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (clock += 50)); // every track uses up its slice
+    const schedule = vi.spyOn(app._autosave, "schedule");
+
+    const first = app._applyState(song("A", ["kick", "snare"]), { save: false });
+    expect(app._instruments).toHaveLength(0);
+    app._debouncedSave(); // an edit during startup must not save the empty session
+    expect(schedule).not.toHaveBeenCalled();
+    await first;
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["kick", "snare"]);
+    app._debouncedSave();
+    expect(schedule).toHaveBeenCalled();
+
+    // Picking another song while one is being built drops the first.
+    app._libraryEl._fireLoad(song("B", ["mono", "acid", "poly"]), "B");
+    expect(app._currentSongName).toBe("A");
+    app._libraryEl.dispatchEvent(new CustomEvent("arrangement-load-start"));
+    const { done } = app._libraryEl._fireLoad(song("C", ["hihat", "bass808"]), "C");
+    await done;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(app._currentSongName).toBe("C");
+    expect(app._instruments.map((e) => e.def.id)).toEqual(["hihat", "bass808"]);
+    expect(app._instrumentList.querySelectorAll(".wam-instrument-row")).toHaveLength(2);
+  });
+
   it("stages incoming song tracks across frames while playing, swaps on bar downbeat, and cancels stale loads", async () => {
     const app = document.createElement("playground-app");
     document.body.appendChild(app);

@@ -1,4 +1,5 @@
 import { canWriteSongs, saveSongToRepo, songSlug } from "../global/songs-store.js";
+import { afterPaint } from "./after-paint.js";
 import { injectUiKitCSS } from "./ui-kit-css.js";
 import { confirmPopover, alertPopover, promptPopover } from "./confirm-popover.js";
 import { setIcon, setLabel } from "./icons.js";
@@ -56,23 +57,6 @@ function songFacts({ bpm, instruments } = {}) {
 
 const factsFromState = (state) => ({ bpm: state?.transport?.bpm, instruments: state?.instruments?.length });
 
-/**
- * Resolves once the browser has painted, so a tap shows before a long task starts.
- * Hidden pages (lock-screen Next) get no animation frames: don't wait there.
- */
-function afterPaint() {
-  if (typeof requestAnimationFrame !== "function" || document.hidden) return Promise.resolve();
-  return new Promise((resolve) => {
-    const fallback = setTimeout(resolve, 150);
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        clearTimeout(fallback);
-        resolve();
-      }, 0),
-    );
-  });
-}
-
 let _cssInjected = false;
 function injectCSS() {
   if (_cssInjected || typeof document === "undefined") return;
@@ -109,7 +93,7 @@ function injectCSS() {
  *
  * Events: arrangement-save {name, callback(state)}, arrangement-load-start (a song was picked;
  * its file may still download), arrangement-load {state, name, slug} (the listener sets
- * `detail.queued = true` when the song waits for a bar),
+ * `detail.queued = true` when the song waits for a bar, else `detail.done` to a promise),
  * arrangement-export {callback(state)}.
  */
 export default class WebAudioArrangementLibrary extends HTMLElement {
@@ -412,7 +396,7 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
    * Load a picked song: mark its row, let that paint, then load. A newer pick
    * replaces this one, and picking the same song again while it loads does nothing.
    * @param {string} key row key, see `_pending`
-   * @param {() => Promise<() => boolean>} prepare fetches the song; the function it returns loads it
+   * @param {() => Promise<() => { queued: boolean, done?: Promise }>} prepare fetches the song; the function it returns loads it
    */
   async _requestLoad(key, name, prepare) {
     if (this._pending?.key === key) return;
@@ -423,8 +407,13 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     try {
       const [fire] = await Promise.all([prepare(), afterPaint()]);
       if (this._pending !== pending) return;
-      if (fire()) pending.phase = "next";
-      else this._pending = null;
+      const { queued, done } = fire();
+      if (queued) pending.phase = "next";
+      else {
+        await done; // the app builds the tracks a few at a time
+        if (this._pending !== pending) return;
+        this._pending = null;
+      }
     } catch (e) {
       if (this._pending !== pending) return;
       this._pending = null;
@@ -685,14 +674,14 @@ export default class WebAudioArrangementLibrary extends HTMLElement {
     );
   }
 
-  /** Hand the song to the app. Returns true when it was queued for a later bar. */
+  /** Hand the song to the app. Returns the event detail: `queued` for a later bar, or `done` when it has loaded. */
   _fireLoad(state, name, slug = null) {
     if (name) this._nameInput.value = name;
     this._activeSampleSlug = slug || "";
     this._lastSampleSlug = slug || "";
-    const detail = { state, name, slug: this._activeSampleSlug || null, queued: false };
+    const detail = { state, name, slug: this._activeSampleSlug || null, queued: false, done: null };
     this.dispatchEvent(new CustomEvent("arrangement-load", { detail }));
-    return detail.queued;
+    return detail;
   }
 
   _handleExport() {

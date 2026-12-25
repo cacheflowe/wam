@@ -126,6 +126,7 @@ Earlier single readings of the old code were much higher (97–99% with underrun
 
 - [x] **Stop rendering muted tracks** (2026-12-23). A track silenced by Mute or another track's Solo for 4 s rests: its notes are skipped and its FX unplugged; loops and samples keep running to hold their place. `acidance` with every track audible reads ~72%, with every track muted ~3%. How it works: "Resting channels" in [BACKEND.md](../BACKEND.md).
 - [ ] **Scene-silent tracks** (sitting out a scene) already skip notes, but their FX keep running. They could rest the same way, once their tails end.
+- [ ] **Loading big songs:** builds in slices since 2026-12-25 (longest freeze 1.4 s → ~0.35 s at phone-like speed). Next: build a track's panels only when opened ([lazy panels](active/lazy-panels.md)).
 - [ ] **Shared reverbs** ([tech debt #15](tech-debt-tracker.md)). A 2.5 s reverb costs ~3%, a 6 s one ~4–5.5%, and each track runs its own. It changes how songs sound (the fader, pan and mute stop shaping the tail), so decide by ear first. Overlaps with the global send effects idea below.
 - [ ] **The heavy synths:** FM (~7.7%), West Coast (~5.6%), Neuro (~2.3%), Pad (~2.2%); most others are under 1%. While silent they cost almost nothing (FM 0.5%, the rest less), so the cost is in the voices: look at how many ring at once and what each one computes.
 - [ ] **What's left of an idle FX chain:** ten still take ~3%. Phaser (~1%) and Chorus (~0.6%) are the priciest after reverb when on.

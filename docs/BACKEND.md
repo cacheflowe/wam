@@ -232,7 +232,7 @@ All effects expose the same `connect()` / `input` interface as instruments.
 | `WebAudioFxTremolo` | `fx-tremolo.js` | No (depth = 0 passthrough) | BPM-synced stereo tremolo / auto-pan (`sine`, `triangle`, `square`) |
 | `WebAudioFxDelay` | `fx-delay.js` | Yes | BPM-synced dub delay with Ping-Pong toggle, LP/HP feedback filter, LFO |
 | `WebAudioFxChorus` | `fx-chorus.js` | Yes | 1–6 voices, stereo spread, feedback |
-| `WebAudioFxReverb` | `fx-reverb.js` | Yes | Synthesized IR, convolution reverb |
+| `WebAudioFxReverb` | `fx-reverb.js` | Yes | Synthesized IR (`reverb-impulse.js`), convolution reverb. Live contexts make a new IR in a worker (`reverb-impulse-client.js`), so the wet sound starts a moment later; offline renders, or no worker, make it at once |
 | `WebAudioFxWidth` | `fx-width.js` | No (width = 1 passthrough) | Mid/Side stereo spread, Haas micro-delay, mono-bass crossover |
 | `WebAudioFxDistortion` | `fx-distortion.js` | Yes | Soft-clip waveshaper |
 | `WebAudioFxCompressor` | `fx-compressor.js` | Bypass until source picked | Per-channel sidechain ducker. AudioWorklet envelope follower (attack/release/threshold) ducks the channel by a key tap chosen in the FX UI. Params: `amount`, `attack`, `release`, `threshold`. Release can tempo-sync to a beat division; worklet posts live gain reduction (`comp.reduction` / `onReduction`) for a meter. |
