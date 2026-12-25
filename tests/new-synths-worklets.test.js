@@ -769,7 +769,7 @@ describe("Instrument integration & lifecycle destroy() wiring", () => {
         expect(active.rms, `filterMode=${filterMode} rms`).toBeGreaterThan(0.04);
         expect(active.peak, `filterMode=${filterMode} peak`).toBeLessThan(0.95);
       }
-    });
+    }, 20000); // renders 11 variations: can pass the default 5 s while the other test files run
 
     it("keeps mono sub clean & centered when crossover carves out mids, and isolates sub=0 mid layers", () => {
       const { send: sendSub, renderBlocks: renderSub } = loadProcessor("synth-neuro.worklet.js", "wam-synth-neuro");
