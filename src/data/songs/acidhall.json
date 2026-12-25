@@ -2,9 +2,9 @@
   "v": 1,
   "songName": "AcidHall",
   "created": "2026-12-22T14:01:00.921Z",
-  "modified": "2026-12-25T14:48:58.140Z",
+  "modified": "2026-12-25T15:57:41.762Z",
   "transport": {
-    "bpm": 88,
+    "bpm": 90,
     "masterVolume": 1,
     "limiter": true,
     "limiterDrive": 0,
@@ -15,7 +15,7 @@
     "fx": {
       "limiterEnabled": 1
     },
-    "fxVisible": false
+    "fxVisible": true
   },
   "evolve": {
     "energy": 0.15748031496062992,
@@ -528,8 +528,8 @@
           "playEvery": 1,
           "rotationOffset": 0,
           "rotationIntervalBars": 1,
-          "swing": 0,
-          "jitter": 0,
+          "swing": 6,
+          "jitter": 6,
           "velVar": 0
         },
         "sections": {
@@ -1079,7 +1079,7 @@
           "oscType": "square"
         },
         "fx": {},
-        "muted": false,
+        "muted": true,
         "soloed": false,
         "pan": 0,
         "jamBinding": {
@@ -1636,7 +1636,7 @@
           "punchRatio": 5,
           "punchMakeup": 4.5
         },
-        "muted": false,
+        "muted": true,
         "soloed": false,
         "pan": 0,
         "jamBinding": {
@@ -1723,7 +1723,7 @@
       "instanceId": 10,
       "state": {
         "params": {
-          "volume": 0.17,
+          "volume": 0.09,
           "boost": 1.6,
           "attack": 0.002,
           "decay": 0.1,
@@ -1737,7 +1737,7 @@
           "useEnvelope": false
         },
         "fx": {},
-        "muted": false,
+        "muted": true,
         "soloed": false,
         "pan": 0.18,
         "jamBinding": {
@@ -1758,6 +1758,13 @@
           "fx": false,
           "seq": false,
           "scope": false,
+          "mod": false
+        },
+        "openPanels": {
+          "ctrl": true,
+          "fx": false,
+          "seq": true,
+          "scope": true,
           "mod": false
         },
         "patterns": {
@@ -1897,13 +1904,16 @@
           "reverbHpFreq": 128,
           "reverbLpFreq": 9256,
           "reverbWidth": 0.9,
-          "delayMix": 0.32,
+          "delayInterval": 0.5,
+          "delayFeedback": 0.34,
+          "delayMix": 0.3,
+          "delayModulation": 0.61,
           "delayPingPong": 1,
           "filterSweep": -0.243,
           "widthAmount": 1.12,
           "widthHaas": 3.5
         },
-        "muted": false,
+        "muted": true,
         "soloed": false,
         "pan": 0,
         "jamBinding": {
@@ -1928,10 +1938,10 @@
           "mod": false
         },
         "openPanels": {
-          "ctrl": true,
-          "fx": false,
+          "ctrl": false,
+          "fx": true,
           "seq": false,
-          "scope": true,
+          "scope": false,
           "mod": false
         },
         "patterns": {
@@ -2088,7 +2098,7 @@
       "instanceId": 12,
       "state": {
         "params": {
-          "volume": 0.09,
+          "volume": 0.13,
           "carrierRatio": 1,
           "modRatio": 4,
           "modFine": 0.005,
@@ -2104,16 +2114,16 @@
           "op3Decay": 0.07,
           "unisonSpread": 5,
           "attack": 0.001,
-          "decay": 0.65,
-          "sustain": 0.2,
-          "release": 0.65,
+          "decay": 0.13,
+          "sustain": 0.11,
+          "release": 0.05,
           "gate": 1,
           "filterFreq": 5600,
           "filterQ": 1,
           "drive": 0,
           "velToMod": 0.35,
           "detune": 0,
-          "lfoDepth": 280,
+          "lfoDepth": 1210,
           "octaveOffset": 0,
           "octaveJumpProb": 0,
           "voicing": "modern",
@@ -2122,16 +2132,15 @@
           "ratioMode": "harmonic",
           "modWaveform": "sine",
           "unison": true,
-          "lfoInterval": 0.5,
+          "lfoInterval": 0,
           "lfoShape": "sine",
-          "lfoDest": "pitch"
+          "lfoDest": "modIndex"
         },
         "fx": {
           "tremoloDepth": 0.71,
           "tremoloRate": 1.5,
           "tremoloDiv": 4,
           "tremoloSpread": 0.84,
-          "delayMix": 0.38,
           "delayFilterSweep": -0.53,
           "delayModulation": 0.52,
           "delayPingPong": 1
@@ -2149,21 +2158,21 @@
           "playEvery": 1,
           "rotationOffset": 0,
           "rotationIntervalBars": 1,
-          "swing": 0,
-          "jitter": 10,
-          "velVar": 0
+          "swing": 7,
+          "jitter": 13,
+          "velVar": 3
         },
         "sections": {
-          "ctrl": false,
+          "ctrl": true,
           "fx": false,
-          "seq": false,
+          "seq": true,
           "scope": false,
           "mod": false
         },
         "openPanels": {
-          "ctrl": false,
-          "fx": true,
-          "seq": false,
+          "ctrl": true,
+          "fx": false,
+          "seq": true,
           "scope": false,
           "mod": false
         },
@@ -2241,10 +2250,84 @@
                 "note": 51
               }
             ]
+          },
+          "B": {
+            "steps": [
+              {
+                "active": false,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 39
+              },
+              {
+                "active": false,
+                "note": 39
+              },
+              {
+                "active": false,
+                "note": 39,
+                "length": 3
+              },
+              {
+                "active": true,
+                "note": 39
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 34
+              }
+            ]
           }
         },
         "chain": [
-          0
+          1
         ],
         "chordSize": 3
       }
@@ -2513,14 +2596,18 @@
           "pitchSweepSemitones": 6,
           "pitchDecay": 0.03,
           "glide": 0,
-          "distortion": 0,
+          "distortion": 0.02,
           "click": 0.09,
           "subOscMix": 0.49,
           "octaveOffset": 1,
           "octaveJumpProb": 0,
           "mode": "bass"
         },
-        "fx": {},
+        "fx": {
+          "compAttack": 4,
+          "compRelease": 83,
+          "compSourceId": 8
+        },
         "muted": false,
         "soloed": false,
         "pan": 0,
@@ -2537,6 +2624,13 @@
         "sections": {
           "ctrl": false,
           "fx": false,
+          "seq": false,
+          "scope": false,
+          "mod": false
+        },
+        "openPanels": {
+          "ctrl": true,
+          "fx": true,
           "seq": false,
           "scope": false,
           "mod": false
