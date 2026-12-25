@@ -2,7 +2,7 @@
   "v": 1,
   "songName": "AcidHall",
   "created": "2026-12-22T14:01:00.921Z",
-  "modified": "2026-12-25T05:51:31.499Z",
+  "modified": "2026-12-25T14:48:58.140Z",
   "transport": {
     "bpm": 88,
     "masterVolume": 1,
@@ -26,7 +26,7 @@
   "instruments": [
     {
       "id": "kick",
-      "instanceId": 23,
+      "instanceId": 0,
       "state": {
         "params": {
           "volume": 0.25,
@@ -128,7 +128,7 @@
     },
     {
       "id": "sampler",
-      "instanceId": 24,
+      "instanceId": 1,
       "state": {
         "params": {
           "volume": 0.25,
@@ -246,7 +246,7 @@
     },
     {
       "id": "snare",
-      "instanceId": 25,
+      "instanceId": 2,
       "state": {
         "params": {
           "volume": 0.2,
@@ -361,7 +361,7 @@
     },
     {
       "id": "sampler",
-      "instanceId": 26,
+      "instanceId": 3,
       "state": {
         "params": {
           "volume": 0.05,
@@ -489,7 +489,7 @@
     },
     {
       "id": "hihat",
-      "instanceId": 27,
+      "instanceId": 4,
       "state": {
         "params": {
           "volume": 0.23,
@@ -618,7 +618,7 @@
     },
     {
       "id": "slicer",
-      "instanceId": 28,
+      "instanceId": 5,
       "state": {
         "params": {
           "volume": 0.26,
@@ -908,7 +908,7 @@
     },
     {
       "id": "acid",
-      "instanceId": 29,
+      "instanceId": 6,
       "state": {
         "params": {
           "volume": 0.16,
@@ -1061,7 +1061,7 @@
     },
     {
       "id": "acid",
-      "instanceId": 30,
+      "instanceId": 7,
       "state": {
         "params": {
           "volume": 0.14,
@@ -1342,11 +1342,12 @@
     },
     {
       "id": "bass808",
-      "instanceId": 31,
+      "instanceId": 8,
       "state": {
         "params": {
           "volume": 0.21,
           "tone": 950,
+          "attack": 0,
           "decay": 2.02,
           "punch": 0.6,
           "pitchSweepSemitones": 10,
@@ -1600,7 +1601,7 @@
     },
     {
       "id": "blipfx",
-      "instanceId": 32,
+      "instanceId": 9,
       "state": {
         "params": {
           "volume": 0.15,
@@ -1719,7 +1720,7 @@
     },
     {
       "id": "sampler",
-      "instanceId": 33,
+      "instanceId": 10,
       "state": {
         "params": {
           "volume": 0.17,
@@ -1841,7 +1842,7 @@
     },
     {
       "id": "neuro",
-      "instanceId": 34,
+      "instanceId": 11,
       "state": {
         "params": {
           "volume": 0.44,
@@ -1850,11 +1851,11 @@
           "subLevel": 0.46,
           "crossover": 117,
           "stereoWidth": 0.68,
-          "cutoff": 1100,
+          "cutoff": 770,
           "morph": 0.53,
-          "resonance": 3,
+          "resonance": 1.8,
           "modEnvAmt": 0.88,
-          "drive": 0.56,
+          "drive": 0.26,
           "midSwell": 0.26,
           "modAttack": 0.224,
           "modDecay": 0.57,
@@ -1865,7 +1866,7 @@
           "sustain": 0.78,
           "release": 0.16,
           "gate": 1,
-          "lfoRate": 2.71,
+          "lfoRate": 0.91,
           "lfoDepth": 0.73,
           "glide": 0.075,
           "pitchEnvAmt": -2,
@@ -1877,7 +1878,7 @@
           "filterMode": "lp-notch",
           "driveMode": "tube",
           "modDest": "all",
-          "lfoSync": 1,
+          "lfoSync": 0.25,
           "lfoDest": "morph",
           "lfoShape": "sine"
         },
@@ -1929,8 +1930,8 @@
         "openPanels": {
           "ctrl": true,
           "fx": false,
-          "seq": true,
-          "scope": false,
+          "seq": false,
+          "scope": true,
           "mod": false
         },
         "patterns": {
@@ -2083,8 +2084,174 @@
       }
     },
     {
+      "id": "fm",
+      "instanceId": 12,
+      "state": {
+        "params": {
+          "volume": 0.09,
+          "carrierRatio": 1,
+          "modRatio": 4,
+          "modFine": 0.005,
+          "modIndex": 1.3,
+          "op3Ratio": 5,
+          "op3Index": 0.9,
+          "feedback": 0,
+          "subLevel": 0.12,
+          "modAttack": 0.001,
+          "modDecay": 0.12,
+          "modSustain": 0.05,
+          "modRelease": 0.6,
+          "op3Decay": 0.07,
+          "unisonSpread": 5,
+          "attack": 0.001,
+          "decay": 0.65,
+          "sustain": 0.2,
+          "release": 0.65,
+          "gate": 1,
+          "filterFreq": 5600,
+          "filterQ": 1,
+          "drive": 0,
+          "velToMod": 0.35,
+          "detune": 0,
+          "lfoDepth": 280,
+          "octaveOffset": 0,
+          "octaveJumpProb": 0,
+          "voicing": "modern",
+          "algorithm": "tine",
+          "carrierWaveform": "sine",
+          "ratioMode": "harmonic",
+          "modWaveform": "sine",
+          "unison": true,
+          "lfoInterval": 0.5,
+          "lfoShape": "sine",
+          "lfoDest": "pitch"
+        },
+        "fx": {
+          "tremoloDepth": 0.71,
+          "tremoloRate": 1.5,
+          "tremoloDiv": 4,
+          "tremoloSpread": 0.84,
+          "delayMix": 0.38,
+          "delayFilterSweep": -0.53,
+          "delayModulation": 0.52,
+          "delayPingPong": 1
+        },
+        "muted": false,
+        "soloed": false,
+        "pan": 0,
+        "jamBinding": {
+          "source": "keyboard",
+          "key": "n"
+        },
+        "speedMultiplier": 1,
+        "preset": "Vibes",
+        "patternParams": {
+          "playEvery": 1,
+          "rotationOffset": 0,
+          "rotationIntervalBars": 1,
+          "swing": 0,
+          "jitter": 10,
+          "velVar": 0
+        },
+        "sections": {
+          "ctrl": false,
+          "fx": false,
+          "seq": false,
+          "scope": false,
+          "mod": false
+        },
+        "openPanels": {
+          "ctrl": false,
+          "fx": true,
+          "seq": false,
+          "scope": false,
+          "mod": false
+        },
+        "patterns": {
+          "A": {
+            "steps": [
+              {
+                "active": false,
+                "note": 34,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 29,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 34
+              },
+              {
+                "active": false,
+                "note": 39
+              },
+              {
+                "active": true,
+                "note": 39,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 39
+              },
+              {
+                "active": false,
+                "note": 41
+              },
+              {
+                "active": false,
+                "note": 34,
+                "length": 3
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 51
+              },
+              {
+                "active": false,
+                "note": 29,
+                "length": 3
+              },
+              {
+                "active": true,
+                "note": 29,
+                "length": 2
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 51
+              }
+            ]
+          }
+        },
+        "chain": [
+          0
+        ],
+        "chordSize": 3
+      }
+    },
+    {
       "id": "mono",
-      "instanceId": 35,
+      "instanceId": 13,
       "state": {
         "params": {
           "volume": 0.25,
@@ -2334,73 +2501,37 @@
       }
     },
     {
-      "id": "fm",
-      "instanceId": 36,
+      "id": "bass808",
+      "instanceId": 14,
       "state": {
         "params": {
-          "volume": 0.09,
-          "carrierRatio": 1,
-          "modRatio": 4,
-          "modFine": 0.005,
-          "modIndex": 1.3,
-          "op3Ratio": 5,
-          "op3Index": 0.9,
-          "feedback": 0,
-          "subLevel": 0.12,
-          "modAttack": 0.001,
-          "modDecay": 0.12,
-          "modSustain": 0.05,
-          "modRelease": 0.6,
-          "op3Decay": 0.07,
-          "unisonSpread": 5,
-          "attack": 0.001,
-          "decay": 0.65,
-          "sustain": 0.2,
-          "release": 0.65,
-          "gate": 1,
-          "filterFreq": 5600,
-          "filterQ": 1,
-          "drive": 0,
-          "velToMod": 0.35,
-          "detune": 0,
-          "lfoDepth": 280,
-          "octaveOffset": 0,
+          "volume": 0.25,
+          "tone": 1162,
+          "attack": 0.175,
+          "decay": 1.49,
+          "punch": 0.08,
+          "pitchSweepSemitones": 6,
+          "pitchDecay": 0.03,
+          "glide": 0,
+          "distortion": 0,
+          "click": 0.09,
+          "subOscMix": 0.49,
+          "octaveOffset": 1,
           "octaveJumpProb": 0,
-          "voicing": "modern",
-          "algorithm": "tine",
-          "carrierWaveform": "sine",
-          "ratioMode": "harmonic",
-          "modWaveform": "sine",
-          "unison": true,
-          "lfoInterval": 0.5,
-          "lfoShape": "sine",
-          "lfoDest": "pitch"
+          "mode": "bass"
         },
-        "fx": {
-          "tremoloDepth": 0.71,
-          "tremoloRate": 1.5,
-          "tremoloDiv": 4,
-          "tremoloSpread": 0.84,
-          "delayMix": 0.38,
-          "delayFilterSweep": -0.53,
-          "delayModulation": 0.52,
-          "delayPingPong": 1
-        },
+        "fx": {},
         "muted": false,
         "soloed": false,
         "pan": 0,
-        "jamBinding": {
-          "source": "keyboard",
-          "key": "n"
-        },
         "speedMultiplier": 1,
-        "preset": "Vibes",
+        "preset": "Soft N Round",
         "patternParams": {
           "playEvery": 1,
           "rotationOffset": 0,
           "rotationIntervalBars": 1,
           "swing": 0,
-          "jitter": 10,
+          "jitter": 0,
           "velVar": 0
         },
         "sections": {
@@ -2410,42 +2541,12 @@
           "scope": false,
           "mod": false
         },
-        "openPanels": {
-          "ctrl": false,
-          "fx": true,
-          "seq": false,
-          "scope": false,
-          "mod": false
-        },
         "patterns": {
           "A": {
             "steps": [
               {
-                "active": false,
-                "note": 34,
-                "length": 2
-              },
-              {
-                "active": false,
-                "note": 34
-              },
-              {
-                "active": false,
-                "note": 29,
-                "length": 3
-              },
-              {
-                "active": false,
-                "note": 34
-              },
-              {
-                "active": false,
-                "note": 39
-              },
-              {
                 "active": true,
-                "note": 39,
-                "length": 2
+                "note": 29
               },
               {
                 "active": false,
@@ -2453,34 +2554,7 @@
               },
               {
                 "active": false,
-                "note": 39
-              },
-              {
-                "active": false,
-                "note": 41
-              },
-              {
-                "active": false,
-                "note": 34,
-                "length": 3
-              },
-              {
-                "active": false,
-                "note": 51
-              },
-              {
-                "active": false,
-                "note": 51
-              },
-              {
-                "active": false,
-                "note": 29,
-                "length": 3
-              },
-              {
-                "active": true,
-                "note": 29,
-                "length": 2
+                "note": 29
               },
               {
                 "active": false,
@@ -2488,7 +2562,51 @@
               },
               {
                 "active": false,
-                "note": 51
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": true,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
+              },
+              {
+                "active": false,
+                "note": 29
               }
             ]
           }
@@ -2496,7 +2614,7 @@
         "chain": [
           0
         ],
-        "chordSize": 3
+        "followId": 11
       }
     }
   ]
