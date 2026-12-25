@@ -422,7 +422,7 @@ describe("<wam-piano-roll> alternate sequencer view + properties bar", () => {
       const rev = new WebAudioFxReverb(ctx, { wet: 0, decay: 2 });
       rev.scheduleWet(0.6, 4.0);
       expect(rev._wetConnected).toBe(true);
-      const irSpy = vi.spyOn(rev, "_getOrBuildImpulse");
+      const irSpy = vi.spyOn(rev, "_loadImpulse");
       rev.scheduleWet(0, 4.2);
       expect(rev._wetConnected).toBe(true);
       expect(irSpy).not.toHaveBeenCalled();
