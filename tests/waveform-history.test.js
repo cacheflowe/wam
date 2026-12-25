@@ -78,6 +78,25 @@ describe("<wam-waveform> history mode", () => {
     expect(mount({}).wf.mode).toBe("history");
   });
 
+  it("draws a track at a fixed scale: half the level is half the height", () => {
+    const heightAt = (level) => {
+      const { wf, analyser } = mount({});
+      analyser.getFloatTimeDomainData = (b) => b.forEach((_, i) => (b[i] = i % 2 ? level : -level));
+      const heights = [];
+      const g = new Proxy({}, { get: (_, k) => (k === "rect" ? (x, y, w, h) => heights.push(h) : () => {}), set: () => true });
+      wf._canvas.getContext = () => g;
+      wf._ctx2d = g;
+      wf._canvas.width = 100;
+      wf._canvas.height = 40;
+      analyser.context.currentTime = 0.5;
+      wf._draw();
+      return Math.max(...heights);
+    };
+    expect(heightAt(0.5)).toBeCloseTo(40, 3); // the edges
+    expect(heightAt(0.25)).toBeCloseTo(20, 3);
+    expect(heightAt(0.05)).toBeCloseTo(4, 3);
+  });
+
   it("reads the analyser only when a column is due, and records the limiter's work", () => {
     const { wf, analyser } = mount({ mode: "history", master: { reduction: () => -5 } });
     analyser.getFloatTimeDomainData.mockClear();

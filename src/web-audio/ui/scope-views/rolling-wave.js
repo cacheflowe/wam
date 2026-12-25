@@ -5,6 +5,13 @@
  */
 import { RollingPeaks } from "./scope-math.js";
 
+/**
+ * The level at the top and bottom edge of a track's scrolling waveform. Fixed, so
+ * height always means volume and tracks compare by eye; not 1.0, because a track in
+ * a mix peaks around 0.05-0.45 and would look flat.
+ */
+export const TRACK_FULL_SCALE = 0.5;
+
 /** Limiter gain reduction (dB) where a master column turns amber / red. */
 export const GR_WARN_DB = -1;
 export const GR_HOT_DB = -4;

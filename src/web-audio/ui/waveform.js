@@ -2,7 +2,8 @@
  * WebAudioWaveform — audio visualizer web component.
  *
  * Four display modes, cycled by clicking:
- *   - "history"     — scrolling waveform of the last few seconds (default). With
+ *   - "history"     — scrolling waveform of the last few seconds (default), at a
+ *                     fixed scale: height is the real volume. With
  *                     the `master` option it's drawn against the 0 dBFS ceiling,
  *                     colored where the limiter works, with an average level
  *   - "bars"        — responsive FFT EQ bar graph
@@ -21,7 +22,7 @@
  *   vis.init(analyser, "#0f0", { mode: "bars" });        // start as EQ bars
  *   vis.mode = "spectrogram";                            // toggle at runtime
  */
-import { advanceRoll, drawRoll, levelVerdict, recentLevelDb, rollDue } from "./scope-views/rolling-wave.js";
+import { TRACK_FULL_SCALE, advanceRoll, drawRoll, levelVerdict, recentLevelDb, rollDue } from "./scope-views/rolling-wave.js";
 
 /** Analyser window per mode; "history" needs enough to cover the time between reads. */
 const FFT_SIZES = { spectrogram: 2048, history: 4096 };
@@ -334,7 +335,7 @@ export default class WebAudioWaveform extends HTMLElement {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (!this._master) {
-      drawRoll(g, roll, h, (h * 0.47) / Math.max(peak, 0.05), this._color);
+      drawRoll(g, roll, h, h / 2 / TRACK_FULL_SCALE, this._color);
     } else {
       const full = h / 2 - 1; // 0 dBFS sits 1px inside the edges
       g.fillStyle = "rgba(255,255,255,0.28)";

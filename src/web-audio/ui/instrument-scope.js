@@ -325,6 +325,9 @@ export default class WebAudioInstrumentScope extends HTMLElement {
       ctx,
       color: ctrl?._color || "#0f0",
       fftSize: FFT_SIZE,
+      tap: self._tapPoint,
+      /** The track volume to apply to the tapped audio (1 for the dry signal). Ignores mute, so a muted track still shows. */
+      level: self._tapPoint === "pre" ? 1 : (ctrl?._channel?.volume ?? 1),
       notes: self._notes,
       /** Per-scope scratch space views may keep between frames (e.g. the last non-silent wave). */
       memo: self._memo,

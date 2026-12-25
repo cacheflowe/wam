@@ -16,7 +16,7 @@ import {
   peakAbs,
   risingZeroCrossing,
 } from "./scope-math.js";
-import { advanceRoll, drawRoll } from "./rolling-wave.js";
+import { TRACK_FULL_SCALE, advanceRoll, drawRoll } from "./rolling-wave.js";
 import { biquadResponseDb } from "../../fx/fx-eq.js";
 import { levelAt } from "../../global/instrument-shapes.js";
 
@@ -110,7 +110,7 @@ const waveWindowS = (src) => Math.max(1, Math.min(6, 240 / (src.instrument?.bpm 
 export const waveView = {
   id: "wave",
   label: "Wave",
-  title: "Scrolling waveform over the last bar, like a sample view; ticks mark note starts",
+  title: "Scrolling waveform over the last bar at a fixed scale: height is the track's volume; ticks mark note starts",
   applies: () => true,
   draw(g, src, w, h) {
     const mid = h / 2;
@@ -122,8 +122,11 @@ export const waveView = {
     const now = src.ctx.currentTime;
     const windowS = waveWindowS(src);
     const cols = Math.max(1, Math.floor(w));
+    // The tap is before the fader: apply the volume, so the height is the level you hear.
+    const level = src.level ?? 1;
+    if (level !== 1) for (let i = 0; i < buf.length; i++) buf[i] *= level;
     const roll = advanceRoll(src.memo, buf, { now, sampleRate: src.ctx.sampleRate, cols, windowS });
-    drawRoll(g, roll, h, (h * 0.45) / Math.max(roll.peak(), 0.05), src.color);
+    drawRoll(g, roll, h, h / 2 / (src.tap === "pre" ? 1 : TRACK_FULL_SCALE), src.color);
 
     // Note starts inside the window, newest at the right edge.
     g.fillStyle = DIM;
