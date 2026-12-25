@@ -1,6 +1,7 @@
 /**
  * Embeds local-only sample files referenced by `src/data/songs/*.json` directly
- * into each song JSON as inline base64 `state.fileData` data URIs.
+ * into each song JSON as inline base64 `state.fileData` data URIs, and stores
+ * embedded WAVs as FLAC (lossless, needs ffmpeg; vite-plugins/flac-samples.js).
  *
  * Usage:
  *   npm run embed-song-samples
@@ -8,6 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { flacDataUri } from "../vite-plugins/flac-samples.js";
 import { embedLocalSongSamples } from "../vite-plugins/wam-song-samples.js";
 
 const rootDir = process.cwd();
@@ -39,6 +41,20 @@ for (const file of files) {
     const kb = (result.totalBytes / 1024).toFixed(1);
     console.log(`[embed-song-samples] Updated ${file}: embedded ${result.embeddedCount} sample(s) (${kb} kB raw)`);
     updatedFiles += 1;
+  }
+
+  // Swap the data URIs in the text, so the rest of the file stays byte for byte the same.
+  const before = fs.readFileSync(fullPath, "utf8");
+  let text = before;
+  for (const inst of result.song.instruments ?? []) {
+    const uri = inst?.state?.fileData;
+    const flac = await flacDataUri(uri);
+    if (flac !== uri) text = text.split(uri).join(flac);
+  }
+  if (text !== before) {
+    fs.writeFileSync(fullPath, text, "utf8");
+    console.log(`[embed-song-samples] Compressed ${file}: ${Math.round(before.length / 1024)} kB → ${Math.round(text.length / 1024)} kB`);
+    if (!result.changed) updatedFiles += 1;
   }
 }
 

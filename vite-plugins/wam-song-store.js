@@ -8,11 +8,14 @@
  * Each write stamps `created` (kept from the file being replaced) and
  * `modified` (now) as ISO strings; see `stampSongDates`.
  *
+ * Embedded WAV samples are stored as FLAC (lossless, smaller; flac-samples.js).
+ *
  * Writes made by this plugin skip HMR so saving/updating a song mid-jam
  * doesn't reload the page and stop playback.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { compressSongSamples } from "./flac-samples.js";
 import { embedLocalSongSamples } from "./wam-song-samples.js";
 
 const ROUTE = "/__wam/songs/";
@@ -120,7 +123,7 @@ export default function wamSongStore({
               assetsDir,
             });
 
-            const stateToWrite = stampSongDates(embedded, { previous, existed });
+            const stateToWrite = stampSongDates(await compressSongSamples(embedded), { previous, existed });
             selfWritten.add(path.normalize(file));
             await fs.writeFile(file, JSON.stringify(stateToWrite, null, 2) + "\n", "utf8");
             return send(res, 200, { ok: true, slug, replaced: existed, path: `${dir}/${slug}.json` });
