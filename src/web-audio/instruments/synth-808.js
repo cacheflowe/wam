@@ -40,6 +40,9 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       group: "filter", role: "tone", priority: 1, rand: { min: 600, max: 4800 },
       tooltip: "Tone lowpass cutoff. Lower = warm round sub; higher = upper-harmonic bite." },
     // ---- Shape ----
+    { param: "attack", label: "Attack", min: 0, max: 4, step: 0.001, scale: "log", legacyDefault: 0,
+      group: "amp-env", role: "attack", priority: 2, rand: false,
+      tooltip: "Fade-in time. 0 = the usual instant 808 hit; longer swells in and softens the click." },
     { param: "decay", label: "Decay", min: 0.1, max: 3, step: 0.01,
       group: "amp-env", role: "decay", priority: 1, rand: { min: 0.35, max: 2.1 },
       tooltip: "Amplitude decay time. Longer = sustained sub-bass tail." },
@@ -89,6 +92,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     super(ctx, null);
 
     this.mode = "drum";
+    this.attack = 0;
     this.punch = 0;
     this.glide = 0;
     this._lastFreq = 0;
@@ -96,6 +100,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     this._heldKey = null;
     this._pendingVelocity = null;
     this._pendingGlide = null;
+    this._pendingAttack = null;
     this._distortion = 0;
     this._distortionCurve = makeSoftClipCurve(0);
 
@@ -133,22 +138,24 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
    * Click-free choke of the ringing Bass-mode voice at `atTime` (usually a
    * future, lookahead-scheduled time). ParamTimeline.fadeOut holds the level
    * the voice will actually have at that time (see global/dsp/param-timeline.js).
+   * A new hit covers the 6 ms cut; a note that fades in doesn't, so it asks for
+   * a longer `fade` (_chokeFade) or the cut is heard as a click.
    */
-  _chokeActiveVoice(atTime) {
+  _chokeActiveVoice(atTime, fade = 0.006) {
     const v = this._activeVoice;
     if (!v) return;
     this._activeVoice = null;
     const t = Math.max(0, atTime ?? this.ctx.currentTime);
     try {
-      v.amp.fadeOut(t, 0.006);
-      v.osc.stop(t + 0.008);
+      v.amp.fadeOut(t, fade);
+      v.osc.stop(t + fade + 0.002);
     } catch {
       // already stopped
     }
     if (v.subAmp && v.subOsc) {
       try {
-        v.subAmp.fadeOut(t, 0.006);
-        v.subOsc.stop(t + 0.008);
+        v.subAmp.fadeOut(t, fade);
+        v.subOsc.stop(t + fade + 0.002);
       } catch {
         // already stopped
       }
@@ -180,6 +187,41 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
   // ---- Playback ----
 
+  /** The attack for this note: the followed track's (Sync Attack) when set, else the knob. Read once per note. */
+  _takeAttack() {
+    const pending = this._pendingAttack;
+    this._pendingAttack = null;
+    const atk = Number.isFinite(pending) ? pending : this.attack;
+    return atk > 0.002 ? atk : 0; // shorter is the plain hit
+  }
+
+  /**
+   * Start a note's level at `t`: at once, or faded in over `attack` like the
+   * synths' envelopes (dsp/envelope.js). A note whose gate ends mid-attack stops
+   * rising there. Returns { peak, end }: the level reached, and when.
+   */
+  _startLevel(amp, level, t, attack, gateEnd = Infinity) {
+    if (!attack) {
+      amp.setValueAtTime(level, t);
+      return { peak: level, end: t };
+    }
+    const end = Math.min(t + attack, gateEnd);
+    const peak = (level * (end - t)) / attack;
+    amp.setValueAtTime(0, t);
+    amp.linearRampToValueAtTime(peak, end);
+    return { peak, end };
+  }
+
+  /** How long the previous note takes to fade under one with this attack: a short crossfade. */
+  _chokeFade(attack) {
+    return Math.max(0.006, Math.min(0.08, attack * 0.5));
+  }
+
+  /** The click marks a hit: it fades out of the sound as the attack grows (gone at 50 ms). */
+  _clickLevel(attack) {
+    return this.click * Math.max(0, 1 - attack / 0.05);
+  }
+
   /**
    * Schedule one 808 hit.
    *
@@ -194,6 +236,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     const pendingGlide = this._pendingGlide;
     this._pendingVelocity = null;
     this._pendingGlide = null;
+    const attack = this._takeAttack();
     const velGain = pendingVel != null ? 0.45 + 0.55 * Math.max(0, Math.min(1, pendingVel)) : 1;
     const effGlide = typeof pendingGlide === "number" && Number.isFinite(pendingGlide) ? pendingGlide : this.glide;
 
@@ -205,7 +248,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     const prev = isBass ? this._activeVoice : null;
     if (prev && atTime >= prev.start && atTime < prev.end) prevFreq = prev.freq.valueAt(atTime);
     this._lastFreq = targetFreq;
-    if (isBass) this._chokeActiveVoice(atTime);
+    if (isBass) this._chokeActiveVoice(atTime, this._chokeFade(attack));
 
     const osc = ctx.createOscillator();
     const dist = ctx.createWaveShaper();
@@ -240,18 +283,19 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
       const gateDur = Math.max(0.04, stepDurSec * 0.92);
       const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-      amp.setValueAtTime(1.0 * velGain, atTime);
-      amp.setValueAtTime(0.95 * velGain, atTime + gateDur);
+      const { end } = this._startLevel(amp, velGain, atTime, attack, atTime + gateDur);
+      // Ease down over the note: a jump to 0.95 at the gate clicks just as the release starts.
+      if (end < atTime + gateDur) amp.linearRampToValueAtTime(0.95 * velGain, atTime + gateDur);
       amp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       stopAt = atTime + gateDur + relDur + 0.05;
     } else {
-      amp.setValueAtTime(1.0 * velGain, atTime);
+      const { end } = this._startLevel(amp, velGain, atTime, attack);
       const holdDur = (this.punch ?? 0) * Math.min(0.08, this.decay * 0.25);
       if (holdDur > 0.002) {
-        amp.setValueAtTime(0.95 * velGain, atTime + holdDur);
+        amp.linearRampToValueAtTime(0.95 * velGain, end + holdDur);
       }
-      amp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
-      stopAt = atTime + this.decay + 0.05;
+      amp.exponentialRampToValueAtTime(0.0001, end + this.decay);
+      stopAt = end + this.decay + 0.05;
     }
 
     osc.connect(dist);
@@ -262,11 +306,12 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     osc.stop(stopAt);
 
     // Click transient — pre-baked noise burst, bypasses tone filter for raw punch
-    if (this.click > 0) {
+    const click = this._clickLevel(attack);
+    if (click > 0) {
       const clickSrc = ctx.createBufferSource();
       clickSrc.buffer = this._clickBuffer;
       const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(this.click * velGain, atTime);
+      clickGain.gain.setValueAtTime(click * velGain, atTime);
       clickSrc.connect(clickGain);
       clickGain.connect(this._out);
       clickSrc.start(atTime);
@@ -292,14 +337,15 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
         subOsc.frequency.value = targetFreq / 2;
       }
       const subLevel = this.subOscMix * velGain;
-      subAmp.setValueAtTime(subLevel, atTime);
       if (isBass && Number.isFinite(stepDurSec) && stepDurSec > 0) {
         const gateDur = Math.max(0.04, stepDurSec * 0.92);
         const relDur = Math.min(this.decay, Math.max(0.06, this.decay * 0.35));
-        subAmp.setValueAtTime(subLevel, atTime + gateDur);
+        const { peak } = this._startLevel(subAmp, subLevel, atTime, attack, atTime + gateDur);
+        subAmp.setValueAtTime(peak, atTime + gateDur);
         subAmp.exponentialRampToValueAtTime(0.0001, atTime + gateDur + relDur);
       } else {
-        subAmp.exponentialRampToValueAtTime(0.0001, atTime + this.decay);
+        const { end } = this._startLevel(subAmp, subLevel, atTime, attack);
+        subAmp.exponentialRampToValueAtTime(0.0001, end + this.decay);
       }
       subOsc.connect(subGain);
       subGain.connect(this._filter);
@@ -338,6 +384,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     const pendingGlide = this._pendingGlide;
     this._pendingVelocity = null;
     this._pendingGlide = null;
+    const attack = this._takeAttack();
     const vel = pendingVel != null ? pendingVel : velocity;
     const velGain = 0.45 + 0.55 * Math.max(0, Math.min(1, vel));
     const effGlide = typeof pendingGlide === "number" && Number.isFinite(pendingGlide) ? pendingGlide : this.glide;
@@ -348,7 +395,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
     const prev = this._activeVoice;
     if (prev && t >= prev.start && t < prev.end) prevFreq = prev.freq.valueAt(t);
     this._lastFreq = targetFreq;
-    this._chokeActiveVoice(t);
+    this._chokeActiveVoice(t, this._chokeFade(attack));
 
     const osc = ctx.createOscillator();
     const dist = ctx.createWaveShaper();
@@ -374,19 +421,20 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
 
     dist.curve = this._distortionCurve;
     if ((this.punch > 0 || effGlide > 0) && this._distortion > 0.15) dist.oversample = "2x";
-    amp.setValueAtTime(1.0 * velGain, t);
-    amp.setValueAtTime(0.95 * velGain, t + 0.02);
+    this._startLevel(amp, velGain, t, attack);
+    if (!attack) amp.linearRampToValueAtTime(0.95 * velGain, t + 0.02);
 
     osc.connect(dist);
     dist.connect(vca);
     vca.connect(this._filter);
     osc.start(t);
 
-    if (this.click > 0) {
+    const click = this._clickLevel(attack);
+    if (click > 0) {
       const clickSrc = ctx.createBufferSource();
       clickSrc.buffer = this._clickBuffer;
       const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(this.click * velGain, t);
+      clickGain.gain.setValueAtTime(click * velGain, t);
       clickSrc.connect(clickGain);
       clickGain.connect(this._out);
       clickSrc.start(t);
@@ -410,7 +458,7 @@ export default class WebAudioSynth808 extends WebAudioInstrumentBase {
       } else {
         subOsc.frequency.value = targetFreq / 2;
       }
-      subAmp.setValueAtTime(this.subOscMix * velGain, t);
+      this._startLevel(subAmp, this.subOscMix * velGain, t, attack);
       subOsc.connect(subGain);
       subGain.connect(this._filter);
       subOsc.start(t);
@@ -477,7 +525,9 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     this._rootMidi = 29;
     this._scaleName = "Minor";
     this._followSyncGlide = false;
+    this._followSyncAttack = false;
     this._syncGlideCb = null;
+    this._syncAttackCb = null;
   }
 
   _defaultColor() {
@@ -539,22 +589,31 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
       this._emitChange();
     });
 
-    const syncLabel = document.createElement("label");
-    syncLabel.className = "wam-check wam-check-compact wam-808-sync-glide-wrap";
-    syncLabel.setAttribute("data-tooltip", "Copy glide/portamento time from the followed synth track.");
-    const syncCb = document.createElement("input");
-    syncCb.type = "checkbox";
-    syncCb.className = "wam-808-sync-glide";
-    syncCb.checked = this._followSyncGlide;
-    syncCb.addEventListener("change", () => {
-      this._followSyncGlide = syncCb.checked;
-      this._emitChange();
-    });
-    syncLabel.appendChild(syncCb);
-    syncLabel.appendChild(document.createTextNode(" Sync Glide"));
-    followWrap.appendChild(syncLabel);
-    this._syncGlideCb = syncCb;
+    const mkSync = (name, text, tooltip) => {
+      const prop = `_followSync${name}`;
+      const label = document.createElement("label");
+      label.className = `wam-check wam-check-compact wam-808-sync-${name.toLowerCase()}-wrap`;
+      label.setAttribute("data-tooltip", tooltip);
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = `wam-808-sync-${name.toLowerCase()}`;
+      cb.checked = this[prop];
+      cb.addEventListener("change", () => {
+        this[prop] = cb.checked;
+        this._emitChange();
+      });
+      label.append(cb, ` ${text}`);
+      followWrap.appendChild(label);
+      return cb;
+    };
+    this._syncGlideCb = mkSync("Glide", "Sync Glide", "Copy glide/portamento time from the followed synth track.");
+    this._syncAttackCb = mkSync(
+      "Attack",
+      "Sync Attack",
+      "Fade in with the followed track: use its Attack instead of the knob here. Tracks without an Attack use the knob.",
+    );
 
+    shapeCtrl.appendChild(mkSlider("attack"));
     shapeCtrl.appendChild(mkSlider("decay"));
     shapeCtrl.appendChild(mkSlider("punch"));
     shapeCtrl.appendChild(mkSlider("pitchSweepSemitones"));
@@ -640,10 +699,14 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     } else {
       this._instrument._pendingGlide = null;
     }
+    const srcAttack = this._followSyncAttack ? this._followSrc?._instrument?.attack : null;
+    this._instrument._pendingAttack = typeof srcAttack === "number" ? srcAttack : null;
     WebAudioSynth808Controls._followDepth++;
     try {
       this._instrument.trigger(WebAudioSynth808Controls.followNote(src), note.duration ?? undefined, note.time);
     } finally {
+      // Only for this note, even when it was skipped (a resting track).
+      this._instrument._pendingVelocity = this._instrument._pendingGlide = this._instrument._pendingAttack = null;
       WebAudioSynth808Controls._followDepth--;
     }
   }
@@ -680,6 +743,7 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     const id = this.followId;
     if (id != null) obj.followId = id;
     if (this._followSyncGlide) obj.followSyncGlide = true;
+    if (this._followSyncAttack) obj.followSyncAttack = true;
   }
 
   _restoreExtra(obj) {
@@ -688,6 +752,8 @@ export class WebAudioSynth808Controls extends WebAudioControlsBase {
     if ("followId" in obj) this.restoreLinks({ followId: obj.followId });
     this._followSyncGlide = !!obj.followSyncGlide;
     if (this._syncGlideCb) this._syncGlideCb.checked = this._followSyncGlide;
+    this._followSyncAttack = !!obj.followSyncAttack;
+    if (this._syncAttackCb) this._syncAttackCb.checked = this._followSyncAttack;
   }
 
   disconnectedCallback() {

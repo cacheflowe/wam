@@ -144,6 +144,7 @@ Measured 2026-12-23 in desktop Chrome with [global/track-cost.js](../../src/web-
 
 ## Web Audio API gotchas (quick list)
 
+- **A small `setValueAtTime` step on a sounding gain is a click.** The 808 dropped from 1 to 0.95 as its release began: content above 400 Hz jumped from -122 to -39 dB. Ramp to the new level instead (-64 dB). Likewise a 6 ms choke is only hidden by an instant attack: when the next note fades in, crossfade longer (`_chokeFade()` in `synth-808.js`).
 - **`cancelScheduledValues(t)` also cancels a ramp in progress.** Its value snaps back to the previous event's level until `t`. To cut a voice short, use `trackParam(...).fadeOut(t, …)` (see the entry above).
 - **An automated param's `.value` is its live value**, not what you last set. Don't read settings back from a param that envelopes write to.
 - **Exponential ramps can't target 0.** `exponentialRampToValueAtTime(0, t)` throws. Ramp to `0.001`, then `setValueAtTime(0, t)` if you need true silence.

@@ -187,6 +187,39 @@ describe("808 Follow (sub layer under another track)", () => {
     expect(played).toHaveLength(1);
   });
 
+  it("Sync Attack fades in with the followed synth, reading its attack per note, and saves with the song", () => {
+    const { lead, s808, subCtrl } = setup();
+    lead.attack = 0.8;
+    s808.mode = "bass";
+    pick(subCtrl, 1);
+    const seen = [];
+    const start = s808._startLevel.bind(s808);
+    s808._startLevel = (...args) => {
+      seen.push(args[3]);
+      return start(...args);
+    };
+    lead.trigger(64, 1, 1, 1);
+    expect(seen.at(-1)).toBe(0); // off: the 808's own attack
+
+    const cb = subCtrl.querySelector(".wam-808-sync-attack");
+    cb.checked = true;
+    cb.dispatchEvent(new Event("change"));
+    lead.trigger(64, 1, 1, 3);
+    expect(seen.at(-1)).toBe(0.8);
+    lead.attack = 1.5;
+    lead.trigger(64, 1, 1, 5);
+    expect(seen.at(-1)).toBe(1.5);
+    expect(s808.attack).toBe(0);
+    s808.trigger(36, 1, 7); // played directly: back to its own attack
+    expect(seen.at(-1)).toBe(0);
+
+    const saved = subCtrl.toJSON();
+    expect(saved.followSyncAttack).toBe(true);
+    subCtrl.fromJSON({ ...saved, followSyncAttack: false });
+    expect(cb.checked).toBe(false);
+    expect("followSyncAttack" in subCtrl.toJSON()).toBe(false);
+  });
+
   it("scales 808 follow gain by source velocity and optionally syncs glide/portamento", () => {
     const { ctx, lead, leadCtrl, s808, subCtrl } = setup();
     lead.portamento = 0.095;

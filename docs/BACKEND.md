@@ -30,7 +30,7 @@ The catalog of playable types (id, label, color, Controls tag, default FX, `sequ
 | Class | File | `trigger(...)` | Notable features |
 |---|---|---|---|
 | `WebAudioSynthAcid` | `synth-acid.js` | `(midi, stepDurSec, accent, atTime)` | Mono bass: filter sweep, portamento, unison, distortion. Has `reset()` (clears glide state). |
-| `WebAudioSynth808` | `synth-808.js` | `(midi, stepDurSec, atTime)` | Pitched bass: pitch sweep, portamento glide, punch hold, click transient, sub oscillator. Has `reset()`. |
+| `WebAudioSynth808` | `synth-808.js` | `(midi, stepDurSec, atTime)` | Pitched bass: optional attack (0 = instant hit), pitch sweep, portamento glide, punch hold, click transient, sub oscillator. Has `reset()`. |
 | `WebAudioSynthFM` | `synth-fm.js` | `(midiNotes, stepDurSec, atTime, velocity = 0.85)`, where `midiNotes` is a number or a chord array | Modern 4-op Phase Modulation worklet (`synth-fm.worklet.js`, algorithms `2op`/`stack`/`tine`/`dual`, 1-sample DX feedback, 7 TX81Z/classic waveforms, harmonic ratio snap, velocity→mod index, LFO→Filter/FM/Vibrato) + `voicing: "classic"` v1 fallback. Has `destroy()`. |
 | `WebAudioSynthMono` | `synth-mono.js` | `(midiNote, durationSec, velocity = 1, atTime = 0)` | Mono subtractive, stereo unison, sub osc, ADSR, filter envelope + drive, LFO. Has `reset()`. |
 | `WebAudioSynthPad` | `synth-pad.js` | `(midiNotes, durationSec, velocity = 1, atTime = 0)` | Chord voicing, stereo dual-osc spread, root sub-octave layer, constant-power voice scaling |

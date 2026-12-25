@@ -10,6 +10,7 @@
       "params": {
         "mode": "drum",
         "tone": 3000,
+        "attack": 0,
         "decay": 0.8,
         "punch": 0,
         "pitchSweepSemitones": 24,
@@ -30,6 +31,7 @@
       "params": {
         "mode": "drum",
         "tone": 2000,
+        "attack": 0,
         "decay": 3,
         "punch": 0,
         "pitchSweepSemitones": 12,
@@ -50,6 +52,7 @@
       "params": {
         "mode": "drum",
         "tone": 4000,
+        "attack": 0,
         "decay": 0.4,
         "punch": 0.45,
         "pitchSweepSemitones": 24,
@@ -70,6 +73,7 @@
       "params": {
         "mode": "drum",
         "tone": 2500,
+        "attack": 0,
         "decay": 0.7,
         "punch": 0,
         "pitchSweepSemitones": 24,
@@ -91,6 +95,7 @@
       "params": {
         "mode": "drum",
         "tone": 1500,
+        "attack": 0,
         "decay": 2,
         "punch": 0.35,
         "pitchSweepSemitones": 8,
@@ -111,6 +116,7 @@
       "params": {
         "mode": "drum",
         "tone": 5000,
+        "attack": 0,
         "decay": 0.6,
         "punch": 0,
         "pitchSweepSemitones": 36,
@@ -132,6 +138,7 @@
       "params": {
         "mode": "bass",
         "tone": 2800,
+        "attack": 0,
         "decay": 1.15,
         "punch": 0.68,
         "pitchSweepSemitones": 19,
@@ -153,6 +160,7 @@
       "params": {
         "mode": "bass",
         "tone": 2400,
+        "attack": 0,
         "decay": 1.4,
         "punch": 0.55,
         "pitchSweepSemitones": 14,
@@ -174,6 +182,7 @@
       "params": {
         "mode": "bass",
         "tone": 950,
+        "attack": 0,
         "decay": 1.6,
         "punch": 0.6,
         "pitchSweepSemitones": 10,
@@ -194,6 +203,7 @@
       "params": {
         "mode": "drum",
         "tone": 3200,
+        "attack": 0,
         "decay": 0.52,
         "punch": 0.5,
         "pitchSweepSemitones": 22,
@@ -214,6 +224,7 @@
       "params": {
         "mode": "bass",
         "tone": 2100,
+        "attack": 0,
         "decay": 1.25,
         "punch": 0.65,
         "pitchSweepSemitones": 16,
@@ -235,6 +246,7 @@
       "params": {
         "mode": "bass",
         "tone": 1800,
+        "attack": 0,
         "decay": 0.95,
         "punch": 0.72,
         "pitchSweepSemitones": 15,
@@ -255,6 +267,7 @@
       "params": {
         "mode": "drum",
         "tone": 1162,
+        "attack": 0,
         "decay": 1.11,
         "punch": 0.48,
         "pitchSweepSemitones": 6,
@@ -275,6 +288,7 @@
       "params": {
         "mode": "drum",
         "tone": 781,
+        "attack": 0,
         "decay": 2.05,
         "punch": 0.27,
         "pitchSweepSemitones": 11,
@@ -295,6 +309,7 @@
       "params": {
         "mode": "drum",
         "tone": 3639,
+        "attack": 0,
         "decay": 0.54,
         "punch": 0.42,
         "pitchSweepSemitones": 15,
@@ -315,6 +330,7 @@
       "params": {
         "mode": "drum",
         "tone": 2717,
+        "attack": 0,
         "decay": 0.6,
         "punch": 0.32,
         "pitchSweepSemitones": 23,
