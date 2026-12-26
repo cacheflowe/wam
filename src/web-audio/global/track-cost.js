@@ -101,6 +101,7 @@ async function workletsReady(track) {
  * @returns {Promise<number|null>} null when the type can't be rendered offline (Vocoder)
  */
 export async function measureTrackLoad(entry, { transport = {}, sampleRate = 48000, seconds = COST_SECONDS, fx = true } = {}) {
+  if (entry?.id === "vocoder") return null;
   const ctx = offlineContext(seconds, sampleRate);
   if (!ctx) return null;
   const state = { ...(entry.state ?? {}), muted: false, soloed: false, chain: [busiestPattern(entry.state)] };

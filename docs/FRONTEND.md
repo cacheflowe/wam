@@ -365,6 +365,10 @@ Each track has **one** pattern length, set with the **Length** select in the Ste
 
 `<wam-mic-recorder>` ([ui/mic-recorder.js](../src/web-audio/ui/mic-recorder.js)) records the mic for one sample track: `bind(ctrl)`, `arm()` (opens the mic; the meter runs), `record()` / `stop()` / `toggle()`, `disarm()` (closes it; also on `bind(null)` and disconnect). It reads `ctrl.clock` for bar lines and BPM; the host sets `startTransport` so Bars takes can start the song. It fires a bubbling `wam-take-recorded` `{ ctrl, name, buffer, aligned, beats }`; the hosts pass it to `editor.editTake`. Sample Controls get a REC button from `installSampleEdit` (`_buildRecordButton(row)`, event `wam-record-media` `{ ctrl }`). Tests swap the mic and capture node through `getUserMedia`, `createCaptureNode` and `listDevices` properties. Headless capture: [global/mic-recorder.js](../src/web-audio/global/mic-recorder.js) + `mic-capture.worklet.js`.
 
+### Stem exporter (`stem-exporter-modal.js`)
+
+`<wam-stem-exporter>` ([ui/stem-exporter-modal.js](../src/web-audio/ui/stem-exporter-modal.js)) opens from the Playground's **Record** drawer (**Export Stems (WAV)**, next to **Export A/V Loop**). It drives [global/stem-exporter.js](../src/web-audio/global/stem-exporter.js) to render each track (Post-FX, Post-Fader/Pan, skipping Master FX) plus an optional `00-full-mix.wav` across either the full **Scenes arrangement** or an N-bar **Loop** at `16/24/32-bit` and `44.1/48/88.2/96 kHz` (probed against `OfflineAudioContext`), writing into a validated output folder via `showDirectoryPicker` (with an individual-download fallback).
+
 ## Waveform Visualizer
 
 `<wam-waveform>` connects to an `AnalyserNode` and renders via `<canvas>`. Click to cycle modes:

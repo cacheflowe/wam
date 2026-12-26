@@ -159,14 +159,25 @@ const catalogMethods = {
     return this._samples.has(this._activeSampleKey);
   },
 
-  /** Play the sample another instrument of this type has decoded (buffers are shared, not copied). */
+  /** Play the samples another instrument of this type has decoded (buffers are shared, not copied). */
   async adoptSamples(from) {
-    const key = from?._activeSampleKey;
-    if (!from?._samples?.has(key)) return;
-    this._samples.set(key, from._samples.get(key));
-    this._sampleKeys = [key];
-    this._activeSampleKey = key;
-    this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key } }));
+    if (!from?._samples?.size) return;
+    const keys = [];
+    for (const [k, entry] of from._samples.entries()) {
+      this._samples.set(k, entry);
+      keys.push(k);
+    }
+    this._sampleKeys = Array.isArray(from._sampleKeys) && from._sampleKeys.length
+      ? from._sampleKeys.filter((k) => this._samples.has(k))
+      : keys;
+    const key = from._activeSampleKey;
+    if (key != null && this._samples.has(key)) {
+      this._activeSampleKey = key;
+      this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key } }));
+    } else if (this._sampleKeys.length) {
+      this._activeSampleKey = this._sampleKeys[0];
+      this.dispatchEvent(new CustomEvent("sample-loaded", { detail: { key: this._activeSampleKey } }));
+    }
   },
 
   /** Provide the folder list and select `initialId` (or the first folder). */

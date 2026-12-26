@@ -72,6 +72,7 @@ const SHOW_PLAY_FAB = false;
 import "../web-audio/ui/midi-monitor.js";
 import "../web-audio/ui/midi-input-picker.js";
 import "../web-audio/ui/loop-exporter-modal.js";
+import "../web-audio/ui/stem-exporter-modal.js";
 import "../web-audio/ui/slider.js";
 import { MediaSessionBridge, backgroundAudioAvailable, getBackgroundAudio, setBackgroundAudio } from "../web-audio/global/media-session.js";
 import { WAM_THEMES, applyTheme, getTheme, initTheme } from "../web-audio/ui/theme-css.js";
@@ -589,6 +590,8 @@ export default class PlaygroundApp extends HTMLElement {
     this._teardownJamModeSync?.();
     this._loopExporter?.remove?.();
     this._loopExporter = null;
+    this._stemExporter?.remove?.();
+    this._stemExporter = null;
     this._unmountPlayFab?.();
     this._floatTip?.remove();
   }
@@ -1973,7 +1976,15 @@ export default class PlaygroundApp extends HTMLElement {
     setIcon(exportLoopBtn, "film", "Export A/V Loop (4-Bar)");
     exportLoopBtn.title = "Open aspect-locked seamless 2/4/8-bar Audio + Visuals exporter";
     exportLoopBtn.addEventListener("click", () => this._openLoopExporter());
-    this._recordPanelEl.append(this._recordRecorderSlot, exportLoopBtn);
+    const exportStemsBtn = document.createElement("button");
+    exportStemsBtn.type = "button";
+    exportStemsBtn.className = "wam-palette-btn";
+    exportStemsBtn.setAttribute("data-open-stem-exporter", "");
+    exportStemsBtn.style.setProperty("--btn-color", "#38bdf8");
+    setIcon(exportStemsBtn, "layout-list", "Export Stems (WAV)");
+    exportStemsBtn.title = "Render separate 16/24/32-bit WAV stems for every track across your arrangement or loop";
+    exportStemsBtn.addEventListener("click", () => this._openStemExporter());
+    this._recordPanelEl.append(this._recordRecorderSlot, exportLoopBtn, exportStemsBtn);
     this._drawer.addPanel("record", this._recordPanelEl, "Record", { tabIcon: "circle-dot", tabLabel: "Record" });
 
     for (const def of INSTRUMENT_TYPES) {
@@ -2927,6 +2938,22 @@ export default class PlaygroundApp extends HTMLElement {
       this.appendChild(this._loopExporter);
     }
     this._loopExporter.open({ source: this._visualsMode || "hud" });
+  }
+
+  _openStemExporter() {
+    this._initAudio();
+    this._drawer?.close?.();
+    if (!this._stemExporter) {
+      this._stemExporter = document.createElement("wam-stem-exporter");
+      this._stemExporter.configure({
+        getSong: () => this._getState(),
+        getSources: () => this._instruments.concat(this._pendingInstruments).map((e) => e.instrument),
+        getSongName: () => this._currentSongName || "wam-song",
+        getContext: () => this._ctx,
+      });
+      this.appendChild(this._stemExporter);
+    }
+    this._stemExporter.open();
   }
 
   // ---- Audio ----
