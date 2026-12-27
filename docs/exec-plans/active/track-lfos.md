@@ -28,7 +28,7 @@ Phase 1 offers only targets that are already scheduled smoothly on the audio clo
 | Live instrument params | the param name (`cutoff`, `filterFreq`, `tone`…) | `instrument.scheduleParam()`: shared filters on FM, Granular, 808, BlipFX, Pad, Kick, plus the per-voice cutoff of Acid / Mono / Poly via `VoiceMod` (see "Live params & modulation" in [BACKEND.md](../../BACKEND.md)). Offered when `instrument.canModulate(param)`. A live p-lock on the step wins. |
 | 14 FX params | `fx:<name>` (`FX_LOCK_PARAMS`) | `FxChain.scheduleParam()`, each param's own mapping (filter sweep, Q, drive mix / amount, delay mix / feedback, reverb wet, EQ low / mid / high, phaser wet, tremolo depth, wah wet, width) |
 
-**Instrument params (2026-12-21):** the audit tagged every param that drives a sounding node `apply: "live"` and gave instruments one mod path (`_liveParam` / `scheduleParam`), so any such knob is a target with no per-instrument LFO code. Params read at note start (decay, FM ratio, slice choice…) still need the per-note path (phase 2). Worklet-posted params (Granular grains, Neuro / Westcoast) aren't on the audio clock yet.
+**Instrument params (2026-12-21):** the audit tagged every param that drives a sounding node `apply: "live"` and gave instruments one mod path (`_liveParam` / `scheduleParam`), so any such knob is a target with no per-instrument LFO code. Params read at note start (decay, FM ratio, slice choice…) still need the per-note path (phase 2). Granular's grain params joined on 2026-12-27 through their own mod inputs ([granular-sound-design.md](granular-sound-design.md)); Neuro / Westcoast worklet params aren't on the audio clock yet.
 
 **Depth follows the knob's scale:** depth is a share of the knob's travel in its own scale, so on a log knob (cutoff) ±50% is a symmetric sweep in octaves rather than ±8 kHz.
 
@@ -51,7 +51,7 @@ Phase 1 offers only targets that are already scheduled smoothly on the audio clo
 Acid had its own sine LFO on cutoff (Low / High / Rate / Offset). A track LFO on Cutoff does the same and more, so the section and its five params were removed.
 
 - **Old songs convert on load** (`WebAudioSynthAcid.migrateState`): Cutoff moves to the middle of Low–High, and an LFO with the same range, rate and phase is added. The value at every 1/16 step is the same as before; between steps it now glides, so long notes sweep instead of holding one cutoff.
-- **Scene cells and user presets don't carry LFOs.** Their old LFO settings only set Cutoff to the middle of the range; an on / off switch per scene is lost.
+- **Scene cells and older user presets don't carry LFOs** (presets saved since 2026-12-27 can). Their old LFO settings only set Cutoff to the middle of the range; an on / off switch per scene is lost.
 - **`SongPlayer` now plays track LFOs** (targets shared in [global/lfo-targets.js](../../../src/web-audio/global/lfo-targets.js)), so headless playback and **Load by track** include them.
 - **Notes on the performance stream** report the swept value of a modulated param (`ctrl.mods.valueAt()`).
 
@@ -59,7 +59,7 @@ Acid had its own sine LFO on cutoff (Low / High / Rate / Offset). A track LFO on
 
 ## Not in phase 1
 
-- Per-note (trigger-time) targets (phase 2), and worklet-posted params (Granular grains, Neuro / Westcoast) until they are scheduled on the audio clock.
+- Per-note (trigger-time) targets (phase 2), and worklet-posted params (Neuro / Westcoast) until they are scheduled on the audio clock.
 - Dotted / triplet rates, fade-in (not needed for now).
 - **Not planned:** LCXL / MIDI learn / p-locks for LFO rate and depth (Justin 2026-12-21). They stay card controls, not schema params.
 - Scene snapshots carrying `mods` and scene-vs-pattern ownership (deferred by design; see the roadmap notes).

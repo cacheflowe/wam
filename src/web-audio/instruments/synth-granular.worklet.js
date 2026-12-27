@@ -4,11 +4,37 @@
  * Reads micro-grains (Hann / Triangle / Tukey / Exponential windows) from the
  * active stereo PCM buffer, with position spray, scan drift, freeze, octave
  * shimmer, reverse probability, stereo scatter, and gated vs drone modes.
+ *
+ * Grains spawn freely (Density per second) or locked to a note length from the
+ * start of the note (`grainSync`, sample-accurate). Pitch scatter is free detune
+ * or picks notes (`scatterMode`: scale / fifths).
+ *
+ * Modulation: each param in MOD_RANGES has a `<param>Mod` AudioParam, an offset
+ * in knob travel (-1…1) added to the knob value when a grain is spawned.
  */
 
 const TAU = Math.PI * 2;
 const MAX_GRAINS = 48;
 const MAX_VOICES = 6;
+
+/** Params an LFO can move: [min, max, log?]. Must match PARAMS in synth-granular.js (tested). */
+const MOD_RANGES = {
+  position: [0, 1],
+  spray: [0, 1],
+  grainSize: [0.01, 0.4, true],
+  density: [1, 40, true],
+  scanSpeed: [-1, 1],
+  pitchSpread: [0, 1],
+  shimmer: [0, 1],
+  reverseChance: [0, 1],
+  stereoSpread: [0, 1],
+};
+
+/** grainSync → beats between grains ("free" is absent). */
+const SYNC_BEATS = { "1/4": 1, "1/8": 0.5, "1/8T": 1 / 3, "1/16": 0.25, "1/16T": 1 / 6, "1/32": 0.125 };
+
+/** scatterMode "fifths": octaves and fifths around the note, in semitones. */
+const FIFTHS = [-12, -5, 7, 12];
 
 function wrap01(x) {
   const f = x - Math.floor(x);
@@ -67,8 +93,15 @@ function evalADSR(elapsedSamples, holdSamples, sr, atkSec, decSec, susLevel, rel
 const BaseProcessor = typeof AudioWorkletProcessor !== "undefined" ? AudioWorkletProcessor : class {};
 
 class SynthGranularProcessor extends BaseProcessor {
+  static get parameterDescriptors() {
+    return Object.keys(MOD_RANGES).map((name) => ({
+      name: `${name}Mod`, defaultValue: 0, minValue: -1, maxValue: 1, automationRate: "k-rate",
+    }));
+  }
+
   constructor() {
     super();
+    this._mods = {};
     this._dead = false;
     this._queue = [];
     this._rngState = 0x9e3779b9;
@@ -95,6 +128,10 @@ class SynthGranularProcessor extends BaseProcessor {
       reverseChance: 0.15,
       stereoSpread: 0.65,
       rootMidi: 60,
+      grainSync: "free",
+      scatterMode: "free",
+      bpm: 120,
+      scale: null, // pitch classes in key (0–11), for scatterMode "scale"
       attack: 0.08,
       decay: 0.4,
       sustain: 0.85,
@@ -110,6 +147,7 @@ class SynthGranularProcessor extends BaseProcessor {
       holdSamples: 0,
       endSample: 0,
       notePitchRatio: 1,
+      midi: 60,
       gainScale: 1,
       velocity: 0.85,
       scanPos: 0.25,
@@ -123,6 +161,7 @@ class SynthGranularProcessor extends BaseProcessor {
       voiceId: 0,
       readPos: 0,
       stepInc: 1,
+      delay: 0, // samples until it starts (synced grains)
       elapsed: 0,
       totalSamples: 1,
       panL: 0.7071,
@@ -203,31 +242,98 @@ class SynthGranularProcessor extends BaseProcessor {
     return oldest;
   }
 
-  _spawnGrain(v, effDensity) {
+  /** A param's value now: the knob plus its modulation, clamped to the knob's range. */
+  _val(name) {
+    const base = this._params[name];
+    const mod = this._mods[name];
+    if (!mod) return base;
+    const [min, max, log] = MOD_RANGES[name];
+    const v = log ? base * Math.pow(max / min, mod) : base + mod * (max - min);
+    return v < min ? min : v > max ? max : v;
+  }
+
+  /** Samples between synced grains, or 0 when grains run free. */
+  _syncInterval() {
+    const beats = SYNC_BEATS[this._params.grainSync];
+    return beats ? (beats * 60 * sampleRate) / Math.max(20, this._params.bpm || 120) : 0;
+  }
+
+  /** Synced: how many grains land on each hit (Density has no rate to set). */
+  _syncLayers() {
+    return Math.max(1, Math.round((this._val("density") ?? 14) / 10));
+  }
+
+  /**
+   * Semitone offset for one grain. "free" detunes every grain by up to ±6 st;
+   * the other modes move a `spread` share of the grains to another note within
+   * an octave (in key, or octaves and fifths) and leave the rest on pitch.
+   */
+  _scatter(v, spread) {
+    const mode = this._params.scatterMode;
+    if (mode !== "scale" && mode !== "fifths") return (this._rand() * 2 - 1) * spread * 6;
+    if (this._rand() >= spread) return 0;
+    const pcs = this._params.scale;
+    if (mode === "scale" && pcs?.length) {
+      const midi = Math.round(v.midi);
+      let n = 0;
+      for (let d = -12; d <= 12; d++) if (d && pcs.includes((midi + d + 120) % 12)) n++;
+      let k = Math.floor(this._rand() * n);
+      for (let d = -12; d <= 12; d++) if (d && pcs.includes((midi + d + 120) % 12) && k-- === 0) return d;
+    }
+    return FIFTHS[Math.floor(this._rand() * FIFTHS.length)];
+  }
+
+  /** Spawn one hit of synced grains, `delay` samples into this block. */
+  _spawnSynced(v, interval, delay) {
+    const layers = this._syncLayers();
+    for (let i = 0; i < layers; i++) this._spawnGrain(v, (layers * sampleRate) / interval, delay, layers);
+  }
+
+  /** Spawn the grains due in this block for one voice. */
+  _advance(v, blockSize, effDensity, syncInterval) {
+    v.spawnAccum += blockSize;
+    if (syncInterval) {
+      while (v.spawnAccum >= syncInterval) {
+        v.spawnAccum -= syncInterval;
+        this._spawnSynced(v, syncInterval, Math.round(blockSize - v.spawnAccum));
+      }
+      return;
+    }
+    const spawnInterval = sampleRate / effDensity;
+    while (v.spawnAccum >= spawnInterval) {
+      v.spawnAccum -= spawnInterval;
+      this._spawnGrain(v, effDensity);
+    }
+  }
+
+  _spawnGrain(v, effDensity, delay = 0, layers = 1) {
     if (this._bufLen <= 1) return;
     const p = this._params;
     const sr = sampleRate;
     const g = this._allocGrain();
 
-    const grainSamples = Math.max(64, Math.min(Math.round(sr * 0.5), Math.round((p.grainSize ?? 0.12) * sr)));
-    const jitter = (this._rand() - 0.5) * (p.spray ?? 0.15);
-    const posNorm = wrap01(v.scanPos + jitter);
-    const reverse = this._rand() < (p.reverseChance ?? 0);
+    const grainSamples = Math.max(64, Math.min(Math.round(sr * 0.5), Math.round((this._val("grainSize") ?? 0.12) * sr)));
+    const jitter = (this._rand() - 0.5) * (this._val("spray") ?? 0.15);
+    // Position modulation moves notes already sounding, on top of the scan.
+    const posMod = this._mods.position ? this._val("position") - p.position : 0;
+    const posNorm = wrap01(v.scanPos + jitter + posMod);
+    const reverse = this._rand() < (this._val("reverseChance") ?? 0);
     const pitchSemis =
-      (this._rand() * 2 - 1) * (p.pitchSpread ?? 0) * 6 +
-      (this._rand() < (p.shimmer ?? 0) ? 12 : 0);
+      this._scatter(v, this._val("pitchSpread") ?? 0) +
+      (this._rand() < (this._val("shimmer") ?? 0) ? 12 : 0);
     const rate = v.notePitchRatio * (this._bufRate / sr) * Math.pow(2, pitchSemis / 12);
 
-    const pan = (this._rand() * 2 - 1) * (p.stereoSpread ?? 0.6);
+    const pan = (this._rand() * 2 - 1) * (this._val("stereoSpread") ?? 0.6);
     const angle = (pan + 1) * 0.25 * Math.PI;
 
-    const densityNorm = 1 / Math.sqrt(Math.max(1, effDensity * (grainSamples / sr)));
+    const densityNorm = 1 / Math.sqrt(Math.max(layers, effDensity * (grainSamples / sr)));
 
     g.active = true;
     g.age = ++this._grainSeq;
     g.voiceId = v.id;
     g.readPos = posNorm * this._bufLen;
     g.stepInc = reverse ? -rate : rate;
+    g.delay = delay;
     g.elapsed = 0;
     g.totalSamples = grainSamples;
     g.panL = Math.cos(angle);
@@ -236,7 +342,7 @@ class SynthGranularProcessor extends BaseProcessor {
     g.shape = p.windowShape || "hann";
   }
 
-  _spawnVoice(msg, startSample) {
+  _spawnVoice(msg, startSample, blockStart = startSample) {
     if (msg.params) Object.assign(this._params, msg.params);
     const p = this._params;
     const isDrone = p.playMode === "drone";
@@ -254,6 +360,7 @@ class SynthGranularProcessor extends BaseProcessor {
     v.startSample = startSample;
     v.holdSamples = isSustain ? Infinity : Math.max(1, Math.round(holdSec * sampleRate));
     v.endSample = isSustain ? Infinity : startSample + v.holdSamples + Math.round((relSec + 0.08) * sampleRate);
+    v.midi = midi;
     v.notePitchRatio = Math.pow(2, (midi - rootMidi) / 12);
     v.gainScale = msg.gainScale ?? 1;
     v.velocity = Math.max(0.05, Math.min(1, msg.velocity ?? 0.85));
@@ -262,11 +369,20 @@ class SynthGranularProcessor extends BaseProcessor {
     v.envLevel = isDrone ? Math.max(v.envLevel, 0.2) : 0;
 
     // Trigger an immediate grain so attack is sample-accurate
-    this._spawnGrain(v, Math.max(1, p.density ?? 14));
+    const syncInterval = this._syncInterval();
+    if (syncInterval) {
+      // The grid starts at the note itself, not at the block it falls in.
+      const offset = startSample - blockStart;
+      v.spawnAccum = -offset;
+      this._spawnSynced(v, syncInterval, offset);
+    } else {
+      this._spawnGrain(v, Math.max(1, this._val("density") ?? 14));
+    }
   }
 
-  process(_inputs, outputs) {
+  process(_inputs, outputs, parameters) {
     if (this._dead) return false;
+    for (const name in MOD_RANGES) this._mods[name] = parameters?.[`${name}Mod`]?.[0] ?? 0;
     const output = outputs[0];
     if (!output || !output[0]) return true;
     const outL = output[0];
@@ -287,7 +403,7 @@ class SynthGranularProcessor extends BaseProcessor {
       if (trigSample < blockEndSample) {
         const atSample = Math.max(blockStartSample, trigSample);
         if (msg.type === "noteOff") dueOffs.push({ msg, sample: atSample });
-        else this._spawnVoice(msg, atSample);
+        else this._spawnVoice(msg, atSample, blockStartSample);
       } else {
         remaining.push(msg);
       }
@@ -313,10 +429,10 @@ class SynthGranularProcessor extends BaseProcessor {
     }
 
     if (activeVoices > 0) {
-      const baseDensity = Math.max(1, p.density ?? 14);
+      const baseDensity = Math.max(1, this._val("density") ?? 14);
       const effDensity = baseDensity / Math.sqrt(activeVoices);
-      const spawnInterval = sr / effDensity;
-      const scanStep = p.freeze ? 0 : (p.scanSpeed ?? 0) / sr;
+      const syncInterval = this._syncInterval();
+      const scanStep = p.freeze ? 0 : (this._val("scanSpeed") ?? 0) / sr;
       const atk = Math.max(0.005, p.attack ?? 0.08);
       const dec = Math.max(0.02, p.decay ?? 0.4);
       const sus = Math.max(0, Math.min(1, p.sustain ?? 0.85));
@@ -333,11 +449,7 @@ class SynthGranularProcessor extends BaseProcessor {
           } else {
             v.scanPos = wrap01(v.scanPos + scanStep * blockSize);
           }
-          v.spawnAccum += blockSize;
-          while (v.spawnAccum >= spawnInterval) {
-            v.spawnAccum -= spawnInterval;
-            this._spawnGrain(v, effDensity);
-          }
+          this._advance(v, blockSize, effDensity, syncInterval);
           continue;
         }
 
@@ -358,11 +470,9 @@ class SynthGranularProcessor extends BaseProcessor {
           } else {
             v.scanPos = wrap01(v.scanPos + scanStep * blockSize);
           }
-          v.spawnAccum += blockSize;
-          while (v.spawnAccum >= spawnInterval) {
-            v.spawnAccum -= spawnInterval;
-            this._spawnGrain(v, effDensity);
-          }
+          this._advance(v, blockSize, effDensity, syncInterval);
+        } else if (syncInterval) {
+          v.spawnAccum += blockSize; // the note starts late in this block: keep its grid
         }
       }
     }
@@ -380,9 +490,14 @@ class SynthGranularProcessor extends BaseProcessor {
       if (vEnv <= 0.0001 && !v?.active) {
         // Still allow grain window to finish gently if voice released mid-grain
       }
+      let from = 0;
+      if (g.delay > 0) {
+        from = Math.min(blockSize, g.delay);
+        g.delay -= from;
+      }
       const envScale = v && v.active ? Math.max(0.05, vEnv) : 0.15;
 
-      for (let i = 0; i < blockSize; i++) {
+      for (let i = from; i < blockSize; i++) {
         if (g.elapsed >= g.totalSamples) {
           g.active = false;
           break;

@@ -1,15 +1,21 @@
 import "../ui/step-seq.js";
 import WebAudioInstrumentBase from "../global/instrument-base.js";
 import { WebAudioControlsBase, createSection, createCtrl, enumStack } from "../ui/controls-base.js";
-import { buildChordFromScale, scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
+import { SCALES, buildChordFromScale, scaleNoteOptions, scaleNotesInRange } from "../global/scales.js";
 import { loadSample, readFileAsDataUri } from "../global/sample-utils.js";
 import { installSampleCatalog } from "../global/sample-folders.js";
 import { SampleFolderPicker, catalogBackend } from "../ui/sample-folder-picker.js";
 import { setIcon } from "../ui/icons.js";
 import { WorkletVoiceHost } from "../global/dsp/worklet-loader.js";
-import { sliderDefs } from "../global/param-schema.js";
+import { findParam, sliderDefs, toNormalized } from "../global/param-schema.js";
+import { audibleTime } from "../global/video-playhead.js";
 import presetData from "../presets/synth-granular.json" with { type: "json" };
 import { presetMap } from "../global/presets.js";
+
+/** Grain params a track LFO can move while sound plays: each has a `<param>Mod` input on the worklet. */
+export const GRAIN_MODS = Object.freeze([
+  "position", "spray", "grainSize", "density", "scanSpeed", "pitchSpread", "shimmer", "reverseChance", "stereoSpread",
+]);
 
 /**
  * WebAudioSynthGranular — Granular Cloud & Texture synthesizer.
@@ -17,7 +23,8 @@ import { presetMap } from "../global/presets.js";
  * Reads overlapping micro-grains from any sample in the shared sample library
  * (or the built-in harmonic fallback pad buffer before a file loads), with
  * position spray, scan drift, freeze, octave shimmer, reverse chance, stereo
- * scatter, and gated vs drone modes.
+ * scatter, and gated vs drone modes. Grains can lock to the tempo (Sync) and
+ * scatter in key (Scatter); track LFOs can move every param in GRAIN_MODS.
  */
 export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
   static PRESET_DATA = presetData;
@@ -44,7 +51,11 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
       tooltip: "Grain duration in seconds (short = glitchy/percussive, long = smooth wash)." },
     { param: "density", label: "Density", min: 1, max: 40, step: 0.5, scale: "log",
       group: "osc", role: "lfoRate", priority: 1, rand: { min: 4, max: 32 },
-      tooltip: "Grains spawned per second." },
+      tooltip: "Grains spawned per second. With Sync on, grains stacked on each hit (1 to 4)." },
+    { param: "grainSync", label: "Sync", type: "enum", options: ["free", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"],
+      optionLabels: ["Free", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"], legacyDefault: "free",
+      group: "osc", priority: 2, rand: { weights: [6, 0, 1, 1, 2, 1, 1] },
+      tooltip: "Lock grains to the tempo, counted from the start of each note. Free uses Density." },
     { param: "windowShape", label: "Window", type: "enum", options: ["hann", "triangle", "tukey", "exp"],
       optionLabels: ["Hann", "Tri", "Soft", "Pluck"],
       group: "osc", role: "wave", priority: 2, rand: { weights: [4, 2, 3, 2] },
@@ -58,7 +69,11 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
     // ---- Pitch & Stereo ----
     { param: "pitchSpread", label: "P.Scatter", min: 0, max: 1, step: 0.01,
       group: "pitch", role: "detune", priority: 2, rand: { min: 0, max: 0.45, bias: 1.5 },
-      tooltip: "Random pitch detune scatter across grains (±6 semitones at max)." },
+      tooltip: "How much grain pitches scatter. Free detunes every grain (±6 semitones at max); with Scatter to on Scale or Oct+5th, how many grains jump to another note." },
+    { param: "scatterMode", label: "Scatter to", type: "enum", options: ["free", "scale", "fifths"],
+      optionLabels: ["Free", "Scale", "Oct+5th"], legacyDefault: "free",
+      group: "pitch", priority: 2, rand: { weights: [1, 3, 3] },
+      tooltip: "Where scattered grains land: Free detunes them, Scale picks notes in the song's key, Oct+5th only octaves and fifths." },
     { param: "shimmer", label: "Shimmer", min: 0, max: 1, step: 0.01,
       group: "character", role: "envAmt", priority: 1, rand: { min: 0, max: 0.5, bias: 1.6 },
       tooltip: "Probability of spawning octave-up (+12 st) shimmer grains." },
@@ -114,6 +129,8 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
     this._scanSpeed = 0.06;
     this._freeze = false;
     this._pitchSpread = 0.08;
+    this._grainSync = "free";
+    this._scatterMode = "free";
     this._shimmer = 0.2;
     this._reverseChance = 0.15;
     this._stereoSpread = 0.65;
@@ -220,11 +237,33 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
       reverseChance: this._reverseChance,
       stereoSpread: this._stereoSpread,
       rootMidi: this._sampleRootMidi,
+      grainSync: this._grainSync,
+      scatterMode: this._scatterMode,
+      bpm: this.bpm,
+      scale: this._scalePitchClasses(),
       attack: this._attack,
       decay: this._decay,
       sustain: this._sustain,
       release: this._release,
     };
+  }
+
+  /** The key as pitch classes (0–11), or null before a key is set. */
+  _scalePitchClasses() {
+    const steps = SCALES[this._scaleName];
+    return steps && this._rootMidi != null ? steps.map((s) => (this._rootMidi + s) % 12) : null;
+  }
+
+  setScale(rootMidi, scaleName) {
+    super.setScale(rootMidi, scaleName);
+    this._postParams();
+  }
+
+  get bpm() { return this._bpm ?? 120; }
+  set bpm(v) {
+    if (v === this._bpm) return;
+    this._bpm = v;
+    this._postParams();
   }
 
   _postParams() {
@@ -237,10 +276,21 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
   get filterQ() { return this._filterQVal ?? this._filter.Q.value; }
   set filterQ(v) { this._setLive("filterQ", "_filterQVal", v); }
 
-  /** Live params: the shared output filter. Grain params go to the worklet (applied when it reads them). */
+  /**
+   * Mod inputs: the shared output filter, and an offset from the knob (in knob
+   * travel) for each grain param. Grain knobs and p-locks still go by message;
+   * the offset adds to whichever value a grain is spawned with.
+   */
   _liveParam(param) {
     if (param === "filterFreq") return { target: this._filter.frequency };
     if (param === "filterQ") return { target: this._filter.Q };
+    if (GRAIN_MODS.includes(param)) {
+      const def = findParam(WebAudioSynthGranular.PARAMS, param);
+      return {
+        target: this._worklet.param(`${param}Mod`),
+        map: (v) => toNormalized(def, v) - toNormalized(def, this[param]),
+      };
+    }
     return null;
   }
 
@@ -270,6 +320,12 @@ export default class WebAudioSynthGranular extends WebAudioInstrumentBase {
 
   get pitchSpread() { return this._pitchSpread; }
   set pitchSpread(v) { this._pitchSpread = v; this._postParams(); }
+
+  get grainSync() { return this._grainSync; }
+  set grainSync(v) { this._grainSync = v; this._postParams(); }
+
+  get scatterMode() { return this._scatterMode; }
+  set scatterMode(v) { this._scatterMode = v; this._postParams(); }
 
   get shimmer() { return this._shimmer; }
   set shimmer(v) { this._shimmer = v; this._postParams(); }
@@ -403,6 +459,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     this._chordSizeSelect = null;
     this._waveCanvas = null;
     this._wavePeaks = null;
+    this._cloudPos = null; // Position as the LFOs move it, or null
     this._scaleRootMidi = 29;
     this._scaleName = "Minor";
     this._chordSize = 3;
@@ -432,6 +489,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     this._chordSize = options.chordSize ?? 3;
     instrument.chordSize = this._chordSize;
     instrument.setScale(this._scaleRootMidi, this._scaleName);
+    if (options.fx?.bpm) instrument.bpm = options.fx.bpm;
     instrument.addEventListener("sample-loaded", () => {
       this._computeWaveformPeaks();
       this._drawWaveformPreview();
@@ -475,7 +533,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     ctx2d.clearRect(0, 0, w, h);
 
     // Spray region highlight
-    const pos = this._instrument?.position ?? 0.25;
+    const pos = this._cloudPos ?? this._instrument?.position ?? 0.25;
     const spray = this._instrument?.spray ?? 0.18;
     const halfSpray = spray * 0.5;
     const x0 = Math.max(0, (pos - halfSpray) * w);
@@ -503,6 +561,26 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
     ctx2d.moveTo(cx, 0);
     ctx2d.lineTo(cx, h);
     ctx2d.stroke();
+  }
+
+  /** While an LFO moves Position, the Cloud cursor follows it. */
+  _modFrame() {
+    super._modFrame();
+    const pos = this._mods?.running ? this._mods.valueAt("position", audibleTime(this._ctx)) : null;
+    if (pos === this._cloudPos) return;
+    this._cloudPos = pos;
+    if (this._waveCanvas?.offsetParent) this._drawWaveformPreview();
+  }
+
+  _releaseMods() {
+    super._releaseMods();
+    this._cloudPos = null;
+    this._drawWaveformPreview();
+  }
+
+  set bpm(v) {
+    super.bpm = v;
+    if (this._instrument) this._instrument.bpm = v;
   }
 
   _onSliderInput(param, value) {
@@ -609,7 +687,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
 
     // ---- Grain Engine ----
     const { el: grainEl, controls: grainCtrl } = createSection("Grains");
-    grainCtrl.appendChild(enumStack(mkSlider("playMode"), mkSlider("windowShape")));
+    grainCtrl.appendChild(enumStack(mkSlider("playMode"), mkSlider("windowShape"), mkSlider("grainSync")));
     grainCtrl.appendChild(mkSlider("position"));
     grainCtrl.appendChild(mkSlider("spray"));
     grainCtrl.appendChild(mkSlider("grainSize"));
@@ -620,6 +698,7 @@ export class WebAudioSynthGranularControls extends WebAudioControlsBase {
 
     // ---- Pitch & Stereo ----
     const { el: pitchEl, controls: pitchCtrl } = createSection("Pitch & Space");
+    pitchCtrl.appendChild(mkSlider("scatterMode"));
     pitchCtrl.appendChild(mkSlider("pitchSpread"));
     pitchCtrl.appendChild(mkSlider("shimmer"));
     pitchCtrl.appendChild(mkSlider("reverseChance"));

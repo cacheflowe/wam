@@ -202,7 +202,7 @@ describe("<preset-lab> dedicated sound curation app", () => {
     expect(app.querySelector(".plab-workbench").hidden).toBe(false);
     expect(app.querySelector("[data-media-card]").hidden).toBe(true);
     expect(app.querySelector(".plab-workbench .wam-curate-panel")).toBeTruthy();
-    expect(app.querySelectorAll(".plab-preset-chip")).toHaveLength(12);
+    expect(app.querySelectorAll(".plab-preset-chip")).toHaveLength(18);
     expect(app.querySelector(".plab-guide-name").textContent).toContain("Granular — How It Works");
 
     // Pad role Auto Groove triggers held chords on steps 0 and 8

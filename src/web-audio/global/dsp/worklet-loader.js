@@ -37,6 +37,7 @@ export function loadWorkletModule(ctx, moduleUrl) {
 }
 
 const MAX_QUEUE_LENGTH = 128;
+const MAX_PARAM_QUEUE = 2048;
 
 export class WorkletVoiceHost {
   /**
@@ -57,6 +58,8 @@ export class WorkletVoiceHost {
     this._destroyed = false;
     this._failed = false;
     this._queue = [];
+    this._paramProxies = new Map();
+    this._paramQueue = []; // automation scheduled before the node exists
 
     this._initPromise = this._init();
   }
@@ -84,9 +87,12 @@ export class WorkletVoiceHost {
       this._node = node;
       node.connect(this._out);
       this._ready = true;
+      for (const [name, args] of this._paramQueue) this._scheduleParam(name, args);
+      this._paramQueue.length = 0;
       this._flushQueue();
     } catch (err) {
       this._failed = true;
+      this._paramQueue.length = 0;
       this._queue.length = 0;
       console.warn(`[worklet-loader] Failed to init "${this._processorName}":`, err);
     }
@@ -159,6 +165,29 @@ export class WorkletVoiceHost {
     this._queue.push({ msg, transfer });
   }
 
+  /**
+   * One of the processor's AudioParams, for scheduling: `{ setTargetAtTime }`.
+   * Usable before the module has loaded (the events are kept and replayed).
+   */
+  param(name) {
+    let proxy = this._paramProxies.get(name);
+    if (!proxy) {
+      proxy = { setTargetAtTime: (...args) => this._scheduleParam(name, args) };
+      this._paramProxies.set(name, proxy);
+    }
+    return proxy;
+  }
+
+  _scheduleParam(name, args) {
+    if (this._destroyed || this._failed) return;
+    if (this._node) {
+      this._node.parameters?.get(name)?.setTargetAtTime(...args);
+      return;
+    }
+    if (this._paramQueue.length >= MAX_PARAM_QUEUE) this._paramQueue.shift();
+    this._paramQueue.push([name, args]);
+  }
+
   connect(node) {
     this._out.connect(node.input ?? node);
     return this;
@@ -169,6 +198,7 @@ export class WorkletVoiceHost {
     this._destroyed = true;
     this._ready = false;
     this._queue.length = 0;
+    this._paramQueue.length = 0;
     if (this._node) {
       try { this._node.port?.postMessage?.({ type: "destroy" }); } catch {}
       try { this._node.disconnect(); } catch {}
