@@ -12,6 +12,7 @@ import {
   deletePresetFromRepo,
   importUserPresetsBundle,
   presetParamDefs,
+  presetMods,
   presetTags,
   removePreset,
   savePresetToRepo,
@@ -26,6 +27,9 @@ import { PresetCurator } from "./preset-curator.js";
 import { confirmPopover, alertPopover, promptPopover } from "../confirm-popover.js";
 import { setIcon, setLabel } from "../icons.js";
 import { userPresets } from "../../global/storage/user-presets.js";
+
+/** Key for a preset's LFOs inside a sound snapshot (a symbol, so it's never taken for a param). */
+const MODS = Symbol("presetMods");
 
 export class PresetPanel {
   constructor(host) {
@@ -64,7 +68,7 @@ export class PresetPanel {
 
   loadUserPresets() {
     const map = userPresets.get(this._presetClass);
-    // Older presets: same param conversion as songs (a preset carries no LFOs, so only params apply).
+    // Older presets: same param conversion as songs (any LFOs it would add are dropped: only params apply).
     const migrate = this._host._instrument?.constructor.migrateState;
     if (migrate) for (const name of Object.keys(map)) map[name] = migrate({ params: map[name] }).params;
     return map;
@@ -148,7 +152,7 @@ export class PresetPanel {
       this.loadedName = name;
       if (userPresets[name]) {
         for (const [key, val] of Object.entries(userPresets[name])) {
-          if (key === "volume") continue;
+          if (key === "volume" || key === "mods") continue;
           const prop = `_${key}`;
           if (prop in this._host._instrument) this._host._instrument[prop] = val;
           else if (key in this._host._instrument) this._host._instrument[key] = val;
@@ -156,6 +160,7 @@ export class PresetPanel {
         this._host._instrument._rebake?.();
         this.syncSliders();
         this._host._syncExtraControls();
+        this._host._applyPresetMods?.(userPresets[name].mods);
       } else {
         this.applyPreset(name);
       }
@@ -411,6 +416,7 @@ export class PresetPanel {
     if (this.select) this.select.value = name;
     this.loadedName = name;
     host._syncExtraControls();
+    host._applyPresetMods?.(presetMods(host._instrument.constructor.PRESET_DATA, name));
   }
 
   /**
@@ -475,6 +481,7 @@ export class PresetPanel {
     const name = rawName?.trim();
     if (!name) return;
     const params = this.captureSoundPreset();
+    const mods = host.capturePresetMods?.() ?? [];
 
     if (canWritePresets() && Cls.PRESET_DATA) {
       const exists = !!Cls.PRESETS[name];
@@ -495,8 +502,8 @@ export class PresetPanel {
       if (tagInput === null) return;
       const tags = tagInput.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
       try {
-        await savePresetToRepo(Cls.PRESET_DATA.instrument, { name, tags, params });
-        upsertPreset(Cls, { name, tags, params });
+        await savePresetToRepo(Cls.PRESET_DATA.instrument, { name, tags, params, mods });
+        upsertPreset(Cls, { name, tags, params, mods });
         this.refreshOptions();
         this.select.value = name;
         console.log(`[WAM] Preset "${name}" written to src/web-audio/presets/${Cls.PRESET_DATA.instrument}.json`);
@@ -507,6 +514,7 @@ export class PresetPanel {
       }
     }
     const userPresets = this.loadUserPresets();
+    if (mods.length) params.mods = mods;
     userPresets[name] = params;
     this.saveUserPresets(userPresets);
     this.refreshUserOptions();
@@ -608,9 +616,14 @@ export class PresetPanel {
 
   // ---- Sound design (randomize / mutate / undo / per-section randomize) ----
 
+  /** The sound now: every param, and the LFOs its preset brought. */
+  _snapshot() {
+    return { ...captureValues(this._host._instrument), [MODS]: this._host.presetModList ?? [] };
+  }
+
   recordSound() {
     if (!this.hasSchema) return;
-    this.history.record(captureValues(this._host._instrument));
+    this.history.record(this._snapshot());
     this._updateHistoryButtons();
   }
 
@@ -643,6 +656,7 @@ export class PresetPanel {
     host._instrument._rebake?.();
     host._instrument._markDirty?.();
     host._syncExtraControls();
+    if (values[MODS]) host._applyPresetMods?.(values[MODS]);
   }
 
   attachSectionRandomizers(root) {
@@ -699,7 +713,7 @@ export class PresetPanel {
   _changeSound(compute, { label = "Randomize", display = "Rand Sound" } = {}) {
     const host = this._host;
     const Cls = host._instrument.constructor;
-    const before = captureValues(host._instrument);
+    const before = this._snapshot();
     this.history.record(before);
     const opts = { constrain: Cls.constrain?.bind(Cls) };
     const next = compute(Cls.PARAMS, before, opts);
@@ -735,7 +749,7 @@ export class PresetPanel {
 
   undo() {
     if (!this.hasSchema) return;
-    const prev = this.history.undo(captureValues(this._host._instrument));
+    const prev = this.history.undo(this._snapshot());
     if (prev) this._applyParamValues(prev);
     this._updateHistoryButtons();
     if (prev) this._host._emitChange();
@@ -743,7 +757,7 @@ export class PresetPanel {
 
   redo() {
     if (!this.hasSchema) return;
-    const next = this.history.redo(captureValues(this._host._instrument));
+    const next = this.history.redo(this._snapshot());
     if (next) this._applyParamValues(next);
     this._updateHistoryButtons();
     if (next) this._host._emitChange();

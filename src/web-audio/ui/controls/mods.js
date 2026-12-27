@@ -491,6 +491,46 @@ export class ModControls {
     if (open != null) this._setModOpen(!!open);
   }
 
+  // ---- LFOs that come with a sound preset ----
+
+  /** The LFOs the current preset brought (saved form). */
+  get presetModList() {
+    return this._mods?.toJSON().filter((l) => l.preset) ?? [];
+  }
+
+  /**
+   * Load a preset's LFOs: they replace the previous preset's, and the ones you
+   * added stay. Where you already have an LFO on the same knob, yours wins.
+   */
+  _applyPresetMods(list) {
+    if (!this._mods) return;
+    const old = this._mods.list.filter((l) => l.preset);
+    const next = Array.isArray(list) ? list : [];
+    if (JSON.stringify(next) === JSON.stringify(this.presetModList)) return; // nothing to swap (undo, no LFOs)
+    this._modsRestoring = true; // the caller reports the change
+    try {
+      for (const l of old) this._mods.remove(l.id);
+      const taken = new Set(this._mods.list.map((l) => l.target));
+      for (const l of next) if (!taken.has(l.target)) this._mods.add({ ...l, preset: true });
+    } finally {
+      this._modsRestoring = false;
+    }
+  }
+
+  /** LFOs worth saving in a preset: the ones on this instrument's own knobs (not Vol, Pan or FX). */
+  capturePresetMods() {
+    const own = new Set((this._instrument?.constructor.PARAMS ?? []).map((d) => d.param));
+    return (this._mods?.toJSON() ?? [])
+      .filter((l) => l.on && l.depth && own.has(l.target))
+      .map(({ target, shape, rate, hz, depth, phase, retrigger, offset }) => ({
+        target, shape, rate, depth,
+        ...(rate === "hz" ? { hz } : {}),
+        ...(phase ? { phase } : {}),
+        ...(offset ? { offset } : {}),
+        ...(retrigger ? { retrigger } : {}),
+      }));
+  }
+
   _teardownMods() {
     if (this._modNoteHandler) this.removeEventListener(Events.NOTE_OUT, this._modNoteHandler);
     this._modNoteHandler = null;

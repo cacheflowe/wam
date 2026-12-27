@@ -9,7 +9,11 @@
  *
  * File shape:
  *   { "instrument": "synth-acid",
- *     "presets": [ { "name": "Squelch", "tags": ["bass"], "params": { … } } ] }
+ *     "presets": [ { "name": "Squelch", "tags": ["bass"], "params": { … },
+ *                    "mods": [ { "target": "cutoff", "shape": "sine", "rate": "1 bar", "depth": 0.4 } ] } ] }
+ *
+ * `mods` (optional) are track LFOs that come with the sound (see track-lfo.js).
+ * A user preset is a plain params map, so its LFOs sit in it under `mods`.
  *
  * In dev, the Vite plugin in vite-plugins/wam-preset-store.js writes new or
  * deleted presets straight back to these files (see savePresetToRepo).
@@ -41,13 +45,18 @@ export function presetTags(data, name) {
   return data?.presets?.find((p) => p.name === name)?.tags ?? [];
 }
 
+/** LFOs that come with a named preset (empty array if none). */
+export function presetMods(data, name) {
+  return data?.presets?.find((p) => p.name === name)?.mods ?? [];
+}
+
 /**
  * Insert or replace a preset in a data object (in memory) and keep the
  * legacy PRESETS map in sync. Returns the stored entry.
  */
-export function upsertPreset(Cls, { name, tags = [], params }) {
+export function upsertPreset(Cls, { name, tags = [], params, mods = [] }) {
   const data = Cls.PRESET_DATA;
-  const entry = { name, tags, params };
+  const entry = { name, tags, params, ...(mods.length ? { mods } : {}) };
   const i = data.presets.findIndex((p) => p.name === name);
   if (i >= 0) data.presets[i] = entry;
   else data.presets.push(entry);

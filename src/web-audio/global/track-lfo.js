@@ -116,6 +116,7 @@ export function normalizeLfo(o = {}) {
     retrigger: o.retrigger === true,
     offset: Number.isFinite(offset) ? clamp(offset, -1, 1) : 0,
     target: typeof o.target === "string" && o.target ? o.target : null,
+    ...(o.preset === true ? { preset: true } : {}), // came with a sound preset: the next preset replaces it
     seed: Number.isInteger(o.seed) ? o.seed : (Math.random() * 0x7fffffff) | 0,
   };
 }
@@ -203,8 +204,8 @@ export class TrackLfos {
   }
 
   toJSON() {
-    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed, retrigger, offset }) => ({
-      id, on, shape, rate, hz, depth, phase, target, seed, ...(retrigger ? { retrigger } : {}), ...(offset ? { offset } : {}),
+    return this.list.map(({ id, on, shape, rate, hz, depth, phase, target, seed, retrigger, offset, preset }) => ({
+      id, on, shape, rate, hz, depth, phase, target, seed, ...(retrigger ? { retrigger } : {}), ...(offset ? { offset } : {}), ...(preset ? { preset } : {}),
     }));
   }
 

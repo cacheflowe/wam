@@ -1,7 +1,7 @@
 /**
  * Dev-only Vite plugin: lets the playground write presets back into the repo.
  *
- *   POST   /__wam/presets/<instrument-id>          body: { name, tags?, params }
+ *   POST   /__wam/presets/<instrument-id>          body: { name, tags?, params, mods? }
  *   DELETE /__wam/presets/<instrument-id>/<name>
  *
  * Writes src/web-audio/presets/<instrument-id>.json (the file must already
@@ -85,7 +85,8 @@ export default function wamPresetStore({ dir = "src/web-audio/presets" } = {}) {
             }
             const tags = Array.isArray(entry.tags) ? entry.tags.filter((t) => typeof t === "string").map((t) => t.trim()).filter(Boolean) : [];
             const data = await readData(id);
-            const stored = { name, tags, params: entry.params };
+            const mods = Array.isArray(entry.mods) ? entry.mods.filter((m) => m && typeof m === "object") : [];
+            const stored = { name, tags, params: entry.params, ...(mods.length ? { mods } : {}) };
             const i = data.presets.findIndex((p) => p.name === name);
             if (i >= 0) data.presets[i] = stored;
             else data.presets.push(stored);

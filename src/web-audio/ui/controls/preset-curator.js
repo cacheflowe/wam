@@ -7,6 +7,7 @@ import { MUTATE_AMOUNTS, captureValues, mutateValues, randomizeValues } from "..
 import {
   canWritePresets,
   deletePresetFromRepo,
+  presetMods,
   presetTags,
   removePreset,
   savePresetToRepo,
@@ -325,12 +326,13 @@ export class PresetCurator {
     }
     const tags = [...this.selectedTags];
     const params = this._panel.captureSoundPreset();
+    const mods = this._host.capturePresetMods?.() ?? [];
 
     if (writeRepo && Cls.PRESET_DATA) {
       const existed = !!Cls.PRESETS?.[name];
       try {
-        await savePresetToRepo(Cls.PRESET_DATA.instrument, { name, tags, params });
-        upsertPreset(Cls, { name, tags, params });
+        await savePresetToRepo(Cls.PRESET_DATA.instrument, { name, tags, params, mods });
+        upsertPreset(Cls, { name, tags, params, mods });
         this._panel.refreshOptions();
         if (this._panel.select) this._panel.select.value = name;
         this._renderTagPills();
@@ -344,6 +346,7 @@ export class PresetCurator {
     }
 
     const userPresets = this._panel.loadUserPresets();
+    if (mods.length) params.mods = mods;
     userPresets[name] = params;
     this._panel.saveUserPresets(userPresets);
     this._panel.refreshUserOptions();
@@ -392,12 +395,13 @@ export class PresetCurator {
     }
 
     const tags = [...presetTags(Cls.PRESET_DATA, name)];
+    const mods = presetMods(Cls.PRESET_DATA, name);
     const params = { ...(Cls.PRESETS[name] ?? this._panel.captureSoundPreset()) };
 
     try {
       await deletePresetFromRepo(Cls.PRESET_DATA.instrument, name);
       removePreset(Cls, name);
-      this.trash.push({ name, tags, params, repo: true });
+      this.trash.push({ name, tags, params, mods, repo: true });
       this._updateRestoreButton();
       this._panel.refreshOptions();
       this._selectNextAfterToss(nextName);
@@ -434,8 +438,9 @@ export class PresetCurator {
           name: item.name,
           tags: item.tags,
           params: item.params,
+          mods: item.mods,
         });
-        upsertPreset(Cls, { name: item.name, tags: item.tags, params: item.params });
+        upsertPreset(Cls, { name: item.name, tags: item.tags, params: item.params, mods: item.mods });
         this._panel.refreshOptions();
         if (this._panel.select) {
           this._panel.select.value = item.name;
