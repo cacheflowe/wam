@@ -43,6 +43,7 @@ The playground (`#playground-app`) is the primary product and test bed. Active, 
 | **MIDI hardware surface pruning / revisit (discuss)** | Medium | Review Launch Control XL / Launchpad / Launchkey mappings to trim unused features (such as LCXL pattern-launch buttons) and improve single-controller fallback coverage *(notes below under MIDI Hardware Standalone & Pruning Notes)* |
 | **MIDI clock sync** | Medium | Follow incoming 24 ppq clock (note input & step recording shipped via `launchkey-controller.js` + `Playback.playNote()`) |
 | **Global send / return FX bus** | Medium | Shared global send FX buses (Delay, Reverb, plus optional parallel glue/drive, dub filter-delay, stereo chorus/shimmer, and sidechain-ducked wet returns) fed by per-instrument FX send-mix controls |
+| **Sound design tools (discuss)** | Medium | *Raised (2026-12-27)*: how to make sounds more interesting, maybe with new and different effects in the rack, maybe with other tools *(notes below under Sound Design Notes)* |
 | **Auto-normalization / gain staging (remaining)** | Medium | Proportional All-Tracks level trim + bottom-docked `<wam-mixer>` shipped; remaining: offline RMS auto-trim after randomize |
 | **Visualizer modes** | Medium | Corner position presets (LED panel capture); focused-knob full-view mode |
 | **Visuals curation & polish** | Medium | Review every visual one-by-one (keep / remove / adjust); verify wide-format presentation (HUD grid columns + 3D camera framing landed 2026-12-08, needs per-visual check) |
@@ -272,6 +273,20 @@ Ideas captured for making each controller more self-sufficient when part of the 
   - Test the 4-bar exporter more broadly (instruments, songs, visual types, resolutions, browsers).
   - Add more visual arrangements/layouts to export.
   - Optimize for peak performance and fidelity during capture (e.g., pause or throttle non-essential UI work, fixed render resolution, frame-pacing and dropped-frame checks, encoder settings).
+
+### Sound Design Notes (2026-12-27)
+
+Justin wants a conversation about making sounds more interesting: more effects in the rack, but maybe new and different ones. Nothing below is decided; these are starting ideas.
+
+**Already there:** EQ, wah, filter, phaser, tremolo, delay, chorus, reverb, drive (tape / tube / clip), punch compressor, width, sidechain; the vocoder; track LFOs on smooth params; per-step locks. Mostly mixing and classic modulation effects, in one fixed order.
+
+- **Effects that change what a sound is:** frequency shifter / ring modulator, tuned resonator (rings at the song's key), bitcrusher, wavefolder.
+- **Effects that play with time:** beat repeat / stutter, reverse, tape stop, freeze, a granular cloud on any track.
+- **Movement:** an envelope follower as a modulation source (one track's loudness moves another track's knob), stepped / random modulation, a macro knob that moves several params at once.
+- **Resampling:** bounce a track with its effects into a Sampler, Break Slicer or Granular track, then process it again.
+- **Order and layering:** reorder the stages, split a sound into bands, or layer two instruments under one pattern.
+
+Related: Global Send / Return FX Bus (above), track LFO "Later" notes, Possible future instruments (below).
 
 ### Humanization (remaining)
 
