@@ -1,6 +1,6 @@
 # Plan: Lazy Panels (Build a Track's Controls When You Open It)
 
-Status: Proposed, waiting for Justin's go-ahead
+Status: Phase 1 built (2026-12-27); phases 2–4 proposed
 Owner: Justin Gitlin
 Created: 2026-12-25
 
@@ -16,7 +16,7 @@ Load big songs with little work on the page, and keep far fewer elements in memo
 | All tracks | 35,820 |
 | Step sequencer sections | 17,934 (the grids alone: 13,711) |
 | FX panels | 11,445 |
-| `<option>`s, nearly all in the steps' note menus | 9,071 |
+| `<option>`s: 4,320 in the steps' condition menus, 2,656 in their note menus, ~2,100 elsewhere | 9,071 |
 | Scope + MOD | 610 |
 
 Build time for one load, Chrome slowed 4x, about 1,140 ms in all: FX panels, chains and restore ~340 ms, step grids ~215 ms, instrument knobs ~70 ms, the rest (strips, sections, audio routing, putting it on the page) ~450 ms. The timers can't split that last part further, and creating audio nodes (~15% of a load) has to stay.
@@ -36,10 +36,13 @@ Workers can't touch the page or create audio nodes. Only pure math can move, and
 
 Each ships on its own with the suite green, and is measured with the same load before and after.
 
-### 1. Note menus fill when opened (small)
+### 1. Step menus fill when used (small): built 2026-12-27
 
-- [ ] A step's note `<select>` holds only its current note until it's opened or focused, then gets the full list (`ui/step-seq.js`, `setNoteOptions`). Removes up to ~9,000 elements.
-- [ ] Check: keyboard changes on a focused menu, the native picker on iPhone (options must exist before it opens), hardware note edits, scale changes, notes outside the scale.
+- [x] A step's note and condition `<select>`s hold only their current value until touched or focused, then get the full list (`_fillMenu` in `ui/step-seq.js`). This plan first blamed the note menus for nearly all options; the condition menus were the larger part (4,320 options + 960 groups).
+- [x] Checked in Chrome: click, keyboard pick, focus, mouse and touch drag-scrub. In tests: edits from elsewhere, scale changes, notes outside the scale.
+- [ ] On the iPhone: the native picker shows the full list on the first tap.
+
+Result, `acidhall`: 38,255 → 30,735 elements. Four loads at 4x slowdown averaged 2.9 s → 2.5 s, and `snappy` 1.4 s → 1.1 s, but single runs vary by about 1 s. The longest freeze didn't clearly change (averages 0.73 → 0.69 s). These are not comparable with the build times above, which were measured separately.
 
 ### 2. FX panel (medium)
 

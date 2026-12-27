@@ -42,6 +42,19 @@ import { icon } from "./icons.js";
 /** Steps per bar / editing page. */
 const BAR_STEPS = 16;
 
+/** Each of these reaches the grid before a menu can open, or before a drag-scrub reads its options. */
+const MENU_FILL_EVENTS = ["pointerdown", "touchstart", "mousedown", "focusin", "keydown"];
+
+/** Make `sel` hold one option (an untouched menu only has to show its value). */
+function setOnlyOption(sel, value, label) {
+  const opt = sel.options.length === 1 ? sel.options[0] : document.createElement("option");
+  opt.value = String(value);
+  opt.textContent = label;
+  if (opt.parentNode !== sel || sel.children.length !== 1) sel.replaceChildren(opt);
+  opt.selected = true;
+  return opt;
+}
+
 function formatCustomNoteLabel(midi, noteOptions) {
   if (noteOptions.length > 0 && noteOptions.every(([lbl]) => /^[SC]\d+$/i.test(lbl))) {
     const prefix = noteOptions[0][0][0].toUpperCase() === "C" ? "C" : "S";
@@ -140,6 +153,10 @@ export default class WebAudioStepSeq extends HTMLElement {
     this._probabilityInputs = [];
     this._ratchetSelects = [];
     this._conditionSelects = [];
+    // Note / condition menus holding their full list; the rest hold only the current value.
+    this._filledMenus = new WeakSet();
+    const fill = (e) => this._fillMenu(e.target?.closest?.("select"));
+    for (const type of MENU_FILL_EVENTS) this.addEventListener(type, fill, { capture: true, passive: true });
     this._hasAccent = false;
     this._hasProbability = false;
     this._hasRatchet = false;
@@ -260,12 +277,6 @@ export default class WebAudioStepSeq extends HTMLElement {
       const noteSelect = document.createElement("select");
       noteSelect.className = "wass-note";
       if (!noteOptions.length) noteSelect.style.display = "none";
-      noteOptions.forEach(([name, midi]) => {
-        const opt = document.createElement("option");
-        opt.value = midi;
-        opt.textContent = name;
-        noteSelect.appendChild(opt);
-      });
       this._syncNoteSelect(noteSelect, step, i);
       noteSelect.addEventListener("change", () => {
         this._steps[i].note = parseInt(noteSelect.value);
@@ -354,19 +365,7 @@ export default class WebAudioStepSeq extends HTMLElement {
         const condSelect = document.createElement("select");
         condSelect.className = "wass-conditions";
         condSelect.title = "Trig condition — fires on pass X of every Y bars (X:Y)";
-        const current = normalizeCondition(step.conditions);
-        for (const group of CONDITION_GROUPS) {
-          const parent = group.label
-            ? condSelect.appendChild(Object.assign(document.createElement("optgroup"), { label: group.label }))
-            : condSelect;
-          for (const val of group.options) {
-            const opt = document.createElement("option");
-            opt.value = val;
-            opt.textContent = conditionLabel(val);
-            if (val === current) opt.selected = true;
-            parent.appendChild(opt);
-          }
-        }
+        this._syncConditionSelect(condSelect, step);
         condSelect.addEventListener("change", () => {
           this._steps[i].conditions = condSelect.value;
           this._dispatch(i);
@@ -591,17 +590,10 @@ export default class WebAudioStepSeq extends HTMLElement {
       const parsed = parseInt(sel.value, 10);
       const stepNote = Number(this._steps[i]?.note);
       const prev = Number.isFinite(parsed) ? parsed : (Number.isFinite(stepNote) ? stepNote : 60);
-      sel.innerHTML = "";
-      opts.forEach(([name, midi]) => {
-        const opt = document.createElement("option");
-        opt.value = midi;
-        opt.textContent = name;
-        sel.appendChild(opt);
-      });
-      const nearest = snapMidiToScaleOpts(prev, vals);
-      this._steps[i].note = nearest;
-      if (this._noteOptions.some(([, m]) => m === nearest)) sel.value = String(nearest);
-      else this._syncNoteSelect(sel, this._steps[i], i);
+      this._steps[i].note = snapMidiToScaleOpts(prev, vals);
+      const inUse = this._filledMenus.delete(sel) && sel === document.activeElement;
+      this._syncNoteSelect(sel, this._steps[i], i);
+      if (inUse) this._fillMenu(sel);
     });
     this._lastSnapshot = this._steps.map((s) => (s.locks ? { ...s, locks: { ...s.locks } } : { ...s }));
     this.dispatchEvent(new CustomEvent("note-options-change", { bubbles: true, detail: { noteOptions: opts, visible: true } }));
@@ -693,9 +685,49 @@ export default class WebAudioStepSeq extends HTMLElement {
     }
   }
 
+  /**
+   * Give a note / condition menu its full list, the first time it's touched or focused.
+   * Building them all up front was a fifth of a big song's page elements.
+   */
+  _fillMenu(sel) {
+    if (!sel || this._filledMenus.has(sel)) return;
+    const i = this._noteSelects.indexOf(sel);
+    if (i >= 0) {
+      if (!this._notesVisible || !this._noteOptions.length) return;
+      this._filledMenus.add(sel);
+      sel.replaceChildren(...this._noteOptions.map(([name, midi]) => new Option(name, midi)));
+      this._syncNoteSelect(sel, this._steps[i], i);
+      return;
+    }
+    const c = this._conditionSelects.indexOf(sel);
+    if (c < 0) return;
+    this._filledMenus.add(sel);
+    sel.replaceChildren();
+    for (const group of CONDITION_GROUPS) {
+      const parent = group.label
+        ? sel.appendChild(Object.assign(document.createElement("optgroup"), { label: group.label }))
+        : sel;
+      for (const val of group.options) parent.appendChild(new Option(conditionLabel(val), val));
+    }
+    this._syncConditionSelect(sel, this._steps[c]);
+  }
+
+  _syncConditionSelect(sel, step) {
+    const value = normalizeCondition(step.conditions);
+    if (this._filledMenus.has(sel)) sel.value = value;
+    else setOnlyOption(sel, value, conditionLabel(value));
+  }
+
   _syncNoteSelect(sel, step, i) {
     if (!sel || !this._notesVisible || !this._noteOptions.length) return;
     this._ensureStepNote(i);
+    if (!this._filledMenus.has(sel)) {
+      const midi = Number(step.note);
+      const known = this._noteOptions.find(([, m]) => m === midi);
+      const opt = setOnlyOption(sel, step.note, known ? known[0] : formatCustomNoteLabel(midi, this._noteOptions));
+      opt.toggleAttribute("data-custom-note", !known);
+      return;
+    }
     for (const prevCustom of sel.querySelectorAll("option[data-custom-note]")) {
       prevCustom.remove();
     }
@@ -738,7 +770,7 @@ export default class WebAudioStepSeq extends HTMLElement {
       ratchetSel.value = step.ratchet ?? 1;
     }
     const condSel = this._conditionSelects[i];
-    if (condSel) condSel.value = normalizeCondition(step.conditions);
+    if (condSel) this._syncConditionSelect(condSel, step);
   }
 
   /**
