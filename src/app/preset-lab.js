@@ -14,6 +14,7 @@ import { initTheme } from "../web-audio/ui/theme-css.js";
 import { injectUiKitCSS } from "../web-audio/ui/ui-kit-css.js";
 import { icon, iconLabel, setIcon } from "../web-audio/ui/icons.js";
 import "../web-audio/ui/bpm.js";
+import SourceBench, { BENCH_CSS } from "./source-bench.js";
 
 import "../web-audio/ui/mic-recorder.js";
 import "../web-audio/ui/media-editor.js";
@@ -36,6 +37,12 @@ export function getCuratableInstruments() {
 export const MEDIA_INSTRUMENT_IDS = ["sampler", "slicer", "video-slicer", "loop"];
 export function getMediaInstruments() {
   return MEDIA_INSTRUMENT_IDS.map((id) => INSTRUMENTS.find((d) => d.id === id && !d.hidden)).filter(Boolean);
+}
+
+/** Instruments with no presets of their own that work on other tracks, listed under Two-Track. */
+export const TWO_TRACK_IDS = ["vocoder"];
+function getTwoTrackInstruments() {
+  return TWO_TRACK_IDS.map((id) => INSTRUMENTS.find((d) => d.id === id && !d.hidden)).filter(Boolean);
 }
 
 const ROOT_OPTIONS = [
@@ -505,7 +512,7 @@ function injectPresetLabCSS() {
       font-weight: 600;
       margin-right: .25rem;
     }
-  `;
+  ` + BENCH_CSS;
   document.head.appendChild(style);
 }
 
@@ -533,13 +540,17 @@ export default class PresetLabApp extends HTMLElement {
     this._heldMidi = null;
 
     this._buildUI();
+    this._bench.addEventListener("bench-play", (e) => this.toggleLoop(e.detail.on));
 
     const initialId = this._initialInstrumentId();
     this.selectInstrument(initialId);
 
     this._onKeyDown = (e) => this._handleKeyDown(e);
     this._onKeyUp = (e) => this._handleKeyUp(e);
-    this._onBlur = () => this.endHold();
+    this._onBlur = () => {
+      this.endHold();
+      this._bench.releaseKeys();
+    };
     document.addEventListener("keydown", this._onKeyDown);
     document.addEventListener("keyup", this._onKeyUp);
     window.addEventListener("blur", this._onBlur);
@@ -559,14 +570,15 @@ export default class PresetLabApp extends HTMLElement {
 
   _initialInstrumentId() {
     const hash = document.location.hash.replace(/^#/, "");
+    const known = (id) => this._defs.some((d) => d.id === id) || MEDIA_INSTRUMENT_IDS.includes(id) || TWO_TRACK_IDS.includes(id);
     for (const part of hash.split("&")) {
       if (part.startsWith("inst=")) {
         const id = decodeURIComponent(part.slice(5));
-        if (this._defs.some((d) => d.id === id) || MEDIA_INSTRUMENT_IDS.includes(id)) return id;
+        if (known(id)) return id;
       }
     }
     const saved = localStorage.getItem(STORAGE_INST_KEY);
-    if (saved && (this._defs.some((d) => d.id === saved) || MEDIA_INSTRUMENT_IDS.includes(saved))) return saved;
+    if (saved && known(saved)) return saved;
     return this._defs[0]?.id ?? "acid";
   }
 
@@ -580,6 +592,12 @@ export default class PresetLabApp extends HTMLElement {
     comp.ratio.value = 4;
     master.connect(comp);
     comp.connect(ctx.destination);
+
+    // The instrument goes through its own bus, so the source bench can meter and mute it.
+    this._resultIn = ctx.createGain();
+    this._resultOut = ctx.createGain();
+    this._resultIn.connect(this._resultOut);
+    this._resultOut.connect(master);
 
     const clock = new Clock(ctx, { bpm: this._bpm });
     this._offTick = clock.onTick((pos) => this._onClockTick(pos));
@@ -702,6 +720,7 @@ export default class PresetLabApp extends HTMLElement {
     }
     this._rootSelect.addEventListener("change", () => {
       this._rootMidi = parseInt(this._rootSelect.value, 10) || 48;
+      this._bench.root = this._rootMidi;
     });
 
     this._bpmInput = document.createElement("wam-bpm");
@@ -716,7 +735,7 @@ export default class PresetLabApp extends HTMLElement {
       const next = e.detail.value;
       this._bpm = next;
       if (this._clock) this._clock.bpm = next;
-      if (this._ctrl && this._ctrl.bpm !== undefined) this._ctrl.bpm = next;
+      if (this._ctrl) this._ctrl.bpm = next; // most panels only have the setter, so don't test by reading it
       if (this._mediaEditor) this._mediaEditor.bpm = next;
     });
 
@@ -728,6 +747,11 @@ export default class PresetLabApp extends HTMLElement {
     this._instBar = document.createElement("div");
     this._instBar.className = "plab-inst-bar";
     shell.appendChild(this._instBar);
+
+    // ---- Source bench (instruments that work on other tracks) ----
+    this._bench = document.createElement("wam-source-bench");
+    this._bench.hidden = true;
+    shell.appendChild(this._bench);
 
     // ---- Workbench (Curator + Browser) ----
     const workbench = document.createElement("div");
@@ -876,6 +900,7 @@ export default class PresetLabApp extends HTMLElement {
   }
 
   _teardownInstrument() {
+    this._bench.unbind();
     if (this._ctrl) {
       this._ctrl.disconnect?.();
       this._ctrl.remove();
@@ -894,10 +919,12 @@ export default class PresetLabApp extends HTMLElement {
   }
 
   selectInstrument(id) {
-    const def = this._defs.find((d) => d.id === id) ?? getMediaInstruments().find((d) => d.id === id) ?? this._defs[0];
+    const def = this._defs.find((d) => d.id === id) ?? [...getMediaInstruments(), ...getTwoTrackInstruments()].find((d) => d.id === id) ?? this._defs[0];
     if (!def) return null;
     if (MEDIA_INSTRUMENT_IDS.includes(def.id)) return this._selectMediaInstrument(def);
     this._setMediaLayout(false);
+    const hasPresets = this._defs.includes(def);
+    this._workbench.hidden = !hasPresets;
     this._activeDef = def;
     this._activeTag = "all";
     localStorage.setItem(STORAGE_INST_KEY, def.id);
@@ -908,6 +935,7 @@ export default class PresetLabApp extends HTMLElement {
     else if (this._patternRole(def) === "bass") this._rootMidi = 36;
     else this._rootMidi = 48;
     if (this._rootSelect) this._rootSelect.value = String(this._rootMidi);
+    this._bench.root = this._rootMidi;
 
     const ctx = this._ensureAudio();
     this.endHold();
@@ -920,9 +948,10 @@ export default class PresetLabApp extends HTMLElement {
       ...controlsOptions(def, { bpm: this._bpm, folders: this._sampleFolders ?? [] }),
       curationMode: true,
       externalCurator: true,
+      ...(hasPresets ? {} : { initialVolume: 0.5 }), // the Vocoder comes out hotter than its sources
     });
     ctrl.clock = this._clock;
-    ctrl.connect(this._masterGain);
+    ctrl.connect(this._resultIn);
 
     // Expand Ctrl + FX immediately for sound design; keep Seq collapsed unless Phrase = Seq
     ctrl.collapsed = false;
@@ -935,7 +964,7 @@ export default class PresetLabApp extends HTMLElement {
 
     // Mount the instrument's PresetCurator into our dedicated workbench card
     const panel = ctrl._presetPanel;
-    if (panel?.curator) {
+    if (hasPresets && panel?.curator) {
       const curatorEl = panel.curator.mount({ alwaysOpen: true });
       this._curatorSlot.replaceChildren(curatorEl);
       panel.curator.onChange = () => {
@@ -947,10 +976,15 @@ export default class PresetLabApp extends HTMLElement {
       this._curatorSlot.replaceChildren();
     }
 
+    if (SourceBench.has(def)) {
+      this._bench.bind({ ctx, def, ctrl, resultIn: this._resultIn, resultOut: this._resultOut, monitor: this._masterGain });
+      this._bench.playing = this._looping;
+    }
+
     if (def.samples) this._loadSampleFolders();
     this._renderInstrumentTabs();
     this._renderGuide();
-    this._renderBrowser();
+    if (hasPresets) this._renderBrowser();
     return ctrl;
   }
 
@@ -968,7 +1002,7 @@ export default class PresetLabApp extends HTMLElement {
     this._instrumentHost.replaceChildren(ctrl);
     ctrl.bind(instrument, ctx, controlsOptions(def, { bpm: this._bpm, folders: this._sampleFolders ?? [] }));
     ctrl.clock = this._clock;
-    ctrl.connect(this._masterGain);
+    ctrl.connect(this._resultIn);
     ctrl.collapsed = false;
     ctrl._applyTopSectionPart?.("ctrl", true); // show the sample/clip picker & waveform
     ctrl.setAllCtrlSectionsOpen?.(true);
@@ -1096,10 +1130,27 @@ export default class PresetLabApp extends HTMLElement {
       btn.addEventListener("click", () => this.selectInstrument(def.id));
       this._instBar.appendChild(btn);
     }
-    const sep = document.createElement("span");
-    sep.className = "plab-inst-sep";
-    setIcon(sep, "waves", "Media");
-    this._instBar.appendChild(sep);
+    const mkSep = (iconName, label) => {
+      const sep = document.createElement("span");
+      sep.className = "plab-inst-sep";
+      setIcon(sep, iconName, label);
+      this._instBar.appendChild(sep);
+    };
+    mkSep("mic", "Two-Track");
+    for (const def of getTwoTrackInstruments()) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "plab-inst-tab";
+      btn.dataset.instId = def.id;
+      btn.setAttribute("data-two-track-tab", "");
+      btn.style.setProperty("--inst-color", def.color);
+      if (def.guide?.summary) btn.title = def.guide.summary;
+      btn.toggleAttribute("data-active", def.id === this._activeDef?.id);
+      btn.textContent = def.label;
+      btn.addEventListener("click", () => this.selectInstrument(def.id));
+      this._instBar.appendChild(btn);
+    }
+    mkSep("waves", "Media");
     for (const def of getMediaInstruments()) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -1240,6 +1291,11 @@ export default class PresetLabApp extends HTMLElement {
       this._mediaEditor.preview();
       return;
     }
+    if (TWO_TRACK_IDS.includes(this._activeDef?.id)) {
+      this._bench.noteOn("hit", this._rootMidi); // it has no notes of its own: play its synth
+      this._hitBtn?.setAttribute("data-active", "");
+      return;
+    }
     const midi = this._rootMidi;
     if (this._heldMidi != null) this.endHold();
     if (typeof this._instrument?.noteOn === "function") {
@@ -1252,6 +1308,10 @@ export default class PresetLabApp extends HTMLElement {
   }
 
   endHold() {
+    if (this._bench.active) {
+      this._bench.noteOff("hit");
+      this._hitBtn?.removeAttribute("data-active");
+    }
     if (this._heldMidi == null) return;
     const midi = this._heldMidi;
     this._heldMidi = null;
@@ -1268,6 +1328,7 @@ export default class PresetLabApp extends HTMLElement {
     } else {
       this.stopLoop();
     }
+    this._bench.playing = this._looping;
     this._loopBtn?.toggleAttribute("data-active", this._looping);
     if (this._loopBtn) setIcon(this._loopBtn, this._looping ? "square" : "repeat", this._looping ? "Stop Loop" : "Loop");
     return this._looping;
@@ -1276,6 +1337,9 @@ export default class PresetLabApp extends HTMLElement {
   stopLoop() {
     this._looping = false;
     this._clock?.stop();
+    this._bench.stop();
+    this._bench.playing = false;
+    if (!this.mediaMode) this._ctrl?.resetSequencer?.(); // LFOs back to their knobs, drones off
     this._loopBtn?.removeAttribute("data-active");
     if (this._loopBtn) setIcon(this._loopBtn, "repeat", "Loop");
   }
@@ -1283,6 +1347,10 @@ export default class PresetLabApp extends HTMLElement {
   _onClockTick(pos) {
     if (!this._ctrl || !this._instrument) return;
     const { step, time, dur } = pos;
+    if (this._bench.active) {
+      this._bench.tick(pos, this._bpm);
+      if (TWO_TRACK_IDS.includes(this._activeDef?.id)) return;
+    }
 
     if (this._phrase === "seq" || this.mediaMode) {
       if (this._activeDef?.sequenced === false) {
@@ -1291,6 +1359,13 @@ export default class PresetLabApp extends HTMLElement {
         this._ctrl.step?.(step, time, dur);
       }
       return;
+    }
+
+    // The phrases below don't go through the panel's step(), so run what it would.
+    this._ctrl._mods?.tick(pos.tick, time, dur);
+    if (this._ctrl._livePlays) {
+      this._ctrl._onStepTick(step, time);
+      if (this._ctrl._livePlays()) return; // the source track plays the grains
     }
 
     const role = this._patternRole(this._activeDef);
@@ -1376,6 +1451,7 @@ export default class PresetLabApp extends HTMLElement {
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (this._bench.keyDown(e)) return;
 
     const curator = this._ctrl?._presetPanel?.curator;
     const key = e.key.toLowerCase();
@@ -1401,6 +1477,7 @@ export default class PresetLabApp extends HTMLElement {
   }
 
   _handleKeyUp(e) {
+    this._bench.keyUp(e);
     if (e.key === " ") {
       this.endHold();
     }

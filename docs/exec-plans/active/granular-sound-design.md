@@ -1,6 +1,6 @@
 # Plan: Granular Sound Design (Contained Grains, Live Sources, a Lab for Two-Track Instruments)
 
-Status: Steps 1 and 2 built (2026-12-27), pending Justin's listening; steps 3–5 proposed
+Status: Steps 1 to 3 built (2026-12-27), pending Justin's listening; steps 4–5 proposed
 Owner: Justin Gitlin
 Created: 2026-12-27
 
@@ -32,14 +32,16 @@ Justin's idea: augment another track the way 808 Follow and the Vocoder do, inst
 - [x] Fixed on the way: Drone mode kept sounding after Stop.
 - [ ] Justin listens: which sources and settings are worth a preset?
 
-### 3. A bench in the Preset Lab for instruments that need a second track
+### 3. A bench in the Preset Lab for instruments that need a second track: built 2026-12-27
 
-Justin's idea: Granular (with step 2) and the Vocoder depend on another track, and that's hard to learn or test inside a full song. Today `#vocoder-app` ([src/app/vocoder.js](../../../src/app/vocoder.js)) is a separate page.
+Justin's idea: Granular (with step 2) and the Vocoder depend on another track, and that's hard to learn or test inside a full song. Now `<wam-source-bench>` ([src/app/source-bench.js](../../../src/app/source-bench.js)).
 
-- [ ] In the Preset Lab, instruments with a source get a small **source bench**: pick what feeds them (a drum loop, a vocal, a chord pad, the mic), start / stop it, set its level, and hear source only, result only, or both.
-- [ ] Granular and the Vocoder both use it. The Lab doesn't list the Vocoder today.
-- [ ] Show how it works: the signal path with live meters at each point, next to the Lab's existing "How It Works" guide.
-- [ ] Bring over what the Vocoder page has that the Lab lacks (mic, built-in / FM / Mono carriers, QWERTY keys), then retire the page and send `#vocoder-app` to the Lab.
+- [x] Pick what feeds the instrument (beat, drum loop, vocal loop, saw / pad / FM chords, mono line, noise, mic), set its level, start / stop, and hear the source, the result or both.
+- [x] Granular and the Vocoder use it. The Vocoder has its own **Two-Track** tab in the Lab. Granular starts on its own sample, so presets sound as before until you pick a source.
+- [x] The bench is drawn as the signal path, with a meter on each source and on the result, above "How It Works". The Vocoder's guide is rewritten: it described controls the Vocoder doesn't have.
+- [x] The Vocoder page is gone; `#vocoder-app` opens the Lab. The mic, noise, FM and Mono carriers and the QWERTY keys came along. The plain oscillator's Pitch slider and wave buttons didn't: Saw chords cover it.
+- [x] Fixed on the way: Lab phrases now run preset LFOs, the Lab's BPM reaches the instrument (tempo-synced grains), and the bundled vocal loop's file name matches the code (it was missing on deployed builds).
+- [ ] Justin tries it: which sources are missing?
 
 ### 4. A Grains effect for any track
 

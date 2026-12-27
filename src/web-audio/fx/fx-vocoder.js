@@ -160,11 +160,7 @@ class WebAudioVocoderFxControls extends WebAudioControlsBase {
     carWrap.appendChild(this._carPicker);
     sec.appendChild(carWrap);
 
-    for (const def of WebAudioVocoderFx.PARAMS) {
-      const wrap = createCtrl(def.label, { tooltip: def.tooltip });
-      wrap.appendChild(mkSlider(def.param));
-      sec.appendChild(wrap);
-    }
+    for (const def of WebAudioVocoderFx.PARAMS) sec.appendChild(mkSlider(def.param)); // knobs bring their own label
 
     controls.appendChild(el);
 

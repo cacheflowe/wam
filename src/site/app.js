@@ -23,7 +23,6 @@ import "../app/ui-library.js";
 import "../app/generative-music.js";
 import "../app/generative-music-plants.js";
 import "../app/generative-ambient.js";
-import "../app/vocoder.js";
 import "../app/launch-control-xl.js";
 import "../app/visuals-app.js";
 import "../app/hud-visuals.js";
@@ -54,6 +53,8 @@ class CustomApp extends HTMLElement {
   }
 
   initHash() {
+    // The Vocoder page moved into the Preset Lab: send its old links there.
+    if (/^#vocoder-app\b/.test(document.location.hash)) history.replaceState(null, "", "#preset-lab&inst=vocoder");
     const hash = document.location.hash.replace("%26", "&");
     const parts = hash.substring(1).split("&");
     // Legacy playground share links were "#s=<state>" (no route) — send them to the playground.
@@ -102,7 +103,7 @@ class CustomApp extends HTMLElement {
             <a href="#generative-music" role="button">Generative Music</a><br /><br />
             <a href="#generative-music-plants" role="button">Plantasia</a><br /><br />
             <a href="#generative-ambient" role="button">Generative Ambient</a><br /><br />
-            <a href="#vocoder-app" role="button">Vocoder</a><br /><br />
+            <a href="#preset-lab&inst=vocoder" role="button">Vocoder (in the Preset Lab)</a><br /><br />
             <a href="#launch-control-xl-app" role="button">Launch Control XL Tester</a>
           </div>
         </section>

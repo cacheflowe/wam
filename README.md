@@ -33,7 +33,7 @@ Routed by hash in `src/site/app.js`:
 - `#generative-music`
 - `#generative-music-plants`
 - `#generative-ambient`
-- `#vocoder-app`
+- `#preset-lab&inst=vocoder`: the Vocoder on the Preset Lab's source bench (was `#vocoder-app`, which still opens it)
 - `#launch-control-xl-app`
 
 ## Docs

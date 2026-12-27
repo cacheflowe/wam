@@ -22,7 +22,7 @@ describe("<preset-lab> dedicated sound curation app", () => {
   it("discovers all 14 synthesized preset-capable instruments (including granular) and lists all 4 media instruments", () => {
     const ids = getCuratableInstruments().map((d) => d.id);
     expect(ids).toEqual(["kick", "hihat", "snare", "acid", "bass808", "fm", "mono", "pad", "poly", "modal", "westcoast", "neuro", "blipfx", "granular"]);
-    expect(app.querySelectorAll(".plab-inst-tab:not([data-media-tab])")).toHaveLength(14);
+    expect(app.querySelectorAll(".plab-inst-tab:not([data-media-tab]):not([data-two-track-tab])")).toHaveLength(14);
     expect([...app.querySelectorAll("[data-media-tab]")].map((b) => b.dataset.instId)).toEqual(["sampler", "slicer", "video-slicer", "loop"]);
   });
 

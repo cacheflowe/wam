@@ -225,14 +225,15 @@ export const INSTRUMENT_GUIDES = Object.freeze({
   }),
 
   vocoder: Object.freeze({
-    summary: "Real-time multi-band channel vocoder imposing rhythmic drum/vocal formants onto a synth carrier.",
-    signalFlow: "Modulator Bus (Filter Bank Envelope) × Carrier Bus (Filter Bank) → Voiced/Sibilance → Out",
+    summary: "Makes a synth talk: one track's voice or rhythm shapes another track's sound.",
+    signalFlow: "Voice (Modulator) → 16 Bands → Level of Each ⤳ controls ⤳ Synth (Carrier) → the Same 16 Bands → Out",
     howItWorks:
-      "A vocoder analyzes the frequency spectrum of a Modulator track (like drums, breaks, or vocals) across dozens of narrow bandpass bands and uses those volume contours to sculpt a harmonic Carrier synth track—making beats or synths 'talk' and groove together.",
+      "The Vocoder splits a voice (or drums) into 16 frequency bands and measures how loud each one is, many times a second. It splits a synth into the same 16 bands and sets each one to the voice's level. You hear the synth's notes with the voice's words and rhythm, so both tracks have to be playing.",
     tryFirst: [
-      "Route a rich harmonic synth (Pad, Poly, Neuro) as Carrier and a crisp drum/vocal track as Modulator.",
-      "Adjust Sibilance/HP mix so crisp hi-hat/consonant transients cut clearly through the robotic tone.",
-      "Try higher band counts for smoother vocal clarity or lower band counts for crunchy 80s electro talk.",
+      "Give it a bright synth: saw chords have sound in every band, so words come through. A soft pad or a sine has little to shape.",
+      "Raise Env Hz for clearer words, or lower it for a slow, smeared choir. Too high turns it buzzy.",
+      "Move Formant to make the same voice sound bigger or smaller without changing the notes.",
+      "If it's quiet, raise Sens for a quiet voice or Car. Boost for a quiet synth. Raise Gate if it hisses between words.",
     ],
   }),
 });

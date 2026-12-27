@@ -75,7 +75,7 @@ The full instrument rack: transport, every registry instrument, step sequencers,
 <playground-app></playground-app>
 ```
 
-Other app elements in `src/app/`: `<generative-music>`, `<generative-music-plants>`, `<vocoder-app>`, `<launch-control-xl-app>`.
+Other app elements in `src/app/`: `<generative-music>`, `<generative-music-plants>`, `<launch-control-xl-app>`.
 
 ---
 
