@@ -44,9 +44,12 @@ export class WorkletVoiceHost {
    * @param {AudioContext} ctx
    * @param {string|URL} moduleUrl
    * @param {string} processorName
-   * @param {{ outputChannelCount?: number }} [options]
+   * @param {{ outputChannelCount?: number, input?: AudioNode, onMessage?: (data: any) => void }} [options]
+   *   `input`: feeds the processor (it has no input otherwise); `onMessage`: what it posts back
    */
-  constructor(ctx, moduleUrl, processorName, { outputChannelCount = 2 } = {}) {
+  constructor(ctx, moduleUrl, processorName, { outputChannelCount = 2, input = null, onMessage = null } = {}) {
+    this._input = input;
+    this._onMessage = onMessage;
     this.ctx = ctx;
     this._moduleUrl = moduleUrl;
     this._processorName = processorName;
@@ -74,7 +77,7 @@ export class WorkletVoiceHost {
       if (this._destroyed) return;
 
       const node = new AudioWorkletNode(this.ctx, this._processorName, {
-        numberOfInputs: 0,
+        numberOfInputs: this._input ? 1 : 0,
         numberOfOutputs: 1,
         outputChannelCount: [this._outputChannelCount],
       });
@@ -86,6 +89,8 @@ export class WorkletVoiceHost {
 
       this._node = node;
       node.connect(this._out);
+      this._input?.connect(node);
+      if (this._onMessage && node.port) node.port.onmessage = (e) => this._onMessage?.(e.data);
       this._ready = true;
       for (const [name, args] of this._paramQueue) this._scheduleParam(name, args);
       this._paramQueue.length = 0;
@@ -149,7 +154,7 @@ export class WorkletVoiceHost {
     }
 
     // Replace older queued state snapshots of the same type so latest params/buffer win
-    if (msg?.type === "params" || msg?.type === "buffer") {
+    if (msg?.type === "params" || msg?.type === "buffer" || msg?.type === "live") {
       const idx = this._queue.findIndex((entry) => entry.msg?.type === msg.type);
       if (idx >= 0) this._queue.splice(idx, 1);
     }
@@ -199,6 +204,8 @@ export class WorkletVoiceHost {
     this._ready = false;
     this._queue.length = 0;
     this._paramQueue.length = 0;
+    this._onMessage = null;
+    try { this._input?.disconnect(); } catch {}
     if (this._node) {
       try { this._node.port?.postMessage?.({ type: "destroy" }); } catch {}
       try { this._node.disconnect(); } catch {}

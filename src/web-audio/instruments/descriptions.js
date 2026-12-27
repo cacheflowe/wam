@@ -219,6 +219,7 @@ export const INSTRUMENT_GUIDES = Object.freeze({
       "Raise Shimmer and Reverse for sparkling octave halos, or shorten Size + raise Density for glitchy buzzes.",
       "Switch Mode to Drone for endless evolving textures, or play polyphonic chords in Gated mode.",
       "Turn on Freeze and put a slow LFO on Position (MOD) to drift through the sample; Slow Drift does this.",
+      "Granulate another track: pick it under Listen to, then turn that track down to keep only the cloud. Hold catches a moment.",
       "Keep it musical: Sync locks grains to the beat, and Scatter to Scale keeps scattered pitches in key.",
     ],
   }),

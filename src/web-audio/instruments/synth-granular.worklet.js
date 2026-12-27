@@ -9,6 +9,10 @@
  * start of the note (`grainSync`, sample-accurate). Pitch scatter is free detune
  * or picks notes (`scatterMode`: scale / fifths).
  *
+ * Live source: with a track connected (`live` message), the input is recorded into
+ * a ring buffer and grains read from that instead of the sample. Position is then
+ * how far back they start (0 = now, 1 = `liveBeats` ago). `hold` stops recording.
+ *
  * Modulation: each param in MOD_RANGES has a `<param>Mod` AudioParam, an offset
  * in knob travel (-1…1) added to the knob value when a grain is spawned.
  */
@@ -32,6 +36,13 @@ const MOD_RANGES = {
 
 /** grainSync → beats between grains ("free" is absent). */
 const SYNC_BEATS = { "1/4": 1, "1/8": 0.5, "1/8T": 1 / 3, "1/16": 0.25, "1/16T": 1 / 6, "1/32": 0.125 };
+
+/** Seconds the ring fades when Hold starts / ends, so the join never clicks. */
+const HOLD_FADE = 0.005;
+/** Samples a live grain keeps from the newest audio. */
+const LIVE_MARGIN = 4;
+/** Points in a "peaks" reply (the Cloud view). */
+const PEAK_BINS = 96;
 
 /** scatterMode "fifths": octaves and fifths around the note, in semitones. */
 const FIFTHS = [-12, -5, 7, 12];
@@ -114,7 +125,20 @@ class SynthGranularProcessor extends BaseProcessor {
     this._bufLen = 1024;
     this._bufRate = 44100;
 
+    // Live source: a ring of what the input played. Positions count samples since the start.
+    this._live = false;
+    this._ringL = null;
+    this._ringR = null;
+    this._written = 0;
+    this._liveStart = 0; // where this source was first heard
+    this._heard = false;
+    this._held = false;
+    this._wasHold = false;
+    this._recGain = 1;
+
     this._params = {
+      liveBeats: 4,
+      hold: false,
       playMode: "gated",
       position: 0.25,
       spray: 0.18,
@@ -161,6 +185,7 @@ class SynthGranularProcessor extends BaseProcessor {
       voiceId: 0,
       readPos: 0,
       stepInc: 1,
+      live: false,
       delay: 0, // samples until it starts (synced grains)
       elapsed: 0,
       totalSamples: 1,
@@ -195,11 +220,20 @@ class SynthGranularProcessor extends BaseProcessor {
       }
       if (msg.type === "params" && msg.params) {
         Object.assign(this._params, msg.params);
-        if (this._params.playMode !== "drone") {
-          for (const v of this._voices) {
-            if (v.active && v.isDrone) v.isDrone = false;
-          }
-        }
+        if (this._params.playMode !== "drone") this._releaseDrones(false);
+        return;
+      }
+      if (msg.type === "live") {
+        this._setLive(msg);
+        return;
+      }
+      if (msg.type === "droneOff") {
+        this._queue = this._queue.filter((m) => !m.drone && (m.type !== "trigger" || this._params.playMode !== "drone"));
+        this._releaseDrones(true);
+        return;
+      }
+      if (msg.type === "peaks") {
+        this.port.postMessage({ type: "peaks", peaks: this._livePeaks() });
         return;
       }
       if (msg.type === "trigger" || msg.type === "noteOff") {
@@ -207,6 +241,91 @@ class SynthGranularProcessor extends BaseProcessor {
         if (this._queue.length > 128) this._queue.shift();
       }
     };
+  }
+
+  /** Let droning voices go through their release. `held`: also the ones held by "always on". */
+  _releaseDrones(held) {
+    const now = Math.round(currentTime * sampleRate);
+    for (const v of this._voices) {
+      if (!v.active || !v.isDrone || (v.held && !held)) continue;
+      v.isDrone = v.held = false;
+      v.holdSamples = Math.max(1, now - v.startSample);
+      v.endSample = v.startSample + v.holdSamples + Math.round((Math.max(0.04, this._params.release ?? 0.85) + 0.08) * sampleRate);
+    }
+  }
+
+  /** Start listening (`left` / `right`: a new ring buffer), switch source, or go back to the sample. */
+  _setLive({ on, left, right }) {
+    if (on && left) {
+      this._ringL = left;
+      this._ringR = right;
+      for (const g of this._grains) if (g.live) g.active = false; // they'd read the old ring
+    }
+    this._live = !!on && !!this._ringL;
+    this._liveStart = this._written;
+    this._heard = this._held = false;
+    this._wasHold = !!this._params.hold;
+    this._recGain = 1;
+  }
+
+  /** How many samples back Position 1 reaches. */
+  _liveWindow() {
+    const p = this._params;
+    const beats = (p.liveBeats || 4) * 60 * sampleRate / Math.max(20, p.bpm || 120);
+    return Math.min(beats, this._ringL.length * (2 / 3)); // the rest is room for long and reversed grains
+  }
+
+  /** Record this block. Hold keeps the moment it was switched on, or (already on) the first full window. */
+  _record(input, blockSize) {
+    const ring = this._ringL.length;
+    const inL = input?.[0];
+    const inR = input?.[1] ?? inL;
+    if (!this._heard && inL) {
+      for (let i = 0; i < blockSize; i++) {
+        if (inL[i] > 1e-4 || inL[i] < -1e-4 || inR[i] > 1e-4 || inR[i] < -1e-4) {
+          this._heard = true;
+          this._liveStart = this._written;
+          break;
+        }
+      }
+    }
+    const hold = !!this._params.hold;
+    if (!hold) this._held = false;
+    else if (this._heard && (!this._wasHold || this._written - this._liveStart >= this._liveWindow())) this._held = true;
+    this._wasHold = hold;
+
+    const fade = 1 / (HOLD_FADE * sampleRate);
+    let g = this._recGain;
+    for (let i = 0; i < blockSize; i++) {
+      if (this._held) {
+        if (g <= 0) break; // the ring stays as it is
+        g = Math.max(0, g - fade);
+      } else if (g < 1) g = Math.min(1, g + fade);
+      const at = this._written++ % ring;
+      this._ringL[at] = inL ? inL[i] * g : 0;
+      this._ringR[at] = inR ? inR[i] * g : 0;
+    }
+    this._recGain = g;
+  }
+
+  /** Loudness across the window, newest first, for the Cloud view. */
+  _livePeaks() {
+    const peaks = new Float32Array(PEAK_BINS);
+    if (!this._live) return peaks;
+    const ring = this._ringL.length;
+    const step = this._liveWindow() / PEAK_BINS;
+    const stride = Math.max(1, step / 48);
+    for (let b = 0; b < PEAK_BINS; b++) {
+      let max = 0;
+      for (let d = b * step; d < (b + 1) * step; d += stride) {
+        const at = this._written - 1 - Math.floor(d);
+        if (at < this._liveStart) break;
+        const a = Math.abs(this._ringL[at % ring]);
+        if (a > max) max = a;
+      }
+      peaks[b] = max;
+    }
+    return peaks;
   }
 
   _rand() {
@@ -307,7 +426,8 @@ class SynthGranularProcessor extends BaseProcessor {
   }
 
   _spawnGrain(v, effDensity, delay = 0, layers = 1) {
-    if (this._bufLen <= 1) return;
+    const live = this._live;
+    if (live ? !this._heard : this._bufLen <= 1) return;
     const p = this._params;
     const sr = sampleRate;
     const g = this._allocGrain();
@@ -316,12 +436,12 @@ class SynthGranularProcessor extends BaseProcessor {
     const jitter = (this._rand() - 0.5) * (this._val("spray") ?? 0.15);
     // Position modulation moves notes already sounding, on top of the scan.
     const posMod = this._mods.position ? this._val("position") - p.position : 0;
-    const posNorm = wrap01(v.scanPos + jitter + posMod);
+    const posNorm = v.scanPos + jitter + posMod;
     const reverse = this._rand() < (this._val("reverseChance") ?? 0);
     const pitchSemis =
       this._scatter(v, this._val("pitchSpread") ?? 0) +
       (this._rand() < (this._val("shimmer") ?? 0) ? 12 : 0);
-    const rate = v.notePitchRatio * (this._bufRate / sr) * Math.pow(2, pitchSemis / 12);
+    const rate = v.notePitchRatio * (live ? 1 : this._bufRate / sr) * Math.pow(2, pitchSemis / 12);
 
     const pan = (this._rand() * 2 - 1) * (this._val("stereoSpread") ?? 0.6);
     const angle = (pan + 1) * 0.25 * Math.PI;
@@ -331,7 +451,8 @@ class SynthGranularProcessor extends BaseProcessor {
     g.active = true;
     g.age = ++this._grainSeq;
     g.voiceId = v.id;
-    g.readPos = posNorm * this._bufLen;
+    g.live = live;
+    g.readPos = live ? this._liveReadPos(posNorm, rate, reverse, grainSamples, delay) : wrap01(posNorm) * this._bufLen;
     g.stepInc = reverse ? -rate : rate;
     g.delay = delay;
     g.elapsed = 0;
@@ -342,10 +463,28 @@ class SynthGranularProcessor extends BaseProcessor {
     g.shape = p.windowShape || "hann";
   }
 
+  /**
+   * Where a live grain starts: Position back from now, and far enough from the
+   * newest audio that a grain pitched up can't catch up with it, or a reversed one
+   * fall off the end of the ring. Around "now" the scatter folds back instead of
+   * jumping to the oldest audio.
+   */
+  _liveReadPos(posNorm, rate, reverse, grainSamples, delay) {
+    let x = Math.abs(posNorm);
+    if (x > 1) x = Math.max(0, 2 - x);
+    const back = x * Math.min(this._liveWindow(), this._written - this._liveStart);
+    const moving = this._held ? 0 : 1; // the newest audio moves on while the grain plays
+    const min = LIVE_MARGIN + (reverse ? 0 : Math.max(0, rate - moving) * grainSamples);
+    const max = this._ringL.length - (reverse ? (1 + rate) * grainSamples : grainSamples) - 256;
+    // This block is already recorded: count back from where the grain starts in it.
+    const now = this._written - (moving ? this._blockSize - delay : 0);
+    return now - Math.min(max, Math.max(min, back));
+  }
+
   _spawnVoice(msg, startSample, blockStart = startSample) {
     if (msg.params) Object.assign(this._params, msg.params);
     const p = this._params;
-    const isDrone = p.playMode === "drone";
+    const isDrone = !!msg.drone || p.playMode === "drone";
     const isSustain = isDrone || !!msg.sustain || msg.holdSec == null || !Number.isFinite(msg.holdSec);
     const v = this._allocVoice(isDrone);
     const holdSec = isSustain ? 0.35 : Math.max(0.02, msg.holdSec);
@@ -357,6 +496,7 @@ class SynthGranularProcessor extends BaseProcessor {
     v.age = ++this._voiceSeq;
     v.noteKey = msg.noteKey ?? msg.midi ?? rootMidi;
     v.isDrone = isDrone;
+    v.held = !!msg.drone;
     v.startSample = startSample;
     v.holdSamples = isSustain ? Infinity : Math.max(1, Math.round(holdSec * sampleRate));
     v.endSample = isSustain ? Infinity : startSample + v.holdSamples + Math.round((relSec + 0.08) * sampleRate);
@@ -380,7 +520,7 @@ class SynthGranularProcessor extends BaseProcessor {
     }
   }
 
-  process(_inputs, outputs, parameters) {
+  process(inputs, outputs, parameters) {
     if (this._dead) return false;
     for (const name in MOD_RANGES) this._mods[name] = parameters?.[`${name}Mod`]?.[0] ?? 0;
     const output = outputs[0];
@@ -390,10 +530,14 @@ class SynthGranularProcessor extends BaseProcessor {
     const blockSize = outL.length;
     outL.fill(0);
     if (outR) outR.fill(0);
+    this._blockSize = blockSize;
 
     const sr = sampleRate;
     const blockStartSample = Math.round(currentTime * sr);
     const blockEndSample = blockStartSample + blockSize;
+
+    if (this._live) this._record(inputs?.[0], blockSize);
+    else if (this._ringL && !this._grains.some((g) => g.active && g.live)) this._ringL = this._ringR = null;
 
     const remaining = [];
     const dueOffs = [];
@@ -478,6 +622,9 @@ class SynthGranularProcessor extends BaseProcessor {
     }
 
     // Render all active grains
+    const ringL = this._ringL;
+    const ringR = this._ringR;
+    const ringLen = ringL?.length ?? 0;
     const bufL = this._bufL;
     const bufR = this._bufR;
     const len = this._bufLen;
@@ -505,14 +652,28 @@ class SynthGranularProcessor extends BaseProcessor {
         const t = g.elapsed / g.totalSamples;
         const w = evalWindow(g.shape, t);
 
-        // Wrapped linear interpolation read
-        let r = g.readPos % len;
-        if (r < 0) r += len;
-        const i0 = Math.floor(r);
-        const i1 = i0 + 1 >= len ? 0 : i0 + 1;
-        const frac = r - i0;
-        const sL = bufL[i0] * (1 - frac) + bufL[i1] * frac;
-        const sR = bufR[i0] * (1 - frac) + bufR[i1] * frac;
+        let sL = 0;
+        let sR = 0;
+        if (g.live) {
+          const at = Math.floor(g.readPos);
+          // Outside what's recorded (Hold cut in mid-grain, or an extreme pitch): silence.
+          if (at >= 0 && at + 1 < this._written && at >= this._written - ringLen) {
+            const i0 = at % ringLen;
+            const i1 = i0 + 1 >= ringLen ? 0 : i0 + 1;
+            const frac = g.readPos - at;
+            sL = ringL[i0] * (1 - frac) + ringL[i1] * frac;
+            sR = ringR[i0] * (1 - frac) + ringR[i1] * frac;
+          }
+        } else {
+          // Wrapped linear interpolation read
+          let r = g.readPos % len;
+          if (r < 0) r += len;
+          const i0 = Math.floor(r);
+          const i1 = i0 + 1 >= len ? 0 : i0 + 1;
+          const frac = r - i0;
+          sL = bufL[i0] * (1 - frac) + bufL[i1] * frac;
+          sR = bufR[i0] * (1 - frac) + bufR[i1] * frac;
+        }
 
         const gain = w * g.amp * envScale;
         outL[i] += sL * gain * g.panL;

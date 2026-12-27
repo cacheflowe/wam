@@ -1,6 +1,6 @@
 # Plan: Granular Sound Design (Contained Grains, Live Sources, a Lab for Two-Track Instruments)
 
-Status: Step 1 built (2026-12-27), pending Justin's listening; steps 2–5 proposed
+Status: Steps 1 and 2 built (2026-12-27), pending Justin's listening; steps 3–5 proposed
 Owner: Justin Gitlin
 Created: 2026-12-27
 
@@ -19,15 +19,18 @@ Less traditional sounds, without losing control of them. Granular is the way in:
 - [x] Old sounds unchanged: with the new settings off, the 12 older presets render sample-for-sample the same as before.
 - [ ] Justin listens: are the new presets the right kind of sound, and at the right level?
 
-### 2. Granulate another track, live
+### 2. Granulate another track, live: built 2026-12-27
 
-Justin's idea: augment another track the way 808 Follow and the Vocoder do, instead of recording something into Granular first.
+Justin's idea: augment another track the way 808 Follow and the Vocoder do, instead of recording something into Granular first. How it works: [BACKEND.md](../../BACKEND.md#granular-listening-to-another-track).
 
-- [ ] **Source:** a sample (today) or **another track**, chosen like the Vocoder's sources and tapped with `createTap()` (after its FX, before its fader, so the original can be turned down while the cloud keeps going).
-- [ ] The worklet gets an audio input and keeps the last few seconds in a ring buffer. Position becomes how far back the grains read; Freeze stops recording, so the cloud holds that moment.
-- [ ] Grains must not read across the point being written (a click): keep them a grain's length away from it, allowing for grains pitched up, which catch up with it.
-- [ ] **What plays it:** its own pattern, always on (Drone), or **Follow** the source track's notes, reusing the 808's Follow.
-- [ ] Links survive save / load, track removal, scenes, `SongPlayer` and the stem exporter, which already handle Vocoder links. A track can't feed itself, directly or in a loop.
+- [x] **Listen to** (Source): a sample, or another track, tapped after its FX and before its fader, so the original can be turned down or muted while the cloud keeps going.
+- [x] **Reach**: how far back Position goes (1 beat to 2 bars). With 1 bar, Position 0.25 is one beat ago.
+- [x] **Hold**: keep the moment. Its own switch, not Freeze: most presets have Freeze on, and loading one would have stopped the live track.
+- [x] **Played by**: Its notes (follow), Always on, or My pattern. With Its notes the pitch isn't shifted, because the recorded sound already has it.
+- [x] The Cloud view shows the last few seconds, newest on the left.
+- [x] Links survive save / load, track removal, scenes, `SongPlayer` and the stem exporter. A track can't feed itself through other Granulars.
+- [x] Fixed on the way: Drone mode kept sounding after Stop.
+- [ ] Justin listens: which sources and settings are worth a preset?
 
 ### 3. A bench in the Preset Lab for instruments that need a second track
 

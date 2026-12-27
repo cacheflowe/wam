@@ -163,6 +163,21 @@ export class SongPlayer {
       }
     }
 
+    // Granular listening to another track. A track can't feed itself through others.
+    for (const tr of this.tracks) {
+      const id = tr.rawState?.liveSourceId;
+      if (id == null || id === "" || typeof tr.instrument.setLiveSource !== "function") continue;
+      const src = byId.get(id);
+      let loop = false;
+      for (let t = src, n = 0; t && n < 64 && !loop; t = t.liveSource, n++) loop = t === tr;
+      if (!src || loop) continue;
+      tr.liveSource = src;
+      tr.instrument.livePlay = tr.rawState.livePlay ?? "follow";
+      tr.instrument.liveBeats = tr.rawState.liveBeats ?? 4;
+      tr.instrument.setLiveSource(tapFor(src));
+      (src.followers ??= []).push(tr);
+    }
+
     // Optional Scenes arrangement playback
     if (useScenes && Array.isArray(song.scenes?.list) && song.scenes.list.length > 0) {
       this._scenes = new SceneBank();
@@ -254,6 +269,7 @@ export class SongPlayer {
       sceneSilent: false,
       tap: null,
       followSource: null,
+      liveSource: null,
       followSyncGlide: false,
       followSyncAttack: false,
       followers: null,
@@ -300,6 +316,7 @@ export class SongPlayer {
   stop() {
     this.clock.stop();
     for (const tr of this.tracks) {
+      tr.instrument?.stopDrone?.();
       tr.mods?.release();
       tr.fx?.clearStepLocks?.();
     }
@@ -388,10 +405,12 @@ export class SongPlayer {
           return tr.instrument.trigger(tick, this.bpm, time); // loops follow the clock
         }
         const r = tr.track.tick(tick, time, dur);
+        const live = this._livePlays(tr);
+        if (tr.liveSource) tr.instrument.holdLive(live === "always" && !tr.track.silent && !tr.channel.resting, time);
         for (const slot of r.slots) {
           if (!tr.channel.resting) tr.fx?.applyStepLocks?.(slot.fires ? slot.step : null, slot.time, slot.dur);
           if (!slot.fires || tr.channel.skipsNotes(tr.instrument)) continue;
-          if (tr.followSource) continue; // follower ignores its own pattern
+          if (tr.followSource || live) continue; // a follower ignores its own pattern
           tr.instrument.triggerSequenceStep(slot.index, slot.step, slot.time, slot.dur);
           tr.mods.noteOn(slot.time); // restarts LFOs set to retrigger
           if (tr.followers?.length) {
@@ -400,6 +419,13 @@ export class SongPlayer {
         }
       });
     }
+  }
+
+  /** What plays a Granular that listens to another track: null (its own pattern), "follow" or "always". */
+  _livePlays(tr) {
+    if (!tr.liveSource) return null;
+    const src = tr.liveSource;
+    return tr.instrument.livePlaysNow(!!src.def.sequenced && this._livePlays(src) !== "always");
   }
 
   _triggerFollowers(srcTr, slot) {
@@ -418,6 +444,13 @@ export class SongPlayer {
     for (const follower of srcTr.followers) {
       if (follower.track?.silent || follower.channel?.skipsNotes(follower.instrument)) continue;
       const inst = follower.instrument;
+      if (follower.liveSource) {
+        if (this._livePlays(follower) !== "follow") continue;
+        inst.followNote(noteDur, velocity, slot.time);
+        follower.mods.noteOn(slot.time);
+        if (follower.followers?.length) this._triggerFollowers(follower, slot);
+        continue;
+      }
       inst._pendingVelocity = velocity;
       if (follower.followSyncGlide) {
         const g = srcTr.instrument?.glide ?? srcTr.instrument?.portamento;
@@ -444,7 +477,7 @@ export class SongPlayer {
       try { tr.tap?.disconnect?.(); } catch {}
       tr.tap = null;
       tr.followers = null;
-      tr.followSource = null;
+      tr.followSource = tr.liveSource = null;
       tr.channel.destroy();
       tr.instrument?.destroy?.();
       tr.fx?.destroy();

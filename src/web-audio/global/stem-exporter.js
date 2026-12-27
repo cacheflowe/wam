@@ -118,7 +118,7 @@ export function downloadStemBlob(blob, filename) {
 
 /**
  * Compute the transitive set of instrument array indices needed to render `targetIndex`
- * accurately (following sidechain, vocoder mod/carrier, and 808 follow links).
+ * accurately (following sidechain, vocoder mod/carrier, 808 follow, and Granular source links).
  * @param {object[]} instruments
  * @param {number} targetIndex
  * @returns {Set<number>}
@@ -142,6 +142,7 @@ export function collectTrackDependencies(instruments = [], targetIndex = 0) {
       state.params?._modulatorInstanceId,
       state.params?._carrierInstanceId,
       state.followId,
+      state.liveSourceId,
     ];
     for (const refId of refs) {
       if (refId == null || refId === "") continue;
@@ -260,6 +261,7 @@ export function computeStemPlan(
     if (inst?.state?.fx?.compSourceId != null && inst.state.fx.compSourceId !== "") tags.push("sidechain");
     if (inst?.id === "vocoder") tags.push("vocoder");
     if (inst?.state?.followId != null && inst.state.followId !== "") tags.push("follows");
+    if (inst?.state?.liveSourceId != null && inst.state.liveSourceId !== "") tags.push("live-source");
 
     let supported = true;
     let skipReason = null;

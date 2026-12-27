@@ -11,6 +11,7 @@
  *   value      — instanceId of the selected instrument, or null
  *   tapNode    — GainNode tap for the selected instrument, or null
  *   sourceCtrl — Controls element of the selected instrument, or null
+ *   isBlocked  — (ctrl) => boolean: tracks listed but not selectable (they already listen to the host)
  *   excludeId  — instanceId to hide from the list (e.g. the host track itself), or null
  *
  * Events:
@@ -39,6 +40,8 @@ export default class InstrumentSourcePicker extends HTMLElement {
     none.value = "";
     none.textContent = this.getAttribute("none-label") ?? "— None —";
     this._select.appendChild(none);
+    // Links change without a bus update, so check again before the list opens.
+    for (const type of ["pointerdown", "focus"]) this._select.addEventListener(type, () => this._syncBlocked());
     this._select.addEventListener("change", () => {
       this.dispatchEvent(
         new CustomEvent("source-change", {
@@ -62,6 +65,7 @@ export default class InstrumentSourcePicker extends HTMLElement {
       opt.textContent = label;
       this._select.appendChild(opt);
     }
+    this._syncBlocked();
     this._select.value = prev;
     // If the previously-selected instrument was removed, reset and notify
     if (this._select.value !== prev && prev !== "") {
@@ -72,6 +76,17 @@ export default class InstrumentSourcePicker extends HTMLElement {
           detail: { instanceId: null, tapNode: null },
         }),
       );
+    }
+  }
+
+  _syncBlocked() {
+    if (!this.isBlocked || !this._select) return;
+    for (const opt of this._select.options) {
+      if (!opt.value) continue;
+      const item = this._bus?.get(Number(opt.value));
+      const blocked = !!item?.ctrl && this.isBlocked(item.ctrl);
+      opt.disabled = blocked;
+      if (item) opt.textContent = blocked ? `${item.label} (listens to this)` : item.label;
     }
   }
 
