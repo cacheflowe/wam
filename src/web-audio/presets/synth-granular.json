@@ -3,7 +3,10 @@
   "presets": [
     {
       "name": "Default",
-      "tags": ["pad", "warm"],
+      "tags": [
+        "pad",
+        "warm"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.25,
@@ -21,7 +24,7 @@
         "stereoSpread": 0.65,
         "rootMidi": 60,
         "filterFreq": 9000,
-        "filterQ": 1.0,
+        "filterQ": 1,
         "attack": 0.08,
         "decay": 0.45,
         "sustain": 0.85,
@@ -31,7 +34,10 @@
     },
     {
       "name": "Ambient_Cloud",
-      "tags": ["pad", "warm"],
+      "tags": [
+        "pad",
+        "warm"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.35,
@@ -59,7 +65,10 @@
     },
     {
       "name": "Frozen_Choir",
-      "tags": ["pad", "bright"],
+      "tags": [
+        "pad",
+        "bright"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.42,
@@ -87,7 +96,10 @@
     },
     {
       "name": "Micro_Glitch",
-      "tags": ["fx", "bright"],
+      "tags": [
+        "fx",
+        "bright"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.18,
@@ -115,7 +127,10 @@
     },
     {
       "name": "Shimmer_Octaves",
-      "tags": ["pad", "bright"],
+      "tags": [
+        "pad",
+        "bright"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.3,
@@ -143,7 +158,10 @@
     },
     {
       "name": "Tape_Wash",
-      "tags": ["pad", "warm"],
+      "tags": [
+        "pad",
+        "warm"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.5,
@@ -171,7 +189,10 @@
     },
     {
       "name": "Reverse_Swirl",
-      "tags": ["pad", "bright"],
+      "tags": [
+        "pad",
+        "bright"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.62,
@@ -199,7 +220,10 @@
     },
     {
       "name": "Rhythmic_Stutter",
-      "tags": ["pluck", "gritty"],
+      "tags": [
+        "pluck",
+        "gritty"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.12,
@@ -227,7 +251,10 @@
     },
     {
       "name": "Dark_Drone",
-      "tags": ["pad", "dark"],
+      "tags": [
+        "pad",
+        "dark"
+      ],
       "params": {
         "playMode": "drone",
         "position": 0.45,
@@ -247,7 +274,7 @@
         "filterFreq": 1800,
         "filterQ": 2.2,
         "attack": 0.65,
-        "decay": 1.0,
+        "decay": 1,
         "sustain": 0.95,
         "release": 2.5,
         "volume": 0.78
@@ -255,7 +282,10 @@
     },
     {
       "name": "Sparkle_Dust",
-      "tags": ["keys", "bright"],
+      "tags": [
+        "keys",
+        "bright"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.38,
@@ -283,7 +313,10 @@
     },
     {
       "name": "Voc_Chops",
-      "tags": ["lead", "warm"],
+      "tags": [
+        "lead",
+        "warm"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.22,
@@ -311,7 +344,10 @@
     },
     {
       "name": "Harmonic_Mist",
-      "tags": ["pad", "warm"],
+      "tags": [
+        "pad",
+        "warm"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.55,
@@ -339,7 +375,10 @@
     },
     {
       "name": "Slow_Drift",
-      "tags": ["pad", "moving"],
+      "tags": [
+        "pad",
+        "moving"
+      ],
       "params": {
         "playMode": "drone",
         "position": 0.4,
@@ -387,7 +426,10 @@
     },
     {
       "name": "Tide_Choir",
-      "tags": ["pad", "moving"],
+      "tags": [
+        "pad",
+        "moving"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.35,
@@ -435,7 +477,10 @@
     },
     {
       "name": "Pulse_16",
-      "tags": ["pluck", "rhythmic"],
+      "tags": [
+        "pluck",
+        "rhythmic"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.3,
@@ -477,7 +522,10 @@
     },
     {
       "name": "Triplet_Glass",
-      "tags": ["keys", "rhythmic"],
+      "tags": [
+        "keys",
+        "rhythmic"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.5,
@@ -525,7 +573,10 @@
     },
     {
       "name": "Step_Scanner",
-      "tags": ["fx", "rhythmic"],
+      "tags": [
+        "fx",
+        "rhythmic"
+      ],
       "params": {
         "playMode": "drone",
         "position": 0.5,
@@ -568,7 +619,10 @@
     },
     {
       "name": "Locked_Glitch",
-      "tags": ["fx", "rhythmic"],
+      "tags": [
+        "fx",
+        "rhythmic"
+      ],
       "params": {
         "playMode": "gated",
         "position": 0.4,
@@ -614,6 +668,68 @@
           "offset": 1
         }
       ]
+    },
+    {
+      "name": "Pluckin",
+      "tags": [
+        "pad",
+        "bright"
+      ],
+      "params": {
+        "playMode": "gated",
+        "position": 0.485,
+        "spray": 0.46,
+        "grainSize": 0.168,
+        "density": 8,
+        "grainSync": "1/16",
+        "windowShape": "exp",
+        "scanSpeed": 0.08,
+        "freeze": false,
+        "pitchSpread": 0.22,
+        "scatterMode": "scale",
+        "shimmer": 0.49,
+        "reverseChance": 0.28,
+        "stereoSpread": 0.33,
+        "rootMidi": 60,
+        "filterFreq": 3430,
+        "filterQ": 1.4,
+        "attack": 0.035,
+        "decay": 0.74,
+        "sustain": 0.64,
+        "release": 0.41,
+        "volume": 0.78
+      }
+    },
+    {
+      "name": "Paddy Warp",
+      "tags": [
+        "pad",
+        "bright"
+      ],
+      "params": {
+        "playMode": "gated",
+        "position": 0.215,
+        "spray": 0.64,
+        "grainSize": 0.162,
+        "density": 23,
+        "grainSync": "free",
+        "windowShape": "hann",
+        "scanSpeed": -0.13,
+        "freeze": false,
+        "pitchSpread": 0.29,
+        "scatterMode": "fifths",
+        "shimmer": 0.37,
+        "reverseChance": 0.54,
+        "stereoSpread": 0.77,
+        "rootMidi": 60,
+        "filterFreq": 3730,
+        "filterQ": 1.1,
+        "attack": 0.015,
+        "decay": 1.43,
+        "sustain": 0.73,
+        "release": 0.71,
+        "volume": 0.78
+      }
     }
   ]
 }

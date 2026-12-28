@@ -2,7 +2,7 @@
   "v": 1,
   "songName": "AcidHall",
   "created": "2026-12-22T14:01:00.921Z",
-  "modified": "2026-12-25T15:57:41.762Z",
+  "modified": "2026-12-28T00:47:06.247Z",
   "transport": {
     "bpm": 90,
     "masterVolume": 1,
@@ -2604,8 +2604,6 @@
           "mode": "bass"
         },
         "fx": {
-          "compAttack": 4,
-          "compRelease": 83,
           "compSourceId": 8
         },
         "muted": false,
